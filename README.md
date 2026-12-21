@@ -1,15 +1,22 @@
 <div align="center">
 
+<img src="docs/img/logo.svg" alt="" width="84" height="84">
+
 # Atalaya
 
 **A Kanban board that lives on your computer and that your AI can use too.**
 
 [![CI](https://github.com/Victor-Hndz/atalaya/actions/workflows/ci.yml/badge.svg)](https://github.com/Victor-Hndz/atalaya/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Victor-Hndz/atalaya)](https://github.com/Victor-Hndz/atalaya/releases/latest)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![WCAG 2.2 AA, self-assessed](https://img.shields.io/badge/WCAG_2.2-AA_self--assessed-047857)](#accessibility)
 
 **English** · [Español](README.es.md)
 
-![An Atalaya board with four columns and the cards grouped by epic](docs/img/board.en.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/board.en.dark.png">
+  <img src="docs/img/board.en.png" alt="An Atalaya board with four columns and the cards grouped by epic">
+</picture>
 
 </div>
 
@@ -41,6 +48,7 @@ You need Node 22 or later, on Windows, macOS or Linux. There is no `npm install`
 | `npm run demo` | A demo with sample data at http://127.0.0.1:6439. It is deleted on Ctrl+C |
 | `npm run portable` | Builds the Windows folder and its zip in `dist/` |
 | `npm test` | All the tests |
+| `npm run a11y` | The accessibility check, with the Edge or Chrome you have |
 
 To pass options, call Node directly: `node core/server.js --port 7000`, `node dev/demo.js --lang es`.
 
@@ -62,6 +70,12 @@ They are chosen per board, in **Guide and help → Extensions**.
 | Azure DevOps | Pull requests and work items linked to cards. Read only |
 
 You can [write your own](docs/ia/extensions.md) without touching the core.
+
+## Accessibility
+
+Atalaya aims at level AA of [WCAG 2.2](https://www.w3.org/TR/WCAG22/). Everything can be done with the keyboard, with a finger and without dragging, at 400 % zoom, and with the high contrast themes of Windows. An automatic check goes through every screen on each change.
+
+It is a self-assessment, not a certificate, and it has not been tried with a real screen reader yet. [What is checked and its limits](docs/ia/accessibility.md). If something gets in your way, [tell us](https://github.com/Victor-Hndz/atalaya/issues/new/choose): it counts as a bug.
 
 ## Contributing
 
