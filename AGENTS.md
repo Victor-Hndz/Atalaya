@@ -36,6 +36,7 @@ All green before handing back, and `node dev/a11y.js` too when the page changes 
 | Change the code | [docs/ia/making-changes.md](docs/ia/making-changes.md) |
 | Accessibility: what is checked and what to keep | [docs/ia/accessibility.md](docs/ia/accessibility.md) |
 | Extensions and packages | [docs/ia/extensions.md](docs/ia/extensions.md) |
+| Releases, the Windows warning, Docker and updates | [docs/ia/distribution.md](docs/ia/distribution.md) |
 | Share a board through a folder (journal format, merge rules, conflicts, presence) | [docs/ia/sharing.md](docs/ia/sharing.md) |
 
 | Path | What |
@@ -53,4 +54,5 @@ All green before handing back, and `node dev/a11y.js` too when the page changes 
 | `docs/ia/` | Docs for AI agents |
 | `docs/img/` | Logo, screenshots of the README (the demo in each language, light and dark) and `social.png`, the image GitHub shows when the repo is shared |
 | `README.md`, `README.es.md` | For people, in English and Spanish: change both |
+| `Dockerfile`, `compose.yaml` | Atalaya in Docker |
 | `.github/` | CI, the release on each `v*` tag, issue and pull request forms |

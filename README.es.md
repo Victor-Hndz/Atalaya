@@ -33,9 +33,19 @@
 2. Extrae el zip entero donde quieras y haz doble clic en `Atalaya`. Se abre en tu navegador.
 3. La bienvenida te ayuda con lo demás: tu nombre, un acceso directo en el escritorio, las extensiones, tu IA y un tour guiado.
 
-El zip no va firmado, así que Windows puede preguntar la primera vez: elige «Más información» y «Ejecutar de todas formas».
+Windows puede preguntar la primera vez, porque el zip viene de internet y no va firmado. Para que no lo haga: antes de extraerlo, clic derecho en el zip, «Propiedades», marca «Desbloquear» y acepta. Cada versión publicada la construye GitHub a partir de este código, y cualquiera puede comprobarlo: `gh attestation verify Atalaya-….zip --repo Victor-Hndz/atalaya`.
 
 Para actualizar, cierra Atalaya desde su menú y cambia la carpeta por la nueva. Tus datos no están en ella.
+
+## Con Docker
+
+Descarga [`compose.yaml`](compose.yaml) y, en su carpeta:
+
+```
+docker compose up -d
+```
+
+Se abre en http://127.0.0.1:6431, solo en tu equipo. Los tableros quedan en un volumen. Para actualizar: `docker compose pull` y lo mismo otra vez.
 
 ## Usarla desde el repo
 

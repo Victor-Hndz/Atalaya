@@ -33,9 +33,19 @@
 2. Extract the whole zip wherever you like and double-click `Atalaya`. It opens in your browser.
 3. The welcome helps you with the rest: your name, a desktop shortcut, the extensions, your AI and a guided tour.
 
-The zip is not signed, so Windows may ask the first time: choose "More info" and "Run anyway".
+Windows may ask the first time, because the zip comes from the internet and is not signed. So that it does not: before extracting it, right click on the zip, "Properties", tick "Unblock" and accept. Each published version is built by GitHub from this code, and anyone can check it: `gh attestation verify Atalaya-….zip --repo Victor-Hndz/atalaya`.
 
 To update, close Atalaya from its menu and replace the folder with the new one. Your data is not in it.
+
+## With Docker
+
+Download [`compose.yaml`](compose.yaml) and, in its folder:
+
+```
+docker compose up -d
+```
+
+It opens at http://127.0.0.1:6431, only on your computer. The boards stay in a volume. To update: `docker compose pull` and the same again.
 
 ## Run it from the repo
 

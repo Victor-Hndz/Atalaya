@@ -1,0 +1,9 @@
+*
+!package.json
+!LICENSE
+!app
+!core
+!extensions
+!mcp
+!docs/ia
+**/*.test.js

@@ -265,7 +265,9 @@ function guideAi() {
   const row = el('div', 'row');
   row.append(button(t('gCopyBoard'), () => run(copyBoardForChat()), 'primary'), button(t('gPasteAnswer'), openImport));
   chat.append(el('summary', '', t('gChats', chats.join(', '))), paragraph(t('gChatsHelp'), 'muted'), row);
-  return [paragraph(t('gAiLead')), el('h3', 'muted', t('gAiHere')), list, any, chat];
+  // Desde un contenedor no se ven las IA de este equipo: queda el texto para copiar.
+  any.open = !clients.length;
+  return [paragraph(t('gAiLead')), ...(clients.length ? [el('h3', 'muted', t('gAiHere')), list] : []), any, chat];
 }
 
 async function copyBoardForChat() {

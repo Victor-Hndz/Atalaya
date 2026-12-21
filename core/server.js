@@ -292,9 +292,10 @@ function loadPrefs(dataDir) {
   }
 }
 
-// El id es el usuario del sistema salvo que config.json diga otro; nombre y color se editan desde la página.
+// El id es el usuario del sistema (en un contenedor, ATALAYA_USER) salvo que config.json diga otro; nombre y color se editan
+// desde la página.
 function loadUser(dataDir) {
-  const id = os.userInfo().username;
+  const id = process.env.ATALAYA_USER || os.userInfo().username;
   return { id, name: id, color: '#2f6fde', ...loadConfig(dataDir).user };
 }
 
@@ -1013,7 +1014,7 @@ function createServer(dataDir, options = {}) {
   let user = loadUser(dataDir);
   let prefs = loadPrefs(dataDir);
   // home y folders: otras carpetas del usuario, para los tests.
-  const connector = createConnector({ home: options.home });
+  const connector = createConnector({ home: options.home, container: options.container });
   const desktop = createDesktop({ folders: options.folders });
   if (!boards.size) {
     const board = newBoard();
@@ -1648,12 +1649,14 @@ if (require.main === module) {
       server.close();
       process.exit(0);
     };
-    const server = createServer(dataDir, { onStop: stop });
+    // En un contenedor (Dockerfile) no vale 127.0.0.1: nadie llegaría desde fuera. Quien lo limita a este equipo es compose.yaml.
+    const container = args.includes('--container');
+    const server = createServer(dataDir, { onStop: container ? undefined : stop, container });
     server.once('error', (e) => {
       console.error(`Atalaya no arranca: ${e.code === 'EADDRINUSE' ? `el puerto ${port} está ocupado; elige otro con --port` : e.message}`);
       process.exit(1);
     });
-    server.listen(port, '127.0.0.1', () => console.log(`Atalaya: http://127.0.0.1:${server.address().port}/ - ${dataDir}`));
+    server.listen(port, container ? '0.0.0.0' : '127.0.0.1', () => console.log(`Atalaya: http://127.0.0.1:${server.address().port}/ - ${dataDir}`));
     // Al cerrar se escribe lo que esperaba a que otro programa soltara un fichero.
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, stop);
   });

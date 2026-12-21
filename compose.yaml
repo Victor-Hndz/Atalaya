@@ -1,0 +1,36 @@
+# Atalaya en Docker / Atalaya in Docker
+#
+#   docker compose up -d        http://127.0.0.1:6431
+#   docker compose pull         (y otra vez up -d) para actualizar / (and up -d again) to update
+#
+# Los tableros quedan en el volumen «atalaya» y siguen ahí al borrar el contenedor.
+# The boards stay in the volume "atalaya" and are kept when the container is removed.
+services:
+  atalaya:
+    image: ghcr.io/victor-hndz/atalaya:latest
+    build: .
+    container_name: atalaya
+    # Solo en este equipo: Atalaya no pide contraseña, así que nunca se publica en la red.
+    # Only on this computer: Atalaya has no password, so never publish it on the network.
+    ports: ["127.0.0.1:6431:6431"]
+    # Con los dos, cada persona y cada equipo se distinguen en un tablero compartido.
+    # Both tell apart each person and computer on a shared board.
+    hostname: ${COMPUTERNAME:-docker}
+    environment:
+      ATALAYA_USER: ${USERNAME:-${USER:-atalaya}}
+      # Tu zona horaria / Your time zone
+      TZ: ${TZ:-Europe/Madrid}
+    volumes:
+      - atalaya:/home/node
+      # Para compartir tableros, la carpeta sincronizada de este equipo. En Atalaya, la ruta es /shared.
+      # To share boards, the synced folder of this computer. In Atalaya, its path is /shared.
+      # - "C:/Users/ana/OneDrive/Atalaya - Web:/shared"
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  atalaya:
+    name: atalaya

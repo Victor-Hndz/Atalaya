@@ -1,0 +1,33 @@
+# How Atalaya reaches a computer
+
+Four ways, with the same code and no build: the portable folder for Windows, Docker, a clone of the repository, and (not done yet) the Microsoft Store. Files: `dev/build-portable.js`, `Dockerfile`, `compose.yaml`, `.github/workflows/release.yml`, `app/launch.js`.
+
+## A release
+
+Pushing the tag `v<version of package.json>` runs `release.yml`: tests, portable zip, GitHub release, and the Docker image for amd64 and arm64 at `ghcr.io/<owner>/<repo>` (`latest` and the version). The zip and the image get an attestation: `gh attestation verify <zip> --repo <owner>/<repo>` proves that GitHub built it from this code.
+
+## The Windows warning
+
+What the user sees is not a detection: Defender finds nothing in the zip (checked on 2.1.0 with `MpCmdRun -Scan -ScanType 3`), and `runtime/node.exe` keeps the valid signature of the OpenJS Foundation. Windows marks what the browser downloads (Mark of the Web), Explorer copies the mark to what it extracts, and opening a marked `Atalaya.cmd`, which nobody signs, asks first. With Smart App Control on, it is refused.
+
+- **Without spending anything (what the README says):** right click on the zip, Properties, Unblock, before extracting. There is no mark, so there is no question. What Atalaya downloads by itself (updates) has no mark either.
+- **Do not** hide it: no launcher that removes marks on its own, no self-extracting `.exe`. An unsigned `.exe` gets a worse warning than a `.cmd`, and tricks are what malware does.
+- **To make it go away for everyone** somebody has to vouch for the publisher. It needs an account in the owner's name, so it is the owner's step:
+
+| Option | Cost | Result |
+|---|---|---|
+| Microsoft Store (MSIX) | Free for individuals | Microsoft signs the package: no warning, and it updates on its own. Needs work first: other programs cannot run the `node.exe` of a Store app, so the MCP entry of each AI needs an app execution alias, and the shortcut too |
+| SignPath Foundation | Free for open source | Signs an `.exe` or `.msi` with their name as publisher. Asks for a published release and two-factor authentication. Windows still warns until the file gets reputation |
+| Azure Artifact Signing | Monthly fee | For individuals it was only open to the USA and Canada when this was written |
+
+A `.cmd` cannot be signed: the last two need a small `.exe` launcher.
+
+## Docker
+
+`compose.yaml` publishes the port on `127.0.0.1` only. Atalaya has no password: never publish it on the network. Inside the container the server runs with `--container`, which only changes three things: it listens on every interface of the container (`127.0.0.1` there is not reachable from outside), it cannot be closed from the page, and the AI tab gives the text to copy, which runs the MCP server with `docker exec`.
+
+- The boards are in the volume `atalaya`, mounted on the home folder of the user `node`. It is not the `~/.atalaya` of the computer: two servers must not use the same data, and the lock does not cross the container.
+- `ATALAYA_USER` and `hostname` tell people and computers apart on a shared board. Two people with the same pair would write the same journal.
+- To share boards, mount the synced folder on `/shared`. `gh` and `az` are not in the image, so the extensions that need them do not work there.
+- No `RUN` in the `Dockerfile`: that is why arm64 builds without emulation. Keep it that way.
+- Upkeep: Dependabot raises the base image, and the `docker` job of the CI builds it, starts it, checks that it only answers to this computer, that the boards survive a new container and that the MCP answers.
