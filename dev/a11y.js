@@ -1,0 +1,298 @@
+#!/usr/bin/env node
+'use strict';
+// Repaso de accesibilidad (WCAG 2.2 AA) de la página: abre la demo en un Edge o Chrome sin ventana, recorre sus pantallas y diálogos
+// en claro y oscuro y a varios tamaños, y mide lo que se puede medir. Termina con error si algo falla.
+//
+//   node dev/a11y.js [--port 6471] [--lang es|en] [--only <parte del nombre de una pantalla>]
+//
+// Mide: contraste del texto (1.4.3) y de los campos (1.4.11), tamaño de lo que se pulsa (2.5.8), nombres (4.1.2, 2.5.3), títulos y
+// estructura (1.3.1), que nada se salga a 320 px (1.4.10) o con más espacio en el texto (1.4.12), y con el tabulador, que el foco
+// se vea y no quede tapado (2.4.7, 2.4.11). Lo demás de WCAG pide a una persona: docs/ia/accessibility.md dice cómo se ha mirado.
+
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+
+const args = process.argv.slice(2);
+const option = (name, value) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : value);
+const port = Number(option('port', 6471));
+const lang = option('lang', 'es');
+const only = option('only', '');
+const LIMIT_MS = 90000;
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+
+const BROWSERS = {
+  win32: ['ProgramFiles(x86)', 'ProgramFiles', 'LOCALAPPDATA'].flatMap((v) => ['Microsoft\\Edge\\Application\\msedge.exe', 'Google\\Chrome\\Application\\chrome.exe'].map((p) => path.join(process.env[v] ?? '', p))),
+  darwin: ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'],
+}[process.platform] ?? ['/usr/bin/google-chrome', '/usr/bin/microsoft-edge', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
+
+// Lo que se mide dentro de la página. Devuelve frases con lo que falla.
+function audit({ reflow }) {
+  const problems = new Set();
+  const top = [...document.querySelectorAll('dialog[open]')].at(-1);
+  const menu = document.querySelector('.menu:popover-open');
+  const root = menu ?? top ?? document.body;
+  const name = (n) => `${n.tagName.toLowerCase()}${n.id ? `#${n.id}` : ''}${typeof n.className === 'string' && n.className ? `.${n.className.trim().split(/\s+/).join('.')}` : ''} "${(n.getAttribute('aria-label') || n.textContent || n.value || '').trim().slice(0, 28)}"`;
+  const shown = (n) => n.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true }) && n.getBoundingClientRect().width > 0;
+  const nodes = [...root.querySelectorAll('*')].filter((n) => !n.closest('svg') && shown(n));
+
+  const cv = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  const over = (color, under) => { cv.globalAlpha = 1; cv.fillStyle = `rgb(${under})`; cv.fillRect(0, 0, 1, 1); cv.fillStyle = color; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  const lum = (c) => { const [r, g, b] = c.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  const chain = (n) => { const list = []; for (let x = n; x; x = x.parentElement) { list.unshift(x); if (x.matches('dialog, .menu, .toast')) break; } return list; };
+  const pageBg = over(getComputedStyle(document.body).backgroundColor, [255, 255, 255]);
+  // El fondo que se ve detrás de un elemento y cuánto lo apagan sus opacidades.
+  const behind = (n) => chain(n).reduce((bg, x) => {
+    const s = getComputedStyle(x);
+    const flat = s.backgroundImage.match(/^linear-gradient\((.+?\)), \1\)/)?.[1];
+    return over(flat ?? s.backgroundColor, bg);
+  }, pageBg);
+  const fade = (n) => chain(n).reduce((o, x) => o * Number(getComputedStyle(x).opacity), 1);
+  const mix = (fg, bg, o) => fg.map((v, i) => v * o + bg[i] * (1 - o));
+  const contrast = (n, color) => { const bg = behind(n); return ratio(mix(over(color, bg), bg, fade(n)), bg); };
+
+  for (const n of nodes) {
+    const s = getComputedStyle(n);
+    if (n.disabled || n.closest(':disabled, [aria-disabled=true]')) continue;
+    const text = [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim());
+    const field = n.matches('input:not([type=checkbox], [type=radio], [type=color], [type=file], [type=hidden]), select, textarea');
+    if (text || (field && n.value)) {
+      const size = parseFloat(s.fontSize);
+      const need = size >= 24 || (size >= 18.66 && Number(s.fontWeight) >= 700) ? 3 : 4.5;
+      const got = contrast(n, s.color);
+      if (got < need && !n.matches('option') && fade(n) > 0.05) problems.add(`1.4.3 contraste ${got.toFixed(1)}: ${name(n)}`);
+    }
+    if (field && n.placeholder && !n.value) {
+      const got = contrast(n, getComputedStyle(n, '::placeholder').color);
+      if (got < 4.5) problems.add(`1.4.3 contraste ${got.toFixed(1)} del texto de ayuda: ${name(n)}`);
+    }
+    if (field && !n.matches('.big-title, .brand-text select')) {
+      const got = ratio(over(s.borderTopColor, behind(n.parentElement)), behind(n.parentElement));
+      if (got < 3) problems.add(`1.4.11 borde ${got.toFixed(1)}: ${name(n)}`);
+    }
+  }
+
+  const targets = [...root.querySelectorAll('button, a[href], select, input:not([type=hidden]), textarea, summary, [tabindex="0"]')].filter((n) => shown(n) && !n.disabled && fade(n) > 0.01);
+  const box = (n) => { const l = n.closest('label') ?? (n.id && document.querySelector(`label[for="${CSS.escape(n.id)}"]`)); const a = (n.closest('.title')?.closest('.card') ?? n).getBoundingClientRect(); if (!l || !n.matches('input[type=checkbox], input[type=file]')) return a; const b = l.getBoundingClientRect(); return b.width * b.height > a.width * a.height ? b : a; };
+  const boxes = targets.map(box);
+  targets.forEach((n, i) => {
+    const b = boxes[i];
+    if (Math.min(b.width, b.height) >= 23.9) return;
+    // Excepción de 2.5.8: un círculo de 24 px en su centro que no toca a ningún otro.
+    const [x, y] = [b.left + b.width / 2, b.top + b.height / 2];
+    const near = boxes.some((o, j) => j !== i && !n.contains(targets[j]) && !targets[j].contains(n) && Math.hypot(Math.max(o.left - x, 0, x - o.right), Math.max(o.top - y, 0, y - o.bottom)) < 12);
+    if (near) problems.add(`2.5.8 mide ${b.width.toFixed(0)}×${b.height.toFixed(0)}: ${name(n)}`);
+  });
+  for (const n of targets) {
+    if (n.matches('[tabindex="0"]:not(button, a, input, select, textarea, summary, [role])')) problems.add(`4.1.2 se enfoca y no dice qué es: ${name(n)}`);
+    if (n.parentElement.closest('button, a[href], [role=button]')) problems.add(`4.1.2 un control dentro de otro: ${name(n)}`);
+    const label = n.getAttribute('aria-label');
+    const seen = n.matches('button, a') ? n.innerText.trim().replace(/\s+/g, ' ') : '';
+    if (label && /\p{L}/u.test(seen) && !label.toLowerCase().includes(seen.toLowerCase())) problems.add(`2.5.3 el nombre no lleva lo que se lee: ${name(n)} / "${seen}"`);
+  }
+
+  const ids = [...document.querySelectorAll('[id]')].map((n) => n.id);
+  for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) problems.add(`4.1.2 id repetido: ${id}`);
+  for (const n of document.querySelectorAll('[aria-labelledby], [aria-describedby], [aria-controls]')) {
+    for (const a of ['aria-labelledby', 'aria-describedby', 'aria-controls']) for (const id of (n.getAttribute(a) ?? '').split(/\s+/).filter(Boolean)) if (!document.getElementById(id)) problems.add(`4.1.2 ${a} apunta a nada: ${id}`);
+  }
+  if (document.documentElement.scrollHeight > innerHeight) problems.add('la página entera se mueve: algo se sale del alto de la ventana');
+  if (!document.documentElement.lang) problems.add('3.1.1 falta el idioma');
+  const levels = [...(top ?? document).querySelectorAll('h1, h2, h3, h4, h5, h6')].filter((h) => shown(h) && (top || !h.closest('dialog'))).map((h) => [Number(h.tagName[1]), h]);
+  if (!menu) levels.forEach(([level, h], i) => { if (level > (levels[i - 1]?.[0] ?? (top ? 1 : level)) + 1) problems.add(`1.3.1 título que salta de nivel: ${name(h)}`); });
+  if (!top && levels.filter(([l]) => l === 1).length !== 1) problems.add('1.3.1 tiene que haber un solo h1');
+
+  // Una zona con barra propia en la que apenas cabe nada.
+  for (const n of nodes) if (n.scrollHeight > n.clientHeight + 1 && n.clientHeight < 90 && ['auto', 'scroll'].includes(getComputedStyle(n).overflowY) && !n.matches('textarea')) problems.add(`1.4.10 solo deja ver ${n.clientHeight} px: ${name(n)}`);
+  if (reflow) {
+    if (document.documentElement.scrollWidth > innerWidth) problems.add(`1.4.10 la página se sale ${document.documentElement.scrollWidth - innerWidth} px`);
+    // El tablero, las tablas y el código se mueven en horizontal a propósito.
+    for (const n of nodes) if (n.scrollWidth > n.clientWidth + 1 && ['auto', 'scroll'].includes(getComputedStyle(n).overflowX) && !n.matches('.scroller, .code, pre') && !n.querySelector('table')) problems.add(`1.4.10 hay que mover en horizontal: ${name(n)}`);
+    for (const n of targets) { const b = n.getBoundingClientRect(); if ((b.right > innerWidth + 1 || b.left < -1) && !n.closest('.scroller')) problems.add(`1.4.10 fuera de la pantalla (${Math.round(b.left)} a ${Math.round(b.right)}): ${name(n)}`); }
+  }
+  return [...problems];
+}
+
+// Más espacio en el texto (1.4.12): nada que se leyera entero puede quedar cortado.
+function spacing() {
+  const cut = () => new Set([...document.querySelectorAll('body *')].filter((n) => n.checkVisibility() && ['hidden', 'clip'].includes(getComputedStyle(n).overflowX) && getComputedStyle(n).textOverflow !== 'ellipsis' && (n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1) && n.innerText?.trim()));
+  const before = cut();
+  const style = Object.assign(document.createElement('style'), { textContent: '* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }' });
+  document.head.append(style);
+  const after = [...cut()].filter((n) => !before.has(n)).map((n) => `1.4.12 se corta: ${n.tagName.toLowerCase()}.${n.className} "${n.innerText.trim().slice(0, 28)}"`);
+  style.remove();
+  return after;
+}
+
+// Lo que tiene el foco: si se ve que lo tiene y si algo lo tapa.
+function focused() {
+  const n = document.activeElement;
+  if (!n || n === document.body) return null;
+  const looks = (x) => { const s = getComputedStyle(x); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2; };
+  const b = n.getBoundingClientRect();
+  const [x, y] = [Math.min(Math.max(b.left + b.width / 2, 1), innerWidth - 2), Math.min(Math.max(b.top + b.height / 2, 1), innerHeight - 2)];
+  const hit = document.elementFromPoint(x, y);
+  const id = `${n.tagName.toLowerCase()}${n.id ? `#${n.id}` : ''}.${n.className} "${(n.getAttribute('aria-label') || n.textContent || '').trim().slice(0, 28)}"`;
+  const ring = looks(n) || [...(n.labels ?? [])].some(looks) || [...document.querySelectorAll(':has(:focus-visible)')].some((p) => p.contains(n) && looks(p));
+  const by = hit ? `${hit.tagName.toLowerCase()}${hit.id ? `#${hit.id}` : ''}.${hit.className}` : 'nada';
+  return { id, ring, by, hidden: !hit || !(n.contains(hit) || hit.contains(n) || n.closest('label')?.contains(hit) || hit.closest('.card')?.contains(n)) };
+}
+
+// Cada pantalla: cómo se llega a ella desde el tablero de ejemplo. Entre una y otra se recarga la página.
+const EXTENSIONS = "await api('PUT', boardUrl('/extensions'), { git: {}, hours: {}, share: {} }); await load(); await w(200);";
+const SCREENS = {
+  tablero: '',
+  'una línea por tarjeta': 'prefs.compact = true; render();',
+  'colores claros': "for (const x of [...board.columns, ...board.epics]) x.color = '#ffff00'; prefs.groupBy = { '*': 'owner' }; render();",
+  'colores oscuros': "for (const x of [...board.columns, ...board.epics]) x.color = '#000080'; prefs.groupBy = { '*': 'owner' }; render();",
+  'una épica': "setView('E-1');",
+  sueltas: 'setView(L.LOOSE);',
+  archivo: 'setView(L.ARCHIVE);',
+  'ver archivadas': "$('showArchived').click();",
+  'filtros sin resultado': "prefs.filters = { text: 'zzz' }; render();",
+  'columnas estrechas': "prefs.filters = { type: 'error', hideEmpty: true }; render();",
+  'menú Vista': "$('viewBtn').click();",
+  'menú de una tarjeta': "document.querySelector('.card .more-btn')?.click();",
+  'alta rápida': "document.querySelector('.quick').click();",
+  tarjeta: "await openCard('T-2');",
+  'tarjeta nueva': 'await openCard(null);',
+  columna: 'openColumn(board.columns[1]);',
+  ajustes: "openBoard(); document.querySelector('details.advanced').open = true;",
+  importar: 'openImport();',
+  épicas: "openEpics('E-1');",
+  catálogos: 'openCatalogs();',
+  historial: 'await openHistory();',
+  atajos: 'openKeys();',
+  usuario: 'openMe();',
+  pregunta: "ask({ title: 'Borrar', text: '¿Seguro?', danger: true });",
+  'pregunta con texto': "ask({ title: 'Nombre', input: true });",
+  aviso: "toast('Un aviso de prueba');",
+  'sin conexión': 'setOnline(false);',
+  bienvenida: 'await openGuide();',
+  'guía: extensiones': "await openGuide('extensions');",
+  'guía: este equipo': "await openGuide(); showGuideTab('computer');",
+  'guía: IA': "await openGuide('ai'); for (const d of document.querySelectorAll('#guideBody details')) d.open = true;",
+  tour: 'await startTour();',
+  'tour, tarjeta': 'await startTour(); await tourGo(3);',
+  'tablero vacío': "const made = await api('POST', '/api/boards', { title: 'Vacío', lang }); prefs.board = made.board.id; await load();",
+  extensiones: EXTENSIONS,
+  'extensiones, tarjeta': `${EXTENSIONS} await openCard('T-2');`,
+  'extensiones, resumen de horas': `${EXTENSIONS} hooks.hours.keys.r(extContext('hours'));`,
+  'extensiones, jornada': `${EXTENSIONS} document.querySelector('#extHeader button.chip, #extHeader .chip')?.click();`,
+  'extensiones, compartir': `${EXTENSIONS} [...document.querySelectorAll('#extHeader button')].at(-1).click();`,
+  'extensiones, guía': `${EXTENSIONS} await openGuide('ext.share');`,
+};
+const SIZES = [{ width: 1440, height: 900 }, { width: 1100, height: 800 }, { width: 375, height: 812 }, { width: 320, height: 640 }, { width: 320, height: 256 }];
+
+async function main() {
+  const program = BROWSERS.find((p) => fs.existsSync(p));
+  if (!program) throw new Error('No encuentro Edge ni Chrome.');
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-a11y-'));
+  const demo = spawn(process.execPath, [path.join(__dirname, 'demo.js'), '--port', String(port), '--lang', lang], { stdio: 'ignore' });
+  const browser = spawn(program, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
+  try {
+    const url = `http://127.0.0.1:${port}/`;
+    const portFile = path.join(profile, 'DevToolsActivePort');
+    for (let i = 0; !fs.existsSync(portFile); i++) { if (i > 150) throw new Error('El navegador no arranca.'); await wait(100); }
+    for (let i = 0; !(await fetch(`${url}api/boards/demo-web`).catch(() => null))?.ok; i++) { if (i > 100) throw new Error('La demo no arranca.'); await wait(100); }
+    const debug = `http://127.0.0.1:${fs.readFileSync(portFile, 'utf8').split('\n')[0]}`;
+    // Cada tamaño y tema va en su pestaña, a la vez. Las que cambian el tablero usan todas los mismos datos y piden lo mismo.
+    const runs = [...SIZES.map((size) => ({ size, theme: 'light' })), { size: SIZES[0], theme: 'dark' }, { size: SIZES[2], theme: 'dark' }];
+    const screens = Object.entries(SCREENS).filter(([name]) => name.includes(only));
+    const found = new Map();
+    let checks = 0;
+    const late = setTimeout(() => { console.error(`Más de ${LIMIT_MS / 1000} s: ${checks} pantallas hechas.`); browser.kill(); demo.kill(); process.exit(2); }, LIMIT_MS);
+    await Promise.all(runs.map(async ({ size, theme }) => {
+      const page = await openTab(debug);
+      await page.send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: 1, mobile: size.width === 375 });
+      await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }, { name: 'prefers-color-scheme', value: theme }] });
+      const where = `${size.width}×${size.height} ${theme === 'dark' ? 'oscuro' : 'claro'}`;
+      const note = (screen, list) => { for (const x of list) { if (!found.has(x)) found.set(x, new Set()); found.get(x).add(`${screen} (${where})`); } };
+      for (const [screen, steps] of screens) {
+        await page.go(url);
+        // Lo que cada pantalla cambia no se guarda: savePrefs no llega al servidor.
+        await page.run(`(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); savePrefs = () => {}; Object.assign(prefs, { board: 'demo-web', theme: '${theme}', view: {}, groupBy: {}, filters: {}, compact: false, sideHidden: false, folded: [] }); await load(); ${steps} await w(120); })()`);
+        note(screen, await page.run(`(${audit})(${JSON.stringify({ reflow: size.width <= 375 })})`));
+        const names = await page.send('Accessibility.getFullAXTree');
+        note(screen, names.nodes.filter((n) => !n.ignored && ['button', 'link', 'textbox', 'searchbox', 'combobox', 'checkbox', 'spinbutton', 'dialog', 'img', 'heading', 'ColorWell', 'Date'].includes(n.role?.value) && !n.name?.value?.trim()).map((n) => `4.1.2 sin nombre: ${n.role.value}`));
+        if (size.width === 1440 && theme === 'light') note(screen, await page.run(`(${spacing})()`));
+        // El recorrido del tabulador, en un tamaño grande y en uno pequeño.
+        if (theme === 'light' && [1440, 375].includes(size.width)) {
+          const seen = new Set();
+          for (let i = 0; i < 60; i++) {
+            await page.key('Tab', 9);
+            const at = await page.run(`(${focused})()`);
+            if (!at || seen.has(at.id)) { if (at) break; continue; }
+            seen.add(at.id);
+            if (!at.ring) note(screen, [`2.4.7 el foco no se ve: ${at.id}`]);
+            if (at.hidden) note(screen, [`2.4.11 el foco queda tapado por ${at.by}: ${at.id}`]);
+          }
+        }
+        checks++;
+      }
+      note('consola', page.errors.map((x) => `error en la página: ${x}`));
+    }));
+    clearTimeout(late);
+    for (const [problem, places] of [...found].sort(([a], [b]) => a.localeCompare(b))) console.log(`${problem}\n    ${[...places].slice(0, 3).join(' · ')}${places.size > 3 ? ` · y ${places.size - 3} más` : ''}`);
+    console.log(`\n${found.size ? `${found.size} problemas` : 'Sin problemas'} en ${checks} pantallas (${screens.length} por ${runs.length} tamaños y temas).`);
+    process.exitCode = found.size ? 1 : 0;
+  } finally {
+    browser.kill();
+    demo.kill();
+    await wait(500);
+    for (const folder of [profile, path.join(os.tmpdir(), `atalaya-demo-${port}`)]) try { fs.rmSync(folder, { recursive: true, force: true, maxRetries: 5 }); } catch { /* Windows puede tardar en soltarla. */ }
+  }
+}
+
+// Conexión con el navegador por su protocolo de depuración, con el WebSocket de Node.
+async function connect(url, onEvent = () => {}) {
+  const socket = new WebSocket(url);
+  await new Promise((ok, no) => { socket.onopen = ok; socket.onerror = no; });
+  const pending = new Map();
+  let last = 0;
+  socket.onmessage = ({ data }) => {
+    const { id, result, error, method, params } = JSON.parse(data);
+    if (method) return onEvent(method, params);
+    const [ok, no] = pending.get(id);
+    pending.delete(id);
+    if (error) no(new Error(error.message)); else ok(result);
+  };
+  return (method, params = {}) => new Promise((ok, no) => { pending.set(++last, [ok, no]); socket.send(JSON.stringify({ id: last, method, params })); });
+}
+
+// Una pestaña en su propio contexto: en el mismo, a partir de la sexta no quedan conexiones con el servidor, porque cada página
+// deja una abierta para enterarse de los cambios.
+async function openTab(debug) {
+  const browser = await connect((await (await fetch(`${debug}/json/version`)).json()).webSocketDebuggerUrl);
+  const { browserContextId } = await browser('Target.createBrowserContext');
+  const { targetId } = await browser('Target.createTarget', { url: 'about:blank', browserContextId });
+  const page = { errors: [] };
+  let loaded = () => {};
+  page.send = await connect(`${debug.replace('http', 'ws')}/devtools/page/${targetId}`, (method, params) => {
+    if (method === 'Page.loadEventFired') loaded();
+    // El aviso de cambios sin guardar al recargar.
+    if (method === 'Page.javascriptDialogOpening') page.send('Page.handleJavaScriptDialog', { accept: true });
+    if (method === 'Runtime.exceptionThrown') page.errors.push(params.exceptionDetails.exception?.description?.split('\n')[0] ?? params.exceptionDetails.text);
+  });
+  page.run = async (expression) => {
+    const { result, exceptionDetails } = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (exceptionDetails) throw new Error(`${exceptionDetails.exception?.description ?? exceptionDetails.text}\n${expression.slice(0, 300)}`);
+    return result.value;
+  };
+  page.go = async (url) => {
+    const done = new Promise((ok) => { loaded = ok; });
+    await page.send('Page.navigate', { url });
+    await done;
+    for (let i = 0; i < 50 && !(await page.run('typeof board === "object" && Boolean(board) && Boolean(document.querySelector("#columns > *"))')); i++) await wait(50);
+  };
+  page.key = async (key, code) => { for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code }); };
+  await page.send('Page.enable');
+  await page.send('Runtime.enable');
+  // Todas las pestañas se comportan como la que está delante: sin esto no enseñan el foco.
+  await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+  return page;
+}
+
+main().catch((e) => { console.error(e.message); process.exitCode = 2; });

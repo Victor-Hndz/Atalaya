@@ -29,7 +29,7 @@ const GUIDE_TEXTS = {
     gLoading: 'Mirando qué hay en este equipo…',
     tourEnd: 'Salir del tour', tourDone: 'Terminar', tourCount: '{0} de {1}',
     tour_board: ['Tus tableros', 'Aquí cambias de tablero. Ten uno por proyecto, o uno solo para todo. «Nuevo tablero», más abajo, crea otro. El botón de al lado, o la tecla M, oculta este menú.'],
-    tour_columns: ['Las columnas', 'Cada columna es una fase: pendiente, en curso, hecho. Arrastra una tarjeta a otra columna cuando avance. Con doble clic en el nombre de una columna lo cambias, y con «+» añades otra.'],
+    tour_columns: ['Las columnas', 'Cada columna es una fase: pendiente, en curso, hecho. Arrastra una tarjeta a otra columna cuando avance, o usa su menú «⋯» si prefieres no arrastrar. Con doble clic en el nombre de una columna lo cambias, y con «+» añades otra.'],
     tour_newCard: ['Crear una tarjeta', 'Una tarjeta es una tarea. Créala con este botón o con la tecla N. También puedes pasar el ratón por una columna y pulsar «＋ Añadir».'],
     tour_card: ['Dentro de una tarjeta', 'Basta con el título. Lo demás es opcional: prioridad, talla, propietarios, de qué otras tarjetas depende o por qué está bloqueada. Haz clic en cualquier tarjeta para abrirla.'],
     tour_epics: ['Las épicas', 'Una épica reúne las tarjetas de un objetivo grande y enseña cuánto llevas. Cuando todas están hechas, se completa y se archiva sola.'],
@@ -67,7 +67,7 @@ const GUIDE_TEXTS = {
     gLoading: 'Checking what is on this computer…',
     tourEnd: 'Leave the tour', tourDone: 'Finish', tourCount: '{0} of {1}',
     tour_board: ['Your boards', 'Switch boards here. Have one per project, or a single one for everything. "New board", further down, creates another. The button next to it, or the M key, hides this menu.'],
-    tour_columns: ['The columns', 'Each column is a stage: to do, doing, done. Drag a card to another column as it progresses. Double-click the name of a column to change it, and use "+" to add one.'],
+    tour_columns: ['The columns', 'Each column is a stage: to do, doing, done. Drag a card to another column as it progresses, or use its "⋯" menu if you prefer not to drag. Double-click the name of a column to change it, and use "+" to add one.'],
     tour_newCard: ['Create a card', 'A card is a task. Create it with this button or the N key. You can also hover over a column and press "＋ Add".'],
     tour_card: ['Inside a card', 'A title is enough. The rest is optional: priority, size, owners, which other cards it depends on or why it is blocked. Click any card to open it.'],
     tour_epics: ['Epics', 'An epic groups the cards of a big goal and shows how far you are. When all of them are done, it is completed and archived on its own.'],
@@ -157,7 +157,7 @@ function guideWelcome() {
   const facts = el('ul', 'facts');
   facts.append(...['gFact1', 'gFact2', 'gFact3'].map((key) => el('li', '', t(key))));
   const saveMe = (patch) => run(api('PATCH', '/api/me', patch).then(({ user }) => { me = user; render(); }));
-  const name = Object.assign(el('input'), { value: me.name });
+  const name = Object.assign(el('input'), { value: me.name, autocomplete: 'name' });
   name.addEventListener('change', () => {
     if (name.value.trim()) saveMe({ name: name.value });
     else name.value = me.name;
@@ -265,7 +265,7 @@ function guideAi() {
   const row = el('div', 'row');
   row.append(button(t('gCopyBoard'), () => run(copyBoardForChat()), 'primary'), button(t('gPasteAnswer'), openImport));
   chat.append(el('summary', '', t('gChats', chats.join(', '))), paragraph(t('gChatsHelp'), 'muted'), row);
-  return [paragraph(t('gAiLead')), el('h4', 'muted', t('gAiHere')), list, any, chat];
+  return [paragraph(t('gAiLead')), el('h3', 'muted', t('gAiHere')), list, any, chat];
 }
 
 async function copyBoardForChat() {

@@ -1,0 +1,44 @@
+# Accessibility
+
+Goal: [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA, in Spanish and English, light and dark. It is a self-assessment: nobody outside the project has certified it, and it has **not been tried with a real screen reader** nor by people who depend on one.
+
+## Check it
+
+```
+node dev/a11y.js [--lang es|en] [--only <part of a screen's name>] [--port 6471]
+```
+
+It starts its own demo and an Edge or Chrome without a window, goes through 40 screens and dialogs in 7 sizes and themes, and exits with an error if something fails. It takes about half a minute. CI runs it too (job `accessibility`, not required to merge, because a new browser version could change a measurement).
+
+| It measures | Criterion |
+|---|---|
+| Contrast of text, placeholders and field borders | 1.4.3, 1.4.11 |
+| Nothing out of the window at 320 × 256 px (400 % zoom), 320 and 375 px, nor with more space in the text | 1.4.10, 1.4.12 |
+| Names of what can be used, and that they include the visible text | 4.1.2, 2.5.3 |
+| Heading levels and unique ids | 1.3.1 |
+| Size of what is pressed (24 × 24 px or enough space around) | 2.5.8 |
+| With Tab: focus visible and not covered | 2.4.7, 2.4.11 |
+
+A new dialog or view goes in its `SCREENS` list. When a check is wrong, fix the check: do not add exceptions by name.
+
+## What a machine does not see
+
+Checked by hand, with keyboard and mouse. Keep it when you change the page:
+
+- **Nothing needs dragging (2.5.7) or a mouse (2.1.1).** Cards move with the "⋯" menu or with Alt+arrows; columns, with their options. HTML drag does not work on touch screens, so the menu is also the only way there.
+- **Focus comes back** to the card or button that opened a dialog or a menu, also after the board is drawn again (`focusCard`).
+- **The title is the card's control**: a `div role="button"`, because Firefox does not start a drag from a `<button>`. The card itself takes no focus.
+- **Messages are read aloud (4.1.3)**: `say()` writes in one live region and moves it into the open dialog, since the rest of the page is inert. `toast()` already calls it.
+- **Single-key shortcuts can be turned off (2.1.4)** in "Keyboard shortcuts" (`prefs.keysOff`). A new one, also from an extension, goes after that check.
+- **Escape hides the buttons that appear over a card (1.4.13).**
+- **No information by colour alone (1.4.1)**: priority has a symbol, the epic is written in its lane and in the card, and swatches have names.
+- **Chosen colours stay readable.** As text, their lightness is limited with `--ink-min` and `--ink-max`.
+- **Muted, not transparent.** To dim something use `--muted`; `opacity` lowers the contrast below the minimum. Borders of fields use `--field`.
+- `prefers-reduced-motion` removes the animations and `forced-colors` (Windows contrast themes) marks what is chosen with an outline.
+
+## Known limits
+
+- The server speaks English. The page translates the core's messages (`TEXTS.es.server`); those of the extensions still arrive in English.
+- Colours that the user picks for columns and epics may have little contrast as a dot or a bar, which only repeat what is written next to them.
+- Undo, errors and other notices go away on their own (5 s or more, by length). What they say is also in the history, except errors.
+- Files written by the user in Markdown are shown as plain text, without structure.

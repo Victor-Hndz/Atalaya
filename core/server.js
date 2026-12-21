@@ -13,7 +13,7 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
-const { version: VERSION, homepage: HOMEPAGE } = require('../package.json');
+const { version: VERSION, homepage: HOMEPAGE, bugs: BUGS } = require('../package.json');
 const { createConnector } = require('../app/connect.js');
 const { createDesktop } = require('../app/desktop.js');
 
@@ -1533,7 +1533,7 @@ function createServer(dataDir, options = {}) {
     const url = `http://127.0.0.1:${server.address().port}`;
     const setup = async () => ({ dataDir, shortcuts: await desktop.list().catch(() => null), ai: connector.list(url) });
     const route = `${req.method} ${[what, id && ':'].filter(Boolean).join('/')}`;
-    if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, homepage: HOMEPAGE, dataDir, canStop: Boolean(options.onStop) });
+    if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, homepage: HOMEPAGE, bugs: BUGS?.url, dataDir, canStop: Boolean(options.onStop) });
     if (route === 'GET setup') return reply(res, 200, await setup());
     const body = req.method === 'GET' ? {} : await readJson(req);
     if (route === 'PUT shortcuts/:') {
