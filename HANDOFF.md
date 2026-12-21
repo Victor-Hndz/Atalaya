@@ -5,8 +5,8 @@ Snapshot of the whole project, enough to keep developing from this folder alone.
 ## What is in and what is not
 
 - **In:** the core, the MCP server, the generic extensions, all tests and fixtures, the docs and the local test bench `dev/`.
-- **Not in:** git history (there were no commits yet), any user data (`~/.atalaya/`) and any company package. Company-specific workflows always lived outside the repo as packages loaded from `~/.atalaya/config.json` (`packages: [path…]`); see [docs/ia/extensions.md](docs/ia/extensions.md) and the sample package in `test/fixtures/sample-package/`.
-- `dev/` was kept out of git on purpose (local test bench). If you `git init`, decide whether to track it or add `/dev/` to `.git/info/exclude`.
+- **Not in:** git history before this handoff (the first commit is the handoff as it came), any user data (`~/.atalaya/`) and any company package. Company-specific workflows always lived outside the repo as packages loaded from `~/.atalaya/config.json` (`packages: [path…]`); see [docs/ia/extensions.md](docs/ia/extensions.md) and the sample package in `test/fixtures/sample-package/`.
+- `dev/` is tracked: the docs and the way to try a change depend on it, and it only has made-up data.
 
 ## Requirements
 

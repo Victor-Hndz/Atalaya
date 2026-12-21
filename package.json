@@ -1,0 +1,12 @@
+{
+  "name": "atalaya",
+  "description": "Tablero Kanban local: servidor Node sin dependencias, una página y un servidor MCP",
+  "private": true,
+  "type": "commonjs",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node core/server.js",
+    "demo": "node dev/demo.js",
+    "test": "node --test \"**/*.test.js\""
+  }
+}

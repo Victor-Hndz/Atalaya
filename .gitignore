@@ -1,0 +1,19 @@
+# datos de usuario: van en ~/.atalaya, nunca aquí
+.atalaya/
+
+# secretos
+.env
+.env.*
+
+# ajustes personales
+.claude/settings.local.json
+.claude/worktrees/
+.mcp.json
+.vscode/
+.idea/
+
+# varios
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
