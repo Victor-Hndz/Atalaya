@@ -15,7 +15,7 @@ Node 22 or later (the test command uses glob patterns; built and tested with Nod
 ## Start
 
 ```
-node --test "**/*.test.js"                      # 173 tests, all green
+node --test "**/*.test.js"                      # 175 tests, all green
 node dev/demo.js                                # demo on http://127.0.0.1:6439, data in $TEMP, deleted on Ctrl+C
 node dev/demo.js --dos-usuarios                 # two users sharing a board (6439 and 6440)
 node dev/demo.js --azure-falso                  # "Search Azure" with recorded answers, never calls Azure
@@ -33,7 +33,7 @@ Everything planned is built and tested:
 3. **MCP:** hand-written JSON-RPC over stdio, 18 core tools plus the tools and card fields of the extensions; short answers by default (`full` for everything); usage rules in `initialize` and in the `atalaya://guide` resource.
 4. **Extensions contract** (fields, roles, server hooks, routes, periodic tasks, MCP tools, page hooks) and **packages** (seed columns, catalogs and extension settings).
 5. **Generic extensions:** `git` (project, branch, commit, files), `hours` (clock inside a workday with vacations and holidays, summaries), `azure-prs` (read-only pull requests and work items with `az`, automatic forward moves and blocks, "Search Azure"), `share` (sharing through a folder such as OneDrive: one journal per user and computer, hybrid logical clock, merge by field type, conflict marks resolved by the user, presence).
-6. **Page:** own dialogs, drag and keyboard reorder, filters, lanes, compact view, light and dark theme, mobile menu, Spanish and English texts.
+6. **Page:** own dialogs, drag and keyboard reorder, filters, lanes, compact view, light and dark theme, mobile menu, Spanish and English texts. The user's preferences are kept by the server, so they survive restarts, another port or another browser.
 
 ## Known gaps and decisions worth revisiting
 

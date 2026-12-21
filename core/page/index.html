@@ -735,8 +735,17 @@ const TEXTS = {
 const L = window.AtalayaLogic;
 const SWATCHES = ['#1d4ed8', '#0891b2', '#047857', '#65a30d', '#ca8a04', '#c2410c', '#b91c1c', '#be185d', '#7c3aed', '#64748b'];
 const $ = (id) => document.getElementById(id);
-const prefs = Object.assign({ theme: '', compact: false, filters: {}, groupBy: {}, view: {}, folded: [] }, JSON.parse(localStorage.getItem('atalaya.prefs') || '{}'));
-let lang = localStorage.getItem('atalaya.lang') || (navigator.language.startsWith('es') ? 'es' : 'en');
+// Preferencias: las guarda el servidor (prefs.json), así son las mismas en cualquier navegador y puerto. En localStorage queda una
+// copia para pintar el tema sin esperar; las claves sueltas (lang, board, showArchived) son de versiones anteriores.
+const stored = (key) => localStorage.getItem(`atalaya.${key}`) ?? '';
+const prefs = Object.assign({
+  theme: '', lang: stored('lang'), board: stored('board'), showArchived: stored('showArchived') === '1', compact: false, filters: {}, groupBy: {}, view: {}, folded: [],
+}, JSON.parse(stored('prefs') || '{}'));
+// Lo que ya tiene el servidor; null hasta leerlo por primera vez.
+let savedPrefs = null;
+let savingPrefs = Promise.resolve();
+const browserLang = navigator.language.startsWith('es') ? 'es' : 'en';
+let lang = prefs.lang || browserLang;
 let board = null;
 let me = null;
 let editing = null;
@@ -744,7 +753,7 @@ let editingColumn = null;
 let editingEpic = null;
 let editingOwners = [];
 let editingDetail = [];
-let showArchived = localStorage.getItem('atalaya.showArchived') === '1';
+let showArchived = prefs.showArchived;
 let lastColumns = null;
 // Extensiones: lo que declaran (GET /api/extensions), la vista de cada una para el tablero y los ganchos de su page.js.
 let catalog = {};
@@ -799,7 +808,30 @@ async function copy(text, message) {
   }
 }
 
-const savePrefs = () => localStorage.setItem('atalaya.prefs', JSON.stringify(prefs));
+// Manda al servidor solo lo que cambia, de una en una para que lleguen en orden. Sin servidor no se pierde: se manda al volver.
+function savePrefs() {
+  localStorage.setItem('atalaya.prefs', JSON.stringify(prefs));
+  savingPrefs = savingPrefs.then(async () => {
+    const patch = savedPrefs ? structuredClone(L.changedFields(prefs, savedPrefs)) : {};
+    if (!Object.keys(patch).length) return;
+    await api('PATCH', '/api/prefs', { prefs: patch });
+    Object.assign(savedPrefs, patch);
+  }).catch(() => {});
+}
+
+// La primera vez manda lo del servidor; lo que él aún no tenga sale de este navegador.
+async function loadPrefs() {
+  if (!savedPrefs) {
+    const { prefs: kept } = await api('GET', '/api/prefs');
+    Object.assign(prefs, structuredClone(kept));
+    savedPrefs = kept;
+    lang = prefs.lang || browserLang;
+    $('lang').value = lang;
+    showArchived = prefs.showArchived;
+  }
+  savePrefs();
+}
+
 const boardUrl = (rest = '') => `/api/boards/${encodeURIComponent(board.id)}${rest}`;
 const person = (id) => (id === me.id ? me : { name: id, color: '#888888', ...board.people[id] });
 const initials = (name) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
@@ -1054,11 +1086,12 @@ function applyTheme() {
 }
 
 async function load() {
+  await loadPrefs();
   const [{ boards }, { user }, { extensions }, pkgs] = await Promise.all([api('GET', '/api/boards'), api('GET', '/api/me'), api('GET', '/api/extensions'), api('GET', '/api/packages')]);
   me = user;
   catalog = Object.fromEntries(extensions.map((e) => [e.name, e]));
   packages = pkgs.packages;
-  const current = localStorage.getItem('atalaya.board');
+  const current = prefs.board;
   const selected = boards.some((b) => b.id === current) ? current : boards[0].id;
   $('board').replaceChildren(...boards.map((b) => new Option(b.title, b.id, false, b.id === selected)));
   const before = board?.id === selected ? board.epics : [];
@@ -2057,7 +2090,7 @@ function resetImport() {
 
 async function applyImport() {
   const { plan, board: created } = await importRequest(true);
-  if (created) localStorage.setItem('atalaya.board', created.id);
+  if (created) { prefs.board = created.id; savePrefs(); }
   snapshots.delete($('importDialog'));
   $('importDialog').close();
   toast(t('imported', plan.create.length, plan.change.length));
@@ -2084,13 +2117,13 @@ function closeSide() {
 $('logo').src = $('favicon').href;
 for (const dialog of document.querySelectorAll('dialog')) setupDialog(dialog);
 $('lang').value = lang;
-$('lang').addEventListener('change', () => { lang = $('lang').value; localStorage.setItem('atalaya.lang', lang); render(); });
+$('lang').addEventListener('change', () => { lang = $('lang').value; prefs.lang = lang; savePrefs(); render(); });
 $('themeBtn').addEventListener('click', () => {
   prefs.theme = $('themeBtn').textContent === '☀' ? 'light' : 'dark';
   savePrefs();
   applyTheme();
 });
-$('board').addEventListener('change', () => { localStorage.setItem('atalaya.board', $('board').value); refresh(); });
+$('board').addEventListener('change', () => { prefs.board = $('board').value; savePrefs(); refresh(); });
 $('allBtn').addEventListener('click', () => setView(''));
 $('newEpicBtn').addEventListener('click', () => openEpics(''));
 $('editEpicBtn').addEventListener('click', () => openEpics(currentView()));
@@ -2110,11 +2143,12 @@ $('newBoardBtn').addEventListener('click', async () => {
   if (!title) return;
   const pkg = packages.length ? await ask({ title: t('newBoardPackage'), choices: [['', t('noPackage')], ...packages.map((p) => [p.name, p.title])] }) : '';
   if (pkg === null) return;
-  run(api('POST', '/api/boards', { title, ...(pkg ? { package: pkg } : {}) }).then(({ board: created }) => { localStorage.setItem('atalaya.board', created.id); refresh(); }));
+  run(api('POST', '/api/boards', { title, ...(pkg ? { package: pkg } : {}) }).then(({ board: created }) => { prefs.board = created.id; savePrefs(); refresh(); }));
 });
 $('showArchived').addEventListener('change', () => {
   showArchived = $('showArchived').checked;
-  localStorage.setItem('atalaya.showArchived', showArchived ? '1' : '0');
+  prefs.showArchived = showArchived;
+  savePrefs();
   render();
 });
 let textTimer;
@@ -2183,7 +2217,7 @@ $('columnRightBtn').addEventListener('click', () => shiftColumn(1));
 $('deleteColumnBtn').addEventListener('click', deleteColumn);
 $('deleteBoardBtn').addEventListener('click', async () => {
   if (await ask({ title: t('delete'), text: t('confirmDeleteBoard', board.title), ok: t('delete'), danger: true })) {
-    run(api('DELETE', boardUrl()).then(() => { localStorage.removeItem('atalaya.board'); snapshots.delete($('boardDialog')); $('boardDialog').close(); refresh(); }));
+    run(api('DELETE', boardUrl()).then(() => { prefs.board = ''; savePrefs(); snapshots.delete($('boardDialog')); $('boardDialog').close(); refresh(); }));
   }
 });
 $('boardForm').extensions.addEventListener('input', renderExtChecks);
@@ -2234,7 +2268,15 @@ document.addEventListener('keydown', (e) => {
     if (typeof action === 'function') { e.preventDefault(); action(extContext(name)); return; }
   }
 });
-new EventSource('/api/events').onmessage = refresh;
+// Al volver a conectar (el servidor se ha reiniciado) se lee todo otra vez y se manda lo que quedó sin guardar.
+const events = new EventSource('/api/events');
+let connected = false;
+events.onmessage = refresh;
+events.onopen = () => {
+  if (connected) refresh();
+  connected = true;
+};
+applyTheme();
 refresh();
 </script>
 </body>

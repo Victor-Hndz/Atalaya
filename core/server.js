@@ -204,7 +204,8 @@ function retryWaiting(budget = 0) {
 function writeJson(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}-${++tmpCount}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`);
+  // flush: el contenido está en el disco antes de sustituir al fichero, para que un corte de luz no lo deje vacío.
+  fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, { flush: true });
   const older = waitingSaves.get(file);
   waitingSaves.set(file, tmp);
   if (older) fs.rm(older, { force: true }, () => {});
@@ -269,8 +270,17 @@ function readHistory(dataDir, id) {
 }
 
 function loadConfig(dataDir) {
-  const file = path.join(dataDir, 'config.json');
-  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+  return (fs.existsSync(dataDir) && recoverJson(path.join(dataDir, 'config.json'))) || {};
+}
+
+// Preferencias de la página: tema, idioma, filtros, vistas, tablero abierto… Si el fichero está roto se empieza sin ellas.
+function loadPrefs(dataDir) {
+  try {
+    return (fs.existsSync(dataDir) && recoverJson(path.join(dataDir, 'prefs.json'))) || {};
+  } catch (e) {
+    console.error(`Atalaya: prefs.json could not be read, starting without preferences: ${e.message}`);
+    return {};
+  }
 }
 
 // El id es el usuario del sistema salvo que config.json diga otro; nombre y color se editan desde la página.
@@ -986,6 +996,7 @@ function createServer(dataDir, options = {}) {
   };
   const boards = new Map(loadBoards(dataDir).map((b) => [b.id, fillDefaults(upgrade(b))]));
   let user = loadUser(dataDir);
+  let prefs = loadPrefs(dataDir);
   if (!boards.size) {
     const board = newBoard();
     saveBoard(dataDir, board);
@@ -1154,6 +1165,7 @@ function createServer(dataDir, options = {}) {
   const read = (route, ids, url) => {
     switch (route) {
       case 'me': return { user };
+      case 'prefs': return { prefs };
       case 'boards': return { boards: [...boards.values()].map(({ id, title, mode }) => ({ id, title, mode })) };
       case 'boards/:': {
         const board = getBoard(ids[0]);
@@ -1203,6 +1215,13 @@ function createServer(dataDir, options = {}) {
       const file = path.join(dataDir, 'config.json');
       writeJson(file, { ...(fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}), user });
       return [200, { user }];
+    }
+    // Se mezclan por clave: dos pestañas que cambian cosas distintas no se pisan. Lo que significa cada una es cosa de la página.
+    if (route === 'PATCH prefs') {
+      if (!body.prefs || typeof body.prefs !== 'object' || Array.isArray(body.prefs)) throw httpError('prefs must be an object');
+      prefs = { ...prefs, ...body.prefs };
+      writeJson(path.join(dataDir, 'prefs.json'), prefs);
+      return [200, { prefs }];
     }
     // Con content, el tablero nuevo sale de una exportación: sin apply solo dice qué crearía.
     if (route === 'POST boards' && body.content !== undefined) {

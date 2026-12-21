@@ -50,6 +50,53 @@ test('the user comes from config.json and can change name and color', async () =
   assert.equal((await api('PATCH', '/api/me', { color: 'red' })).status, 400);
 });
 
+test('the preferences of the page are kept by the server, merged by key', async () => {
+  assert.deepEqual((await api('GET', '/api/prefs')).body.prefs, {});
+  await api('PATCH', '/api/prefs', { prefs: { theme: 'dark', filters: { tag: 'web' } } });
+  const { prefs } = (await api('PATCH', '/api/prefs', { prefs: { filters: {}, lang: 'en' } })).body;
+  assert.deepEqual(prefs, { theme: 'dark', filters: {}, lang: 'en' }, 'a tab that only changes the filters keeps the theme of the other');
+  assert.deepEqual((await api('GET', '/api/prefs')).body.prefs, prefs);
+  for (const bad of [undefined, null, 'dark', ['dark']]) assert.equal((await api('PATCH', '/api/prefs', { prefs: bad })).status, 400);
+});
+
+test('name, color and preferences come back after a restart, also if it stopped before writing the file', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-prefs-'));
+  const session = async (work) => {
+    const own = createServer(dir, { timers: false });
+    await new Promise((ok) => own.listen(0, '127.0.0.1', ok));
+    const call = async (method, url, body) => (await fetch(`http://127.0.0.1:${own.address().port}${url}`, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) })).json();
+    try {
+      return await work(call);
+    } finally {
+      own.close();
+    }
+  };
+  const read = async (call) => [(await call('GET', '/api/me')).user, (await call('GET', '/api/prefs')).prefs];
+  try {
+    const written = await session(async (call) => {
+      await call('PATCH', '/api/me', { name: 'Ana', color: '#3366cc' });
+      await call('PATCH', '/api/prefs', { prefs: { theme: 'dark' } });
+      return read(call);
+    });
+    assert.deepEqual([written[0].name, written[0].color, written[1]], ['Ana', '#3366cc', { theme: 'dark' }]);
+    assert.deepEqual(await session(read), written);
+
+    // Lo que esperaba a que otro programa soltara el fichero queda en su temporal, más nuevo que el fichero.
+    const later = new Date(Date.now() + 5000);
+    for (const [file, value] of [['config.json', { user: { ...written[0], name: 'Ana B.' } }], ['prefs.json', { theme: 'light' }]]) {
+      fs.writeFileSync(path.join(dir, `${file}.999-1.tmp`), JSON.stringify(value));
+      fs.utimesSync(path.join(dir, `${file}.999-1.tmp`), later, later);
+    }
+    const [user, prefs] = await session(read);
+    assert.deepEqual([user.name, prefs], ['Ana B.', { theme: 'light' }]);
+
+    fs.writeFileSync(path.join(dir, 'prefs.json'), '{"theme": "da');
+    assert.deepEqual((await session(read))[1], {}, 'broken preferences do not stop the server');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('without config.json the user id is the operating system user', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-me-'));
   const other = createServer(dir);

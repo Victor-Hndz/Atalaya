@@ -17,6 +17,7 @@ Stored in `<data>/` (default `~/.atalaya/`). Only one server runs on a data fold
 
 
 - `config.json`: `{user: {id, name, color}, packages: ["/path/to/package", …]}`. The id defaults to the OS user. `packages` loads external packages ([extensions.md](extensions.md)).
+- `prefs.json`: the preferences of the page (theme, language, open board, view, filters, grouping, compact…), one key each. The server only keeps them; the page gives them their meaning and has a copy in the browser to paint the theme at once. A broken file is ignored.
 - `boards/<id>.json`: one board.
 - `boards/<id>.history.jsonl`: one line per write, `{id, at, by, changes: [{kind, id, before, after}], undoes?, via?}`. `kind` is `card`, `epic`, `columns`, `catalogs`, `board`, `extensions` or `ext:<extension>` (that extension's board data). `via: <extension>` marks a write made by an extension on its own (periodic task), and `via: "auto-archive"` the core's own sweep: undo skips both.
 - `deleted/`: deleted boards with their history.
@@ -61,6 +62,8 @@ Board:
 |---|---|---|
 | `GET /api/me` | | `{user}` |
 | `PATCH /api/me` | `{name?, color?}` | `{user}` (the id cannot change) |
+| `GET /api/prefs` | | `{prefs}` |
+| `PATCH /api/prefs` | `{prefs: {key: value, …}}` | `{prefs}`, merged by key |
 | `GET /api/boards` | | `{boards: [{id, title, mode}]}` |
 | `POST /api/boards` | `{title, mode?, package?}` | 201 `{board}`; with `package`, seeded from it |
 | `POST /api/boards` | `{content, apply?, title?}` | New board from an export: `{plan}`, or 201 `{board, plan}` with `apply: true` |
@@ -91,4 +94,4 @@ The import plan is `{create: [{kind, id, title}], change: [{kind, id, title, fie
 
 The JSON export is the exact board. Importing it into a new board (`POST /api/boards {content}`) gives the same board, with its package, active extensions, their board data (`ext`) and `readOnly` fields. Left out, and listed in `ignore`: the extensions not installed here and the `exclusive` ones ([extensions.md](extensions.md)); a copy of a shared board starts private. Importing it into an existing board also brings `readOnly` fields and the `ext` data of the extensions active there (plan `kind: "ext"`). A JSON import does not run the extensions' `onChange`: the file already has what they computed.
 
-A write that cannot be saved to disk is refused with 500, and the board stays as it was in memory, on disk and in the history. A file that another process (OneDrive, antivirus, indexer) holds open is not a failure: the server tries for about 300 ms, answers as usual and keeps retrying in the background until it is saved (history lines keep their order; on start, a pending temp file `boards/<id>.json.<pid>-<n>.tmp` newer than the board is taken). `DELETE /api/boards/:id` waits up to 2 s and answers 409 if the files are still held.
+A write that cannot be saved to disk is refused with 500, and the board stays as it was in memory, on disk and in the history. A file that another process (OneDrive, antivirus, indexer) holds open is not a failure: the server tries for about 300 ms, answers as usual and keeps retrying in the background until it is saved (history lines keep their order; on start, a pending temp file `<file>.<pid>-<n>.tmp` newer than its file is taken, for boards, `config.json` and `prefs.json`). `DELETE /api/boards/:id` waits up to 2 s and answers 409 if the files are still held.
