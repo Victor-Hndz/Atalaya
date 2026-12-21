@@ -513,11 +513,36 @@ function cleanCatalogs(data) {
   for (const f of ['types', 'validations']) if (data[f] !== undefined) clean[f] = toList(data[f]);
   if (data.sizes !== undefined) {
     if (!Array.isArray(data.sizes)) throw httpError('sizes must be a list of {id, hours}');
-    clean.sizes = data.sizes.map((s) => ({ id: String(s?.id ?? '').trim(), hours: Number(s?.hours) }));
+    clean.sizes = data.sizes.map((s) => ({ id: String(s?.id ?? '').trim(), hours: s?.hours === null || s?.hours === '' ? NaN : Number(s?.hours) }));
     if (clean.sizes.some((s) => !s.id || !Number.isFinite(s.hours) || s.hours < 0)) throw httpError('each size needs an id and hours ≥ 0');
     if (new Set(clean.sizes.map((s) => s.id)).size !== clean.sizes.length) throw httpError('repeated size ids');
   }
   return clean;
+}
+
+// Lo que se pone en las tarjetas en lugar de un tipo, una talla, un grupo o una validación que cambia de nombre o se quita:
+// {antes: después}, con '' para dejarlas sin él.
+function cleanRename(map, kept) {
+  const clean = new Map(Object.entries(map ?? {}).map(([from, to]) => [from, String(to ?? '').trim()]));
+  const unknown = [...clean.values()].find((to) => to && !kept.includes(to));
+  if (unknown !== undefined) throw httpError(`rename: ${unknown} is not in the list`);
+  return clean;
+}
+
+// Las tarjetas a las que hay que cambiar ese campo. Se niega si alguna se quedaría con uno que ya no está en la lista.
+function cardsToRename(cards, field, map, kept) {
+  const renames = cleanRename(map, kept);
+  const moves = cards.filter((c) => c[field]).map((card) => ({ card, field, value: renames.get(card[field]) ?? card[field] }));
+  const lost = moves.find(({ value }) => value && !kept.includes(value));
+  if (lost) throw httpError(`${field} ${lost.value} is used by ${lost.card.id}`, 409);
+  return moves.filter(({ card, value }) => value !== card[field]);
+}
+
+function setInCards(board, changes, moves) {
+  for (const { card, field, value } of moves) {
+    touch(board, changes, 'card', card.id);
+    card[field] = value;
+  }
 }
 
 // Quien escribe manda la versión que leyó: si ya hay otra, 409 con lo actual. Sin versión se acepta.
@@ -1381,12 +1406,20 @@ function createServer(dataDir, options = {}) {
       case 'PUT boards/:/catalogs': {
         checkVersion('catalogs', stamped(board.catalogs), body.version);
         const clean = cleanCatalogs(body);
-        const usedType = clean.types && board.cards.find((c) => c.type && !clean.types.includes(c.type));
-        if (usedType) throw httpError(`type ${usedType.type} is used by ${usedType.id}`, 409);
-        const usedSize = clean.sizes && board.cards.find((c) => c.size && !clean.sizes.some((s) => s.id === c.size));
-        if (usedSize) throw httpError(`size ${usedSize.size} is used by ${usedSize.id}`, 409);
+        const catalogs = { ...board.catalogs, ...clean };
+        const { rename = {} } = body;
+        const checks = cleanRename(rename.validations, catalogs.validations);
+        const moves = [
+          ...(clean.types ? cardsToRename(board.cards, 'type', rename.types, catalogs.types) : []),
+          ...(clean.sizes ? cardsToRename(board.cards, 'size', rename.sizes, catalogs.sizes.map((s) => s.id)) : []),
+          ...board.cards.filter((c) => c.validations.some((v) => checks.get(v.name))).map((card) => {
+            const list = card.validations.map((v) => ({ ...v, name: checks.get(v.name) || v.name }));
+            return { card, field: 'validations', value: list.filter((v, i) => list.findIndex((x) => x.name === v.name) === i) };
+          }),
+        ];
         touch(board, changes, 'catalogs');
-        board.catalogs = { ...board.catalogs, ...clean };
+        board.catalogs = catalogs;
+        setInCards(board, changes, moves);
         commit(board, changes);
         return [200, { catalogs: stamped(board.catalogs) }];
       }
@@ -1408,13 +1441,13 @@ function createServer(dataDir, options = {}) {
         const epic = find(board, 'epic', ids[1]);
         checkVersion('epic', epic, body.version);
         const clean = cleanEpic(body, specsOf(board, 'epic'));
-        const used = clean.groups && board.cards.find((c) => c.epic === epic.id && c.group && !clean.groups.some((g) => g.code === c.group));
-        if (used) throw httpError(`group ${used.group} is used by ${used.id}`, 409);
+        const moves = clean.groups ? cardsToRename(board.cards.filter((c) => c.epic === epic.id), 'group', body.rename?.groups, clean.groups.map((g) => g.code)) : [];
         const next = { ...epic, ...clean };
         validateEpic(board, next, body, epic);
         const moving = cardsToMove(board, body.cards);
         touch(board, changes, 'epic', epic.id);
         Object.assign(epic, next);
+        setInCards(board, changes, moves);
         moveIntoEpic(board, changes, moving, epic.id);
         commit(board, changes);
         return [200, { epic }];

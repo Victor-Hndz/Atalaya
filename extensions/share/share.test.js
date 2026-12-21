@@ -252,6 +252,19 @@ test('the auto-archive sweep goes to the journal as automatic: it never wins ove
   await api('ana', 'PATCH', `/api/boards/${anaBoard}`, { archiveAfterH: 24 });
 });
 
+test('renaming a type in use reaches the others with its cards', async () => {
+  const { card } = (await api('ana', 'POST', `/api/boards/${anaBoard}/cards`, { title: 'Con tipo', type: (await read('ana', anaBoard)).board.catalogs.types[0] })).body;
+  await sync('ana', 'luis');
+  const { types } = (await read('ana', anaBoard)).board.catalogs;
+  const res = await api('ana', 'PUT', `/api/boards/${anaBoard}/catalogs`, { types: ['renombrado', ...types.slice(1)], rename: { types: { [card.type]: 'renombrado' } } });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  clock += 1000;
+  await sync('ana', 'luis', 'ana');
+  const { board } = await read('luis', luisBoard);
+  assert.deepEqual([board.catalogs.types, board.cards.find((c) => c.id === card.id).type], [['renombrado', ...types.slice(1)], 'renombrado']);
+  sameCards((await read('ana', anaBoard)).board, board);
+});
+
 test('presence says who is editing which card and field, and expires on its own', async () => {
   await api('ana', 'POST', `/api/boards/${anaBoard}/ext/share/presence`, { card: 'T-1', field: 'title' });
   clock += 3000;

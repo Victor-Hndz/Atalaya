@@ -166,6 +166,7 @@ const SCREENS = {
   importar: 'openImport();',
   épicas: "openEpics('E-1');",
   catálogos: 'openCatalogs();',
+  'catálogos, quitar uno en uso': "openCatalogs(); const used = [...document.querySelectorAll('#catalogTypes li')].find((li) => board.cards.some((c) => c.type === li.querySelector('input').value)); used.querySelector('button:last-child').click(); if (!document.querySelector('.rows .gone')) throw new Error('la demo no tiene tipos en uso');",
   historial: 'await openHistory();',
   atajos: 'openKeys();',
   usuario: 'openMe();',

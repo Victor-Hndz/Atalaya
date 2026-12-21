@@ -292,6 +292,17 @@ dialog.drawer form { height: 100%; grid-template-columns: minmax(0, 1fr); grid-t
 .big-title:hover { border-color: var(--border); }
 .drawer-bottom { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding: 12px 18px; border-top: 1px solid var(--border); background: var(--surface); }
 .drawer-bottom .left { margin-right: auto; }
+.wide-fields { grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 18px 20px; }
+.rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.rows:empty { display: none; }
+.rows li { display: flex; gap: 2px; align-items: center; }
+.rows input { flex: 1 1 0; margin-right: 4px; }
+.rows input[type=number] { flex: 0 0 76px; }
+.rows .code { flex: 0 0 104px; }
+.rows .gone { flex-wrap: wrap; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); font-size: 13px; }
+.rows .gone label { display: flex; flex: 1 1 200px; flex-wrap: wrap; gap: 6px 8px; align-items: center; color: var(--text); }
+.rows .gone select { flex: 1 1 140px; }
+.field > .add-row { width: auto; justify-self: start; }
 .checks { display: grid; gap: 2px; }
 .checks label { display: flex; gap: 10px; align-items: center; padding: 5px 8px; border-radius: 8px; font-size: 14px; color: var(--text); cursor: pointer; }
 .checks label:hover { background: var(--surface-2); }
@@ -299,6 +310,7 @@ dialog.drawer form { height: 100%; grid-template-columns: minmax(0, 1fr); grid-t
 .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .person { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 99px; padding: 3px 4px 3px 3px; font-size: 13px; }
 .person button { padding: 0 6px; border: 0; background: transparent; color: var(--muted); }
+.person.plain { padding-left: 10px; }
 #depChips .person { max-width: 100%; }
 #depChips .person .chip { flex: none; }
 #depChips .person button:first-child { min-width: 0; white-space: normal; text-align: start; overflow-wrap: anywhere; }
@@ -622,7 +634,7 @@ details.advanced[open] { display: grid; gap: 6px; }
             <div class="chips" id="depChips"></div>
             <div class="row"><input id="depInput" list="depList" aria-labelledby="depLabel" data-tp="depHint"><button type="button" id="addDepBtn" data-t="add" data-tl="addDep"></button></div>
           </div>
-          <label class="wide"><span data-t="tags"></span><input name="tags" data-tp="commaList"></label>
+          <div class="field wide" id="cardTags"></div>
         </div>
       </div>
       <div class="section" id="extSection"><h3 data-t="more"></h3><div class="fields" id="extFields"></div><div class="stack" id="extDetail"></div></div>
@@ -644,7 +656,7 @@ details.advanced[open] { display: grid; gap: 6px; }
     <h2 id="columnHeading" data-t="columnSettings"></h2>
     <div class="fields">
       <label><span data-t="name"></span><input name="name" required></label>
-      <label><span data-t="role"></span><input name="role" list="roleList" pattern="[a-z][a-z0-9\-]*" data-tp="roleHelp" data-tt="roleFormat"><span id="roleName"></span></label>
+      <label><span data-t="role"></span><select name="role"></select></label>
       <div class="field wide"><span data-t="color"></span><div class="swatches" id="columnSwatches"></div></div>
       <label id="moveToLabel" class="wide"><span data-t="moveCardsTo"></span><select name="moveTo"></select></label>
     </div>
@@ -656,7 +668,6 @@ details.advanced[open] { display: grid; gap: 6px; }
       <button class="primary" value="save" data-t="save"></button>
     </div>
   </form>
-  <datalist id="roleList"></datalist>
 </dialog>
 
 <dialog id="boardDialog" aria-labelledby="boardHeading">
@@ -712,7 +723,7 @@ details.advanced[open] { display: grid; gap: 6px; }
       <label class="wide"><span data-t="title"></span><input name="title" required></label>
       <div class="field wide"><span data-t="color"></span><div class="swatches" id="epicSwatches"></div></div>
       <label class="wide"><span data-t="description"></span><textarea name="description" rows="3"></textarea></label>
-      <label class="wide"><span data-t="groupsHelp"></span><textarea name="groups" rows="4" data-tp="groupsPlaceholder"></textarea></label>
+      <div class="field wide" id="epicGroups"></div>
       <div class="field wide"><label class="check"><input type="checkbox" name="archived"><span data-t="archived"></span></label><span class="chips" id="epicState"></span></div>
     </div>
     <div class="foot">
@@ -742,10 +753,10 @@ details.advanced[open] { display: grid; gap: 6px; }
 <dialog id="catalogsDialog" aria-labelledby="catalogsHeading">
   <form id="catalogsForm" method="dialog">
     <h2 id="catalogsHeading" data-t="catalogs"></h2>
-    <div class="fields">
-      <label><span data-t="typesHelp"></span><textarea name="types" rows="7"></textarea></label>
-      <label><span data-t="sizesHelp"></span><textarea name="sizes" rows="7"></textarea></label>
-      <label><span data-t="validationsHelp"></span><textarea name="validations" rows="7"></textarea></label>
+    <div class="fields wide-fields">
+      <div class="field" id="catalogTypes"></div>
+      <div class="field" id="catalogSizes"></div>
+      <div class="field wide" id="catalogValidations"></div>
     </div>
     <div class="foot">
       <button type="button" data-close data-t="cancel"></button>
@@ -841,17 +852,17 @@ const TEXTS = {
     me: 'Mi usuario', name: 'Nombre', color: 'Color', save: 'Guardar', cancel: 'Cancelar', close: 'Cerrar', delete: 'Borrar',
     title: 'Título', mode: 'Modo', modeHelp: 'Para sincronizar un tablero o una épica por una carpeta compartida, activa «Compartir tableros» y usa su botón «Compartir». Ella pone el modo; sin ella, el modo es solo una etiqueta.',
     confirmDeleteBoard: '¿Borrar el tablero «{0}»? Se mueve a la carpeta deleted de los datos.',
-    newColumn: '＋ Columna', newColumnName: 'Nombre de la columna', columnSettings: 'Columna', role: 'Rol', roleHelp: 'p. ej. todo, doing, done',
+    newColumn: '＋ Columna', newColumnName: 'Nombre de la columna', columnSettings: 'Columna', role: 'Rol', roleTaken: '{0} (ya lo tiene «{1}»)',
     moveCardsTo: 'Para borrarla, mover sus tarjetas a', moveLeft: '← Izquierda', moveRight: 'Derecha →', columnMenu: 'Opciones de la columna', renameHint: 'Doble clic para renombrar; arrastra para reordenar',
     confirmDeleteRole: 'La columna tiene el rol «{0}», que pueden usar las extensiones. ¿Borrarla?', chooseMoveTo: 'Elige a qué columna mover sus tarjetas',
     description: 'Descripción', column: 'Columna', priority: 'Prioridad', high: 'Alta', medium: 'Media', low: 'Baja',
     type: 'Tipo', size: 'Talla', estimateH: 'Estimación (h)', epic: 'Épica', group: 'Grupo', parent: 'Subtarea de', tags: 'Etiquetas',
-    dependsOn: 'Depende de', owner: 'Propietario', validations: 'Validaciones', creator: 'Creador', commaList: 'separadas por comas', depHint: 'Escribe parte del título o su id', addDep: 'Añadir dependencia', removeDep: 'Quitar la dependencia', noSuchCard: 'Ninguna tarjeta, o más de una, coincide con «{0}»: elígela de la lista',
+    dependsOn: 'Depende de', owner: 'Propietario', validations: 'Validaciones', creator: 'Creador', addTo: 'Añadir a {0}', removeFrom: 'Quitar «{0}»', depHint: 'Escribe parte del título o su id', addDep: 'Añadir dependencia', removeDep: 'Quitar la dependencia', noSuchCard: 'Ninguna tarjeta, o más de una, coincide con «{0}»: elígela de la lista',
     none: '—', newSubtask: '＋ Subtarea', subtaskTitle: 'Título de la subtarea', confirmDeleteCard: '¿Borrar {0}? Se puede deshacer desde el historial.',
     metaLine: 'Creada por {0} el {1} · Última edición: {2} el {3} · Versión {4}',
     conflict: 'Alguien ha cambiado {0} mientras editabas. Puedes guardar tus cambios encima o descartarlos y ver los nuevos.',
-    newEpic: 'Nueva épica', editEpic: 'Editar épica', groupsHelp: 'Grupos: uno por línea, «CÓDIGO Título»', groupsPlaceholder: 'FORM Formulario\nMAIL Correo',
-    typesHelp: 'Tipos de tarea (uno por línea)', sizesHelp: 'Tallas: «S 2» (talla y horas)', validationsHelp: 'Validaciones (una por línea)',
+    newEpic: 'Nueva épica', editEpic: 'Editar épica', groups_: 'Grupos', types_: 'Tipos de tarea', sizes_: 'Tallas y sus horas', validations_: 'Validaciones de una tarjeta nueva', code: 'Código', hours: 'Horas',
+    inUse: 'Tarjetas con «{0}»: {1}. Cambiarlas a', choose: 'Elige…', leaveNone: 'Dejarlas sin ninguno', keepRow: 'No quitar', rowNeedsName: 'Escribe un nombre', rowRepeated: 'Ya hay otro con ese nombre',
     boardHistory: 'Historial del tablero', cardHistory: 'Historial de {0}', noHistory: 'Sin cambios todavía',
     undoes: 'deshizo un cambio', wasUndone: 'deshecho', columns: 'Columnas', catalogs_: 'los catálogos', board_: 'Tablero', people_: 'las personas',
     blocked: 'Depende de tarjetas sin terminar', subtasks: 'subtareas', moveHint: 'Arrastra para mover · Alt+flechas para moverla con el teclado · Intro para abrir',
@@ -886,7 +897,7 @@ const TEXTS = {
     ],
     moreOnWeb: 'Más en la web ↗', newVersion: 'Versión {0} disponible', updatedReload: 'Atalaya se ha actualizado: guarda lo que estés haciendo y recarga la página',
     cardMenu: 'Mover y más', moveTo: 'Mover {0} a', moveUp: 'Subir', moveDown: 'Bajar', movedTo: '{0} movida a «{1}»', movedIn: '{0}: puesto {1} de {2}', skip: 'Ir al tablero', newTab: 'Se abre en otra pestaña',
-    filters: 'Filtros', filterCount: '{0} de {1} tarjetas', help: 'Ayuda', reportBug: 'Avisar de un fallo', roleFormat: 'Minúsculas, números y guiones, empezando por una letra: doing, in-review',
+    filters: 'Filtros', filterCount: '{0} de {1} tarjetas', help: 'Ayuda', reportBug: 'Avisar de un fallo',
     singleKeys: 'Usar los atajos de una sola tecla', singleKeysHelp: 'Quítalos si usas dictado por voz o se activan sin querer. Los demás siguen funcionando.',
     swatchNames: ['azul', 'turquesa', 'verde', 'lima', 'mostaza', 'naranja', 'rojo', 'rosa', 'morado', 'gris'], otherColor: 'Otro color',
     owners: 'Propietarios', mainOwner: 'principal', makeMain: 'Hacer principal', removeOwner: 'Quitar', add: 'Añadir', addOwner: 'Añadir propietario', addOwnerHint: 'id o nombre',
@@ -933,23 +944,23 @@ const TEXTS = {
     me: 'My user', name: 'Name', color: 'Color', save: 'Save', cancel: 'Cancel', close: 'Close', delete: 'Delete',
     title: 'Title', mode: 'Mode', modeHelp: 'To sync a board or an epic through a shared folder, enable "Share boards" and use its "Share" button. It sets the mode; without it, the mode is only a label.',
     confirmDeleteBoard: 'Delete the board "{0}"? It is moved to the deleted folder of the data.',
-    newColumn: '＋ Column', newColumnName: 'Column name', columnSettings: 'Column', role: 'Role', roleHelp: 'e.g. todo, doing, done',
+    newColumn: '＋ Column', newColumnName: 'Column name', columnSettings: 'Column', role: 'Role', roleTaken: '{0} (already in "{1}")',
     moveCardsTo: 'To delete it, move its cards to', moveLeft: '← Left', moveRight: 'Right →', columnMenu: 'Column options', renameHint: 'Double-click to rename; drag to reorder',
     confirmDeleteRole: 'The column has the role "{0}", which extensions may use. Delete it?', chooseMoveTo: 'Choose where to move its cards',
     description: 'Description', column: 'Column', priority: 'Priority', high: 'High', medium: 'Medium', low: 'Low',
     type: 'Type', size: 'Size', estimateH: 'Estimate (h)', epic: 'Epic', group: 'Group', parent: 'Subtask of', tags: 'Tags',
-    dependsOn: 'Depends on', owner: 'Owner', validations: 'Validations', creator: 'Creator', commaList: 'comma separated', depHint: 'Type part of the title or its id', addDep: 'Add dependency', removeDep: 'Remove the dependency', noSuchCard: 'No card, or more than one, matches "{0}": choose it from the list',
+    dependsOn: 'Depends on', owner: 'Owner', validations: 'Validations', creator: 'Creator', addTo: 'Add to {0}', removeFrom: 'Remove "{0}"', depHint: 'Type part of the title or its id', addDep: 'Add dependency', removeDep: 'Remove the dependency', noSuchCard: 'No card, or more than one, matches "{0}": choose it from the list',
     none: '—', newSubtask: '＋ Subtask', subtaskTitle: 'Subtask title', confirmDeleteCard: 'Delete {0}? It can be undone from the history.',
     metaLine: 'Created by {0} on {1} · Last edit: {2} on {3} · Version {4}',
     conflict: 'Someone changed {0} while you were editing. You can save your changes on top or discard them and see the new ones.',
-    newEpic: 'New epic', editEpic: 'Edit epic', groupsHelp: 'Groups: one per line, "CODE Title"', groupsPlaceholder: 'FORM Form\nMAIL Email',
-    typesHelp: 'Task types (one per line)', sizesHelp: 'Sizes: "S 2" (size and hours)', validationsHelp: 'Validations (one per line)',
+    newEpic: 'New epic', editEpic: 'Edit epic', groups_: 'Groups', types_: 'Task types', sizes_: 'Sizes and their hours', validations_: 'Validations of a new card', code: 'Code', hours: 'Hours',
+    inUse: 'Cards with "{0}": {1}. Change them to', choose: 'Choose…', leaveNone: 'Leave them without one', keepRow: 'Keep it', rowNeedsName: 'Write a name', rowRepeated: 'There is another one with that name',
     boardHistory: 'Board history', cardHistory: 'History of {0}', noHistory: 'No changes yet',
     undoes: 'undid a change', wasUndone: 'undone', columns: 'Columns', catalogs_: 'the catalogs', board_: 'Board', people_: 'the people',
     blocked: 'Depends on unfinished cards', subtasks: 'subtasks', moveHint: 'Drag to move · Alt+arrows to move it with the keyboard · Enter to open',
     moreOnWeb: 'More on the web ↗', newVersion: 'Version {0} available', updatedReload: 'Atalaya has been updated: save what you are doing and reload the page',
     cardMenu: 'Move and more', moveTo: 'Move {0} to', moveUp: 'Move up', moveDown: 'Move down', movedTo: '{0} moved to "{1}"', movedIn: '{0}: place {1} of {2}', skip: 'Skip to the board', newTab: 'Opens in a new tab',
-    filters: 'Filters', filterCount: '{0} of {1} cards', help: 'Help', reportBug: 'Report a bug', roleFormat: 'Lower case, numbers and hyphens, starting with a letter: doing, in-review',
+    filters: 'Filters', filterCount: '{0} of {1} cards', help: 'Help', reportBug: 'Report a bug',
     singleKeys: 'Use the single-key shortcuts', singleKeysHelp: 'Turn them off if you use voice dictation or they fire by accident. The others keep working.',
     swatchNames: ['blue', 'turquoise', 'green', 'lime', 'mustard', 'orange', 'red', 'pink', 'purple', 'grey'], otherColor: 'Another colour',
     owners: 'Owners', mainOwner: 'main', makeMain: 'Make main', removeOwner: 'Remove', add: 'Add', addOwner: 'Add owner', addOwnerHint: 'id or name',
@@ -1011,6 +1022,8 @@ let editing = null;
 let editingColumn = null;
 let editingEpic = null;
 let editingOwners = [];
+let editingLists = {};
+let editingRows = {}; // las listas editables del diálogo de catálogos (types, sizes, validations) o de épica (groups)
 let editingDeps = [];
 let editingCatalogs = null;
 let editingDetail = [];
@@ -2066,13 +2079,15 @@ function openColumn(column) {
   const form = $('columnForm');
   form.reset();
   form.name.value = column.name;
-  form.role.value = column.role ?? '';
   const colorInput = form.querySelector('input[name=color]') ?? Object.assign(el('input'), { type: 'hidden', name: 'color' });
   form.append(colorInput);
   swatches($('columnSwatches'), colorInput, column.color || '#8a94a6');
   const roles = [...new Set(['todo', 'doing', 'done', ...Object.keys(TEXTS[lang].roles), ...Object.values(catalog).flatMap((x) => x.roles ?? [])])];
-  $('roleList').replaceChildren(...roles.map((r) => new Option(roleName(r), r)));
-  showRoleName();
+  if (column.role && !roles.includes(column.role)) roles.push(column.role);
+  options(form.role, [['', t('none')], ...roles.map((r) => {
+    const other = board.columns.find((c) => c.role === r && c.id !== column.id);
+    return [r, other ? t('roleTaken', roleName(r), other.name) : roleName(r), Boolean(other)];
+  })], column.role);
   form.moveTo.replaceChildren(new Option(t('none'), ''), ...board.columns.filter((c) => c.id !== column.id).map((c) => new Option(c.name, c.id)));
   $('moveToLabel').hidden = !board.cards.some((c) => c.column === column.id);
   openDialog($('columnDialog'), form.name);
@@ -2082,13 +2097,8 @@ async function saveColumn() {
   const form = $('columnForm');
   // Una columna sin color propio enseña el gris: no cuenta como cambio.
   const shown = { ...editingColumn, color: editingColumn.color || '#8a94a6' };
-  const patch = L.changedFields({ name: form.name.value.trim(), role: form.role.value.trim(), color: form.color.value }, shown);
+  const patch = L.changedFields({ name: form.name.value.trim(), role: form.role.value, color: form.color.value }, shown);
   if (Object.keys(patch).length && !(await patchVersioned('column', editingColumn, patch, openColumn))) return false;
-}
-
-function showRoleName() {
-  const role = $('columnForm').role.value.trim();
-  $('roleName').textContent = role ? t('roleIs', roleName(role)) : '';
 }
 
 function shiftColumn(step) {
@@ -2109,8 +2119,169 @@ async function deleteColumn() {
 }
 
 function options(select, entries, value) {
-  select.replaceChildren(...entries.map(([v, label]) => new Option(label, v)));
+  select.replaceChildren(...entries.map(([v, label, disabled = false]) => Object.assign(new Option(label, v), { disabled })));
   select.value = value ?? '';
+}
+
+// ---------- Listas editables ----------
+let rowCount = 0;
+
+// Una fila por elemento, con sus campos (el primero lo identifica) y botones para subirla, bajarla y quitarla. Al quitar uno que
+// usan tarjetas se elige qué se les pone en su lugar. read da los elementos y, de los que cambian de nombre o se quitan, qué
+// pasa con sus tarjetas: {antes: después}, con '' para dejarlas sin ninguno.
+function editRows(host, { name, label, fields, items, used = () => 0 }) {
+  const list = el('ul', 'rows');
+  let rows = [];
+  const idOf = (row) => row.inputs[0].value.trim();
+  const kept = () => rows.filter((row) => !row.instead);
+  const filled = (row) => row.inputs.some((input) => input.value.trim());
+  const firstIn = (row) => row?.node.querySelector('input, select');
+
+  const check = () => {
+    const names = kept().map(idOf);
+    for (const [i, row] of rows.entries()) {
+      if (row.instead) {
+        options(row.instead, [['', t('choose')], ['-', t('leaveNone')], ...kept().filter(idOf).map((r) => [String(r.n), idOf(r)])], row.instead.value);
+        if (row.instead.selectedIndex < 0) row.instead.value = '';
+        continue;
+      }
+      const id = idOf(row);
+      const needed = Boolean(row.from) || filled(row);
+      row.inputs[0].setCustomValidity(needed && !id ? t('rowNeedsName') : id && names.indexOf(id) !== names.lastIndexOf(id) ? t('rowRepeated') : '');
+      for (const input of row.inputs) if (input.type === 'number') input.required = needed;
+      row.up.disabled = i === 0;
+      row.down.disabled = i === rows.length - 1;
+      for (const [node, text] of [[row.up, t('moveUp')], [row.down, t('moveDown')], [row.remove, t('removeOwner')]]) {
+        node.title = `${text} ${id}`.trim();
+        node.setAttribute('aria-label', node.title);
+      }
+    }
+  };
+  // Pintar otra vez quita el foco: se le devuelve al control que toca.
+  const paint = (focus) => {
+    list.replaceChildren(...rows.map((row) => row.node));
+    check();
+    focus?.focus();
+  };
+  const shift = (row, step) => {
+    const at = rows.indexOf(row);
+    rows.splice(at, 1);
+    rows.splice(at + step, 0, row);
+    paint();
+    const pressed = step < 0 ? row.up : row.down;
+    (pressed.disabled ? (step < 0 ? row.down : row.up) : pressed).focus();
+    say(t('movedIn', idOf(row), at + step + 1, rows.length));
+  };
+  const show = (row) => {
+    row.node.className = '';
+    row.node.replaceChildren(...row.inputs, row.up, row.down, row.remove);
+  };
+  const remove = (row) => {
+    const count = row.from ? used(row.from) : 0;
+    const at = rows.indexOf(row);
+    if (count) {
+      row.instead = Object.assign(el('select'), { name, required: true });
+      const change = el('label');
+      change.append(el('span', '', t('inUse', row.from, count)), row.instead);
+      row.node.className = 'gone';
+      row.node.replaceChildren(change, button(t('keepRow'), () => { row.instead = null; show(row); paint(firstIn(row)); }));
+    } else rows = rows.filter((x) => x !== row);
+    paint(firstIn(rows[at] ?? rows[at - 1]) ?? add);
+  };
+  const make = (item) => {
+    const row = { n: rowCount++, from: item?.[fields[0].key] ?? '', instead: null, node: el('li') };
+    row.inputs = fields.map(({ key, label: text, type = 'text', className = '' }) => {
+      const input = Object.assign(el('input', className), { name, type, value: item?.[key] ?? '', placeholder: text });
+      if (type === 'number') Object.assign(input, { min: 0, step: 'any' });
+      input.setAttribute('aria-label', text);
+      return input;
+    });
+    row.up = iconButton('up', '', () => shift(row, -1));
+    row.down = iconButton('down', '', () => shift(row, 1));
+    row.remove = iconButton('close', '', () => remove(row));
+    show(row);
+    return row;
+  };
+  const insert = (at) => {
+    const row = make();
+    rows.splice(at, 0, row);
+    paint(row.inputs[0]);
+  };
+  const add = button(t('add'), () => insert(rows.length), 'ghost add-row');
+  add.prepend(icon('plus'));
+  add.setAttribute('aria-label', t('addTo', label));
+  // Intro añade otra fila debajo, como en una lista escrita; guardar es Ctrl+Intro, Ctrl+S o su botón.
+  list.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || !e.target.matches('input')) return;
+    e.preventDefault();
+    insert(rows.findIndex((row) => row.node.contains(e.target)) + 1);
+  });
+  list.addEventListener('input', check);
+  list.setAttribute('aria-label', label);
+  rows = items.map(make);
+  host.replaceChildren(el('span', '', label), list, add);
+  paint();
+  return {
+    read() {
+      const good = kept().filter(idOf);
+      return {
+        items: good.map((row) => Object.fromEntries(fields.map(({ key, type }, i) => [key, type === 'number' ? Number(row.inputs[i].value) : row.inputs[i].value.trim()]))),
+        rename: Object.fromEntries([
+          ...good.filter((row) => row.from && row.from !== idOf(row)).map((row) => [row.from, idOf(row)]),
+          ...rows.filter((row) => row.instead).map((row) => [row.from, row.instead.value === '-' ? '' : idOf(rows.find((r) => String(r.n) === row.instead.value))]),
+        ]),
+      };
+    },
+  };
+}
+
+// Lo que cambia, con lo que pasa con las tarjetas de cada lista (rename), si pasa algo.
+function withRenames(patch, lists) {
+  const rename = Object.fromEntries(Object.entries(lists).map(([key, { rename: map }]) => [key, map]).filter(([, map]) => Object.keys(map).length));
+  return Object.keys(rename).length ? { ...patch, rename } : patch;
+}
+
+// Una lista de textos sueltos (etiquetas, ficheros…): una ficha por cada uno, con su botón de quitar, y un campo para añadir. value
+// cuenta también lo escrito sin añadir.
+function chipField(host, { field, label, values, choices = [] }) {
+  let items = [...values];
+  const chips = el('div', 'chips');
+  const input = el('input');
+  input.dataset.field = field;
+  input.setAttribute('aria-label', label);
+  input.setAttribute('list', `list-${field}`);
+  const known = el('datalist');
+  known.id = `list-${field}`;
+  const paint = () => {
+    chips.replaceChildren(...items.map((item) => {
+      const chip = el('span', 'person plain', item);
+      const remove = button('×', () => { items = items.filter((x) => x !== item); paint(); input.focus(); });
+      remove.title = t('removeFrom', item);
+      remove.setAttribute('aria-label', remove.title);
+      chip.append(remove);
+      return chip;
+    }));
+    chips.hidden = !items.length;
+    known.replaceChildren(...choices.filter((x) => !items.includes(x)).map((x) => new Option('', x)));
+  };
+  const add = () => {
+    items = [...new Set([...items, ...toList(input.value)])];
+    input.value = '';
+    paint();
+    input.focus();
+  };
+  input.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || !input.value.trim()) return;
+    e.preventDefault();
+    add();
+  });
+  const addButton = button(t('add'), add);
+  addButton.setAttribute('aria-label', t('addTo', label));
+  const row = el('div', 'row');
+  row.append(input, addButton);
+  host.replaceChildren(el('span', '', label), chips, row, known);
+  paint();
+  return { get value() { return [...new Set([...items, ...toList(input.value)])]; } };
 }
 
 // ---------- Detalle de la tarjeta ----------
@@ -2155,7 +2326,7 @@ async function openCard(id, base = {}) {
   fillGroups(form, values.epic, values.group);
   const excluded = card ? [card.id, ...descendants(card.id)] : [];
   options(form.parent, [['', t('none')], ...board.cards.filter((c) => !excluded.includes(c.id)).map((c) => [c.id, `${c.id} · ${c.title}`])], values.parent);
-  form.tags.value = values.tags.join(', ');
+  editingLists = { tags: chipField($('cardTags'), { field: 'tags', label: t('tags'), values: values.tags, choices: [...new Set(board.cards.flatMap((c) => c.tags))].sort() }) };
   editingDeps = [...values.dependsOn];
   $('depInput').value = '';
   form.blocked.value = values.blocked ?? '';
@@ -2165,12 +2336,17 @@ async function openCard(id, base = {}) {
   $('parentLink').textContent = parent ? t('parentLink', parent.id, parent.title) : '';
   $('parentLink').dataset.id = parent?.id ?? '';
   $('extFields').replaceChildren(...extFields().map(({ field, spec, label }) => {
-    const wrap = el('label', spec.type === 'list' || spec.multiline ? 'wide' : '');
+    if (spec.type === 'list') {
+      const host = el('div', 'field wide');
+      editingLists[field] = chipField(host, { field, label, values: values[field] ?? [] });
+      return host;
+    }
+    const wrap = el('label', spec.multiline ? 'wide' : '');
     const input = el(spec.multiline ? 'textarea' : 'input');
     input.dataset.field = field;
     if (spec.multiline) input.rows = 3;
     if (spec.type === 'number') Object.assign(input, { type: 'number', step: 'any' });
-    input.value = spec.type === 'list' ? (values[field] ?? []).join(', ') : values[field] ?? '';
+    input.value = values[field] ?? '';
     wrap.append(el('span', '', label), input);
     return wrap;
   }));
@@ -2302,14 +2478,15 @@ function readCardForm() {
     epic: form.epic.value,
     group: form.group.value,
     parent: form.parent.value,
-    tags: toList(form.tags.value),
+    tags: editingLists.tags.value,
     dependsOn: editingDeps,
     blocked: form.blocked.value.trim(),
     archived: form.archived.checked,
     ...(editing ? { validations: [...$('validations').querySelectorAll('input')].map((box) => ({ name: box.dataset.name, ok: box.checked })) } : {}),
     ...Object.fromEntries(extFields().map(({ field, spec }) => {
+      if (spec.type === 'list') return [field, editingLists[field]?.value ?? []];
       const value = $('extFields').querySelector(`[data-field="${field}"]`)?.value ?? '';
-      return [field, spec.type === 'list' ? toList(value) : spec.type === 'number' ? Number(value) || 0 : value.trim()];
+      return [field, spec.type === 'number' ? Number(value) || 0 : value.trim()];
     })),
     ...Object.assign({}, ...editingDetail.map(([, part]) => part.read?.() ?? {})),
   };
@@ -2419,7 +2596,10 @@ function openEpics(id = '') {
   form.append(colorInput);
   swatches($('epicSwatches'), colorInput, epic?.color || SWATCHES[board.epics.length % SWATCHES.length]);
   form.description.value = epic?.description ?? '';
-  form.groups.value = (epic?.groups ?? []).map((g) => `${g.code} ${g.title}`.trim()).join('\n');
+  editingRows = { groups: editRows($('epicGroups'), {
+    name: 'groups', label: t('groups_'), items: epic?.groups ?? [], fields: [{ key: 'code', label: t('code'), className: 'code' }, { key: 'title', label: t('title') }],
+    used: (code) => board.cards.filter((c) => c.epic === epic?.id && c.group === code).length,
+  }) };
   form.archived.checked = epic?.archived ?? false;
   $('epicState').replaceChildren(...(epic ? [el('span', `chip ${epic.completed ? 't2' : ''}`, epic.completed ? `✓ ${t('completed')}` : t('notCompleted'))] : []));
   $('deleteEpicBtn').hidden = !epic;
@@ -2429,13 +2609,10 @@ function openEpics(id = '') {
 
 async function saveEpic() {
   const form = $('epicForm');
-  const groups = form.groups.value.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
-    const [code, ...title] = line.split(/\s+/);
-    return { code, title: title.join(' ') };
-  });
-  const values = { title: form.title.value.trim(), color: form.color.value, description: form.description.value.trim(), groups, archived: form.archived.checked };
+  const groups = editingRows.groups.read();
+  const values = { title: form.title.value.trim(), color: form.color.value, description: form.description.value.trim(), groups: groups.items, archived: form.archived.checked };
   const saved = editingEpic
-    ? await patchVersioned('epic', editingEpic, L.changedFields(values, editingEpic), (current) => openEpics(current.id))
+    ? await patchVersioned('epic', editingEpic, withRenames(L.changedFields(values, editingEpic), { groups }), (current) => openEpics(current.id))
     : await api('POST', boardUrl('/epics'), values);
   if (!saved) return false;
   const { epic } = saved;
@@ -2478,22 +2655,22 @@ async function saveToEpic() {
 }
 
 function openCatalogs() {
-  const form = $('catalogsForm');
   editingCatalogs = structuredClone(board.catalogs);
-  form.types.value = board.catalogs.types.join('\n');
-  form.sizes.value = board.catalogs.sizes.map((s) => `${s.id} ${s.hours}`).join('\n');
-  form.validations.value = board.catalogs.validations.join('\n');
-  openDialog($('catalogsDialog'), form.types);
+  const id = { key: 'id', label: t('name') };
+  const named = (names) => names.map((x) => ({ id: x }));
+  const using = (field) => (value) => board.cards.filter((c) => c[field] === value).length;
+  editingRows = {
+    types: editRows($('catalogTypes'), { name: 'types', label: t('types_'), fields: [id], items: named(board.catalogs.types), used: using('type') }),
+    sizes: editRows($('catalogSizes'), { name: 'sizes', label: t('sizes_'), fields: [id, { key: 'hours', label: t('hours'), type: 'number' }], items: board.catalogs.sizes, used: using('size') }),
+    validations: editRows($('catalogValidations'), { name: 'validations', label: t('validations_'), fields: [id], items: named(board.catalogs.validations) }),
+  };
+  openDialog($('catalogsDialog'), $('catalogsForm').querySelector('input, button'));
 }
 
 async function saveCatalogs() {
-  const form = $('catalogsForm');
-  const lines = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean);
-  const sizes = lines(form.sizes.value).map((line) => {
-    const [id, hours] = line.split(/\s+/);
-    return { id, hours: Number(hours ?? 0) };
-  });
-  const patch = L.changedFields({ types: lines(form.types.value), sizes, validations: lines(form.validations.value) }, editingCatalogs);
+  const lists = Object.fromEntries(Object.entries(editingRows).map(([key, rows]) => [key, rows.read()]));
+  const names = ({ items }) => items.map((x) => x.id);
+  const patch = withRenames(L.changedFields({ types: names(lists.types), sizes: lists.sizes.items, validations: names(lists.validations) }, editingCatalogs), lists);
   if (Object.keys(patch).length && !(await patchVersioned('catalogs', editingCatalogs, patch, openCatalogs))) return false;
 }
 
@@ -2724,7 +2901,6 @@ $('newEpicBtn').addEventListener('click', () => openEpics(''));
 $('editEpicBtn').addEventListener('click', () => openEpics(currentView()));
 $('toEpicBtn').addEventListener('click', openToEpic);
 $('toEpicForm').target.addEventListener('change', () => { $('toEpicNameLabel').hidden = Boolean($('toEpicForm').target.value); });
-$('columnForm').role.addEventListener('input', showRoleName);
 $('boardBtn').addEventListener('click', openBoard);
 $('catalogsBtn').addEventListener('click', openCatalogs);
 $('historyBtn').addEventListener('click', () => run(openHistory()));
