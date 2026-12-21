@@ -10,7 +10,7 @@ What Atalaya promises, so breaking any of it is a security problem:
 
 - It listens only on `127.0.0.1` and refuses requests with another `Host`.
 - Another web page open in your browser cannot read or change your boards.
-- It sends nothing to the internet. The Azure DevOps extension, if you enable it, reads with your own `az` session.
+- It sends nothing of yours to the internet, and by default it does not go out at all. If you turn on the updates, it asks GitHub for the latest version, and it only installs the file published in this repository. The Azure DevOps and GitHub extensions, if you enable them, read with your own `az` or `gh` session.
 - It changes the settings of an AI app only when you press the button, and only its own entry.
 
 Out of scope: whoever can already run programs as your user on your computer, and who you give access to a shared folder.
@@ -25,7 +25,7 @@ Lo que Atalaya promete, así que romperlo es un problema de seguridad:
 
 - Solo escucha en `127.0.0.1` y rechaza las peticiones con otro `Host`.
 - Otra página web abierta en tu navegador no puede leer ni cambiar tus tableros.
-- No manda nada a internet. La extensión de Azure DevOps, si la activas, lee con tu propia sesión de `az`.
+- No manda nada tuyo a internet y, de entrada, no sale para nada. Si activas las actualizaciones, pregunta a GitHub cuál es la última versión y solo instala el fichero publicado en este repositorio. Las extensiones de Azure DevOps y GitHub, si las activas, leen con tu propia sesión de `az` o `gh`.
 - Solo cambia la configuración de una IA cuando pulsas el botón, y solo su propia entrada.
 
 Queda fuera quien ya puede ejecutar programas con tu usuario en tu equipo, y a quién das acceso a una carpeta compartida.

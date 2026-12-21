@@ -31,3 +31,14 @@ A `.cmd` cannot be signed: the last two need a small `.exe` launcher.
 - To share boards, mount the synced folder on `/shared`. `gh` and `az` are not in the image, so the extensions that need them do not work there.
 - No `RUN` in the `Dockerfile`: that is why arm64 builds without emulation. Keep it that way.
 - Upkeep: Dependabot raises the base image, and the `docker` job of the CI builds it, starts it, checks that it only answers to this computer, that the boards survive a new container and that the MCP answers.
+
+## Updates
+
+`app/update.js`. Off until the user turns it on (`prefs.updates`: `off`, `notify` or `auto`), in the guide, "On your computer". Then, once a day, it asks the GitHub API for the latest release of the repository in `homepage` of `package.json`, and the page says so in its footer. "Look now" asks once without turning anything on. Nothing about the user is sent.
+
+- **Only the portable folder updates itself.** A clone is told `git pull`, Docker `docker compose pull`, and any other copy gets the link.
+- **What it trusts:** a file of the releases of that same repository, whose SHA-256 is the one GitHub gives. Any other thing is not installed. The attestation is not checked here: it needs `gh`.
+- **How it changes the folder** (`swap`): it renames file by file to `.previous/` and puts the new ones in place; if one fails, all of them go back. A running `node.exe` can be renamed but not deleted, so the MCP server of an open AI keeps working with the old one until that AI restarts it. The next start deletes `.previous/`.
+- Then it opens the new `app/launch.js`, which already knew how to take the place of an older running Atalaya. The page notices the new version and reloads, unless something is half written.
+- `auto` installs only while no page is open.
+- Try it with `options.update` of `createServer` (`request`, `extract`, `root`, `execPath`), never against GitHub or this folder: see `test/update.test.js`.

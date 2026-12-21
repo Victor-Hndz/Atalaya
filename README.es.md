@@ -35,7 +35,7 @@
 
 Windows puede preguntar la primera vez, porque el zip viene de internet y no va firmado. Para que no lo haga: antes de extraerlo, clic derecho en el zip, «Propiedades», marca «Desbloquear» y acepta. Cada versión publicada la construye GitHub a partir de este código, y cualquiera puede comprobarlo: `gh attestation verify Atalaya-….zip --repo Victor-Hndz/atalaya`.
 
-Para actualizar, cierra Atalaya desde su menú y cambia la carpeta por la nueva. Tus datos no están en ella.
+Para actualizar, elige en «Guía y ayuda», «En tu equipo», si quieres que Atalaya te avise de las versiones nuevas o las instale sola; hasta entonces no busca ninguna. A mano: cierra Atalaya desde su menú y cambia la carpeta por la nueva. Tus datos no están en ella.
 
 ## Con Docker
 

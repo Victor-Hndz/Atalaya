@@ -16,6 +16,7 @@ const { spawnSync } = require('node:child_process');
 const { version: VERSION, homepage: HOMEPAGE, bugs: BUGS } = require('../package.json');
 const { createConnector } = require('../app/connect.js');
 const { createDesktop } = require('../app/desktop.js');
+const { createUpdater, relaunch, clean } = require('../app/update.js');
 
 const DEFAULT_PORT = 6431;
 const DEFAULT_DATA = path.join(os.homedir(), '.atalaya');
@@ -38,6 +39,7 @@ const CARD_DEFAULTS = {
 const ARCHIVE_AFTER_H = 24;
 // Cada cuánto se miran las sueltas que ya han cumplido el plazo.
 const SWEEP_MINUTES = 10;
+const UPDATE_MINUTES = 10;
 // Tipos de los campos que declaran las extensiones en extension.json, con su valor por defecto.
 const FIELD_TYPES = { text: '', list: [], number: 0, object: {}, json: null };
 const EPIC_DEFAULTS = { title: '', color: '', description: '', groups: [], completed: false, archived: false };
@@ -1016,6 +1018,7 @@ function createServer(dataDir, options = {}) {
   // home y folders: otras carpetas del usuario, para los tests.
   const connector = createConnector({ home: options.home, container: options.container });
   const desktop = createDesktop({ folders: options.folders });
+  const updater = createUpdater({ homepage: HOMEPAGE, container: options.container, ...options.update });
   if (!boards.size) {
     const board = newBoard();
     saveBoard(dataDir, board);
@@ -1534,6 +1537,25 @@ function createServer(dataDir, options = {}) {
       }
     }
   };
+  // Con el permiso del usuario (prefs.updates): una vez al día mira si hay versión nueva y lo dice en la página. Con 'auto' además
+  // la instala, pero solo cuando nadie tiene Atalaya abierta.
+  const updateTask = async () => {
+    if (!['notify', 'auto'].includes(prefs.updates)) return;
+    try {
+      if (updater.due()) {
+        const { latest } = await updater.check();
+        if (latest) for (const c of clients) c.write('event: app\ndata: {}\n\n');
+      }
+      const { latest, canInstall } = updater.state();
+      if (prefs.updates === 'auto' && latest && canInstall && !clients.size) {
+        await updater.install();
+        openNew();
+      }
+    } catch (e) {
+      console.error(`Atalaya: update failed: ${e.message}`);
+    }
+  };
+  const openNew = () => (options.relaunch ?? relaunch)({ dataDir, port: server.address().port });
   if (options.timers !== false) {
     for (const ext of registry.values()) {
       for (const task of ext.server.tasks ?? []) {
@@ -1542,15 +1564,16 @@ function createServer(dataDir, options = {}) {
       }
     }
     timers.push(setInterval(sweepBoards, SWEEP_MINUTES * 60000), setTimeout(sweepBoards, 3000));
+    if (options.onStop || options.container) timers.push(setInterval(updateTask, UPDATE_MINUTES * 60000), setTimeout(updateTask, 60000));
     for (const t of timers) t.unref();
   }
 
   // La aplicación en este equipo: quién contesta (para el lanzador), accesos directos, conexión con las IA y cierre.
   const appRoute = async (req, res, [what, id]) => {
     const url = `http://127.0.0.1:${server.address().port}`;
-    const setup = async () => ({ dataDir, shortcuts: await desktop.list().catch(() => null), ai: connector.list(url) });
+    const setup = async () => ({ dataDir, shortcuts: await desktop.list().catch(() => null), ai: connector.list(url), update: updater.state() });
     const route = `${req.method} ${[what, id && ':'].filter(Boolean).join('/')}`;
-    if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, homepage: HOMEPAGE, bugs: BUGS?.url, dataDir, canStop: Boolean(options.onStop) });
+    if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, homepage: HOMEPAGE, bugs: BUGS?.url, dataDir, canStop: Boolean(options.onStop), update: updater.state().latest?.version ?? '' });
     if (route === 'GET setup') return reply(res, 200, await setup());
     const body = req.method === 'GET' ? {} : await readJson(req);
     if (route === 'PUT shortcuts/:') {
@@ -1559,6 +1582,14 @@ function createServer(dataDir, options = {}) {
     }
     if (route === 'PUT ai/:') {
       connector.set(id, body.on === true, url);
+      return reply(res, 200, await setup());
+    }
+    if (route === 'POST update') {
+      if (body.install === true && options.onStop) {
+        await updater.install();
+        // La página recibe la respuesta antes de que la versión nueva cierre esta.
+        res.on('finish', openNew);
+      } else await updater.check();
       return reply(res, 200, await setup());
     }
     if (route === 'POST stop' && options.onStop) {
@@ -1625,6 +1656,7 @@ function createServer(dataDir, options = {}) {
     return close(done);
   };
   server.runTasks = runTasks;
+  server.updateTask = updateTask;
   return server;
 }
 
@@ -1649,6 +1681,8 @@ if (require.main === module) {
       server.close();
       process.exit(0);
     };
+    // Lo que dejó la última actualización.
+    clean(path.join(__dirname, '..'));
     // En un contenedor (Dockerfile) no vale 127.0.0.1: nadie llegaría desde fuera. Quien lo limita a este equipo es compose.yaml.
     const container = args.includes('--container');
     const server = createServer(dataDir, { onStop: container ? undefined : stop, container });

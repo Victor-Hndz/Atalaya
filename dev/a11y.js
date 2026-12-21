@@ -173,6 +173,8 @@ const SCREENS = {
   bienvenida: 'await openGuide();',
   'guía: extensiones': "await openGuide('extensions');",
   'guía: este equipo': "await openGuide(); showGuideTab('computer');",
+  'guía: hay versión nueva': `await openGuide(); showGuideTab('computer'); Object.assign(guideSetup.update, { kind: 'portable', canInstall: true, latest: { version: '9.0.0', url: 'https://example.com/', size: 1 } });
+    $('updateBtn').hidden = false; $('updateBtn').textContent = t('newVersion', '9.0.0'); renderGuide(); $('guideBody').scrollTop = 9999;`,
   'guía: IA': "await openGuide('ai'); for (const d of document.querySelectorAll('#guideBody details')) d.open = true;",
   tour: 'await startTour();',
   'tour, tarjeta': 'await startTour(); await tourGo(3);',

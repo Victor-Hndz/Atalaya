@@ -9,7 +9,7 @@ Atalaya is a Kanban board that one person runs on their own machine, and that pe
 - **Nothing is lost.** Every write is a history entry with the state before and after; the last own change can be undone; a stale write is refused (409) instead of overwriting; deleting a board moves it to `deleted/`; an import never deletes.
 - **Data, not code.** Columns, roles, catalogs (types, sizes, validations) are board data the user edits. Code finds columns by **role**, never by name.
 - **Generic core.** The core knows nothing about a team, a company or a tool (git hosts, ticket systems, time tracking). Those are extensions and packages ([extensions.md](extensions.md)): generic ones live in `extensions/`, anything company specific in a package outside this repo.
-- **Local and private.** Listens on `127.0.0.1` only, refuses non-local `Host` headers, sends no CORS headers, accepts writes only as JSON (so another web page cannot write). The data folder must not be versionable.
+- **Local and private.** Listens on `127.0.0.1` only, refuses non-local `Host` headers, sends no CORS headers, accepts writes only as JSON (so another web page cannot write). The data folder must not be versionable. It goes to the internet only for what the user turns on (updates, an extension), and sends nothing of theirs.
 - **Readable by people and agents.** The Markdown export is the human and AI format; the JSON export is the exact copy. Both import back with a preview.
 
 ## Rules that must not break

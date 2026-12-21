@@ -214,6 +214,7 @@ main { display: flex; flex-direction: column; min-width: 0; height: 100vh; }
 .bottom .status.off { color: var(--c5); font-weight: 600; }
 .bottom button, .bottom a { gap: 6px; min-height: 24px; color: inherit; font-size: 12px; text-decoration: none; }
 .bottom button:hover, .bottom a:hover { color: var(--text); text-decoration: none; }
+.bottom #updateBtn { color: var(--c3); font-weight: 600; }
 .bottom .i { width: 15px; height: 15px; }
 
 
@@ -562,6 +563,7 @@ details.advanced[open] { display: grid; gap: 6px; }
     <footer class="bottom">
       <span class="status" id="status" role="status"><span class="dot t2"></span><span id="statusText" data-t="online"></span></span>
       <span id="version"></span>
+      <button type="button" id="updateBtn" class="link" hidden></button>
       <span class="spacer"></span>
       <button type="button" class="link" id="helpBtn"><span data-i="help"></span><span data-t="help"></span></button>
       <button type="button" class="link" id="keysBtn"><span data-i="keyboard"></span><span data-t="keys"></span></button>
@@ -868,11 +870,15 @@ const TEXTS = {
       [/^the board files are busy.*$/, 'otro programa tiene abiertos los ficheros del tablero: prueba otra vez'], [/^board not found: .+$/, 'ese tablero ya no existe'], [/^route not found$/, 'Atalaya se ha actualizado: recarga la página'],
       [/^extension not active on this board: (.+)$/, 'la extensión $1 no está activa en este tablero'], [/^extension not found: (.+)$/, 'la extensión $1 no está instalada'], [/^settings of (\S+) must be an object$/, 'la configuración de $1 no es válida'],
       [/^extensions must be an object .+$/, 'la configuración de las extensiones no es válida'], [/^(\S+) must be a number( ≥ 0)?$/, '$1 tiene que ser un número$2'], [/^archiveAfterH must be .+$/, 'las horas para archivar tienen que ser 0 o más'],
+      [/^GitHub does not answer: .+$/, 'GitHub no contesta: comprueba la conexión'], [/^GitHub answered (\d+): .+$/, 'GitHub ha contestado $1: prueba más tarde'], [/^the download was cut: .+$/, 'la descarga se ha cortado: prueba otra vez'],
+      [/^the downloaded file is not .+$/, 'lo descargado no es la versión publicada: no se ha instalado nada'], [/^GitHub does not give the fingerprint .+$/, 'GitHub no da la huella del fichero: descárgalo a mano'], [/^an update is already in progress$/, 'ya se está actualizando'],
+      [/^the update could not be (?:installed, everything is as it was|extracted): (.+)$/, 'no se ha podido actualizar y todo sigue como estaba: $1'], [/^there is nothing to install$/, 'no hay nada que instalar'],
       [/^a group needs its epic$/, 'el grupo necesita su épica'], [/^nothing to undo$/, 'no hay nada que deshacer'], [/^(.+) changed afterwards: undo it by hand$/, '$1 ha cambiado después: deshazlo a mano'],
       [/^invalid JSON file$/, 'el fichero JSON no es válido'], [/^the import has no columns$/, 'lo importado no tiene columnas'], [/^content is required: .+$/, 'falta el contenido: un fichero Markdown o JSON exportado'],
       [/^extension (\S+) needs columns with roles: (.+)$/, 'la extensión $1 necesita columnas con estos roles: $2'], [/^extension (\S+) needs the extensions: (.+)$/, 'la extensión $1 necesita estas extensiones: $2'],
       [/^(title|name) (is required|cannot be empty)$/, 'falta el nombre'], [/^body too large$/, 'es demasiado grande'],
     ],
+    newVersion: 'Versión {0} disponible', updatedReload: 'Atalaya se ha actualizado: guarda lo que estés haciendo y recarga la página',
     cardMenu: 'Mover y más', moveTo: 'Mover {0} a', moveUp: 'Subir', moveDown: 'Bajar', movedTo: '{0} movida a «{1}»', movedIn: '{0}: puesto {1} de {2}', skip: 'Ir al tablero', newTab: 'Se abre en otra pestaña',
     filters: 'Filtros', filterCount: '{0} de {1} tarjetas', help: 'Ayuda', reportBug: 'Avisar de un fallo', roleFormat: 'Minúsculas, números y guiones, empezando por una letra: doing, in-review',
     singleKeys: 'Usar los atajos de una sola tecla', singleKeysHelp: 'Quítalos si usas dictado por voz o se activan sin querer. Los demás siguen funcionando.',
@@ -935,6 +941,7 @@ const TEXTS = {
     boardHistory: 'Board history', cardHistory: 'History of {0}', noHistory: 'No changes yet',
     undoes: 'undid a change', wasUndone: 'undone', columns: 'Columns', catalogs_: 'the catalogs', board_: 'Board', people_: 'the people',
     blocked: 'Depends on unfinished cards', subtasks: 'subtasks', moveHint: 'Drag to move · Alt+arrows to move it with the keyboard · Enter to open',
+    newVersion: 'Version {0} available', updatedReload: 'Atalaya has been updated: save what you are doing and reload the page',
     cardMenu: 'Move and more', moveTo: 'Move {0} to', moveUp: 'Move up', moveDown: 'Move down', movedTo: '{0} moved to "{1}"', movedIn: '{0}: place {1} of {2}', skip: 'Skip to the board', newTab: 'Opens in a new tab',
     filters: 'Filters', filterCount: '{0} of {1} cards', help: 'Help', reportBug: 'Report a bug', roleFormat: 'Lower case, numbers and hyphens, starting with a letter: doing, in-review',
     singleKeys: 'Use the single-key shortcuts', singleKeysHelp: 'Turn them off if you use voice dictation or they fire by accident. The others keep working.',
@@ -985,7 +992,7 @@ const $ = (id) => document.getElementById(id);
 // copia para pintar el tema sin esperar; las claves sueltas (lang, board, showArchived) son de versiones anteriores.
 const stored = (key) => localStorage.getItem(`atalaya.${key}`) ?? '';
 const prefs = Object.assign({
-  theme: '', lang: stored('lang'), board: stored('board'), showArchived: stored('showArchived') === '1', compact: false, filters: {}, groupBy: {}, view: {}, folded: [],
+  theme: '', lang: stored('lang'), board: stored('board'), showArchived: stored('showArchived') === '1', compact: false, filters: {}, groupBy: {}, view: {}, folded: [], updates: 'off',
 }, JSON.parse(stored('prefs') || '{}'));
 // Lo que ya tiene el servidor; null hasta leerlo por primera vez.
 let savedPrefs = null;
@@ -2702,6 +2709,7 @@ $('menuBtn').addEventListener('click', () => showSide(true));
 $('hideSideBtn').addEventListener('click', () => showSide(false));
 $('keysBtn').addEventListener('click', openKeys);
 $('helpBtn').addEventListener('click', () => run(openGuide()));
+$('updateBtn').addEventListener('click', () => run(openGuide('computer')));
 $('scrim').addEventListener('click', closeSide);
 $('newCardBtn').addEventListener('click', () => openCard(null));
 $('newBoardBtn').addEventListener('click', async () => {
@@ -2869,7 +2877,21 @@ events.onopen = () => {
   $('closedNote').hidden = true;
   setOnline(true);
   // Solo se puede cerrar desde aquí la que se arranca como programa, no la demo.
-  api('GET', '/api/app').then(({ canStop, version, homepage, bugs }) => {
+  loadApp();
+  if (connected) refresh();
+  connected = true;
+};
+events.addEventListener('app', loadApp);
+events.onerror = () => setOnline(false);
+
+let appVersion = '';
+function loadApp() {
+  return api('GET', '/api/app').then(({ canStop, version, homepage, bugs, update }) => {
+    // Se ha actualizado con la página abierta: la nueva trae la suya. Con algo a medio escribir, no se pierde.
+    if (appVersion && appVersion !== version) return stack.some(isDirty) ? toast(t('updatedReload')) : location.reload();
+    appVersion = version;
+    $('updateBtn').hidden = !update;
+    $('updateBtn').textContent = t('newVersion', update);
     $('closeBtn').hidden = !canStop;
     $('version').textContent = `Atalaya ${version}`;
     $('codeLink').href = homepage;
@@ -2881,10 +2903,7 @@ events.onopen = () => {
     link.searchParams.set('version', `Atalaya ${version}`);
     $('bugLink').href = link;
   }).catch(() => {});
-  if (connected) refresh();
-  connected = true;
-};
-events.onerror = () => setOnline(false);
+}
 applyTheme();
 refresh();
 </script>

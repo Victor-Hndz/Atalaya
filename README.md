@@ -35,7 +35,7 @@
 
 Windows may ask the first time, because the zip comes from the internet and is not signed. So that it does not: before extracting it, right click on the zip, "Properties", tick "Unblock" and accept. Each published version is built by GitHub from this code, and anyone can check it: `gh attestation verify Atalaya-….zip --repo Victor-Hndz/atalaya`.
 
-To update, close Atalaya from its menu and replace the folder with the new one. Your data is not in it.
+To update, choose in "Guide and help", "On your computer", whether Atalaya tells you about new versions or installs them on its own; until you do, it looks for none. By hand: close Atalaya from its menu and replace the folder with the new one. Your data is not in it.
 
 ## With Docker
 
