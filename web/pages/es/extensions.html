@@ -1,0 +1,33 @@
+<!-- Extensiones de Atalaya | Qué extensiones hay, para qué sirve cada una, cómo se activan, cómo se instala la de otra persona y cómo publicar la tuya. -->
+<h1>Extensiones</h1>
+<p class="lead">Atalaya viene sencilla. Las extensiones le añaden funciones, y cada tablero usa solo las que necesita.</p>
+<h2 id="turn-on">Activar una</h2>
+<ol>
+<li>Abre el tablero y entra en <strong>Guía y ayuda</strong>, pestaña <strong>Extensiones</strong>.</li>
+<li>Marca su casilla. Si le falta algo, como una columna con un rol, ahí mismo dice qué.</li>
+</ol>
+<p>Se quitan igual. Al quitarla se pierde su configuración en ese tablero, pero las tarjetas no se borran.</p>
+<h2 id="catalog">Las que vienen con Atalaya</h2>
+{{catalog}}
+<h2 id="community">Las de otras personas</h2>
+{{community}}
+<h2 id="install">Instalar una de otra persona</h2>
+<ol>
+<li>Copia la dirección de su repositorio de GitHub.</li>
+<li>En <strong>Guía y ayuda</strong>, pestaña <strong>Extensiones</strong>, abre <strong>Instalar otra extensión</strong> y pégala.</li>
+<li>Atalaya te enseña qué es, de quién y qué versión exacta. Si lo aceptas, se instala justo esa y ya puedes activarla.</li>
+</ol>
+<p class="note"><strong>Una extensión es un programa.</strong> Puede leer y cambiar tus tableros y los ficheros de tu usuario. Instala solo las de gente de la que te fíes. Ninguna se actualiza sola: <strong>Buscar cambios</strong> te enseña la nueva y tú decides.</p>
+<h2 id="publish">Hacer la tuya</h2>
+<p>Una extensión es una carpeta con un <code>extension.json</code> y, si le hace falta, código para el servidor y para la página. Sin dependencias y sin compilar. Esta añade a cada tarjeta un campo «Cliente»:</p>
+<pre><code>{
+  "name": "client",
+  "version": "1.0.0",
+  "about": {
+    "es": { "title": "Cliente", "text": "Apunta de qué cliente es cada tarjeta." },
+    "en": { "title": "Client", "text": "Notes which client each card is for." }
+  },
+  "fields": { "card": { "client": { "type": "text" } } },
+  "labels": { "es": { "client": "Cliente" }, "en": { "client": "Client" } }
+}</code></pre>
+<p>Súbela a un repositorio público y ya se puede instalar con su dirección. Lo que puede hacer una extensión está en <a href="{{repo}}/blob/main/docs/ia/extensions.md">la referencia</a> (en inglés). Para que salga en esta página, añádela a <a href="{{repo}}/blob/main/web/community.json">community.json</a> con una pull request.</p>

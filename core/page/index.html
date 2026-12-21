@@ -55,6 +55,7 @@ button.icon:hover:not(:disabled) { color: var(--text); }
 button.link { border: 0; background: transparent; padding: 0; color: var(--accent); text-align: left; }
 button.link:hover { text-decoration: underline; }
 a { color: var(--accent); }
+.docs { display: inline-flex; align-items: center; min-height: 24px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* --field: borde de lo que se rellena, con contraste 3:1 sobre cualquier fondo de la página. */
 input, select, textarea { background-color: var(--surface); border: 1px solid var(--field); border-radius: 10px; padding: 7px 10px; min-width: 0; transition: border-color .15s, box-shadow .15s; }
@@ -382,7 +383,8 @@ details.advanced[open] { display: grid; gap: 6px; }
 #guideDialog > .box { grid-template-rows: auto auto minmax(0, 1fr) auto; height: min(720px, calc(100vh - 34px)); }
 #guideDialog h2 .icon { margin-left: auto; }
 #guideTabs { justify-self: start; }
-#guideBody { overflow: auto; display: grid; gap: 14px; align-content: start; padding: 2px; }
+/* max-content: sin ello, al no caber todo, se aplasta lo que recorta su texto (las píldoras). */
+#guideBody { overflow: auto; display: grid; grid-auto-rows: max-content; gap: 14px; align-content: start; padding: 2px; }
 #guideBody > h3 { font-size: 14px; }
 #guideBody p, #guideBody > h3 { margin: 0; max-width: 72ch; overflow-wrap: anywhere; }
 #guideBody > .chip { justify-self: start; }
@@ -689,7 +691,7 @@ details.advanced[open] { display: grid; gap: 6px; }
 <dialog id="importDialog" aria-labelledby="importHeading">
   <form id="importForm" method="dialog">
     <h2 id="importHeading" data-t="importTitle"></h2>
-    <p class="lead" data-t="importLead"></p>
+    <p class="lead"><span data-t="importLead"></span> <a class="docs" data-docs="guide#import" target="_blank" rel="noopener" data-tt="newTab" data-t="moreOnWeb"></a></p>
     <div class="file-pick"><input type="file" name="file" id="importFile" accept=".md,.markdown,.json,.txt"><label for="importFile" data-t="chooseFile"></label><span class="muted" id="importFileName"></span></div>
     <label class="wide"><span data-t="importText"></span><textarea name="content" rows="7" spellcheck="false"></textarea></label>
     <div class="fields"><label><span data-t="importTarget"></span><select name="target"><option value="merge" data-t="importMerge"></option><option value="new" data-t="importNew"></option></select></label></div>
@@ -802,7 +804,8 @@ details.advanced[open] { display: grid; gap: 6px; }
     <div class="segmented" id="guideTabs" role="group" data-tl="guide"></div>
     <div id="guideBody"></div>
     <div class="foot">
-      <button type="button" class="ghost left" id="guideTour" data-t="gTour"></button>
+      <button type="button" class="ghost" id="guideTour" data-t="gTour"></button>
+      <a class="docs left" id="guideDocs" data-docs="guide" target="_blank" rel="noopener" data-tt="newTab" data-t="moreOnWeb"></a>
       <button type="button" id="guideBack" data-t="gBack"></button>
       <button type="button" class="primary" id="guideNext"></button>
     </div>
@@ -881,7 +884,7 @@ const TEXTS = {
       [/^extension (\S+) needs columns with roles: (.+)$/, 'la extensión $1 necesita columnas con estos roles: $2'], [/^extension (\S+) needs the extensions: (.+)$/, 'la extensión $1 necesita estas extensiones: $2'],
       [/^(title|name) (is required|cannot be empty)$/, 'falta el nombre'], [/^body too large$/, 'es demasiado grande'],
     ],
-    newVersion: 'Versión {0} disponible', updatedReload: 'Atalaya se ha actualizado: guarda lo que estés haciendo y recarga la página',
+    moreOnWeb: 'Más en la web ↗', newVersion: 'Versión {0} disponible', updatedReload: 'Atalaya se ha actualizado: guarda lo que estés haciendo y recarga la página',
     cardMenu: 'Mover y más', moveTo: 'Mover {0} a', moveUp: 'Subir', moveDown: 'Bajar', movedTo: '{0} movida a «{1}»', movedIn: '{0}: puesto {1} de {2}', skip: 'Ir al tablero', newTab: 'Se abre en otra pestaña',
     filters: 'Filtros', filterCount: '{0} de {1} tarjetas', help: 'Ayuda', reportBug: 'Avisar de un fallo', roleFormat: 'Minúsculas, números y guiones, empezando por una letra: doing, in-review',
     singleKeys: 'Usar los atajos de una sola tecla', singleKeysHelp: 'Quítalos si usas dictado por voz o se activan sin querer. Los demás siguen funcionando.',
@@ -944,7 +947,7 @@ const TEXTS = {
     boardHistory: 'Board history', cardHistory: 'History of {0}', noHistory: 'No changes yet',
     undoes: 'undid a change', wasUndone: 'undone', columns: 'Columns', catalogs_: 'the catalogs', board_: 'Board', people_: 'the people',
     blocked: 'Depends on unfinished cards', subtasks: 'subtasks', moveHint: 'Drag to move · Alt+arrows to move it with the keyboard · Enter to open',
-    newVersion: 'Version {0} available', updatedReload: 'Atalaya has been updated: save what you are doing and reload the page',
+    moreOnWeb: 'More on the web ↗', newVersion: 'Version {0} available', updatedReload: 'Atalaya has been updated: save what you are doing and reload the page',
     cardMenu: 'Move and more', moveTo: 'Move {0} to', moveUp: 'Move up', moveDown: 'Move down', movedTo: '{0} moved to "{1}"', movedIn: '{0}: place {1} of {2}', skip: 'Skip to the board', newTab: 'Opens in a new tab',
     filters: 'Filters', filterCount: '{0} of {1} cards', help: 'Help', reportBug: 'Report a bug', roleFormat: 'Lower case, numbers and hyphens, starting with a letter: doing, in-review',
     singleKeys: 'Use the single-key shortcuts', singleKeysHelp: 'Turn them off if you use voice dictation or they fire by accident. The others keep working.',
@@ -1326,6 +1329,24 @@ function openView(title, ...nodes) {
   openDialog($('viewDialog'), $('viewBody').querySelector('input, select, textarea, button') ?? $('viewDialog').querySelector('[data-close]'));
 }
 
+// La web de Atalaya (homepage de package.json) lleva el detalle; aquí queda lo necesario y un enlace a su apartado: «página» o
+// «página#apartado», en el idioma de la página. web/web.test.js comprueba que cada uno exista.
+let site = '';
+function applyDocs(links = document.querySelectorAll('a[data-docs]')) {
+  for (const link of links) {
+    const [page, section] = link.dataset.docs.split('#');
+    link.href = `${site}${lang}/${page}.html${section ? `#${section}` : ''}`;
+    link.hidden = !site;
+  }
+}
+
+function docsLink(to, text) {
+  const link = Object.assign(el('a', 'docs', `${text} ↗`), { target: '_blank', rel: 'noopener', title: t('newTab') });
+  link.dataset.docs = to;
+  applyDocs([link]);
+  return link;
+}
+
 function extContext(name) {
   return {
     name, board, me, lang, el, api, run, toast, ask, refresh, avatar, button, copy, openCard,
@@ -1336,7 +1357,7 @@ function extContext(name) {
     errorText: fromServer,
     openGuide: () => run(openGuide(`ext.${name}`)),
     showBoard: (id) => { prefs.board = id; savePrefs(); return refresh(); },
-    homepage: $('codeLink').getAttribute('href') ?? '',
+    homepage: site, docsLink,
     openView,
     closeView: () => $('viewDialog').close(),
   };
@@ -1403,6 +1424,7 @@ function applyTexts() {
   for (const node of document.querySelectorAll('[data-tt]')) node.title = t(node.dataset.tt);
   for (const node of document.querySelectorAll('[data-tl]')) node.setAttribute('aria-label', t(node.dataset.tl));
   for (const node of document.querySelectorAll('[data-lang]')) node.setAttribute('aria-pressed', String(node.dataset.lang === lang));
+  applyDocs();
   if (prefs.keysOff) $('fText').placeholder = `${t('searchLabel')}…`;
   document.body.classList.toggle('no-keys', Boolean(prefs.keysOff));
 }
@@ -2889,7 +2911,7 @@ events.onerror = () => setOnline(false);
 
 let appVersion = '';
 function loadApp() {
-  return api('GET', '/api/app').then(({ canStop, version, homepage, bugs, update }) => {
+  return api('GET', '/api/app').then(({ canStop, version, homepage, repository, bugs, update }) => {
     // Se ha actualizado con la página abierta: la nueva trae la suya. Con algo a medio escribir, no se pierde.
     if (appVersion && appVersion !== version) return stack.some(isDirty) ? toast(t('updatedReload')) : location.reload();
     appVersion = version;
@@ -2897,8 +2919,10 @@ function loadApp() {
     $('updateBtn').textContent = t('newVersion', update);
     $('closeBtn').hidden = !canStop;
     $('version').textContent = `Atalaya ${version}`;
-    $('codeLink').href = homepage;
-    $('codeLink').hidden = !homepage;
+    site = homepage ?? '';
+    applyDocs();
+    $('codeLink').href = repository ?? '';
+    $('codeLink').hidden = !repository;
     $('bugLink').hidden = !bugs;
     if (!bugs) return;
     // El formulario de fallos llega con la versión puesta.

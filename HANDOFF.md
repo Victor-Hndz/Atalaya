@@ -41,7 +41,7 @@ Everything planned is built and tested:
 8. **Accessibility:** WCAG 2.2 AA as a self-assessment, with an automatic check of every screen (`dev/a11y.js`, also in CI) and the rest by hand ([docs/ia/accessibility.md](docs/ia/accessibility.md)).
 9. **Repo:** README, contributing, security and conduct guides and forms in English and Spanish; MIT license; CI on Linux and Windows; pushing a `v<version>` tag publishes the release with the Windows zip (`.github/workflows/release.yml`) and the Docker image.
 10. **Extensions from others:** installed from GitHub on the page, at the commit the user accepted, without a restart ([docs/ia/extensions.md](docs/ia/extensions.md)).
-11. **Distribution:** Docker with `compose.yaml`, and updates that the user turns on ([docs/ia/distribution.md](docs/ia/distribution.md)).
+11. **Distribution:** Docker with `compose.yaml`, updates that the user turns on, and a public web in `web/` that the page links to ([docs/ia/distribution.md](docs/ia/distribution.md)).
 
 ## Version
 

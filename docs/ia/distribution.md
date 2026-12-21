@@ -32,12 +32,21 @@ A `.cmd` cannot be signed: the last two need a small `.exe` launcher.
 - No `RUN` in the `Dockerfile`: that is why arm64 builds without emulation. Keep it that way.
 - Upkeep: Dependabot raises the base image, and the `docker` job of the CI builds it, starts it, checks that it only answers to this computer, that the boards survive a new container and that the MCP answers.
 
+## The web
+
+`https://victor-hndz.github.io/atalaya/` (the `homepage` of `package.json`): home, get started, guide and the catalog of extensions, in Spanish and English. The long explanations live there and the page of Atalaya links to the section of each thing, so it can be brief.
+
+- **Files:** `web/pages/<lang>/*.html` (the first line is title and description), `web/pages/<lang>/ext/<name>.html` (how to use each extension of the repo), `web/style.css`, `web/community.json` (extensions from others: `[{source, title: {es, en}, text: {es, en}, author}]`). `node web/build.js` writes `dist/web`; the name, the text, the needs and the tools of each extension come from its own files.
+- **Publishing:** `.github/workflows/pages.yml`, on each push to `main` that touches it. The settings of the repo need Pages → Source → GitHub Actions once.
+- **Links from the page:** `docsLink('guide#keys', text)`, `data-docs="guide#import"`, `docs:` of each guide tab and `ctx.docsLink` in an extension. `web/web.test.js` fails if a section does not exist, if the two languages differ or if an extension of the repo has no explanation.
+- **Accessibility:** `node dev/a11y.js --web --lang es|en`, also in CI. There is no JavaScript, except to choose the language at the root.
+
 ## Updates
 
-`app/update.js`. Off until the user turns it on (`prefs.updates`: `off`, `notify` or `auto`), in the guide, "On your computer". Then, once a day, it asks the GitHub API for the latest release of the repository in `homepage` of `package.json`, and the page says so in its footer. "Look now" asks once without turning anything on. Nothing about the user is sent.
+`app/update.js`. Off until the user turns it on (`prefs.updates`: `off`, `notify` or `auto`), in the guide, "On your computer". Then, once a day, it asks the GitHub API for the latest release of the `repository` of `package.json`, and the page says so in its footer. "Look now" asks once without turning anything on. Nothing about the user is sent.
 
 - **Only the portable folder updates itself.** A clone is told `git pull`, Docker `docker compose pull`, and any other copy gets the link.
-- **What it trusts:** a file of the releases of that same repository, whose SHA-256 is the one GitHub gives. Any other thing is not installed. The attestation is not checked here: it needs `gh`.
+- **What it trusts:** a file of the releases of the `repository` of `package.json`, whose SHA-256 is the one GitHub gives. Any other thing is not installed. The attestation is not checked here: it needs `gh`.
 - **How it changes the folder** (`swap`): it renames file by file to `.previous/` and puts the new ones in place; if one fails, all of them go back. A running `node.exe` can be renamed but not deleted, so the MCP server of an open AI keeps working with the old one until that AI restarts it. The next start deletes `.previous/`.
 - Then it opens the new `app/launch.js`, which already knew how to take the place of an older running Atalaya. The page notices the new version and reloads, unless something is half written.
 - `auto` installs only while no page is open.

@@ -33,7 +33,7 @@ const published = (version, extra = {}) => ({
   tag_name: `v${version}`, html_url: `${REPO}/releases/tag/v${version}`,
   assets: [{ name: `Atalaya-${version}-win-x64.zip`, size: ZIP.length, digest: `sha256:${crypto.createHash('sha256').update(ZIP).digest('hex')}`, browser_download_url: `${REPO}/releases/download/v${version}/Atalaya-${version}-win-x64.zip`, ...extra }],
 });
-const options = (more = {}) => ({ homepage: REPO, root: app, execPath: path.join(app, 'runtime', 'node.exe'), arch: 'x64', request, extract: async (_, dir) => write(path.join(dir, 'Atalaya'), folder('9.0.0')), ...more });
+const options = (more = {}) => ({ repository: REPO, root: app, execPath: path.join(app, 'runtime', 'node.exe'), arch: 'x64', request, extract: async (_, dir) => write(path.join(dir, 'Atalaya'), folder('9.0.0')), ...more });
 const updater = (more) => createUpdater(options(more));
 
 before(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-update-')); });

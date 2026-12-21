@@ -5,7 +5,7 @@ Goal: [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA, in Spanish and English
 ## Check it
 
 ```
-node dev/a11y.js [--lang es|en] [--only <part of a screen's name>] [--port 6471]
+node dev/a11y.js [--lang es|en] [--only <part of a screen's name>] [--port 6471] [--web]
 ```
 
 It starts its own demo and an Edge or Chrome without a window, goes through 43 screens and dialogs in 7 sizes and themes, and exits with an error if something fails. It takes about half a minute. CI runs it too (job `accessibility`, not required to merge, because a new browser version could change a measurement).

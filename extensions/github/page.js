@@ -11,13 +11,7 @@
       repo: 'Repositorio', repoHelp: 'dueño/nombre, o su dirección en GitHub', choose: 'Usar este repositorio', change: 'Cambiar de repositorio', chosen: 'Repositorio {0} conectado',
       guideLead: 'Conecta este tablero con un repositorio. Atalaya solo lee: nunca escribe nada en GitHub.',
       first: 'Preparar', firstSteps: ['Instala «gh», la herramienta de GitHub, desde cli.github.com.', 'Inicia sesión una vez con: gh auth login', 'Elige aquí el repositorio.'],
-      how: 'Cómo se enlazan las tarjetas', howFacts: [
-        'Sola, si la rama o el título de la pull request llevan el id de la tarjeta, como «T-12».',
-        'Sola, si la rama es la que tiene apuntada la tarjeta (extensión Git).',
-        'A mano, escribiendo «#5» en la tarjeta. Es la única vía para las pull requests de un fork.',
-        'Al abrirse pasa a la columna con el rol «in-review», si la hay; al fusionarse, a «Hecho». Solo hacia delante.',
-        'Si falla la CI o hay conflictos, la tarjeta queda bloqueada con el motivo, y se desbloquea sola.',
-      ],
+      how: 'Cómo se enlazan y se mueven las tarjetas',
     },
     en: {
       title: 'GitHub', hint: 'Pull requests and CI, read from GitHub read only', sync: 'Read now', reading: 'reading…', read: 'Read {0}', open: 'Open in GitHub', newTab: 'Opens in a new tab',
@@ -28,13 +22,7 @@
       repo: 'Repository', repoHelp: 'owner/name, or its address on GitHub', choose: 'Use this repository', change: 'Change repository', chosen: 'Repository {0} connected',
       guideLead: 'Connect this board with a repository. Atalaya only reads: it never writes anything to GitHub.',
       first: 'Get ready', firstSteps: ['Install "gh", the GitHub tool, from cli.github.com.', 'Sign in once with: gh auth login', 'Choose the repository here.'],
-      how: 'How cards are linked', howFacts: [
-        'On its own, if the branch or the title of the pull request has the id of the card, such as "T-12".',
-        'On its own, if the branch is the one written on the card (Git extension).',
-        'By hand, writing "#5" on the card. It is the only way for pull requests from a fork.',
-        'When it opens, the card goes to the column with the role "in-review", if there is one; when merged, to "Done". Only forward.',
-        'If the CI fails or there are conflicts, the card is blocked with the reason, and unblocked on its own.',
-      ],
+      how: 'How cards are linked and moved',
     },
   };
   const ERRORS = {
@@ -151,7 +139,7 @@
     const list = (tag, className, items) => { const node = ctx.el(tag, className); node.append(...items.map((text) => ctx.el('li', '', text))); return node; };
     const section = (title, ...nodes) => { const node = ctx.el('section', 'panel'); node.append(ctx.el('h3', '', title), ...nodes); return node; };
     const texts = TEXTS[ctx.lang] ?? TEXTS.en;
-    return { title: texts.title, nodes: [ctx.el('p', '', texts.guideLead), section(texts.first, list('ol', 'steps', texts.firstSteps), repoForm(ctx)), section(texts.how, list('ul', 'facts', texts.howFacts))] };
+    return { title: texts.title, nodes: [ctx.el('p', '', texts.guideLead), section(texts.first, list('ol', 'steps', texts.firstSteps), repoForm(ctx)), ctx.docsLink('extensions#github', texts.how)] };
   }
 
   Atalaya.register('github', {

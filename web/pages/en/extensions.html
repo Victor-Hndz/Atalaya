@@ -1,0 +1,33 @@
+<!-- Atalaya extensions | Which extensions there are, what each one is for, how to turn them on, how to install someone else's and how to publish yours. -->
+<h1>Extensions</h1>
+<p class="lead">Atalaya comes simple. Extensions add features, and each board uses only the ones it needs.</p>
+<h2 id="turn-on">Turn one on</h2>
+<ol>
+<li>Open the board and go to <strong>Guide and help</strong>, tab <strong>Extensions</strong>.</li>
+<li>Tick its box. If it is missing something, such as a column with a role, it says so right there.</li>
+</ol>
+<p>You turn them off the same way. Its settings on that board are lost, but the cards are not deleted.</p>
+<h2 id="catalog">The ones that come with Atalaya</h2>
+{{catalog}}
+<h2 id="community">The ones from other people</h2>
+{{community}}
+<h2 id="install">Install someone else's</h2>
+<ol>
+<li>Copy the address of its GitHub repository.</li>
+<li>In <strong>Guide and help</strong>, tab <strong>Extensions</strong>, open <strong>Install another extension</strong> and paste it.</li>
+<li>Atalaya shows you what it is, whose and which exact version. If you accept, that very one is installed and you can turn it on.</li>
+</ol>
+<p class="note"><strong>An extension is a program.</strong> It can read and change your boards and the files of your user. Install only those of people you trust. None updates on its own: <strong>Look for changes</strong> shows you the new one and you decide.</p>
+<h2 id="publish">Make yours</h2>
+<p>An extension is a folder with an <code>extension.json</code> and, if it needs it, code for the server and for the page. No dependencies and no build. This one adds a "Client" field to each card:</p>
+<pre><code>{
+  "name": "client",
+  "version": "1.0.0",
+  "about": {
+    "es": { "title": "Cliente", "text": "Apunta de qué cliente es cada tarjeta." },
+    "en": { "title": "Client", "text": "Notes which client each card is for." }
+  },
+  "fields": { "card": { "client": { "type": "text" } } },
+  "labels": { "es": { "client": "Cliente" }, "en": { "client": "Client" } }
+}</code></pre>
+<p>Push it to a public repository and it can already be installed with its address. What an extension can do is in <a href="{{repo}}/blob/main/docs/ia/extensions.md">the reference</a>. To appear on this page, add it to <a href="{{repo}}/blob/main/web/community.json">community.json</a> in a pull request.</p>

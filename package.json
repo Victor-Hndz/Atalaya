@@ -2,7 +2,8 @@
   "name": "atalaya",
   "version": "2.1.0",
   "description": "Local Kanban board: a Node server without dependencies, one page and an MCP server for AI agents",
-  "homepage": "https://github.com/Victor-Hndz/atalaya",
+  "homepage": "https://victor-hndz.github.io/atalaya/",
+  "repository": { "type": "git", "url": "https://github.com/Victor-Hndz/atalaya" },
   "bugs": { "url": "https://github.com/Victor-Hndz/atalaya/issues/new?template=bug.yml" },
   "license": "MIT",
   "private": true,
@@ -14,6 +15,7 @@
     "a11y": "node dev/a11y.js",
     "demo": "node dev/demo.js",
     "portable": "node dev/build-portable.js",
+    "web": "node web/build.js",
     "test": "node --test \"**/*.test.js\""
   }
 }

@@ -70,3 +70,5 @@ jobs:
         with:
           node-version: 24
       - run: npm run a11y
+      - run: node dev/a11y.js --web --lang es
+      - run: node dev/a11y.js --web --lang en

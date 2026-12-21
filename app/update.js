@@ -67,8 +67,8 @@ function clean(root) {
 }
 
 // options: request, extract, root, execPath y platform se cambian en los tests.
-function createUpdater({ homepage, container, request = fetch, extract: open = extract, root = ROOT, execPath, arch = process.arch }) {
-  const repo = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+?)\/?$/.exec(homepage ?? '')?.[1];
+function createUpdater({ repository, container, request = fetch, extract: open = extract, root = ROOT, execPath, arch = process.arch }) {
+  const repo = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+?)\/?$/.exec(repository ?? '')?.[1];
   const { version } = readPackage(root);
   const kind = kindOf(root, container, execPath);
   // Al lado de la carpeta: renombrar no pasa de un disco a otro.

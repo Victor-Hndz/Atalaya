@@ -18,7 +18,6 @@
       guideTitle: 'Compartir tableros', guideLead: 'Varias personas usan el mismo tablero, cada una desde su Atalaya. No hace falta ningún servidor: basta una carpeta que todas tengáis sincronizada, como una de OneDrive, SharePoint o la red.',
       guideFirst: 'Si el tablero es tuyo', guideFirstSteps: ['Pulsa «Compartir este tablero» y elige dónde: Atalaya encuentra tus carpetas de OneDrive o SharePoint y crea dentro una para el tablero.', 'Da acceso a esa carpeta a tu equipo, con permiso para editar.', 'Copia la invitación y envíasela: lleva los pasos para unirse.'],
       guideOthers: 'Si te han invitado', guideOthersSteps: ['Añade a tu OneDrive la carpeta que te han compartido («Agregar acceso directo a Mis archivos»), o haz que se sincronice con tu equipo.', 'Pulsa «Unirme a un tablero»: los que haya en tus carpetas salen en la lista.', 'Se abre como un tablero más; los tuyos no cambian.'],
-      guideAfter: 'Después', guideAfterFacts: ['Los cambios llegan cuando la carpeta se sincroniza.', 'Arriba ves quién está conectado y, en cada tarjeta, quién la edita.', 'Si dos personas cambian lo mismo a la vez no se pierde nada: la tarjeta se marca con ⚠ y eliges con qué quedarte.', 'Sin conexión puedes seguir trabajando: se junta todo al volver.'],
       guideShare: 'Compartir este tablero', guideJoin: 'Unirme a un tablero', guideStatus: 'Ver cómo está compartido',
       by: 'de {0}', onlyEpic: 'épica {0}', where: 'Carpeta: {0}', what: 'Se comparte: {0}', node: 'Este equipo: {0} · {1} entradas en los diarios',
       people: 'Conectados ahora', nobody: 'Nadie más conectado.', editing: 'editando {0}', editingField: 'editando {0} ({1})', online: 'conectado',
@@ -49,7 +48,6 @@
       guideTitle: 'Share boards', guideLead: 'Several people use the same board, each from their own Atalaya. No server is needed: a folder you all have in sync is enough, such as one in OneDrive, SharePoint or the network.',
       guideFirst: 'If the board is yours', guideFirstSteps: ['Press "Share this board" and choose where: Atalaya finds your OneDrive or SharePoint folders and creates one inside for the board.', 'Give your team access to that folder, with permission to edit.', 'Copy the invitation and send it: it has the steps to join.'],
       guideOthers: 'If you were invited', guideOthersSteps: ['Add the folder shared with you to your OneDrive ("Add shortcut to My files"), or make it sync to your computer.', 'Press "Join a board": the ones in your folders are in the list.', 'It opens as one more board; yours do not change.'],
-      guideAfter: 'Afterwards', guideAfterFacts: ['Changes arrive when the folder syncs.', 'At the top you see who is connected and, on each card, who is editing it.', 'If two people change the same thing at once nothing is lost: the card is marked with ⚠ and you choose what to keep.', 'You can go on working offline: everything is merged when you are back.'],
       guideShare: 'Share this board', guideJoin: 'Join a board', guideStatus: 'See how it is shared',
       by: 'by {0}', onlyEpic: 'epic {0}', where: 'Folder: {0}', what: 'Shared: {0}', node: 'This computer: {0} · {1} journal entries',
       people: 'Connected now', nobody: 'Nobody else connected.', editing: 'editing {0}', editingField: 'editing {0} ({1})', online: 'connected',
@@ -225,7 +223,7 @@
       section(texts.guideFirst, list('ol', 'steps', texts.guideFirstSteps), shared ? ctx.button(texts.guideStatus, () => openStatus(ctx)) : ctx.button(texts.guideShare, () => openShare(ctx), 'primary')),
       section(texts.guideOthers, list('ol', 'steps', texts.guideOthersSteps), shared ? null : ctx.button(texts.guideJoin, () => openShare(ctx, true))),
     );
-    return { title: texts.guideTitle, nodes: [ctx.el('p', '', texts.guideLead), columns, ctx.el('h3', 'muted', texts.guideAfter), list('ul', 'facts', texts.guideAfterFacts)] };
+    return { title: texts.guideTitle, nodes: [ctx.el('p', '', texts.guideLead), columns] };
   }
 
   function presenceLine(ctx, p) {

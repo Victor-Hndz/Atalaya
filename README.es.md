@@ -11,7 +11,7 @@
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue)](LICENSE)
 [![WCAG 2.2 AA, autoevaluado](https://img.shields.io/badge/WCAG_2.2-AA_autoevaluado-047857)](#accesibilidad)
 
-[English](README.md) · **Español**
+[Web y guía](https://victor-hndz.github.io/atalaya/es/) · [English](README.md) · **Español**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/board.es.dark.png">

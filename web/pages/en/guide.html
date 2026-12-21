@@ -1,0 +1,103 @@
+<!-- Atalaya guide | How to use boards, cards, epics and shortcuts, how to share a board and how to connect your AI. -->
+<h1>Guide</h1>
+<p class="lead">What is worth knowing to use it every day. Inside Atalaya, <strong>Guide and help</strong> also has a tour that shows you each thing in its place.</p>
+<nav class="toc" aria-label="On this page">
+<ul>
+<li><a href="#boards">Boards and columns</a></li>
+<li><a href="#cards">Cards</a></li>
+<li><a href="#epics">Epics</a></li>
+<li><a href="#find">Search and choose the view</a></li>
+<li><a href="#archive">Archive</a></li>
+<li><a href="#undo">Undo and history</a></li>
+<li><a href="#keys">Keyboard shortcuts</a></li>
+<li><a href="#share">Share a board</a></li>
+<li><a href="#ai">Connect your AI</a></li>
+<li><a href="#import">Import and export</a></li>
+<li><a href="#data">Your data</a></li>
+<li><a href="#problems">If something is wrong</a></li>
+</ul>
+</nav>
+<div class="doc">
+<h2 id="boards">Boards and columns</h2>
+<p>Have one board per project, or a single one for everything. You switch between them at the top left, and <strong>New board</strong> creates another.</p>
+<p>Each column is a stage of the work. Double-click its name to change it; use <strong>+</strong> to add one. A column also has a <strong>role</strong>, which says what it means whatever you call it: "to do", "doing", "done"… Extensions use the role to know where to move a card.</p>
+<h2 id="cards">Cards</h2>
+<p>A card is a task. Create it with <strong>New card</strong> or the <kbd>N</kbd> key; a title is enough. Everything else is optional:</p>
+<ul>
+<li><strong>Priority, type and size.</strong> You define the types and sizes in <strong>Catalogs</strong>.</li>
+<li><strong>Owners and tags</strong>, to filter later.</li>
+<li><strong>Depends on</strong>: search for another card and choose it. You will see which ones are still pending.</li>
+<li><strong>Blocked</strong>, with the reason.</li>
+<li><strong>Subtasks</strong>, which are cards inside another one.</li>
+</ul>
+<p>To move it, drag it to another column. If you prefer not to drag, use its <strong>⋯</strong> menu or the keyboard.</p>
+<h2 id="epics">Epics</h2>
+<p>An epic groups the cards of a big goal and shows how far you are. Inside, you can split the cards into groups. When all of them are done, the epic is completed and archived on its own.</p>
+<h2 id="find">Search and choose the view</h2>
+<p>The <kbd>/</kbd> key takes you to the search box. Next to it you can filter by type, priority, tag or person. In <strong>View</strong> you choose how cards are grouped, whether they take a single line and whether to hide empty columns or what is done.</p>
+<h2 id="archive">Archive</h2>
+<p>Loose cards, the ones that belong to no epic, are archived on their own a day after they are done. You can change how long in the board settings. They are all in <strong>Archive</strong>, and can be restored.</p>
+<h2 id="undo">Undo and history</h2>
+<p><kbd>Ctrl</kbd> <kbd>Z</kbd> undoes your last change, and the notice you see after moving or deleting something has its own <strong>Undo</strong> button. In <strong>History</strong> you see who changed what and when, including what your AI did.</p>
+<h2 id="keys">Keyboard shortcuts</h2>
+<table>
+<thead><tr><th scope="col">Key</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><kbd>N</kbd></td><td>New card</td></tr>
+<tr><td><kbd>/</kbd></td><td>Search</td></tr>
+<tr><td><kbd>C</kbd></td><td>One line per card</td></tr>
+<tr><td><kbd>M</kbd></td><td>Show or hide the menu</td></tr>
+<tr><td><kbd>?</kbd></td><td>See the shortcuts</td></tr>
+<tr><td><kbd>Ctrl</kbd> <kbd>Z</kbd></td><td>Undo your last change</td></tr>
+<tr><td><kbd>Alt</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>Move the focused card up or down</td></tr>
+<tr><td><kbd>Alt</kbd> <kbd>←</kbd> <kbd>→</kbd></td><td>Take it to another column</td></tr>
+<tr><td><kbd>Ctrl</kbd> <kbd>S</kbd></td><td>Save what you are editing</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Close what is open</td></tr>
+</tbody>
+</table>
+<p>The single-key ones can be turned off in the shortcuts window, in case you use voice dictation.</p>
+<h2 id="share">Share a board</h2>
+<p>Several people use the same board, each from their own Atalaya. No server is needed: a folder you all have in sync is enough, such as one in OneDrive, SharePoint or the network.</p>
+<h3>If the board is yours</h3>
+<ol>
+<li>In <strong>Guide and help</strong>, tab <strong>Extensions</strong>, turn on <strong>Share boards</strong>.</li>
+<li>Press <strong>Share this board</strong> and choose where. Atalaya finds your OneDrive or SharePoint folders and creates one inside for the board.</li>
+<li>Give your team access to that folder, with permission to edit.</li>
+<li>Copy the invitation and send it. It has the steps to join.</li>
+</ol>
+<h3 id="join">If you were invited</h3>
+<ol>
+<li>Make the folder shared with you sync to your computer. In OneDrive, open it on the web and choose <strong>Add shortcut to My files</strong>.</li>
+<li>Turn on <strong>Share boards</strong> and press <strong>Join a board</strong>. The ones in your folders are in the list.</li>
+</ol>
+<h3>Afterwards</h3>
+<p>Changes arrive when the folder syncs, nearly always within seconds. At the top you see who is connected and, on each card, who is editing it. You can also work offline: everything is merged when you are back.</p>
+<h3 id="conflicts">If two people change the same thing</h3>
+<p>Nothing is lost. The card is marked with ⚠, the last value is applied and, when you open it, you choose which one to keep.</p>
+<h2 id="ai">Connect your AI</h2>
+<p>In <strong>Guide and help</strong>, tab <strong>Connect an AI</strong>, press the button of yours. It works for Claude Code, Claude Desktop, Gemini, GitHub Copilot and Cursor. Then close it and open it again.</p>
+<p>Now you can ask it things like these:</p>
+<ul>
+<li>"What do I have pending, and what is blocked?"</li>
+<li>"Create an epic for the move, with its tasks and dependencies."</li>
+<li>"Move to done what we finished today."</li>
+</ul>
+<p>The AI changes the board just like you do: you see it at once and it is kept in the history. Atalaya has to be running.</p>
+<h3 id="ai-other">Another AI with MCP</h3>
+<p>Any program that accepts local MCP servers will do. In the same tab, <strong>Another AI with MCP</strong> has the text to paste in its settings.</p>
+<h3 id="ai-chat">A chat in the browser</h3>
+<p>Microsoft Copilot, Gemini or ChatGPT in the browser cannot reach a program on your computer. You work by copy and paste: copy the board, paste it in the chat with what you want, and bring back the answer. You see the changes before applying them. Keep in mind that, when you paste it, the content of the board leaves your computer for that service.</p>
+<h2 id="import">Import and export</h2>
+<p>In the board settings, <strong>Import and export</strong> offers two formats. <strong>Markdown</strong> is text that you read and write by hand, or ask an AI for. <strong>JSON</strong> is the exact copy of the board. When you import, you first see what will be created and changed.</p>
+<h2 id="data">Your data</h2>
+<p>It is in the <code>.atalaya</code> folder of your user; in <strong>Guide and help</strong>, tab <strong>On your computer</strong>, you can copy its path. To make a backup, close Atalaya and copy that folder. To take it to another computer, put it in the same place.</p>
+<h2 id="problems">If something is wrong</h2>
+<h3>The page says there is no connection</h3>
+<p>Atalaya is not running. Open it again with its shortcut and the page goes on where it was.</p>
+<h3>Windows warns when I open it</h3>
+<p>See <a href="start.html#warning">why it happens and how to avoid it</a>.</p>
+<h3>My AI does not see the boards</h3>
+<p>Check that Atalaya is running, and close the AI completely before opening it again. If you have moved the Atalaya folder, open the tab <strong>Connect an AI</strong> and press <strong>Use this one</strong>.</p>
+<h3>Something else</h3>
+<p><a href="{{repo}}/issues/new/choose">Tell us</a>. The <strong>Report a problem</strong> link at the bottom of Atalaya fills in the version for you.</p>
+</div>
