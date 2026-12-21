@@ -234,6 +234,11 @@ main { display: flex; flex-direction: column; min-width: 0; height: 100vh; }
 .card .title:focus-visible { outline: none; }
 .card.dragging { opacity: .45; transform: rotate(1.5deg) scale(.98); }
 .card.enter { animation: enter .35s var(--curve) both; }
+/* Al abrir la página, una vez: el panel, la cabecera y las columnas entran de izquierda a derecha. No bloquea nada: todo se puede usar ya. */
+.app.entering .side { animation: side-in .45s var(--curve) both; }
+.app.entering :is(.head, .filters) { animation: drop-in .4s var(--curve) both; }
+.app.entering .filters { animation-delay: 40ms; }
+.app.entering .board > :is(.col-head, .cell, .col-add) { animation: rise-in .5s var(--curve) both; animation-delay: calc(80ms + min(var(--x, 0), 8) * 45ms); }
 .card.celebrate { animation: celebrate 1.1s var(--curve) both; }
 .card.is-blocked { background: linear-gradient(var(--c5-soft), var(--c5-soft)) padding-box; border-color: color-mix(in srgb, var(--c5) 45%, var(--border)); }
 .card.is-done { background: color-mix(in srgb, var(--surface) 55%, var(--bg)); box-shadow: none; }
@@ -433,6 +438,9 @@ details.advanced[open] { display: grid; gap: 6px; }
 .toast.leaving { animation: sink .25s ease both; }
 .scrim { position: fixed; inset: 0; background: rgb(10 10 14 / .35); z-index: 39; }
 
+@keyframes side-in { from { opacity: 0; transform: translateX(-16px); } }
+@keyframes drop-in { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(14px); } }
 @keyframes enter { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes appear { from { opacity: 0; transform: scale(.96) translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes slide { from { transform: translateX(40px); opacity: .3; } to { transform: none; opacity: 1; } }
@@ -1491,6 +1499,7 @@ async function load() {
     .map((e) => t(e.completed ? 'epicCompleted' : 'epicReopened', `${e.id} ${e.title}`));
   if (notes.length) toast(notes.join(' · '));
   render();
+  if (!greeted) enter();
   if ($('cardDialog').open && editing) renderSubtasks(editing.id);
   if ($('guideDialog').open && (guideTab === 'extensions' || guideTab.startsWith('ext.'))) renderGuide();
   const enabled = justEnabled;
@@ -1498,6 +1507,13 @@ async function load() {
   if (!prefs.welcomed && !greeted) run(openGuide());
   else if (hooks[enabled]?.guide) run(openGuide(`ext.${enabled}`));
   greeted = true;
+}
+
+// La entrada de la primera carga. Las actualizaciones en vivo vuelven a pintar sin ella.
+function enter() {
+  const app = $('app');
+  app.classList.add('entering');
+  setTimeout(() => app.classList.remove('entering'), 1200);
 }
 
 // ---------- Pintado ----------
@@ -1652,16 +1668,22 @@ function renderBoard() {
   $('filterCount').textContent = L.hasFilters(f) ? t('filterCount', visible.length, board.cards.filter(inScope).length) : '';
   $('viewBtn').classList.toggle('on', Boolean(f.hideDone || f.hideEmpty));
   grid.style.gridTemplateColumns = `${template} 40px`;
-  const nodes = shown.map(({ column, narrow }) => columnHead(column, counts[column.id], narrow));
+  const nodes = shown.map(({ column, narrow }, x) => {
+    const head = columnHead(column, counts[column.id], narrow);
+    head.style.setProperty('--x', x);
+    return head;
+  });
   const addWrap = el('div', 'col-add');
+  addWrap.style.setProperty('--x', shown.length);
   addWrap.append(iconButton('plus', t('newColumn'), addColumn));
   nodes.push(addWrap);
   const celebrate = lastColumns ? L.newlyDone(lastColumns, board.cards, doneColumns()) : new Set();
   for (const lane of L.lanes(visible, board.epics, groupMode(), epicView(), { noGroup: t('noGroup'), noEpic: t('noEpic'), noTag: t('noTag'), noOwner: t('noOwner'), person: (id) => person(id).name })) {
     const folded = prefs.folded.includes(`${board.id}|${lane.key}`);
     if (lane.title && visible.length) nodes.push(laneHead(lane, folded));
-    for (const { column, narrow } of shown) {
+    for (const [x, { column, narrow }] of shown.entries()) {
       const cell = el('div', `cell${narrow ? ' narrow' : ''}${folded ? ' folded' : ''}`);
+      cell.style.setProperty('--x', x);
       cell.dataset.column = column.id;
       cell.dataset.lane = lane.key;
       cell.dataset.key = `${column.id}|${lane.key}`;
