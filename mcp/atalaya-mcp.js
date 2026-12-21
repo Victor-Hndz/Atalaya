@@ -21,7 +21,7 @@ const INSTRUCTIONS = [
   '- Columns are found by role (todo, doing, done…), not by name: names are the user\'s and can change.',
   '- A card without epic is a loose card (search_cards with epic: ""). Loose cards in done are archived by the server after the board\'s archiveAfterH hours; archived cards are left out of search_cards unless asked.',
   '- To create or change many things at once, write Markdown (resource atalaya://markdown-format) and call import_markdown: first without apply to show the plan to the user, then with apply: true.',
-  '- Every write is in the history and can be undone with undo (only the last own change, one at a time).',
+  '- Every write is in the history and can be undone with undo and done again with redo (own changes, the last one first).',
   '- Do not delete cards, columns or epics unless the user asked for it.',
   '- On a shared board a card may carry conflicts (get_card: card.conflicts; search_cards lists the fields): two people changed the same thing at once. Tell the user what clashed and who wrote each value. Resolve it (resolve_conflict) only when the user asks, with the value they chose.',
   'Full guide: resource atalaya://guide.',
@@ -308,6 +308,12 @@ const TOOLS = [
     description: 'Undo the last own change of the board that is not undone yet. Fails with 409 if someone changed the same thing afterwards.',
     inputSchema: schema({ board: BOARD }, ['board']),
     run: async ({ board }) => api('POST', `/api/boards/${enc(board)}/undo`, {}),
+  },
+  {
+    name: 'redo',
+    description: 'Do again the last own change that was undone. Any other own change made since closes the way (404); fails with 409 if someone changed the same thing afterwards.',
+    inputSchema: schema({ board: BOARD }, ['board']),
+    run: async ({ board }) => api('POST', `/api/boards/${enc(board)}/redo`, {}),
   },
   {
     name: 'export_markdown',

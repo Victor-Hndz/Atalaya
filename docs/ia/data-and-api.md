@@ -9,7 +9,7 @@ Base URL: `http://127.0.0.1:6431` (`node core/server.js [--port 6431] [--data ~/
 - Send `content-type: application/json` on every non-GET request, even without body (415 otherwise). Use a local `Host` header (`127.0.0.1` or `localhost`).
 - Errors are `{error: "message"}` with status 400 (invalid data), 404 (not found), 409 (conflict), 413, 415. A 409 for an old version also has `card` or `epic`, the current one.
 - Columns and `catalogs` also have a `version`, a stamp of their content (8 characters) that the server computes on reading: it is not in the board file nor in the exports. An old one gets 409 with `column` or `catalogs`, the current one.
-- Every board write answers `change`, the id of its history entry: `POST /api/boards/:id/undo {change}` undoes that one; without it, the last own change.
+- Every board write answers `change`, the id of its history entry: `POST /api/boards/:id/undo {change}` undoes that one; without it, the last own change. `POST …/redo` does again what was undone, the last one first or the one asked for (the same `change`), until there is another own change.
 - Send the `version` you read in every card, epic, column or catalogs write. Without it the server accepts the write, but you may overwrite someone else's change.
 - `GET /api/events` is a Server-Sent Events stream: one `data: {"board": "<id>"}` per write. Reload that board when it comes.
 
@@ -21,7 +21,7 @@ Stored in `<data>/` (default `~/.atalaya/`). Only one server runs on a data fold
 - `config.json`: `{user: {id, name, color}, packages: ["/path/to/package", …]}`. The id defaults to the OS user. `packages` loads external packages ([extensions.md](extensions.md)).
 - `prefs.json`: the preferences of the page (theme, language, open board, view, filters, grouping, compact…), one key each. The server only keeps them; the page gives them their meaning and has a copy in the browser to paint the theme at once. A broken file is ignored.
 - `boards/<id>.json`: one board.
-- `boards/<id>.history.jsonl`: one line per write, `{id, at, by, changes: [{kind, id, before, after}], undoes?, via?}`. `kind` is `card`, `epic`, `columns`, `catalogs`, `board`, `extensions` or `ext:<extension>` (that extension's board data). `via: <extension>` marks a write made by an extension on its own (periodic task), and `via: "auto-archive"` the core's own sweep: undo skips both.
+- `boards/<id>.history.jsonl`: one line per write, `{id, at, by, changes: [{kind, id, before, after}], undoes?, redoes?, via?}`. `undoes` and `redoes` carry the id of the original change: the last of them says whether it is undone. `kind` is `card`, `epic`, `columns`, `catalogs`, `board`, `extensions` or `ext:<extension>` (that extension's board data). `via: <extension>` marks a write made by an extension on its own (periodic task), and `via: "auto-archive"` the core's own sweep: undo skips both.
 - `deleted/`: deleted boards with their history.
 - `ext/<extension>/`: files an extension keeps on its own (e.g. the local journals of `share`, [sharing.md](sharing.md)).
 
@@ -95,7 +95,7 @@ Board:
 | `PATCH /api/boards/:id/cards/:card` | `{version, …fields}` | `{card, warnings?}`; 409 `{error, card}` on an old version |
 | `DELETE /api/boards/:id/cards/:card` | `{version}` | 409 with subtasks or on an old version |
 | `GET /api/boards/:id/history` | `?card=T-1&limit=200` | `{entries}`, newest first |
-| `POST /api/boards/:id/undo` | `{}` | `{entry}`; 404 nothing to undo, 409 changed afterwards |
+| `POST /api/boards/:id/undo`, `…/redo` | `{change?}` | `{entry}`; 404 nothing to undo or redo, 409 changed afterwards, also if a card would be left pointing to something that is gone |
 | `GET /api/boards/:id/export` | `?format=md\|json&epic=E-1&card=T-3` | `{content, filename}` |
 | `POST /api/boards/:id/import` | `{content, apply?}` | `{plan}`, or `{plan, entry}` with `apply: true` |
 | `GET /api/events` | | SSE stream |

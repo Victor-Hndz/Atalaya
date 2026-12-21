@@ -578,6 +578,25 @@ function sameState(a, b) {
 }
 
 // Guarda el estado previo de lo que se va a cambiar, una sola vez por escritura.
+// Lo que esa persona puede deshacer y rehacer, en orden: de cada cambio, la última entrada que lo hizo o lo deshizo. Un cambio
+// propio nuevo cierra el rehacer. Lo que escribe una extensión por su cuenta (via) no cuenta.
+function undoSteps(entries, userId) {
+  const undo = new Map();
+  const redo = new Map();
+  for (const entry of entries) {
+    if (entry.by !== userId || entry.via) continue;
+    if (entry.undoes) {
+      undo.delete(entry.undoes);
+      redo.set(entry.undoes, entry);
+      continue;
+    }
+    if (entry.redoes) redo.delete(entry.redoes);
+    else redo.clear();
+    undo.set(entry.redoes ?? entry.id, entry);
+  }
+  return { undo, redo };
+}
+
 function touch(board, changes, kind, id = null) {
   if (!changes.some((c) => c.kind === kind && c.id === id)) changes.push({ kind, id, before: structuredClone(stateOf(board, kind, id)) });
 }
@@ -1150,7 +1169,19 @@ function createServer(dataDir, options = {}) {
   // tarjetas conservan el autor y la hora que traen: solo sube su versión. Después de guardar, onCommit de cada extensión
   // activa recibe la entrada.
   let written = '';
-  const commit = (board, changes, extra = {}, hooks = !extra.undoes && !extra.foreign, sweep = false) => {
+  // Lo próximo que se puede deshacer y rehacer en cada tablero, para que la página lo diga sin leer el historial cada vez.
+  const steps = new Map();
+  const brief = (id, { changes: [change], changes: { length } }, back = false) => ({ id, change: back ? { ...change, before: change.after, after: change.before } : change, count: length });
+  const nextSteps = (board) => {
+    if (!steps.has(board.id)) {
+      const { undo, redo } = undoSteps(readHistory(dataDir, board.id), user.id);
+      const last = [...undo].at(-1);
+      const undone = [...redo].at(-1);
+      steps.set(board.id, { undo: last ? brief(...last) : null, redo: undone ? brief(...undone, true) : null });
+    }
+    return steps.get(board.id);
+  };
+  const commit = (board, changes, extra = {}, hooks = !extra.undoes && !extra.redoes && !extra.foreign, sweep = false) => {
     try {
       if (hooks) for (const ext of activeOf(board)) ext.server.onChange?.(changes.slice(), context(board, ext, changes, { via: extra.via ?? '' }));
     } catch (e) {
@@ -1183,6 +1214,8 @@ function createServer(dataDir, options = {}) {
     const entry = { id: crypto.randomUUID(), at, by: user.id, changes: done, ...extra };
     appendLine(historyFile(dataDir, board.id), `${JSON.stringify(entry)}\n`);
     written = entry.id;
+    if (entry.undoes || entry.redoes) steps.delete(board.id);
+    else if (entry.by === user.id && !entry.via) steps.set(board.id, { undo: brief(entry.id, entry), redo: null });
     broadcast(board.id);
     for (const ext of activeOf(board).filter((e) => e.server.onCommit)) {
       try {
@@ -1202,7 +1235,7 @@ function createServer(dataDir, options = {}) {
       case 'boards/:': {
         const board = getBoard(ids[0]);
         const views = Object.fromEntries(activeOf(board).filter((e) => e.server.view).map((e) => [e.name, e.server.view(context(board, e, []))]));
-        return { board: { ...board, columns: board.columns.map(stamped), catalogs: stamped(board.catalogs) }, views };
+        return { board: { ...board, columns: board.columns.map(stamped), catalogs: stamped(board.catalogs) }, views, ...nextSteps(board) };
       }
       case 'extensions': return {
         extensions: [...registry.values()].map(({ name, package: pkg, manifest, server, pageFile, origin = null }) => ({
@@ -1474,20 +1507,31 @@ function createServer(dataDir, options = {}) {
         return [200, { plan, entry: commit(board, changes, {}, !model.exact) }];
       }
 
-      // Deshace el último cambio propio que siga sin deshacer, o el que se pida (change), solo si nadie ha tocado después lo que cambió.
-      case 'POST boards/:/undo': {
-        const entries = readHistory(dataDir, board.id);
-        const undone = new Set(entries.map((e) => e.undoes).filter(Boolean));
-        // Lo que escribe una extensión por su cuenta (via) no se deshace desde aquí.
-        const last = entries.findLast((e) => e.by === user.id && !e.undoes && !e.via && !undone.has(e.id) && (body.change === undefined || e.id === body.change));
-        if (!last) throw httpError('nothing to undo', 404);
-        const changed = last.changes.find((c) => !sameState(stateOf(board, c.kind, c.id), c.after));
-        if (changed) throw httpError(`${changed.id ?? changed.kind} changed afterwards: undo it by hand`, 409);
-        for (const c of [...last.changes].reverse()) {
-          touch(board, changes, c.kind, c.id);
-          setState(board, c.kind, c.id, structuredClone(c.before));
+      // Deshace el último cambio propio que siga sin deshacer, o el que se pida (change), solo si nadie ha tocado después lo que
+      // cambió. Rehacer es lo mismo con la entrada que lo deshizo.
+      case 'POST boards/:/undo':
+      case 'POST boards/:/redo': {
+        const kind = route.split('/').at(-1);
+        const found = undoSteps(readHistory(dataDir, board.id), user.id)[kind];
+        const id = body.change ?? [...found.keys()].at(-1);
+        const step = found.get(id);
+        if (!step) throw httpError(`nothing to ${kind}`, 404);
+        const refuse = (what) => httpError(`${what} changed afterwards: ${kind} it by hand`, 409);
+        const changed = step.changes.find((c) => !sameState(stateOf(board, c.kind, c.id), c.after));
+        if (changed) throw refuse(changed.id ?? changed.kind);
+        const wrong = () => board.cards.filter((card) => {
+          try { return checkCard(board, card); } catch { return true; }
+        }).map((card) => card.id);
+        const before = wrong();
+        for (const c of step.changes) touch(board, changes, c.kind, c.id);
+        for (const c of [...step.changes].reverse()) setState(board, c.kind, c.id, structuredClone(c.before));
+        // Una tarjeta que se quedaría apuntando a algo que ya no está (la épica nueva en la que se ha metido, su tipo…).
+        const lost = wrong().find((card) => !before.includes(card));
+        if (lost) {
+          rollback(board, changes);
+          throw refuse(lost);
         }
-        const entry = commit(board, changes, { undoes: last.id });
+        const entry = commit(board, changes, { [kind === 'undo' ? 'undoes' : 'redoes']: id });
         fillDefaults(board);
         return [200, { entry }];
       }
