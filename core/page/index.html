@@ -55,6 +55,7 @@ button.icon:hover:not(:disabled) { color: var(--text); }
 button.link { border: 0; background: transparent; padding: 0; color: var(--accent); text-align: left; }
 button.link:hover { text-decoration: underline; }
 a { color: var(--accent); }
+.docs { display: inline-flex; align-items: center; min-height: 24px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* --field: borde de lo que se rellena, con contraste 3:1 sobre cualquier fondo de la página. */
 input, select, textarea { background-color: var(--surface); border: 1px solid var(--field); border-radius: 10px; padding: 7px 10px; min-width: 0; transition: border-color .15s, box-shadow .15s; }
@@ -214,6 +215,7 @@ main { display: flex; flex-direction: column; min-width: 0; height: 100vh; }
 .bottom .status.off { color: var(--c5); font-weight: 600; }
 .bottom button, .bottom a { gap: 6px; min-height: 24px; color: inherit; font-size: 12px; text-decoration: none; }
 .bottom button:hover, .bottom a:hover { color: var(--text); text-decoration: none; }
+.bottom #updateBtn { color: var(--c3); font-weight: 600; }
 .bottom .i { width: 15px; height: 15px; }
 
 
@@ -297,6 +299,9 @@ dialog.drawer form { height: 100%; grid-template-columns: minmax(0, 1fr); grid-t
 .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .person { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 99px; padding: 3px 4px 3px 3px; font-size: 13px; }
 .person button { padding: 0 6px; border: 0; background: transparent; color: var(--muted); }
+#depChips .person { max-width: 100%; }
+#depChips .person .chip { flex: none; }
+#depChips .person button:first-child { min-width: 0; white-space: normal; text-align: start; overflow-wrap: anywhere; }
 .person button:hover { color: var(--text); }
 .meta-line { font-size: 12px; color: var(--muted); margin: 0; }
 .swatches { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
@@ -342,10 +347,15 @@ dialog.drawer form { height: 100%; grid-template-columns: minmax(0, 1fr); grid-t
 .figures b { font-size: 20px; font-variant-numeric: tabular-nums; }
 .figures small { color: var(--muted); }
 .ext-list { display: grid; gap: 6px; }
+fieldset.ext-list { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.ext-list > legend { padding: 0 0 6px; color: var(--muted); font-size: 12px; }
 .ext-list label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; align-items: start; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-size: 13.5px; cursor: pointer; }
 .ext-list label input { margin-top: 3px; }
 .ext-list b small { font-weight: 400; margin-left: 4px; }
-.ext-list > label > small { grid-column: 2; color: var(--muted); font-size: 12px; }
+.ext-list > label.wide { display: grid; grid-template-columns: minmax(0, 1fr); padding: 0; border: 0; cursor: auto; }
+.ext-list > label.wide[hidden] { display: none; }
+.ext-list > label:not(.wide) > small { overflow-wrap: anywhere; }
+.ext-list > label:not(.wide) > small { grid-column: 2; color: var(--muted); font-size: 12px; }
 .panels { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); }
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); display: grid; gap: 8px; align-content: start; min-width: 0; animation: enter .35s var(--curve) both; }
 .panel h3 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
@@ -373,14 +383,15 @@ details.advanced[open] { display: grid; gap: 6px; }
 #guideDialog > .box { grid-template-rows: auto auto minmax(0, 1fr) auto; height: min(720px, calc(100vh - 34px)); }
 #guideDialog h2 .icon { margin-left: auto; }
 #guideTabs { justify-self: start; }
-#guideBody { overflow: auto; display: grid; gap: 14px; align-content: start; padding: 2px; }
+/* max-content: sin ello, al no caber todo, se aplasta lo que recorta su texto (las píldoras). */
+#guideBody { overflow: auto; display: grid; grid-auto-rows: max-content; gap: 14px; align-content: start; padding: 2px; }
 #guideBody > h3 { font-size: 14px; }
 #guideBody p, #guideBody > h3 { margin: 0; max-width: 72ch; overflow-wrap: anywhere; }
 #guideBody > .chip { justify-self: start; }
 #guideBody p.big { font-size: 17px; }
 #guideBody .panels { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
 #guideBody .panel { box-shadow: none; grid-template-rows: auto 1fr auto; }
-#guideBody .list label { font-weight: 600; cursor: pointer; }
+#guideBody .list label { display: flex; align-items: center; min-height: 24px; font-weight: 600; cursor: pointer; }
 #guideBody .list li { align-items: center; }
 #guideBody .list .sub { overflow-wrap: anywhere; }
 #guideBody details.box > button { justify-self: start; }
@@ -405,6 +416,8 @@ details.advanced[open] { display: grid; gap: 6px; }
 /* Por encima del pie y de los botones de un panel, para no taparlos. */
 .toasts { position: fixed; inset: auto 16px 72px auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; display: grid; gap: 8px; z-index: 50; max-width: min(420px, calc(100vw - 32px)); }
 .toast { background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: 12px; box-shadow: var(--shadow-high); animation: rise .3s var(--curve) both; }
+.toast button { margin: 0 -4px 0 12px; padding: 2px 10px; min-height: 28px; background: transparent; color: inherit; border-color: color-mix(in srgb, currentColor 65%, transparent); font-weight: 600; }
+.toast button:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
 .toast.leaving { animation: sink .25s ease both; }
 .scrim { position: fixed; inset: 0; background: rgb(10 10 14 / .35); z-index: 39; }
 
@@ -552,6 +565,7 @@ details.advanced[open] { display: grid; gap: 6px; }
     <footer class="bottom">
       <span class="status" id="status" role="status"><span class="dot t2"></span><span id="statusText" data-t="online"></span></span>
       <span id="version"></span>
+      <button type="button" id="updateBtn" class="link" hidden></button>
       <span class="spacer"></span>
       <button type="button" class="link" id="helpBtn"><span data-i="help"></span><span data-t="help"></span></button>
       <button type="button" class="link" id="keysBtn"><span data-i="keyboard"></span><span data-t="keys"></span></button>
@@ -604,10 +618,12 @@ details.advanced[open] { display: grid; gap: 6px; }
       <div class="section" id="validationsSection"><h3 id="validationsHeading"></h3><div class="checks" id="validations"></div></div>
       <div class="section"><h3 data-t="links"></h3>
         <div class="fields">
-          <label><span data-t="dependsOn"></span><input name="dependsOn" data-tp="cardIds"></label>
-          <label><span data-t="tags"></span><input name="tags" data-tp="commaList"></label>
+          <div class="field wide"><span id="depLabel" data-t="dependsOn"></span>
+            <div class="chips" id="depChips"></div>
+            <div class="row"><input id="depInput" list="depList" aria-labelledby="depLabel" data-tp="depHint"><button type="button" id="addDepBtn" data-t="add" data-tl="addDep"></button></div>
+          </div>
+          <label class="wide"><span data-t="tags"></span><input name="tags" data-tp="commaList"></label>
         </div>
-        <div class="chips" id="depChips"></div>
       </div>
       <div class="section" id="extSection"><h3 data-t="more"></h3><div class="fields" id="extFields"></div><div class="stack" id="extDetail"></div></div>
       <div class="section" id="subtasksSection"><h3 data-t="subtasks_"></h3><div class="chips" id="subtaskChips"></div></div>
@@ -620,6 +636,7 @@ details.advanced[open] { display: grid; gap: 6px; }
     </div>
   </form>
   <datalist id="peopleList"></datalist>
+  <datalist id="depList"></datalist>
 </dialog>
 
 <dialog id="columnDialog" aria-labelledby="columnHeading">
@@ -674,7 +691,7 @@ details.advanced[open] { display: grid; gap: 6px; }
 <dialog id="importDialog" aria-labelledby="importHeading">
   <form id="importForm" method="dialog">
     <h2 id="importHeading" data-t="importTitle"></h2>
-    <p class="lead" data-t="importLead"></p>
+    <p class="lead"><span data-t="importLead"></span> <a class="docs" data-docs="guide#import" target="_blank" rel="noopener" data-tt="newTab" data-t="moreOnWeb"></a></p>
     <div class="file-pick"><input type="file" name="file" id="importFile" accept=".md,.markdown,.json,.txt"><label for="importFile" data-t="chooseFile"></label><span class="muted" id="importFileName"></span></div>
     <label class="wide"><span data-t="importText"></span><textarea name="content" rows="7" spellcheck="false"></textarea></label>
     <div class="fields"><label><span data-t="importTarget"></span><select name="target"><option value="merge" data-t="importMerge"></option><option value="new" data-t="importNew"></option></select></label></div>
@@ -787,7 +804,8 @@ details.advanced[open] { display: grid; gap: 6px; }
     <div class="segmented" id="guideTabs" role="group" data-tl="guide"></div>
     <div id="guideBody"></div>
     <div class="foot">
-      <button type="button" class="ghost left" id="guideTour" data-t="gTour"></button>
+      <button type="button" class="ghost" id="guideTour" data-t="gTour"></button>
+      <a class="docs left" id="guideDocs" data-docs="guide" target="_blank" rel="noopener" data-tt="newTab" data-t="moreOnWeb"></a>
       <button type="button" id="guideBack" data-t="gBack"></button>
       <button type="button" class="primary" id="guideNext"></button>
     </div>
@@ -819,7 +837,7 @@ const TEXTS = {
   es: {
     board: 'Tablero', private: 'Privado', shared: 'Compartido', error: 'Error', sideLabel: 'Épicas y ajustes',
     boardSettings: 'Ajustes del tablero', newBoard: 'Nuevo tablero', newBoardTitle: 'Título del nuevo tablero', epics: 'Épicas', catalogs: 'Catálogos',
-    history: 'Historial', undo: 'Deshacer', undoHint: 'Deshace tu último cambio en este tablero (Ctrl+Z)', undone: 'Cambio deshecho', nothingToUndo: 'No hay nada tuyo que deshacer',
+    history: 'Historial', undo: 'Deshacer', undoHint: 'Deshace tu último cambio en este tablero (Ctrl+Z)', undone: 'Cambio deshecho', nothingToUndo: 'No hay nada tuyo que deshacer', types: 'los tipos', sizes: 'las tallas', alreadyUndone: 'Ese cambio ya estaba deshecho', deleted: '{0} se ha borrado',
     me: 'Mi usuario', name: 'Nombre', color: 'Color', save: 'Guardar', cancel: 'Cancelar', close: 'Cerrar', delete: 'Borrar',
     title: 'Título', mode: 'Modo', modeHelp: 'Para sincronizar un tablero o una épica por una carpeta compartida, activa «Compartir tableros» y usa su botón «Compartir». Ella pone el modo; sin ella, el modo es solo una etiqueta.',
     confirmDeleteBoard: '¿Borrar el tablero «{0}»? Se mueve a la carpeta deleted de los datos.',
@@ -828,7 +846,7 @@ const TEXTS = {
     confirmDeleteRole: 'La columna tiene el rol «{0}», que pueden usar las extensiones. ¿Borrarla?', chooseMoveTo: 'Elige a qué columna mover sus tarjetas',
     description: 'Descripción', column: 'Columna', priority: 'Prioridad', high: 'Alta', medium: 'Media', low: 'Baja',
     type: 'Tipo', size: 'Talla', estimateH: 'Estimación (h)', epic: 'Épica', group: 'Grupo', parent: 'Subtarea de', tags: 'Etiquetas',
-    dependsOn: 'Depende de', owner: 'Propietario', validations: 'Validaciones', creator: 'Creador', commaList: 'separadas por comas', cardIds: 'T-1, T-4',
+    dependsOn: 'Depende de', owner: 'Propietario', validations: 'Validaciones', creator: 'Creador', commaList: 'separadas por comas', depHint: 'Escribe parte del título o su id', addDep: 'Añadir dependencia', removeDep: 'Quitar la dependencia', noSuchCard: 'Ninguna tarjeta, o más de una, coincide con «{0}»: elígela de la lista',
     none: '—', newSubtask: '＋ Subtarea', subtaskTitle: 'Título de la subtarea', confirmDeleteCard: '¿Borrar {0}? Se puede deshacer desde el historial.',
     metaLine: 'Creada por {0} el {1} · Última edición: {2} el {3} · Versión {4}',
     conflict: 'Alguien ha cambiado {0} mientras editabas. Puedes guardar tus cambios encima o descartarlos y ver los nuevos.',
@@ -851,11 +869,22 @@ const TEXTS = {
       [/^invalid role: (.+) \(.+\)$/, 'rol no válido: $1 (minúsculas, números y guiones)'], [/^role already used by another column: (.+)$/, 'otra columna ya tiene el rol $1'],
       [/^the last column cannot be deleted$/, 'no se puede borrar la última columna'], [/^the last board cannot be deleted$/, 'no se puede borrar el último tablero'],
       [/^column ignored: (.+)$/, 'su columna no se importa: $1'], [/^invalid (card|epic|column) id: (.+)$/, 'id no válido: $2'],
-      [/^nothing to undo$/, 'no hay nada que deshacer'], [/^(.+) changed afterwards: undo it by hand$/, '$1 ha cambiado después: deshazlo a mano'],
+      [/^(.+) changed since version .+$/, '$1 ha cambiado mientras tanto: ciérralo y vuelve a abrirlo'], [/^column (\S+) has (\d+) cards: .+$/, 'la columna tiene $2 tarjetas: di a cuál se mueven'],
+      [/^the board files are busy.*$/, 'otro programa tiene abiertos los ficheros del tablero: prueba otra vez'], [/^board not found: .+$/, 'ese tablero ya no existe'], [/^route not found$/, 'Atalaya se ha actualizado: recarga la página'],
+      [/^extension not active on this board: (.+)$/, 'la extensión $1 no está activa en este tablero'], [/^extension not found: (.+)$/, 'la extensión $1 no está instalada'], [/^settings of (\S+) must be an object$/, 'la configuración de $1 no es válida'],
+      [/^extensions must be an object .+$/, 'la configuración de las extensiones no es válida'], [/^(\S+) must be a number( ≥ 0)?$/, '$1 tiene que ser un número$2'], [/^archiveAfterH must be .+$/, 'las horas para archivar tienen que ser 0 o más'],
+      [/^that is not the address of a GitHub repository .+$/, 'esa no es la dirección de un repositorio de GitHub (https://github.com/dueño/nombre)'], [/^GitHub has no public repository or branch there$/, 'GitHub no tiene ahí ningún repositorio público ni esa rama'],
+      [/^there is no Atalaya extension there: .+$/, 'ahí no hay una extensión de Atalaya: su carpeta debe tener un extension.json válido'], [/^there is already an extension called (.+)$/, 'ya hay una extensión llamada $1'], [/^turn it off first in: (.+)$/, 'desactívala antes en: $1'],
+      [/^the extension does not start: (.+)$/, 'la extensión no arranca y no se ha instalado: $1'], [/^the repository is larger than (.+)$/, 'el repositorio ocupa más de $1'], [/^another extension is being installed: .+$/, 'ya se está instalando otra: prueba en un momento'],
+      [/^GitHub does not answer: .+$/, 'GitHub no contesta: comprueba la conexión'], [/^GitHub answered (\d+): .+$/, 'GitHub ha contestado $1: prueba más tarde'], [/^the download was cut: .+$/, 'la descarga se ha cortado: prueba otra vez'],
+      [/^the downloaded file is not .+$/, 'lo descargado no es la versión publicada: no se ha instalado nada'], [/^GitHub does not give the fingerprint .+$/, 'GitHub no da la huella del fichero: descárgalo a mano'], [/^an update is already in progress$/, 'ya se está actualizando'],
+      [/^the update could not be installed, everything is as it was: (.+)$/, 'no se ha podido actualizar y todo sigue como estaba: $1'], [/^the downloaded file could not be extracted: (.+)$/, 'no se ha podido abrir lo descargado: $1'], [/^there is nothing to install$/, 'no hay nada que instalar'],
+      [/^a group needs its epic$/, 'el grupo necesita su épica'], [/^nothing to undo$/, 'no hay nada que deshacer'], [/^(.+) changed afterwards: undo it by hand$/, '$1 ha cambiado después: deshazlo a mano'],
       [/^invalid JSON file$/, 'el fichero JSON no es válido'], [/^the import has no columns$/, 'lo importado no tiene columnas'], [/^content is required: .+$/, 'falta el contenido: un fichero Markdown o JSON exportado'],
       [/^extension (\S+) needs columns with roles: (.+)$/, 'la extensión $1 necesita columnas con estos roles: $2'], [/^extension (\S+) needs the extensions: (.+)$/, 'la extensión $1 necesita estas extensiones: $2'],
       [/^(title|name) (is required|cannot be empty)$/, 'falta el nombre'], [/^body too large$/, 'es demasiado grande'],
     ],
+    moreOnWeb: 'Más en la web ↗', newVersion: 'Versión {0} disponible', updatedReload: 'Atalaya se ha actualizado: guarda lo que estés haciendo y recarga la página',
     cardMenu: 'Mover y más', moveTo: 'Mover {0} a', moveUp: 'Subir', moveDown: 'Bajar', movedTo: '{0} movida a «{1}»', movedIn: '{0}: puesto {1} de {2}', skip: 'Ir al tablero', newTab: 'Se abre en otra pestaña',
     filters: 'Filtros', filterCount: '{0} de {1} tarjetas', help: 'Ayuda', reportBug: 'Avisar de un fallo', roleFormat: 'Minúsculas, números y guiones, empezando por una letra: doing, in-review',
     singleKeys: 'Usar los atajos de una sola tecla', singleKeysHelp: 'Quítalos si usas dictado por voz o se activan sin querer. Los demás siguen funcionando.',
@@ -900,7 +929,7 @@ const TEXTS = {
   en: {
     board: 'Board', private: 'Private', shared: 'Shared', error: 'Error', sideLabel: 'Epics and settings',
     boardSettings: 'Board settings', newBoard: 'New board', newBoardTitle: 'Title of the new board', epics: 'Epics', catalogs: 'Catalogs',
-    history: 'History', undo: 'Undo', undoHint: 'Undo your last change on this board (Ctrl+Z)', undone: 'Change undone', nothingToUndo: 'Nothing of yours to undo',
+    history: 'History', undo: 'Undo', undoHint: 'Undo your last change on this board (Ctrl+Z)', undone: 'Change undone', nothingToUndo: 'Nothing of yours to undo', types: 'the types', sizes: 'the sizes', alreadyUndone: 'That change was already undone', deleted: '{0} deleted',
     me: 'My user', name: 'Name', color: 'Color', save: 'Save', cancel: 'Cancel', close: 'Close', delete: 'Delete',
     title: 'Title', mode: 'Mode', modeHelp: 'To sync a board or an epic through a shared folder, enable "Share boards" and use its "Share" button. It sets the mode; without it, the mode is only a label.',
     confirmDeleteBoard: 'Delete the board "{0}"? It is moved to the deleted folder of the data.',
@@ -909,7 +938,7 @@ const TEXTS = {
     confirmDeleteRole: 'The column has the role "{0}", which extensions may use. Delete it?', chooseMoveTo: 'Choose where to move its cards',
     description: 'Description', column: 'Column', priority: 'Priority', high: 'High', medium: 'Medium', low: 'Low',
     type: 'Type', size: 'Size', estimateH: 'Estimate (h)', epic: 'Epic', group: 'Group', parent: 'Subtask of', tags: 'Tags',
-    dependsOn: 'Depends on', owner: 'Owner', validations: 'Validations', creator: 'Creator', commaList: 'comma separated', cardIds: 'T-1, T-4',
+    dependsOn: 'Depends on', owner: 'Owner', validations: 'Validations', creator: 'Creator', commaList: 'comma separated', depHint: 'Type part of the title or its id', addDep: 'Add dependency', removeDep: 'Remove the dependency', noSuchCard: 'No card, or more than one, matches "{0}": choose it from the list',
     none: '—', newSubtask: '＋ Subtask', subtaskTitle: 'Subtask title', confirmDeleteCard: 'Delete {0}? It can be undone from the history.',
     metaLine: 'Created by {0} on {1} · Last edit: {2} on {3} · Version {4}',
     conflict: 'Someone changed {0} while you were editing. You can save your changes on top or discard them and see the new ones.',
@@ -918,6 +947,7 @@ const TEXTS = {
     boardHistory: 'Board history', cardHistory: 'History of {0}', noHistory: 'No changes yet',
     undoes: 'undid a change', wasUndone: 'undone', columns: 'Columns', catalogs_: 'the catalogs', board_: 'Board', people_: 'the people',
     blocked: 'Depends on unfinished cards', subtasks: 'subtasks', moveHint: 'Drag to move · Alt+arrows to move it with the keyboard · Enter to open',
+    moreOnWeb: 'More on the web ↗', newVersion: 'Version {0} available', updatedReload: 'Atalaya has been updated: save what you are doing and reload the page',
     cardMenu: 'Move and more', moveTo: 'Move {0} to', moveUp: 'Move up', moveDown: 'Move down', movedTo: '{0} moved to "{1}"', movedIn: '{0}: place {1} of {2}', skip: 'Skip to the board', newTab: 'Opens in a new tab',
     filters: 'Filters', filterCount: '{0} of {1} cards', help: 'Help', reportBug: 'Report a bug', roleFormat: 'Lower case, numbers and hyphens, starting with a letter: doing, in-review',
     singleKeys: 'Use the single-key shortcuts', singleKeysHelp: 'Turn them off if you use voice dictation or they fire by accident. The others keep working.',
@@ -968,7 +998,7 @@ const $ = (id) => document.getElementById(id);
 // copia para pintar el tema sin esperar; las claves sueltas (lang, board, showArchived) son de versiones anteriores.
 const stored = (key) => localStorage.getItem(`atalaya.${key}`) ?? '';
 const prefs = Object.assign({
-  theme: '', lang: stored('lang'), board: stored('board'), showArchived: stored('showArchived') === '1', compact: false, filters: {}, groupBy: {}, view: {}, folded: [],
+  theme: '', lang: stored('lang'), board: stored('board'), showArchived: stored('showArchived') === '1', compact: false, filters: {}, groupBy: {}, view: {}, folded: [], updates: 'off',
 }, JSON.parse(stored('prefs') || '{}'));
 // Lo que ya tiene el servidor; null hasta leerlo por primera vez.
 let savedPrefs = null;
@@ -981,6 +1011,8 @@ let editing = null;
 let editingColumn = null;
 let editingEpic = null;
 let editingOwners = [];
+let editingDeps = [];
+let editingCatalogs = null;
 let editingDetail = [];
 let showArchived = prefs.showArchived;
 // La bienvenida sale sola hasta que se cierra por primera vez (prefs.welcomed), una vez como mucho por carga de la página.
@@ -993,7 +1025,7 @@ let catalog = {};
 let packages = [];
 let views = {};
 const hooks = {};
-const loadedScripts = new Set();
+const loadedScripts = new Map();
 // Diálogos abiertos (el último es el de encima), quién los abrió y su contenido al abrirse para saber si hay cambios.
 const stack = [];
 const openers = new Map();
@@ -1039,15 +1071,23 @@ function say(message) {
   setTimeout(() => { live.textContent = message; }, 80);
 }
 
-function toast(message) {
+// Con change (lo que apunta en el historial una escritura), el aviso deja deshacer justo ese cambio.
+function toast(message, change = '') {
   const node = el('div', 'toast', message);
+  if (change) node.append(button(t('undo'), () => { node.remove(); $('undoBtn').focus({ preventScroll: true }); undo(change); }));
   say(message);
   while ($('toasts').childElementCount > 2) $('toasts').firstElementChild.remove();
   $('toasts').append(node);
   // Se vuelve a enseñar para que quede encima del diálogo que haya abierto.
   if ($('toasts').matches(':popover-open')) $('toasts').hidePopover();
   $('toasts').showPopover();
-  setTimeout(() => { node.classList.add('leaving'); setTimeout(() => node.remove(), 260); }, Math.max(5000, message.length * 90));
+  // Mientras se señala o tiene el foco no se va.
+  const leave = (ms) => setTimeout(() => {
+    if (node.matches(':hover, :focus-within')) return leave(2000);
+    node.classList.add('leaving');
+    setTimeout(() => node.remove(), 260);
+  }, ms);
+  leave(Math.max(change ? 9000 : 5000, message.length * 90));
 }
 
 async function api(method, url, body) {
@@ -1063,7 +1103,8 @@ function run(promise) {
 }
 
 // El servidor habla en inglés, también con los agentes: lo que se enseña en la página se pasa a su idioma.
-const fromServer = (message) => (TEXTS[lang].server ?? []).reduce((text, [pattern, to]) => text.replace(pattern, to), String(message));
+// Los errores de una extensión los traduce ella (errors en su page.js).
+const fromServer = (message) => [...(TEXTS[lang].server ?? []), ...activeExtensions().flatMap((name) => hooks[name]?.errors?.[lang] ?? [])].reduce((text, [pattern, to]) => text.replace(pattern, to), String(message));
 
 async function copy(text, message) {
   try {
@@ -1237,7 +1278,7 @@ function onSave(formId, save) {
       if (keep === false) return;
       snapshots.delete(dialog);
       dialog.close('save');
-    }).catch((err) => toast(`${t('error')}: ${err.message}`));
+    }).catch((err) => toast(`${t('error')}: ${fromServer(err.message)}`));
   });
 }
 
@@ -1259,7 +1300,7 @@ function swatches(container, input, value) {
 }
 
 // ---------- Extensiones ----------
-// Contrato de page.js: Atalaya.register(nombre, {badges, header, detail, filters, keys, highlight, guide}). Solo se cargan los de las
+// Contrato de page.js: Atalaya.register(nombre, {badges, header, detail, filters, keys, highlight, guide, errors}). Solo se cargan los de las
 // extensiones activas del tablero.
 window.Atalaya = { register: (name, value) => { hooks[name] = value; } };
 
@@ -1268,21 +1309,42 @@ const aboutExtension = (x) => x.about?.[lang] ?? x.about?.en ?? { title: x.name,
 const activeExtensions = () => Object.keys(board.extensions ?? {}).filter((name) => catalog[name]);
 
 function loadScripts() {
-  const missing = activeExtensions().filter((name) => catalog[name].page && !loadedScripts.has(name));
-  return Promise.all(missing.map((name) => new Promise((done) => {
-    loadedScripts.add(name);
+  // Se guarda la promesa: dos refrescos a la vez esperan al mismo fichero.
+  const load = (name) => new Promise((done) => {
     const script = el('script');
     script.src = `/ext/${encodeURIComponent(name)}/page.js`;
     script.onload = done;
     script.onerror = done;
     document.head.append(script);
-  })));
+  });
+  return Promise.all(activeExtensions().filter((name) => catalog[name].page).map((name) => {
+    if (!loadedScripts.has(name)) loadedScripts.set(name, load(name));
+    return loadedScripts.get(name);
+  }));
 }
 
 function openView(title, ...nodes) {
   $('viewTitle').textContent = title;
   $('viewBody').replaceChildren(...nodes);
   openDialog($('viewDialog'), $('viewBody').querySelector('input, select, textarea, button') ?? $('viewDialog').querySelector('[data-close]'));
+}
+
+// La web de Atalaya (homepage de package.json) lleva el detalle; aquí queda lo necesario y un enlace a su apartado: «página» o
+// «página#apartado», en el idioma de la página. web/web.test.js comprueba que cada uno exista.
+let site = '';
+function applyDocs(links = document.querySelectorAll('a[data-docs]')) {
+  for (const link of links) {
+    const [page, section] = link.dataset.docs.split('#');
+    link.href = `${site}${lang}/${page}.html${section ? `#${section}` : ''}`;
+    link.hidden = !site;
+  }
+}
+
+function docsLink(to, text) {
+  const link = Object.assign(el('a', 'docs', `${text} ↗`), { target: '_blank', rel: 'noopener', title: t('newTab') });
+  link.dataset.docs = to;
+  applyDocs([link]);
+  return link;
 }
 
 function extContext(name) {
@@ -1292,6 +1354,10 @@ function extContext(name) {
     config: board.extensions[name] ?? {},
     data: board.ext?.[name] ?? {},
     url: (rest = '') => boardUrl(`/ext/${encodeURIComponent(name)}/${rest}`),
+    errorText: fromServer,
+    openGuide: () => run(openGuide(`ext.${name}`)),
+    showBoard: (id) => { prefs.board = id; savePrefs(); return refresh(); },
+    homepage: site, docsLink,
     openView,
     closeView: () => $('viewDialog').close(),
   };
@@ -1358,6 +1424,7 @@ function applyTexts() {
   for (const node of document.querySelectorAll('[data-tt]')) node.title = t(node.dataset.tt);
   for (const node of document.querySelectorAll('[data-tl]')) node.setAttribute('aria-label', t(node.dataset.tl));
   for (const node of document.querySelectorAll('[data-lang]')) node.setAttribute('aria-pressed', String(node.dataset.lang === lang));
+  applyDocs();
   if (prefs.keysOff) $('fText').placeholder = `${t('searchLabel')}…`;
   document.body.classList.toggle('no-keys', Boolean(prefs.keysOff));
 }
@@ -1862,7 +1929,7 @@ function shiftCard(card, step) {
 }
 
 function sendCard(card, column) {
-  moveCard(card, { column: column.id, order: orderBetween([], 0, column.id) }).then((done) => done && toast(t('movedTo', card.id, column.name)));
+  moveCard(card, { column: column.id, order: orderBetween([], 0, column.id) }).then((done) => done && toast(t('movedTo', card.id, column.name), done.change));
 }
 
 const copyCard = (card) => copy(L.shortText(card, copyContext()), t('copied', card.id));
@@ -1933,7 +2000,10 @@ $('columns').addEventListener('drop', (e) => {
   const list = cellCards(cell, card.id);
   const order = orderBetween(list, index, cell.dataset.column);
   const sameSpot = !Object.keys(fields).length && list[index - 1]?.order < card.order && (!list[index] || card.order < list[index].order);
-  if (!sameSpot) moveCard(card, { ...fields, order });
+  if (sameSpot) return;
+  const moved = moveCard(card, { ...fields, order });
+  // Al soltar en otra columna; el cambio de orden o de carril ya se ve.
+  if (fields.column) moved.then((done) => done && toast(t('movedTo', card.id, board.columns.find((c) => c.id === fields.column).name), done.change));
 });
 
 // Los avisos del servidor (p. ej. dependencias sin terminar) se enseñan sin parar nada.
@@ -1976,7 +2046,7 @@ function renameColumn(nameNode, column) {
   const finish = (save) => {
     if (done) return;
     done = true;
-    if (save && input.value.trim() && input.value.trim() !== column.name) run(api('PATCH', boardUrl(`/columns/${encodeURIComponent(column.id)}`), { name: input.value }));
+    if (save && input.value.trim() && input.value.trim() !== column.name) run(patchVersioned('column', column, { name: input.value.trim() }, renderBoard));
     else renderBoard();
   };
   input.addEventListener('keydown', (e) => {
@@ -2008,6 +2078,14 @@ function openColumn(column) {
   openDialog($('columnDialog'), form.name);
 }
 
+async function saveColumn() {
+  const form = $('columnForm');
+  // Una columna sin color propio enseña el gris: no cuenta como cambio.
+  const shown = { ...editingColumn, color: editingColumn.color || '#8a94a6' };
+  const patch = L.changedFields({ name: form.name.value.trim(), role: form.role.value.trim(), color: form.color.value }, shown);
+  if (Object.keys(patch).length && !(await patchVersioned('column', editingColumn, patch, openColumn))) return false;
+}
+
 function showRoleName() {
   const role = $('columnForm').role.value.trim();
   $('roleName').textContent = role ? t('roleIs', roleName(role)) : '';
@@ -2025,7 +2103,8 @@ async function deleteColumn() {
   const count = board.cards.filter((c) => c.column === editingColumn.id).length;
   if (count && !form.moveTo.value) { form.moveTo.focus(); return toast(t('chooseMoveTo')); }
   if (editingColumn.role && !(await ask({ title: t('delete'), text: t('confirmDeleteRole', editingColumn.role), ok: t('delete'), danger: true }))) return;
-  await run(api('DELETE', boardUrl(`/columns/${encodeURIComponent(editingColumn.id)}`), count ? { moveTo: form.moveTo.value } : {}));
+  await run(api('DELETE', boardUrl(`/columns/${encodeURIComponent(editingColumn.id)}`), { version: editingColumn.version, ...(count ? { moveTo: form.moveTo.value } : {}) })
+    .then(({ change }) => toast(t('deleted', `«${editingColumn.name}»`), change)));
   $('columnDialog').close();
 }
 
@@ -2077,7 +2156,8 @@ async function openCard(id, base = {}) {
   const excluded = card ? [card.id, ...descendants(card.id)] : [];
   options(form.parent, [['', t('none')], ...board.cards.filter((c) => !excluded.includes(c.id)).map((c) => [c.id, `${c.id} · ${c.title}`])], values.parent);
   form.tags.value = values.tags.join(', ');
-  form.dependsOn.value = values.dependsOn.join(', ');
+  editingDeps = [...values.dependsOn];
+  $('depInput').value = '';
   form.blocked.value = values.blocked ?? '';
   form.archived.checked = Boolean(values.archived);
   const parent = board.cards.find((c) => c.id === values.parent);
@@ -2098,7 +2178,7 @@ async function openCard(id, base = {}) {
   $('extDetail').replaceChildren(...editingDetail.map(([, part]) => part.node));
   $('extSection').hidden = !$('extFields').childNodes.length && !editingDetail.length;
   renderValidations(card ? cardValidations(card) : null);
-  renderDeps(values.dependsOn);
+  renderDeps();
   renderSubtasks(card?.id);
   const hours = card && badgesOf(card).find((b) => b.bar !== undefined);
   $('cardHours').hidden = !hours?.label;
@@ -2130,14 +2210,38 @@ function renderValidations(list) {
   update();
 }
 
-function renderDeps(ids) {
-  $('depChips').replaceChildren(...ids.map((id) => {
+function renderDeps() {
+  $('depChips').replaceChildren(...editingDeps.map((id) => {
     const dep = board.cards.find((c) => c.id === id);
     const done = isDone(dep);
-    const chip = button(`⛓ ${id}${dep ? ` · ${dep.title}` : ''}`, () => dep && openCard(id), `chip ${done ? 't2' : 't5'}`);
-    chip.title = done ? t('depDone') : t('depOpen');
-    return chip;
+    const node = el('span', 'person');
+    const open = button(`${id}${dep ? ` · ${dep.title}` : ''}`, () => dep && openCard(id));
+    const remove = button('×', () => { editingDeps = editingDeps.filter((x) => x !== id); renderDeps(); $('depInput').focus(); });
+    remove.title = `${t('removeDep')}: ${id}`;
+    remove.setAttribute('aria-label', remove.title);
+    node.append(open, el('span', `chip ${done ? 't2' : 't5'}`, t(done ? 'depDone' : 'depOpen')), remove);
+    return node;
   }));
+  $('depList').replaceChildren(...depChoices().map((c) => new Option('', `${c.id} · ${c.title}`)));
+}
+
+// Las que se pueden elegir: ni ella misma ni las ya puestas.
+const depChoices = () => board.cards.filter((c) => c.id !== editing?.id && !editingDeps.includes(c.id));
+
+// Añade la tarjeta escrita o elegida de la lista. Devuelve false si no se sabe cuál es, para no perder lo escrito.
+function addDep() {
+  const text = $('depInput').value;
+  if (!text.trim()) return true;
+  const found = L.findCard(depChoices(), text);
+  if (!found) {
+    toast(t('noSuchCard', text.trim()));
+    $('depInput').focus();
+    return false;
+  }
+  editingDeps.push(found.id);
+  $('depInput').value = '';
+  renderDeps();
+  return true;
 }
 
 function renderSubtasks(id) {
@@ -2199,7 +2303,7 @@ function readCardForm() {
     group: form.group.value,
     parent: form.parent.value,
     tags: toList(form.tags.value),
-    dependsOn: toList(form.dependsOn.value),
+    dependsOn: editingDeps,
     blocked: form.blocked.value.trim(),
     archived: form.archived.checked,
     ...(editing ? { validations: [...$('validations').querySelectorAll('input')].map((box) => ({ name: box.dataset.name, ok: box.checked })) } : {}),
@@ -2211,27 +2315,31 @@ function readCardForm() {
   };
 }
 
-// Guarda lo cambiado de una tarjeta o épica con la versión que se abrió. Si otro guardó antes, se reintenta sola cuando no tocó
+// Guarda lo cambiado de una tarjeta, una épica, una columna o los catálogos con la versión que se abrió. Si otro guardó antes, se reintenta sola cuando no tocó
 // los mismos campos; si los tocó, se pregunta. Devuelve null si se prefiere ver lo nuevo (lo enseña showTheirs).
 async function patchVersioned(kind, original, patch, showTheirs) {
-  const url = boardUrl(`/${kind}s/${encodeURIComponent(original.id)}`);
+  const [method, url] = kind === 'catalogs' ? ['PUT', boardUrl('/catalogs')] : ['PATCH', boardUrl(`/${kind}s/${encodeURIComponent(original.id)}`)];
   try {
-    return await api('PATCH', url, { ...patch, version: original.version });
+    return await api(method, url, { ...patch, version: original.version });
   } catch (e) {
     const current = e.data?.[kind];
     if (e.status !== 409 || !current) throw e;
     const clashes = L.clashingFields(patch, original, current);
     if (clashes.length && !(await ask({ title: t('conflictTitle'), text: t('conflict', clashes.map(fieldLabel).join(', ')), ok: t('keepMine'), cancel: t('seeTheirs') }))) {
-      board[`${kind}s`] = board[`${kind}s`].map((x) => (x.id === current.id ? current : x));
+      if (kind === 'catalogs') board.catalogs = current;
+      else board[`${kind}s`] = board[`${kind}s`].map((x) => (x.id === current.id ? current : x));
       showTheirs(current);
       return null;
     }
-    return api('PATCH', url, { ...patch, version: current.version });
+    return api(method, url, { ...patch, version: current.version });
   }
 }
 
 // Devuelve false para dejar el diálogo abierto con la versión nueva.
 async function saveCard() {
+  // Lo escrito sin pulsar «Añadir» también cuenta.
+  addOwner();
+  if (!addDep()) return false;
   const values = readCardForm();
   if (!editing) {
     const fields = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== '' && !(Array.isArray(v) && !v.length) && v !== 0));
@@ -2363,28 +2471,30 @@ async function saveToEpic() {
     form.title.focus();
     return false;
   }
-  const { epic } = form.target.value
+  const { epic, change } = form.target.value
     ? await api('PATCH', boardUrl(`/epics/${encodeURIComponent(form.target.value)}`), { cards })
     : await api('POST', boardUrl('/epics'), { title: form.title.value, color: SWATCHES[board.epics.length % SWATCHES.length], cards });
-  toast(t('toEpicDone', cards.length, epic.title));
+  toast(t('toEpicDone', cards.length, epic.title), change);
 }
 
 function openCatalogs() {
   const form = $('catalogsForm');
+  editingCatalogs = structuredClone(board.catalogs);
   form.types.value = board.catalogs.types.join('\n');
   form.sizes.value = board.catalogs.sizes.map((s) => `${s.id} ${s.hours}`).join('\n');
   form.validations.value = board.catalogs.validations.join('\n');
   openDialog($('catalogsDialog'), form.types);
 }
 
-function saveCatalogs() {
+async function saveCatalogs() {
   const form = $('catalogsForm');
   const lines = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean);
   const sizes = lines(form.sizes.value).map((line) => {
     const [id, hours] = line.split(/\s+/);
     return { id, hours: Number(hours ?? 0) };
   });
-  return api('PUT', boardUrl('/catalogs'), { types: lines(form.types.value), sizes, validations: lines(form.validations.value) });
+  const patch = L.changedFields({ types: lines(form.types.value), sizes, validations: lines(form.validations.value) }, editingCatalogs);
+  if (Object.keys(patch).length && !(await patchVersioned('catalogs', editingCatalogs, patch, openCatalogs))) return false;
 }
 
 function openMe() {
@@ -2442,12 +2552,12 @@ async function openHistory(cardId) {
   openDialog($('historyDialog'), $('historyDialog').querySelector('[data-close]'));
 }
 
-async function undo() {
+async function undo(change) {
   try {
-    await api('POST', boardUrl('/undo'));
+    await api('POST', boardUrl('/undo'), change ? { change } : {});
     toast(t('undone'));
   } catch (e) {
-    toast(e.status === 404 ? t('nothingToUndo') : `${t('error')}: ${e.message}`);
+    toast(e.status === 404 ? t(change ? 'alreadyUndone' : 'nothingToUndo') : `${t('error')}: ${fromServer(e.message)}`);
   }
 }
 
@@ -2483,11 +2593,11 @@ function resetImport() {
 }
 
 async function applyImport() {
-  const { plan, board: created } = await importRequest(true);
+  const { plan, board: created, change } = await importRequest(true);
   if (created) { prefs.board = created.id; savePrefs(); }
   snapshots.delete($('importDialog'));
   $('importDialog').close();
-  toast(t('imported', plan.create.length, plan.change.length));
+  toast(t('imported', plan.create.length, plan.change.length), created ? '' : change);
   refresh();
 }
 
@@ -2526,7 +2636,7 @@ function langPicker() {
 }
 
 function refresh() {
-  load().catch((e) => { $('columns').replaceChildren(el('div', 'empty', `${t('error')}: ${e.message}`)); });
+  return load().catch((e) => { $('columns').replaceChildren(el('div', 'empty', `${t('error')}: ${e.message}`)); });
 }
 
 function setView(id) {
@@ -2619,11 +2729,12 @@ $('boardBtn').addEventListener('click', openBoard);
 $('catalogsBtn').addEventListener('click', openCatalogs);
 $('historyBtn').addEventListener('click', () => run(openHistory()));
 $('meBtn').addEventListener('click', openMe);
-$('undoBtn').addEventListener('click', undo);
+$('undoBtn').addEventListener('click', () => undo());
 $('menuBtn').addEventListener('click', () => showSide(true));
 $('hideSideBtn').addEventListener('click', () => showSide(false));
 $('keysBtn').addEventListener('click', openKeys);
 $('helpBtn').addEventListener('click', () => run(openGuide()));
+$('updateBtn').addEventListener('click', () => run(openGuide('computer')));
 $('scrim').addEventListener('click', closeSide);
 $('newCardBtn').addEventListener('click', () => openCard(null));
 $('newBoardBtn').addEventListener('click', async () => {
@@ -2705,7 +2816,16 @@ $('ownerInput').addEventListener('keydown', (e) => {
 });
 $('parentLink').addEventListener('click', () => openCard($('parentLink').dataset.id));
 $('cardForm').epic.addEventListener('change', () => fillGroups($('cardForm'), $('cardForm').epic.value, ''));
-$('cardForm').dependsOn.addEventListener('change', () => renderDeps(toList($('cardForm').dependsOn.value)));
+$('addDepBtn').addEventListener('click', () => addDep() && $('depInput').focus());
+$('depInput').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.ctrlKey || e.metaKey) return;
+  e.preventDefault();
+  addDep();
+});
+// Al elegir de la lista llega el texto entero de una opción: se añade sin más pasos.
+$('depInput').addEventListener('input', () => {
+  if (depChoices().some((c) => `${c.id} · ${c.title}` === $('depInput').value)) addDep();
+});
 $('cardForm').size.addEventListener('change', () => {
   const size = board.catalogs.sizes.find((s) => s.id === $('cardForm').size.value);
   if (size) $('cardForm').estimateH.value = size.hours;
@@ -2713,7 +2833,7 @@ $('cardForm').size.addEventListener('change', () => {
 $('cardHistoryBtn').addEventListener('click', () => run(openHistory(editing.id)));
 $('deleteCardBtn').addEventListener('click', async () => {
   if (!(await ask({ title: t('delete'), text: t('confirmDeleteCard', editing.id), ok: t('delete'), danger: true }))) return;
-  run(api('DELETE', boardUrl(`/cards/${encodeURIComponent(editing.id)}`), { version: editing.version }).then(() => { snapshots.delete($('cardDialog')); $('cardDialog').close(); }));
+  run(api('DELETE', boardUrl(`/cards/${encodeURIComponent(editing.id)}`), { version: editing.version }).then(({ deleted, change }) => { snapshots.delete($('cardDialog')); $('cardDialog').close(); toast(t('deleted', deleted), change); }));
 });
 $('columnLeftBtn').addEventListener('click', () => shiftColumn(-1));
 $('columnRightBtn').addEventListener('click', () => shiftColumn(1));
@@ -2728,18 +2848,18 @@ $('epicForm').id.addEventListener('change', () => openEpics($('epicForm').id.val
 $('deleteEpicBtn').addEventListener('click', async () => {
   const id = $('epicForm').id.value;
   if (!(await ask({ title: t('delete'), text: `${epicLabel(epicOf(id))}?`, ok: t('delete'), danger: true }))) return;
-  run(api('DELETE', boardUrl(`/epics/${encodeURIComponent(id)}`), { version: editingEpic.version }).then(() => {
+  run(api('DELETE', boardUrl(`/epics/${encodeURIComponent(id)}`), { version: editingEpic.version }).then(({ change }) => {
     board.epics = board.epics.filter((e) => e.id !== id);
     if (currentView() === id) setView('');
-    openEpics('');
+    snapshots.delete($('epicsDialog'));
+    $('epicsDialog').close();
+    toast(t('deleted', id), change);
   }));
 });
 $('viewDialog').addEventListener('close', refresh);
 
 onSave('cardForm', saveCard);
-onSave('columnForm', () => api('PATCH', boardUrl(`/columns/${encodeURIComponent(editingColumn.id)}`), {
-  name: $('columnForm').name.value, role: $('columnForm').role.value, color: $('columnForm').color.value,
-}));
+onSave('columnForm', saveColumn);
 onSave('boardForm', saveBoard);
 onSave('catalogsForm', saveCatalogs);
 onSave('epicForm', saveEpic);
@@ -2782,11 +2902,27 @@ events.onopen = () => {
   $('closedNote').hidden = true;
   setOnline(true);
   // Solo se puede cerrar desde aquí la que se arranca como programa, no la demo.
-  api('GET', '/api/app').then(({ canStop, version, homepage, bugs }) => {
+  loadApp();
+  if (connected) refresh();
+  connected = true;
+};
+events.addEventListener('app', loadApp);
+events.onerror = () => setOnline(false);
+
+let appVersion = '';
+function loadApp() {
+  return api('GET', '/api/app').then(({ canStop, version, homepage, repository, bugs, update }) => {
+    // Se ha actualizado con la página abierta: la nueva trae la suya. Con algo a medio escribir, no se pierde.
+    if (appVersion && appVersion !== version) return stack.some(isDirty) ? toast(t('updatedReload')) : location.reload();
+    appVersion = version;
+    $('updateBtn').hidden = !update;
+    $('updateBtn').textContent = t('newVersion', update);
     $('closeBtn').hidden = !canStop;
     $('version').textContent = `Atalaya ${version}`;
-    $('codeLink').href = homepage;
-    $('codeLink').hidden = !homepage;
+    site = homepage ?? '';
+    applyDocs();
+    $('codeLink').href = repository ?? '';
+    $('codeLink').hidden = !repository;
     $('bugLink').hidden = !bugs;
     if (!bugs) return;
     // El formulario de fallos llega con la versión puesta.
@@ -2794,10 +2930,7 @@ events.onopen = () => {
     link.searchParams.set('version', `Atalaya ${version}`);
     $('bugLink').href = link;
   }).catch(() => {});
-  if (connected) refresh();
-  connected = true;
-};
-events.onerror = () => setOnline(false);
+}
 applyTheme();
 refresh();
 </script>

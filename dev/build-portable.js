@@ -44,20 +44,22 @@ const README = `ATALAYA ${version}
 ESPAÑOL
 1. Extrae el zip entero y deja la carpeta «Atalaya» donde quieras (por ejemplo, en Documentos).
 2. Haz doble clic en «Atalaya». Se abre en tu navegador; no se instala nada ni hacen falta permisos de administrador.
-   Si Windows pregunta porque el fichero viene de internet, elige «Ejecutar» (o «Más información» y «Ejecutar de todas formas»).
+   Si Windows pregunta es porque el zip viene de internet y no va firmado. Para que no pregunte, antes de extraerlo: clic derecho
+   en el zip, «Propiedades», marca «Desbloquear» y acepta.
 3. La primera vez, la bienvenida te ayuda a poner tu nombre y a crear un acceso directo con su icono en el escritorio.
 
-Para actualizar: cierra Atalaya con «Cerrar Atalaya» y cambia esta carpeta por la nueva, con el mismo nombre y en el mismo sitio.
+Para actualizar: en «Guía y ayuda», «En tu equipo», elige si quieres que Atalaya busque versiones nuevas. A mano: cierra Atalaya con «Cerrar Atalaya» y cambia esta carpeta por la nueva, con el mismo nombre y en el mismo sitio.
 Tus datos no están aquí, sino en la carpeta .atalaya de tu usuario.
 Para quitarla: en «Guía y ayuda» quita el acceso directo y el arranque con Windows, ciérrala y borra esta carpeta.
 
 ENGLISH
 1. Extract the whole zip and leave the "Atalaya" folder wherever you like (for example, in Documents).
 2. Double-click "Atalaya". It opens in your browser; nothing is installed and no administrator rights are needed.
-   If Windows asks because the file comes from the internet, choose "Run" (or "More info" and "Run anyway").
+   If Windows asks, it is because the zip comes from the internet and is not signed. So that it does not ask, before extracting
+   it: right click on the zip, "Properties", tick "Unblock" and accept.
 3. The first time, the welcome helps you set your name and create a desktop shortcut with its icon.
 
-To update: close Atalaya with "Close Atalaya" and replace this folder with the new one, same name and same place.
+To update: in "Guide and help", "On your computer", choose whether Atalaya looks for new versions. By hand: close Atalaya with "Close Atalaya" and replace this folder with the new one, same name and same place.
 Your data is not here but in the .atalaya folder of your user.
 To remove it: in "Guide and help" remove the shortcut and the start with Windows, close it and delete this folder.
 `;

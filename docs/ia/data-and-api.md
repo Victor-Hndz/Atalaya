@@ -8,7 +8,9 @@ Base URL: `http://127.0.0.1:6431` (`node core/server.js [--port 6431] [--data ~/
 
 - Send `content-type: application/json` on every non-GET request, even without body (415 otherwise). Use a local `Host` header (`127.0.0.1` or `localhost`).
 - Errors are `{error: "message"}` with status 400 (invalid data), 404 (not found), 409 (conflict), 413, 415. A 409 for an old version also has `card` or `epic`, the current one.
-- Send the `version` you read in every card or epic `PATCH` and `DELETE`. Without it the server accepts the write, but you may overwrite someone else's change.
+- Columns and `catalogs` also have a `version`, a stamp of their content (8 characters) that the server computes on reading: it is not in the board file nor in the exports. An old one gets 409 with `column` or `catalogs`, the current one.
+- Every board write answers `change`, the id of its history entry: `POST /api/boards/:id/undo {change}` undoes that one; without it, the last own change.
+- Send the `version` you read in every card, epic, column or catalogs write. Without it the server accepts the write, but you may overwrite someone else's change.
 - `GET /api/events` is a Server-Sent Events stream: one `data: {"board": "<id>"}` per write. Reload that board when it comes.
 
 ## Data
@@ -64,10 +66,13 @@ Board:
 | `PATCH /api/me` | `{name?, color?}` | `{user}` (the id cannot change) |
 | `GET /api/prefs` | | `{prefs}` |
 | `PATCH /api/prefs` | `{prefs: {key: value, …}}` | `{prefs}`, merged by key |
-| `GET /api/app` | | `{name: 'atalaya', version, homepage, bugs, dataDir, canStop}`: how the launcher recognises a running Atalaya, and what the footer shows (`homepage` and `bugs` come from `package.json`) |
-| `GET /api/app/setup` | | `{dataDir, shortcuts: {desktop, startup}, ai: {clients, chats, config}}`. A shortcut is `here`, `other` (it opens another folder) or `none`; `shortcuts` is `null` outside Windows. A client is `{id, name, file, detected, state}` with state `connected`, `other` (another folder or port), `none` or `unreadable` |
+| `GET /api/app` | | `{name: 'atalaya', version, homepage, repository, bugs, dataDir, canStop, update}`: how the launcher recognises a running Atalaya, and what the footer shows (`homepage`, `repository` and `bugs` come from `package.json`; `update` is the newer version found, or empty) |
+| `GET /api/app/setup` | | `{dataDir, shortcuts: {desktop, startup}, ai: {clients, chats, config}, update}`. A shortcut is `here`, `other` (it opens another folder) or `none`; `shortcuts` is `null` outside Windows. A client is `{id, name, file, detected, state}` with state `connected`, `other` (another folder or port), `none` or `unreadable` |
 | `PUT /api/app/shortcuts/:kind` | `{on}` | The same as `setup`. `kind`: `desktop` or `startup` |
 | `PUT /api/app/ai/:id` | `{on}` | The same as `setup`. Adds or removes only the `atalaya` entry of that AI and keeps the previous file as `<file>.before-atalaya`; 409 if the file is not plain JSON |
+| `POST /api/app/update` | `{install?}` | The same as `setup`. Looks for a newer release now; with `install: true`, installs the one found and opens it (portable folder only). See [distribution.md](distribution.md) |
+| `POST /api/app/extensions` | `{source, commit?}` | `{name, version, about, description, source, repo, commit, runs, installed}`. Without `commit`, only looks at what is there; with it, installs that commit. See [extensions.md](extensions.md) |
+| `DELETE /api/app/extensions/:name` | `{}` | `{removed}`; 409 if a board has it on, 404 if the user did not install it |
 | `POST /api/app/stop` | `{}` | `{stopped: true}` and the server ends; 404 when `canStop` is false (tests, demo) |
 | `GET /api/boards` | | `{boards: [{id, title, mode}]}` |
 | `POST /api/boards` | `{title, mode?, package?, lang?}` | 201 `{board}`; with `package`, seeded from it. `lang` (`es` or `en`, by default the language of the system) is the one of the starting columns and catalogs |
@@ -75,7 +80,7 @@ Board:
 | `GET /api/boards/:id` | | `{board, views}`; `views[extension]` is what each active extension computes for the page |
 | `PUT /api/boards/:id/extensions` | `{name: settings, …}` | `{extensions}`; 400 if an extension misses a column role or a required extension |
 | `METHOD /api/boards/:id/ext/:name/…` | per extension | Routes of an active extension ([extensions.md](extensions.md)) |
-| `GET /api/extensions` | | `{extensions: [{name, package, version, description, about, roles, requires, fields, labels, page, tools}]}` |
+| `GET /api/extensions` | | `{extensions: [{name, package, version, description, about, roles, requires, fields, labels, page, tools, origin}]}`; `origin` is `{source, repo, commit}` for one the user installed, `null` for the rest |
 | `GET /api/packages` | | `{packages: [{name, title, version, description, extensions}]}` |
 | `PATCH /api/boards/:id` | `{title?, mode?, archiveAfterH?}` | `{board}`; 400 if `archiveAfterH` is not a number ≥ 0 |
 | `DELETE /api/boards/:id` | | Moves it to `deleted/`; 409 for the last board |

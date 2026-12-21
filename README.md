@@ -11,7 +11,7 @@
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![WCAG 2.2 AA, self-assessed](https://img.shields.io/badge/WCAG_2.2-AA_self--assessed-047857)](#accessibility)
 
-**English** · [Español](README.es.md)
+**English** · [Web and guide](https://victor-hndz.github.io/atalaya/en/) · [Español](README.es.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/board.en.dark.png">
@@ -24,7 +24,7 @@
 - **Nothing to install.** On Windows, unzip it and double-click. No administrator rights.
 - **Made for AI too.** An MCP server gives Claude, Gemini, GitHub Copilot, Cursor and others the same board you see, and everything they do is in the history.
 - **Undo without fear.** Every change is kept with its author, and `Ctrl+Z` undoes yours.
-- **Shared without a server.** Several people on the same board through a folder you all have, such as OneDrive.
+- **Shared without a server.** Several people on the same board through a folder you all have, such as OneDrive. Atalaya finds yours and writes the invitation.
 - **In English and Spanish**, with light and dark mode.
 
 ## Get started on Windows
@@ -33,9 +33,19 @@
 2. Extract the whole zip wherever you like and double-click `Atalaya`. It opens in your browser.
 3. The welcome helps you with the rest: your name, a desktop shortcut, the extensions, your AI and a guided tour.
 
-The zip is not signed, so Windows may ask the first time: choose "More info" and "Run anyway".
+Windows may ask the first time, because the zip comes from the internet and is not signed. So that it does not: before extracting it, right click on the zip, "Properties", tick "Unblock" and accept. Each published version is built by GitHub from this code, and anyone can check it: `gh attestation verify Atalaya-….zip --repo Victor-Hndz/atalaya`.
 
-To update, close Atalaya from its menu and replace the folder with the new one. Your data is not in it.
+To update, choose in "Guide and help", "On your computer", whether Atalaya tells you about new versions or installs them on its own; until you do, it looks for none. By hand: close Atalaya from its menu and replace the folder with the new one. Your data is not in it.
+
+## With Docker
+
+Download [`compose.yaml`](compose.yaml) and, in its folder:
+
+```
+docker compose up -d
+```
+
+It opens at http://127.0.0.1:6431, only on your computer. The boards stay in a volume. To update: `docker compose pull` and the same again.
 
 ## Run it from the repo
 
@@ -67,7 +77,10 @@ They are chosen per board, in **Guide and help → Extensions**.
 | Share boards | Several people on the same board through a shared folder, with conflict marks |
 | Hours | Time per card within your workday, with vacations and summaries |
 | Git | Project, branch, commits and files of each card |
+| GitHub | Pull requests and CI of a repository, linked to the cards, which move as they progress. Read only |
 | Azure DevOps | Pull requests and work items linked to cards. Read only |
+
+There you can also install those made by others: paste the address of their GitHub repository, see what it is and whose, and accept. An extension is a program, so install only those of people you trust.
 
 You can [write your own](docs/ia/extensions.md) without touching the core.
 

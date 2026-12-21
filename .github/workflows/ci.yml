@@ -36,6 +36,29 @@ jobs:
       - if: runner.os == 'Windows'
         run: npm run portable
 
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Arranca y contesta solo a este equipo
+        run: |
+          docker compose up -d --build --wait
+          curl -fsS http://127.0.0.1:6431/api/app | grep '"name":"atalaya"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: example.com' http://127.0.0.1:6431/api/app)" = 403
+          test "$(docker port atalaya)" = "6431/tcp -> 127.0.0.1:6431"
+      - name: Los tableros siguen al cambiar de contenedor y el MCP contesta
+        run: |
+          curl -fsS -X POST -H 'content-type: application/json' -d '{"title":"Persiste"}' http://127.0.0.1:6431/api/boards
+          docker compose down
+          docker compose up -d --wait
+          curl -fsS http://127.0.0.1:6431/api/boards | grep Persiste
+          echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | docker exec -i atalaya node /app/mcp/atalaya-mcp.js | grep list_boards
+      - if: failure()
+        run: docker compose logs
+
   accessibility:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -47,3 +70,5 @@ jobs:
         with:
           node-version: 24
       - run: npm run a11y
+      - run: node dev/a11y.js --web --lang es
+      - run: node dev/a11y.js --web --lang en

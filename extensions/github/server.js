@@ -1,0 +1,199 @@
+'use strict';
+// Pull requests y CI de un repositorio de GitHub, con la sesión de gh del usuario y solo lectura: `gh pr list`, `gh run list`,
+// `gh repo view` y `gh repo list`. Lo leído vive en memoria: en el tablero solo se escribe lo que cambia en las tarjetas.
+//
+// Una tarjeta se enlaza con una PR por su campo pulls (#5), o sola si la PR se creó después que la tarjeta y su rama es la de la
+// tarjeta (campo branch de git) o lleva su id en la rama o en el título (T-12). Las PRs de un fork no se enlazan solas: en un
+// repositorio público cualquiera podría mover tarjetas con el título.
+//
+// Mueve por rol, solo hacia delante y una vez por cada cambio de estado, para no pelearse con quien la mueva después a mano:
+// borrador → doing; abierta → in-review; todas fusionadas → merged, o done si no hay esa columna.
+// Bloquea con la marca [#5] si falla la CI, hay conflictos o se cierra sin fusionar; un bloqueo puesto a mano nunca se toca.
+
+const { execFile } = require('node:child_process');
+
+const EVERY_MINUTES = 2;
+const PRS = 50;
+const PR_FIELDS = 'number,title,state,isDraft,isCrossRepository,url,headRefName,baseRefName,mergeable,reviewDecision,statusCheckRollup,createdAt,mergedAt,updatedAt,author';
+const RUN_FIELDS = 'databaseId,workflowName,displayTitle,status,conclusion,url,createdAt';
+const BAD = ['FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE', 'ACTION_REQUIRED', 'ERROR'];
+const REPO = /^(?:https?:\/\/github\.com\/|git@github\.com:)?([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/;
+const TEXTS = {
+  es: { failing: 'falla la CI: {0}', conflicts: 'tiene conflictos con {0}', closed: 'cerrada sin fusionar' },
+  en: { failing: 'CI fails: {0}', conflicts: 'has conflicts with {0}', closed: 'closed without merging' },
+};
+
+function runGh(args) {
+  return new Promise((ok, ko) => {
+    execFile('gh', args, { windowsHide: true, maxBuffer: 32 * 1024 * 1024, timeout: 60000, env: { ...process.env, GH_PROMPT_DISABLED: '1', NO_COLOR: '1' } }, (e, out, err) => {
+      if (e?.code === 'ENOENT') return ko(new Error('gh is not installed'));
+      if (e) return ko(new Error(/gh auth login|not logged/i.test(err) ? 'gh has no session' : String(err || e.message).trim().split('\n')[0]));
+      try { ok(JSON.parse(out)); } catch { ko(new Error('gh did not return JSON')); }
+    });
+  });
+}
+
+// Comprobaciones de una PR: las de Actions (CheckRun) y las de otros servicios (StatusContext).
+function checksOf(rollup) {
+  const checks = { ok: 0, pending: 0, failed: [] };
+  for (const c of rollup ?? []) {
+    const result = c.conclusion || c.state || '';
+    if (BAD.includes(result)) checks.failed.push({ name: c.name ?? c.context ?? '', url: c.detailsUrl ?? c.targetUrl ?? '' });
+    else if ((c.status && c.status !== 'COMPLETED') || ['PENDING', 'EXPECTED'].includes(result)) checks.pending++;
+    else checks.ok++;
+  }
+  return checks;
+}
+
+const summary = (pr) => ({
+  key: `#${pr.number}`, number: pr.number, title: pr.title ?? '', state: pr.state, draft: pr.isDraft === true, fork: pr.isCrossRepository === true,
+  url: pr.url, branch: pr.headRefName ?? '', base: pr.baseRefName ?? '', conflicts: pr.mergeable === 'CONFLICTING', review: pr.reviewDecision ?? '',
+  checks: checksOf(pr.statusCheckRollup), author: pr.author?.login ?? '', created: pr.createdAt ?? '', merged: pr.mergedAt ?? '', updated: pr.updatedAt ?? '',
+});
+
+const mentions = (text, id) => new RegExp(`(^|[^a-z0-9])${id}(?!\\d)`, 'i').test(text);
+
+function belongs(card, pr) {
+  if (pr.fork || !(pr.created > card.createdAt)) return false;
+  return (Boolean(card.branch) && card.branch === pr.branch && pr.branch !== pr.base) || mentions(pr.title, card.id) || mentions(pr.branch, card.id);
+}
+
+function problemOf(prs, texts) {
+  const say = (pr, key, value = '') => `[${pr.key}] ${texts[key].replace('{0}', value)}`;
+  for (const pr of prs.filter((p) => p.state === 'OPEN')) {
+    if (pr.checks.failed.length) return say(pr, 'failing', pr.checks.failed.map((c) => c.name).join(', '));
+    if (pr.conflicts) return say(pr, 'conflicts', pr.base);
+  }
+  return prs.length && prs.every((p) => p.state === 'CLOSED') ? say(prs[0], 'closed') : '';
+}
+
+// Enlaza, mueve y bloquea las tarjetas según sus PRs. Devuelve lo que ha hecho.
+function apply(ctx, prs) {
+  const done = [];
+  const texts = TEXTS[ctx.lang] ?? TEXTS.en;
+  const applied = { ...ctx.data().applied };
+  for (const card of ctx.board.cards) {
+    const found = prs.filter((pr) => !card.pulls.includes(pr.key) && belongs(card, pr)).map((pr) => pr.key);
+    if (found.length) {
+      ctx.touch('card', card.id);
+      card.pulls = [...card.pulls, ...found];
+      done.push(`${card.id} · ${found.join(', ')}`);
+    }
+    const own = prs.filter((pr) => card.pulls.includes(pr.key));
+    if (!own.length) continue;
+    const open = own.filter((pr) => pr.state === 'OPEN');
+    const merged = own.some((pr) => pr.state === 'MERGED');
+    const role = open.length ? (open.every((pr) => pr.draft) ? 'doing' : 'in-review') : merged ? (ctx.column('merged') ? 'merged' : 'done') : '';
+    const target = role && applied[card.id] !== role ? ctx.column(role) : null;
+    if (target) {
+      applied[card.id] = role;
+      if (ctx.rank(target.id) > ctx.rank(card.column)) {
+        ctx.move(card, target.id);
+        done.push(`${card.id} → ${target.name}`);
+      }
+    }
+    const problem = problemOf(own, texts);
+    const mine = /^\[#\d+\] /.test(card.blocked);
+    if (card.blocked !== problem && (mine || (problem && !card.blocked))) {
+      ctx.touch('card', card.id);
+      card.blocked = problem;
+      done.push(problem ? `${card.id} ${problem}` : `${card.id} ✓`);
+    }
+  }
+  if (JSON.stringify(applied) !== JSON.stringify(ctx.data().applied ?? {})) {
+    ctx.touch('ext:github');
+    ctx.data().applied = applied;
+  }
+  ctx.commit({ via: 'github' });
+  return done;
+}
+
+// Lo último leído de cada tablero, y la lectura en curso: dos a la vez son la misma.
+const memory = new Map();
+const running = new Map();
+const configured = (ctx) => ctx.board.extensions.github?.repo ?? '';
+
+function sync(ctx) {
+  const id = ctx.board.id;
+  const repo = configured(ctx);
+  if (!repo) return Promise.resolve([]);
+  if (running.has(id)) return running.get(id);
+  const gh = ctx.services.gh ?? runGh;
+  const job = (async () => {
+    const old = memory.get(id)?.repo === repo ? memory.get(id) : { repo, base: '', url: '', release: null, prs: [], runs: [] };
+    try {
+      const [prs, info] = await Promise.all([
+        gh(['pr', 'list', '--repo', repo, '--state', 'all', '--limit', String(PRS), '--json', PR_FIELDS]),
+        gh(['repo', 'view', repo, '--json', 'defaultBranchRef,latestRelease,url']),
+      ]);
+      const base = info.defaultBranchRef?.name ?? '';
+      const runs = base ? await gh(['run', 'list', '--repo', repo, '--branch', base, '--limit', '20', '--json', RUN_FIELDS]) : [];
+      // Mientras se leía, el tablero ha podido cambiar de repositorio.
+      if (configured(ctx) !== repo) return [];
+      const next = { repo, base, url: info.url ?? '', release: info.latestRelease ?? null, prs: prs.map(summary), runs: lastRuns(runs), at: ctx.now().toISOString(), error: '' };
+      memory.set(id, next);
+      return apply(ctx, next.prs);
+    } catch (e) {
+      memory.set(id, { ...old, error: e.message });
+      throw e;
+    } finally {
+      running.delete(id);
+      // Las páginas abiertas solo se enteran si hay algo nuevo.
+      const seen = ({ at, ...rest } = {}) => JSON.stringify(rest);
+      if (seen(memory.get(id)) !== seen(old)) ctx.notify();
+    }
+  })();
+  running.set(id, job);
+  return job;
+}
+
+// La última ejecución de cada flujo de la rama principal: es la que dice si está bien.
+function lastRuns(runs) {
+  const last = new Map();
+  for (const r of runs) if (!last.has(r.workflowName)) last.set(r.workflowName, { name: r.workflowName, title: r.displayTitle, state: r.status === 'completed' ? (BAD.includes(String(r.conclusion).toUpperCase()) ? 'bad' : 'ok') : 'pending', url: r.url, at: r.createdAt });
+  return [...last.values()];
+}
+
+const status = (ctx) => ({ repo: configured(ctx), syncing: running.has(ctx.board.id), ...(memory.get(ctx.board.id)?.repo === configured(ctx) ? memory.get(ctx.board.id) : { prs: [], runs: [], error: '' }) });
+
+module.exports = {
+  // Un número, #5 o la dirección de la PR: se guarda siempre #5.
+  validateCard(card, input, ctx) {
+    card.pulls = [...new Set(card.pulls.map((value) => {
+      const number = /^(?:#?|https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/)(\d+)(?:[/?#].*)?$/.exec(String(value).trim())?.[1];
+      if (!number) throw ctx.error(`not a pull request: ${value}`);
+      return `#${Number(number)}`;
+    }))];
+  },
+  view: status,
+  routes: {
+    'GET status': async (ctx) => {
+      if (configured(ctx) && !memory.has(ctx.board.id)) await sync(ctx).catch(() => {});
+      return status(ctx);
+    },
+    'POST sync': async (ctx) => {
+      if (!configured(ctx)) throw ctx.error('choose the repository first');
+      return { changes: await sync(ctx).catch((e) => { throw ctx.error(e.message, 502); }) };
+    },
+    'GET repos': async (ctx) => {
+      const list = await (ctx.services.gh ?? runGh)(['repo', 'list', '--limit', '200', '--json', 'nameWithOwner']).catch((e) => { throw ctx.error(e.message, 502); });
+      return { repos: list.map((r) => r.nameWithOwner) };
+    },
+    'PUT repo': async (ctx) => {
+      const name = REPO.exec(String(ctx.body.repo ?? '').trim())?.[1];
+      if (!name) throw ctx.error('repo must be owner/name');
+      const info = await (ctx.services.gh ?? runGh)(['repo', 'view', name, '--json', 'nameWithOwner']).catch((e) => { throw ctx.error(e.message, 502); });
+      ctx.touch('extensions');
+      ctx.board.extensions.github = { ...ctx.board.extensions.github, repo: info.nameWithOwner };
+      ctx.commit();
+      await sync(ctx).catch(() => {});
+      return status(ctx);
+    },
+  },
+  tools: [
+    { name: 'github_status', description: 'Pull requests of the GitHub repository of the board (state, checks, failed ones, conflicts) and the last CI run of each workflow on its main branch, as last read (every 2 minutes). Read only.', route: 'GET status', inputSchema: { type: 'object', properties: {} } },
+    { name: 'github_sync', description: 'Read GitHub now and update the linked cards: they move when their pull request opens or is merged, and are blocked while its CI fails. Nothing is written to GitHub.', route: 'POST sync', inputSchema: { type: 'object', properties: {} } },
+  ],
+  tasks: [{ minutes: EVERY_MINUTES, atStart: true, run: (ctx) => sync(ctx) }],
+  api: { checksOf, summary, mentions, belongs, lastRuns },
+};

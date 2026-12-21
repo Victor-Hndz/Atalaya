@@ -10,3 +10,14 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    # Solo las versiones LTS de Node: las impares no tienen soporte largo.
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]

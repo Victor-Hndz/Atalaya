@@ -46,10 +46,13 @@ function readConfig(file) {
   return config;
 }
 
-function createConnector({ home } = {}) {
-  const entryFor = (url) => ({ command: process.execPath, args: [SERVER], env: { ATALAYA_URL: url } });
+// Desde un contenedor (container) no se llega a los ficheros de las IA de fuera: solo se da el texto para copiar.
+function createConnector({ home, container = false } = {}) {
+  const entryFor = (url) => (container
+    ? { command: 'docker', args: ['exec', '-i', 'atalaya', 'node', SERVER] }
+    : { command: process.execPath, args: [SERVER], env: { ATALAYA_URL: url } });
   const find = (id) => {
-    const client = CLIENTS.find((c) => c.id === id);
+    const client = !container && CLIENTS.find((c) => c.id === id);
     const file = client && configFile(client, home);
     if (!file) throw fail(`AI client not found: ${id}`, 404);
     return { client, file };
@@ -68,7 +71,7 @@ function createConnector({ home } = {}) {
 
   return {
     list(url) {
-      const clients = CLIENTS.flatMap((client) => {
+      const clients = container ? [] : CLIENTS.flatMap((client) => {
         const file = configFile(client, home);
         if (!file) return [];
         const detected = fs.existsSync(client.detect ? expand(client.detect, home)[0] : path.dirname(file));

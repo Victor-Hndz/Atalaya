@@ -1,0 +1,6 @@
+<ol>
+<li>Install <a href="https://learn.microsoft.com/en-us/cli/azure/install-azure-cli">az</a>, the Azure tool, with its <code>azure-devops</code> extension, and sign in with <code>az login</code>.</li>
+<li>Turn on the extension. In the board settings, under <strong>Extension settings</strong>, write your organization and your projects:</li>
+</ol>
+<pre><code>"azure-prs": { "organization": "https://dev.azure.com/my-company", "projects": ["Web"] }</code></pre>
+<p><strong>Search Azure</strong> brings your active pull requests and your open work items, to link them or create their card. Linked cards move on their own and are blocked, with the reason, if there are conflicts, a policy rejects it or a deployment fails. It never writes anything to Azure.</p>

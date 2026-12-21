@@ -93,7 +93,7 @@ scope: board
 
 ## Merge semantics
 
-- Objects are matched by id (columns also by name, epics also by title).
+- Objects are matched by id (columns also by name, epics also by title). The `epic` of a card can be its title too, also of a new epic of the same file.
 - A field that is not written keeps its current value; on a new object it gets the default. An empty value (`- tags:`) clears a list.
 - Nothing is deleted by an import: catalogs and epic groups are merged, extra columns, epics and cards stay.
 - An object that fails the checks (unknown type or size, missing column, dependency or parent not found…) is listed in `ignore` with the reason, and the rest is still imported.

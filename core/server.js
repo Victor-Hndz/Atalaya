@@ -13,9 +13,11 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
-const { version: VERSION, homepage: HOMEPAGE, bugs: BUGS } = require('../package.json');
+const { version: VERSION, homepage: HOMEPAGE, repository: REPOSITORY, bugs: BUGS } = require('../package.json');
 const { createConnector } = require('../app/connect.js');
 const { createDesktop } = require('../app/desktop.js');
+const { createUpdater, relaunch, clean } = require('../app/update.js');
+const { createInstaller, readOrigin } = require('../app/install.js');
 
 const DEFAULT_PORT = 6431;
 const DEFAULT_DATA = path.join(os.homedir(), '.atalaya');
@@ -38,6 +40,7 @@ const CARD_DEFAULTS = {
 const ARCHIVE_AFTER_H = 24;
 // Cada cuánto se miran las sueltas que ya han cumplido el plazo.
 const SWEEP_MINUTES = 10;
+const UPDATE_MINUTES = 10;
 // Tipos de los campos que declaran las extensiones en extension.json, con su valor por defecto.
 const FIELD_TYPES = { text: '', list: [], number: 0, object: {}, json: null };
 const EPIC_DEFAULTS = { title: '', color: '', description: '', groups: [], completed: false, archived: false };
@@ -292,34 +295,39 @@ function loadPrefs(dataDir) {
   }
 }
 
-// El id es el usuario del sistema salvo que config.json diga otro; nombre y color se editan desde la página.
+// El id es el usuario del sistema (en un contenedor, ATALAYA_USER) salvo que config.json diga otro; nombre y color se editan
+// desde la página.
 function loadUser(dataDir) {
-  const id = os.userInfo().username;
+  const id = process.env.ATALAYA_USER || os.userInfo().username;
   return { id, name: id, color: '#2f6fde', ...loadConfig(dataDir).user };
 }
 
-// Extensiones del repo (extensions/) y de los paquetes de config.json (packages: [ruta…]), con las suyas en <paquete>/extensions/.
-// Un nombre repetido o un campo que choca con el núcleo o con otra extensión impide arrancar.
-function loadExtensions(packagePaths) {
+const readJsonFile = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+
+// Una extensión de su carpeta. Un nombre repetido o un campo que choca con el núcleo o con otra extensión no vale.
+function readExtension(folder, extensions, pkg = '') {
+  const name = path.basename(folder);
+  const manifest = readJsonFile(path.join(folder, 'extension.json'));
+  if (manifest.name !== name) throw new Error(`${folder}: the name in extension.json must be the folder name`);
+  if (extensions.has(name)) throw new Error(`extension ${name} is defined twice`);
+  for (const [kind, core] of [['card', CARD_DEFAULTS], ['epic', EPIC_DEFAULTS]]) {
+    for (const [field, spec] of Object.entries(manifest.fields?.[kind] ?? {})) {
+      const taken = field in core || ['id', 'createdAt', ...META].includes(field) || [...extensions.values()].some((e) => field in (e.manifest.fields?.[kind] ?? {}));
+      if (taken) throw new Error(`extension ${name}: ${kind} field ${field} is already taken`);
+      if (!(spec.type in FIELD_TYPES)) throw new Error(`extension ${name}: ${kind} field ${field} has an unknown type`);
+    }
+  }
+  const file = (x) => (fs.existsSync(path.join(folder, x)) ? path.join(folder, x) : '');
+  return { name, package: pkg, manifest, server: file('server.js') ? require(file('server.js')) : {}, pageFile: file('page.js') };
+}
+
+// Extensiones del repo (extensions/), de los paquetes de config.json (packages: [ruta…]), con las suyas en <paquete>/extensions/, y
+// las que ha instalado el usuario (<datos>/extensions/). Si falla una de las primeras no se arranca; una instalada se deja fuera.
+function loadExtensions(packagePaths, installed) {
   const extensions = new Map();
   const packages = new Map();
-  const readJsonFile = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
-  const addFolder = (dir, pkg) => {
-    if (!fs.existsSync(dir)) return;
-    for (const name of fs.readdirSync(dir).sort()) {
-      const folder = path.join(dir, name);
-      if (!fs.existsSync(path.join(folder, 'extension.json'))) continue;
-      const manifest = readJsonFile(path.join(folder, 'extension.json'));
-      if (manifest.name !== name) throw new Error(`${folder}: the name in extension.json must be the folder name`);
-      if (extensions.has(name)) throw new Error(`extension ${name} is defined twice`);
-      const serverFile = path.join(folder, 'server.js');
-      extensions.set(name, {
-        name, package: pkg, manifest,
-        server: fs.existsSync(serverFile) ? require(serverFile) : {},
-        pageFile: fs.existsSync(path.join(folder, 'page.js')) ? path.join(folder, 'page.js') : '',
-      });
-    }
-  };
+  const foldersIn = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []).filter((name) => !name.startsWith('.')).map((name) => path.join(dir, name)).filter((folder) => fs.existsSync(path.join(folder, 'extension.json')));
+  const addFolder = (dir, pkg) => { for (const folder of foldersIn(dir)) extensions.set(path.basename(folder), readExtension(folder, extensions, pkg)); };
   addFolder(EXTENSIONS, '');
   for (const p of packagePaths) {
     const dir = path.resolve(p);
@@ -328,14 +336,11 @@ function loadExtensions(packagePaths) {
     packages.set(manifest.name, { dir, manifest });
     addFolder(path.join(dir, 'extensions'), manifest.name);
   }
-  const taken = new Set();
-  for (const ext of extensions.values()) {
-    for (const [kind, core] of [['card', CARD_DEFAULTS], ['epic', EPIC_DEFAULTS]]) {
-      for (const [field, spec] of Object.entries(ext.manifest.fields?.[kind] ?? {})) {
-        if (field in core || ['id', 'createdAt', ...META].includes(field) || taken.has(`${kind}.${field}`)) throw new Error(`extension ${ext.name}: ${kind} field ${field} is already taken`);
-        if (!(spec.type in FIELD_TYPES)) throw new Error(`extension ${ext.name}: ${kind} field ${field} has an unknown type`);
-        taken.add(`${kind}.${field}`);
-      }
+  for (const folder of foldersIn(installed)) {
+    try {
+      extensions.set(path.basename(folder), { ...readExtension(folder, extensions), origin: readOrigin(folder) ?? { source: '', repo: '', commit: '' } });
+    } catch (e) {
+      console.error(`Atalaya: installed extension left out: ${e.message}`);
     }
   }
   return { extensions, packages };
@@ -514,10 +519,13 @@ function cleanCatalogs(data) {
   return clean;
 }
 
-// Quien escribe manda la versión que leyó: si ya hay otra, 409 con la tarjeta o épica actual. Sin versión se acepta.
+// Quien escribe manda la versión que leyó: si ya hay otra, 409 con lo actual. Sin versión se acepta.
 function checkVersion(kind, item, version) {
-  if (version !== undefined && version !== item.version) throw httpError(`${item.id} changed since version ${version}`, 409, { [kind]: item });
+  if (version !== undefined && version !== item.version) throw httpError(`${item.id ?? kind} changed since version ${version}`, 409, { [kind]: item });
 }
+
+// Las columnas y los catálogos no guardan versión: es una huella de su contenido, que basta para saber si otro los ha cambiado.
+const stamped = (item) => ({ ...item, version: crypto.createHash('sha256').update(JSON.stringify(Object.entries(item).sort())).digest('hex').slice(0, 8) });
 
 // Tarjetas que se pasan a una épica al crearla o editarla (cards: [ids]), p. ej. sueltas que han crecido.
 function cardsToMove(board, ids) {
@@ -855,6 +863,9 @@ function mergeImport(board, model, userId, specs = { card: {}, epic: {} }, valid
         if (!data.columnOf.resolved) throw httpError(`column ignored: ${data.columnOf.name}`);
         clean.column = data.columnOf.resolved;
       }
+      // La épica, por su id o por su título: una nueva del mismo fichero todavía no tiene id que escribir.
+      const named = clean.epic && !next.epics.some((e) => e.id === clean.epic) && next.epics.find((e) => e.title.toLowerCase() === clean.epic.toLowerCase());
+      if (named) clean.epic = named.id;
       const id = data.id ? String(data.id) : '';
       if (id && !/^T-\d+$/.test(id)) throw httpError(`invalid card id: ${id}`);
       const old = id && next.cards.find((c) => c.id === id);
@@ -990,7 +1001,8 @@ function dependencyWarnings(board, card) {
 // que llegan a las extensiones en su contexto.
 function createServer(dataDir, options = {}) {
   const clients = new Set();
-  const { extensions: registry, packages } = loadExtensions(loadConfig(dataDir).packages ?? []);
+  const installer = createInstaller({ dataDir, ...options.install });
+  const { extensions: registry, packages } = loadExtensions(loadConfig(dataDir).packages ?? [], installer.dir);
   const now = options.now ?? (() => new Date());
   const timers = [];
   const activeOf = (board) => Object.keys(board.extensions).map((n) => registry.get(n)).filter(Boolean);
@@ -1007,8 +1019,9 @@ function createServer(dataDir, options = {}) {
   let user = loadUser(dataDir);
   let prefs = loadPrefs(dataDir);
   // home y folders: otras carpetas del usuario, para los tests.
-  const connector = createConnector({ home: options.home });
+  const connector = createConnector({ home: options.home, container: options.container });
   const desktop = createDesktop({ folders: options.folders });
+  const updater = createUpdater({ repository: REPOSITORY?.url, container: options.container, ...options.update });
   if (!boards.size) {
     const board = newBoard();
     saveBoard(dataDir, board);
@@ -1054,6 +1067,8 @@ function createServer(dataDir, options = {}) {
     board,
     name: ext.name,
     user,
+    // Idioma de la página, para los textos que una extensión deja en el tablero.
+    lang: prefs.lang || SYSTEM_LANG,
     services: options.services ?? {},
     error: httpError,
     now,
@@ -1078,6 +1093,8 @@ function createServer(dataDir, options = {}) {
       setState(board, kind, id, value);
     },
     use: (name) => registry.get(name)?.server.api,
+    // Los demás tableros, solo para mirar sus ajustes.
+    others: () => [...boards.values()].filter((b) => b !== board).map(({ id, title, extensions }) => ({ id, title, config: structuredClone(extensions[ext.name] ?? {}) })),
     dir: path.join(dataDir, 'ext', ext.name),
     writeJson,
     appendLine,
@@ -1131,6 +1148,7 @@ function createServer(dataDir, options = {}) {
   // Una escritura ajena (foreign: la trae una extensión de otro sitio, p. ej. otro equipo) tampoco pasa por onChange, y sus
   // tarjetas conservan el autor y la hora que traen: solo sube su versión. Después de guardar, onCommit de cada extensión
   // activa recibe la entrada.
+  let written = '';
   const commit = (board, changes, extra = {}, hooks = !extra.undoes && !extra.foreign, sweep = false) => {
     try {
       if (hooks) for (const ext of activeOf(board)) ext.server.onChange?.(changes.slice(), context(board, ext, changes, { via: extra.via ?? '' }));
@@ -1163,6 +1181,7 @@ function createServer(dataDir, options = {}) {
     }
     const entry = { id: crypto.randomUUID(), at, by: user.id, changes: done, ...extra };
     appendLine(historyFile(dataDir, board.id), `${JSON.stringify(entry)}\n`);
+    written = entry.id;
     broadcast(board.id);
     for (const ext of activeOf(board).filter((e) => e.server.onCommit)) {
       try {
@@ -1182,12 +1201,12 @@ function createServer(dataDir, options = {}) {
       case 'boards/:': {
         const board = getBoard(ids[0]);
         const views = Object.fromEntries(activeOf(board).filter((e) => e.server.view).map((e) => [e.name, e.server.view(context(board, e, []))]));
-        return { board, views };
+        return { board: { ...board, columns: board.columns.map(stamped), catalogs: stamped(board.catalogs) }, views };
       }
       case 'extensions': return {
-        extensions: [...registry.values()].map(({ name, package: pkg, manifest, server, pageFile }) => ({
+        extensions: [...registry.values()].map(({ name, package: pkg, manifest, server, pageFile, origin = null }) => ({
           name, package: pkg, version: manifest.version ?? '', description: manifest.description ?? '', about: manifest.about ?? {},
-          roles: manifest.roles ?? [], requires: manifest.requires ?? [], fields: manifest.fields ?? {}, labels: manifest.labels ?? {}, page: Boolean(pageFile),
+          roles: manifest.roles ?? [], requires: manifest.requires ?? [], fields: manifest.fields ?? {}, labels: manifest.labels ?? {}, page: Boolean(pageFile), origin,
           tools: (server.tools ?? []).map(({ name: tool, description, route, inputSchema }) => ({ name: tool, description, route, inputSchema })),
         })),
       };
@@ -1326,6 +1345,7 @@ function createServer(dataDir, options = {}) {
         const clean = cleanColumn(body);
         const old = board.columns.find((c) => c.id === ids[1]);
         if (ids[1] && !old) throw httpError(`column not found: ${ids[1]}`, 404);
+        if (old) checkVersion('column', stamped(old), body.version);
         if (!old && !clean.name) throw httpError('name is required');
         const column = { ...(old ?? { id: crypto.randomUUID().slice(0, 8), name: '', role: '', color: '' }), ...clean };
         if (column.role && board.columns.some((c) => c.role === column.role && c.id !== column.id)) throw httpError(`role already used by another column: ${column.role}`);
@@ -1336,10 +1356,12 @@ function createServer(dataDir, options = {}) {
         rest.splice(Math.max(0, Math.min(index, rest.length)), 0, column);
         board.columns = rest;
         commit(board, changes);
-        return [old ? 200 : 201, { column }];
+        return [old ? 200 : 201, { column: stamped(column) }];
       }
       case 'DELETE boards/:/columns/:': {
-        if (!board.columns.some((c) => c.id === ids[1])) throw httpError(`column not found: ${ids[1]}`, 404);
+        const old = board.columns.find((c) => c.id === ids[1]);
+        if (!old) throw httpError(`column not found: ${ids[1]}`, 404);
+        checkVersion('column', stamped(old), body.version);
         if (board.columns.length === 1) throw httpError('the last column cannot be deleted', 409);
         const inside = board.cards.filter((c) => c.column === ids[1]).sort((a, b) => a.order - b.order);
         if (inside.length && !body.moveTo) throw httpError(`column ${ids[1]} has ${inside.length} cards: say where to move them (moveTo)`, 409, { cards: inside.length });
@@ -1355,6 +1377,7 @@ function createServer(dataDir, options = {}) {
       }
 
       case 'PUT boards/:/catalogs': {
+        checkVersion('catalogs', stamped(board.catalogs), body.version);
         const clean = cleanCatalogs(body);
         const usedType = clean.types && board.cards.find((c) => c.type && !clean.types.includes(c.type));
         if (usedType) throw httpError(`type ${usedType.type} is used by ${usedType.id}`, 409);
@@ -1363,7 +1386,7 @@ function createServer(dataDir, options = {}) {
         touch(board, changes, 'catalogs');
         board.catalogs = { ...board.catalogs, ...clean };
         commit(board, changes);
-        return [200, { catalogs: board.catalogs }];
+        return [200, { catalogs: stamped(board.catalogs) }];
       }
 
       case 'POST boards/:/epics': {
@@ -1449,12 +1472,12 @@ function createServer(dataDir, options = {}) {
         return [200, { plan, entry: commit(board, changes, {}, !model.exact) }];
       }
 
-      // Deshace el último cambio propio que siga sin deshacer, solo si nadie ha tocado después lo que cambió.
+      // Deshace el último cambio propio que siga sin deshacer, o el que se pida (change), solo si nadie ha tocado después lo que cambió.
       case 'POST boards/:/undo': {
         const entries = readHistory(dataDir, board.id);
         const undone = new Set(entries.map((e) => e.undoes).filter(Boolean));
         // Lo que escribe una extensión por su cuenta (via) no se deshace desde aquí.
-        const last = entries.findLast((e) => e.by === user.id && !e.undoes && !e.via && !undone.has(e.id));
+        const last = entries.findLast((e) => e.by === user.id && !e.undoes && !e.via && !undone.has(e.id) && (body.change === undefined || e.id === body.change));
         if (!last) throw httpError('nothing to undo', 404);
         const changed = last.changes.find((c) => !sameState(stateOf(board, c.kind, c.id), c.after));
         if (changed) throw httpError(`${changed.id ?? changed.kind} changed afterwards: undo it by hand`, 409);
@@ -1517,23 +1540,84 @@ function createServer(dataDir, options = {}) {
       }
     }
   };
-  if (options.timers !== false) {
-    for (const ext of registry.values()) {
-      for (const task of ext.server.tasks ?? []) {
-        const run = () => Promise.all([...boards.values()].filter((b) => b.extensions[ext.name]).map((b) => runTask(b, ext, task)));
-        timers.push(setInterval(run, (task.seconds ?? task.minutes * 60) * 1000), ...(task.atStart ? [setTimeout(run, 3000)] : []));
+  // Con el permiso del usuario (prefs.updates): una vez al día mira si hay versión nueva y lo dice en la página. Con 'auto' además
+  // la instala, pero solo cuando nadie tiene Atalaya abierta.
+  const updateTask = async () => {
+    if (!['notify', 'auto'].includes(prefs.updates)) return;
+    try {
+      if (updater.due()) {
+        const { latest } = await updater.check();
+        if (latest) for (const c of clients) c.write('event: app\ndata: {}\n\n');
       }
+      const { latest, canInstall } = updater.state();
+      if (prefs.updates === 'auto' && latest && canInstall && !clients.size) {
+        await updater.install();
+        openNew();
+      }
+    } catch (e) {
+      console.error(`Atalaya: update failed: ${e.message}`);
     }
+  };
+  const startTasks = (ext) => {
+    ext.timers = (ext.server.tasks ?? []).flatMap((task) => {
+      const run = () => Promise.all([...boards.values()].filter((b) => b.extensions[ext.name]).map((b) => runTask(b, ext, task)));
+      return [setInterval(run, (task.seconds ?? task.minutes * 60) * 1000), ...(task.atStart ? [setTimeout(run, 3000)] : [])];
+    });
+    for (const t of ext.timers) t.unref();
+  };
+
+  // Instalar, cambiar o quitar una extensión con el servidor en marcha.
+  const usedIn = (name) => [...boards.values()].filter((b) => b.extensions[name]);
+  const unloadExtension = (name) => {
+    for (const t of registry.get(name)?.timers ?? []) clearInterval(t);
+    registry.delete(name);
+    const folder = path.join(installer.dir, name) + path.sep;
+    for (const file of Object.keys(require.cache)) if (file.startsWith(folder)) delete require.cache[file];
+  };
+  const loadExtension = (folder) => {
+    const ext = { ...readExtension(folder, registry), origin: readOrigin(folder) };
+    registry.set(ext.name, ext);
+    for (const b of usedIn(ext.name)) fillDefaults(b);
+    if (options.timers !== false) startTasks(ext);
+  };
+  // Sin commit solo enseña lo que hay; con él, lo instala.
+  let installing = false;
+  const installExtension = async ({ source, commit }) => {
+    if (installing) throw httpError('another extension is being installed: try again', 409);
+    installing = true;
+    try {
+      const found = await installer.download(source, commit);
+      const { name, version = '', about = {}, description = '' } = found.manifest;
+      const present = registry.get(name);
+      if (present && !present.origin) throw httpError(`there is already an extension called ${name}`, 409);
+      if (commit) await installer.place(found, loadExtension, unloadExtension);
+      return { name, version, about, description, ...found.origin, runs: found.runs, installed: present?.origin ?? null };
+    } finally {
+      installing = false;
+      installer.clean();
+    }
+  };
+  const removeExtension = (name) => {
+    if (!registry.get(name)?.origin) throw httpError(`extension not found: ${name}`, 404);
+    const using = usedIn(name);
+    if (using.length) throw httpError(`turn it off first in: ${using.map((b) => b.title).join(', ')}`, 409);
+    unloadExtension(name);
+    installer.remove(name);
+  };
+  const openNew = () => (options.relaunch ?? relaunch)({ dataDir, port: server.address().port });
+  if (options.timers !== false) {
+    for (const ext of registry.values()) startTasks(ext);
     timers.push(setInterval(sweepBoards, SWEEP_MINUTES * 60000), setTimeout(sweepBoards, 3000));
+    if (options.onStop || options.container) timers.push(setInterval(updateTask, UPDATE_MINUTES * 60000), setTimeout(updateTask, 60000));
     for (const t of timers) t.unref();
   }
 
   // La aplicación en este equipo: quién contesta (para el lanzador), accesos directos, conexión con las IA y cierre.
   const appRoute = async (req, res, [what, id]) => {
     const url = `http://127.0.0.1:${server.address().port}`;
-    const setup = async () => ({ dataDir, shortcuts: await desktop.list().catch(() => null), ai: connector.list(url) });
+    const setup = async () => ({ dataDir, shortcuts: await desktop.list().catch(() => null), ai: connector.list(url), update: updater.state() });
     const route = `${req.method} ${[what, id && ':'].filter(Boolean).join('/')}`;
-    if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, homepage: HOMEPAGE, bugs: BUGS?.url, dataDir, canStop: Boolean(options.onStop) });
+    if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, homepage: HOMEPAGE, repository: REPOSITORY?.url, bugs: BUGS?.url, dataDir, canStop: Boolean(options.onStop), update: updater.state().latest?.version ?? '' });
     if (route === 'GET setup') return reply(res, 200, await setup());
     const body = req.method === 'GET' ? {} : await readJson(req);
     if (route === 'PUT shortcuts/:') {
@@ -1542,6 +1626,19 @@ function createServer(dataDir, options = {}) {
     }
     if (route === 'PUT ai/:') {
       connector.set(id, body.on === true, url);
+      return reply(res, 200, await setup());
+    }
+    if (route === 'POST extensions') return reply(res, 200, await installExtension(body));
+    if (route === 'DELETE extensions/:') {
+      removeExtension(id);
+      return reply(res, 200, { removed: id });
+    }
+    if (route === 'POST update') {
+      if (body.install === true && options.onStop) {
+        await updater.install();
+        // La página recibe la respuesta antes de que la versión nueva cierre esta.
+        res.on('finish', openNew);
+      } else await updater.check();
       return reply(res, 200, await setup());
     }
     if (route === 'POST stop' && options.onStop) {
@@ -1588,7 +1685,10 @@ function createServer(dataDir, options = {}) {
       const ids = parts.filter((_, i) => i % 2);
       if (req.method === 'GET') return reply(res, 200, read(route, ids, url));
       const body = await readJson(req);
+      written = '';
       const [status, result] = write(`${req.method} ${route}`, ids, body);
+      // Lo apuntado en el historial por esta escritura, para poder deshacer justo eso.
+      if (written && !result.entry) result.change = written;
       return reply(res, status, result);
     } catch (e) {
       if (!e.status) console.error('Atalaya: %s %s:', req.method, req.url, e);
@@ -1598,13 +1698,14 @@ function createServer(dataDir, options = {}) {
 
   const close = server.close.bind(server);
   server.close = (done) => {
-    for (const t of timers) clearInterval(t);
+    for (const t of [...timers, ...[...registry.values()].flatMap((e) => e.timers ?? [])]) clearInterval(t);
     for (const c of clients) c.end();
     server.closeAllConnections();
     retryWaiting(5000);
     return close(done);
   };
   server.runTasks = runTasks;
+  server.updateTask = updateTask;
   return server;
 }
 
@@ -1629,12 +1730,16 @@ if (require.main === module) {
       server.close();
       process.exit(0);
     };
-    const server = createServer(dataDir, { onStop: stop });
+    // Lo que dejó la última actualización.
+    clean(path.join(__dirname, '..'));
+    // En un contenedor (Dockerfile) no vale 127.0.0.1: nadie llegaría desde fuera. Quien lo limita a este equipo es compose.yaml.
+    const container = args.includes('--container');
+    const server = createServer(dataDir, { onStop: container ? undefined : stop, container });
     server.once('error', (e) => {
       console.error(`Atalaya no arranca: ${e.code === 'EADDRINUSE' ? `el puerto ${port} está ocupado; elige otro con --port` : e.message}`);
       process.exit(1);
     });
-    server.listen(port, '127.0.0.1', () => console.log(`Atalaya: http://127.0.0.1:${server.address().port}/ - ${dataDir}`));
+    server.listen(port, container ? '0.0.0.0' : '127.0.0.1', () => console.log(`Atalaya: http://127.0.0.1:${server.address().port}/ - ${dataDir}`));
     // Al cerrar se escribe lo que esperaba a que otro programa soltara un fichero.
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, stop);
   });

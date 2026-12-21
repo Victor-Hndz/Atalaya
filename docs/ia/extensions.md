@@ -4,7 +4,7 @@ Everything specific to a tool, a team or a company is an extension or a package.
 
 ## Extension
 
-A folder named like the extension, in `extensions/` of this repo or in `<package>/extensions/`:
+A folder named like the extension, in `extensions/` of this repo, in `<package>/extensions/` or, when the user installs it, in `<data>/extensions/`:
 
 | File | Required | What |
 |---|---|---|
@@ -81,7 +81,9 @@ module.exports = {
 | `column(role)`, `rank(columnId)`, `move(card, columnId)` | Columns by role, their position, move a card to the end of a column |
 | `createCard(fields)` | Create a card with the core checks (call `commit` after) |
 | `use(name)` | `api` of another extension |
+| `others()` | The other boards, `[{id, title, config}]`, with their settings of this extension |
 | `error(message, status = 400)` | Error to throw |
+| `lang` | Language of the page, for a text the extension leaves on the board |
 | `now()`, `services` | Clock and injected services (tests pass fakes, e.g. `services.az`) |
 | `params`, `query`, `body` | In routes |
 | `before`, `via` | In validators (the card before the change, `null` when new) and in `onChange` (`via` of the write) |
@@ -107,6 +109,7 @@ Atalaya.register('git', {
   keys: { r: (ctx) => {} },            // single-key shortcuts (not while typing)
   highlight: (card, ctx) => ({ color: '#2e7d32', seconds: 120, title: 'changed by Luis' }),   // or null
   guide: (ctx) => ({ title: 'Share boards', nodes: [/* how to use it */] }),
+  errors: { es: [[/^folder not found: (.+)$/, 'no existe la carpeta $1']] },   // its server's messages, for the page
 });
 ```
 
@@ -116,10 +119,20 @@ Atalaya.register('git', {
 - `filters` adds selects to the filter bar (`label` is the "all" option, `options` are `[value, text]`); `keys` adds shortcuts.
 - `highlight` draws a coloured frame around the card that fades out in `seconds`.
 - `guide` adds a tab to "Guide and help" while the extension is active; it opens by itself when the user enables it in the board settings.
-- `ctx`: `board`, `view` (its `views[name]`), `data` (`board.ext[name]`), `config`, `me`, `lang`, `el(tag, class, text)`, `api(method, url, body)`, `url(rest)` (its routes on this board), `run(promise)` (shows errors), `toast(text)`, `ask({title, text, input, choices, danger})`, `button(text, onClick, className)`, `copy(text, toastText)`, `avatar(personId)`, `openCard(id)`, `openView(title, ...nodes)` (a dialog), `closeView()`, `refresh()`.
+- `errors`: the server's messages are in English, also for agents; here goes their text in the other languages of the page. A message without one is shown as it comes.
+- `ctx`: `board`, `view` (its `views[name]`), `data` (`board.ext[name]`), `config`, `me`, `lang`, `el(tag, class, text)`, `api(method, url, body)`, `url(rest)` (its routes on this board), `run(promise)` (shows errors), `toast(text)`, `ask({title, text, input, choices, danger})`, `button(text, onClick, className)`, `copy(text, toastText)`, `avatar(personId)`, `openCard(id)`, `openGuide()` (its guide tab), `showBoard(id)`, `homepage` (the web of Atalaya), `docsLink('guide#share', text)` (a link to one of its sections; see [distribution.md](distribution.md)), `errorText(message)` (a server message in the language of the page), `openView(title, ...nodes)` (a dialog), `closeView()`, `refresh()`.
 - The page already edits text, list and number fields that are not `readOnly` or `hidden`, with their `labels`; a text field with `"multiline": true` gets a textarea.
 - CSS classes ready for views: `panel`, `panels`, `subline`, `row`, `stack`, `spacer`, `muted`, `chip` (with `tone-*`), `list` (`.sub` for a second line), `figures`, `segmented`, `ol.steps`, `details.box`, `file-pick`, `total`, and buttons `primary`, `ghost`, `danger`, `link`, `a.button`. No external fonts, icons or CSS.
 - Texts in Spanish and English inside the file.
+
+## Install one, and publish yours
+
+In "Guide and help", "Extensions", the user pastes the address of a public GitHub repository, or of a folder in it (`https://github.com/owner/repo/tree/main/folder`). The page shows what the extension is, whose and which commit; only after accepting is that same commit installed in `<data>/extensions/<name>/`, with its origin in `.origin.json`. It works at once, without a restart. "Look for changes" does the same with the latest commit, and "Uninstall" asks to turn it off on every board first (`app/install.js`).
+
+- **It is a program.** `server.js` runs with the user's permissions and `page.js` inside the page: there is no sandbox. That is why nothing is installed or updated on its own, and why the MCP has no tool for it: only the user installs, on the page. Never do it for them through the API unless they ask for that extension.
+- An installed extension that clashes or does not start is not installed, and the previous version stays. If it breaks later, it is left out at start with a line in `atalaya.log`, and Atalaya opens without it.
+- One made by hand works too: put its folder in `<data>/extensions/` and restart.
+- **To publish one:** a public repository with `extension.json` at the root (or a folder for each), `about` in Spanish and English, no dependencies and no build: what is in the repository is what runs. To appear in the catalog of the web, add it to `web/community.json` in a pull request.
 
 ## Package
 
@@ -149,7 +162,16 @@ A folder with `atalaya-package.json`, loaded from `~/.atalaya/config.json` (`{"p
 | `git` | | Card `project`, `branch` (inherited by subtasks), `commit`, `files`; epic `project` |
 | `hours` | role `doing` | Clock while a card is in `doing`, within the workday (days with start, end and break, special workdays, vacations, holidays), manual adjustment (`spentH`), card `steps`, summary per period, today and week in the header |
 | `share` | | Shares a whole board or one epic through a shared folder (OneDrive, network drive): one journal per person and computer, merge by field type, conflict marks on cards (card field `conflicts`, route `resolve`, MCP tool `resolve_conflict`), presence, changes of others highlighted. See [sharing.md](sharing.md) |
+| `github` | role `done` | Pull requests and CI of one GitHub repository, read with the user's `gh` (only `pr list`, `run list`, `repo view`, `repo list`) every 2 minutes. Card field `pulls` (`#5`) |
 | `azure-prs` | `git`, roles `in-review`, `merged`, `done` | Azure DevOps pull requests and work items read with the user's `az` (only `list`, `show`, `query` and `rest` GET): link by project + repo + number, pieces and deployments by tag pattern, pushed commits, cards moved only forward, automatic block with marker `[PR-n]`, read every 10 minutes. "Search Azure": my active PRs (creator or reviewer) and my open work items per configured project, to link them to cards or create a card from a work item |
+
+`github`, in detail:
+
+- Setting: `repo` (`owner/name`), chosen in its guide tab (`PUT repo {repo}` checks that it exists; `GET repos` lists the user's).
+- A card is linked by hand (`pulls`: `5`, `#5` or the address), or on its own when the pull request is newer than the card and its branch is the card's `branch` (extension `git`) or its branch or title has the card id (`T-12`). Pull requests from a fork are never linked on their own: in a public repository anyone could move cards with a title.
+- Moves by role, only forward and once per change, so a card moved back by hand stays: draft → `doing`, open → `in-review` (if the board has it), all merged → `merged` or `done`. Blocks with the marker `[#5]` when the CI fails, there are conflicts or it is closed without merging; a block by hand is never touched. Its writes are `via: github`.
+- What it reads stays in memory (`views.github`); the board only keeps the last role applied to each card.
+- MCP tools: `github_status`, `github_sync`.
 
 Settings of `azure-prs`: `organization`, `projects` (where "Search Azure" looks; without them there is no search), `user` (Azure user for the search; default: the account of `az account show`), `doneStates` (work item states that are not open, default `Closed`, `Done`, `Removed`), `typeMap` (work item type → card type, e.g. `{"Bug": "fix"}`; without an entry, a card type with the same name, case ignored, or none), `tagPattern` (regex with groups `env`, `piece`, `version`; default `^refs/tags/(?<env>[a-z]+)-(?<piece>.+)-(?<version>[^-]+)$`), `tagContains` (default `-{piece}-`), `pieceExclude` (default `\.Tests?$`), `production` (env that means done, default `prod`). The user, projects and states may not contain `"`, `'` or `%`.
 

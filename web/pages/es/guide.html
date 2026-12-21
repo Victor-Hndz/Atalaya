@@ -1,0 +1,103 @@
+<!-- Guía de Atalaya | Cómo se usan los tableros, las tarjetas, las épicas y los atajos, cómo compartir un tablero y cómo conectar tu IA. -->
+<h1>Guía</h1>
+<p class="lead">Lo que conviene saber para usarla a diario. Dentro de Atalaya, <strong>Guía y ayuda</strong> tiene además un tour que te enseña cada cosa en su sitio.</p>
+<nav class="toc" aria-label="En esta página">
+<ul>
+<li><a href="#boards">Tableros y columnas</a></li>
+<li><a href="#cards">Tarjetas</a></li>
+<li><a href="#epics">Épicas</a></li>
+<li><a href="#find">Buscar y elegir la vista</a></li>
+<li><a href="#archive">Archivo</a></li>
+<li><a href="#undo">Deshacer e historial</a></li>
+<li><a href="#keys">Atajos de teclado</a></li>
+<li><a href="#share">Compartir un tablero</a></li>
+<li><a href="#ai">Conectar tu IA</a></li>
+<li><a href="#import">Importar y exportar</a></li>
+<li><a href="#data">Tus datos</a></li>
+<li><a href="#problems">Si algo no va</a></li>
+</ul>
+</nav>
+<div class="doc">
+<h2 id="boards">Tableros y columnas</h2>
+<p>Ten un tablero por proyecto, o uno solo para todo. Se cambia de uno a otro arriba a la izquierda, y <strong>Nuevo tablero</strong> crea otro.</p>
+<p>Cada columna es una fase del trabajo. Con doble clic en su nombre lo cambias; con <strong>+</strong> añades otra. Una columna tiene además un <strong>rol</strong>, que dice qué significa aunque la llames de otra forma: «pendiente», «en curso», «hecho»… Las extensiones usan el rol para saber a dónde mover una tarjeta.</p>
+<h2 id="cards">Tarjetas</h2>
+<p>Una tarjeta es una tarea. Se crea con <strong>Nueva tarjeta</strong> o la tecla <kbd>N</kbd>, y basta con el título. Todo lo demás es opcional:</p>
+<ul>
+<li><strong>Prioridad, tipo y talla.</strong> Los tipos y las tallas los defines tú en <strong>Catálogos</strong>.</li>
+<li><strong>Propietarios y etiquetas</strong>, para filtrar después.</li>
+<li><strong>Depende de</strong>: busca otra tarjeta y elígela. Verás cuáles siguen pendientes.</li>
+<li><strong>Bloqueada</strong>, con el motivo.</li>
+<li><strong>Subtareas</strong>, que son tarjetas dentro de otra.</li>
+</ul>
+<p>Para moverla, arrástrala a otra columna. Si prefieres no arrastrar, usa su menú <strong>⋯</strong> o el teclado.</p>
+<h2 id="epics">Épicas</h2>
+<p>Una épica reúne las tarjetas de un objetivo grande y enseña cuánto llevas. Dentro puedes separar las tarjetas en grupos. Cuando todas están hechas, la épica se completa y se archiva sola.</p>
+<h2 id="find">Buscar y elegir la vista</h2>
+<p>La tecla <kbd>/</kbd> lleva al buscador. Al lado puedes filtrar por tipo, prioridad, etiqueta o persona. En <strong>Vista</strong> eliges cómo se agrupan las tarjetas, si ocupan una sola línea y si se ocultan las columnas vacías o lo ya hecho.</p>
+<h2 id="archive">Archivo</h2>
+<p>Las tarjetas sueltas, las que no son de ninguna épica, se archivan solas un día después de hacerse. El plazo se cambia en los ajustes del tablero. En <strong>Archivo</strong> están todas, y se pueden restaurar.</p>
+<h2 id="undo">Deshacer e historial</h2>
+<p><kbd>Ctrl</kbd> <kbd>Z</kbd> deshace tu último cambio, y el aviso que sale al mover o borrar algo tiene su botón <strong>Deshacer</strong>. En <strong>Historial</strong> ves quién cambió qué y cuándo, también lo que hizo tu IA.</p>
+<h2 id="keys">Atajos de teclado</h2>
+<table>
+<thead><tr><th scope="col">Tecla</th><th scope="col">Qué hace</th></tr></thead>
+<tbody>
+<tr><td><kbd>N</kbd></td><td>Nueva tarjeta</td></tr>
+<tr><td><kbd>/</kbd></td><td>Buscar</td></tr>
+<tr><td><kbd>C</kbd></td><td>Una línea por tarjeta</td></tr>
+<tr><td><kbd>M</kbd></td><td>Mostrar u ocultar el menú</td></tr>
+<tr><td><kbd>?</kbd></td><td>Ver los atajos</td></tr>
+<tr><td><kbd>Ctrl</kbd> <kbd>Z</kbd></td><td>Deshacer tu último cambio</td></tr>
+<tr><td><kbd>Alt</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>Subir o bajar la tarjeta que tiene el foco</td></tr>
+<tr><td><kbd>Alt</kbd> <kbd>←</kbd> <kbd>→</kbd></td><td>Llevarla a otra columna</td></tr>
+<tr><td><kbd>Ctrl</kbd> <kbd>S</kbd></td><td>Guardar lo que estás editando</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Cerrar lo que está abierto</td></tr>
+</tbody>
+</table>
+<p>Los de una sola tecla se pueden quitar en la ventana de atajos, por si usas dictado por voz.</p>
+<h2 id="share">Compartir un tablero</h2>
+<p>Varias personas usan el mismo tablero, cada una desde su Atalaya. No hace falta ningún servidor: basta una carpeta que todas tengáis sincronizada, como una de OneDrive, SharePoint o la red.</p>
+<h3>Si el tablero es tuyo</h3>
+<ol>
+<li>En <strong>Guía y ayuda</strong>, pestaña <strong>Extensiones</strong>, activa <strong>Compartir tableros</strong>.</li>
+<li>Pulsa <strong>Compartir este tablero</strong> y elige dónde. Atalaya encuentra tus carpetas de OneDrive o SharePoint y crea dentro una para el tablero.</li>
+<li>Da acceso a esa carpeta a tu equipo, con permiso para editar.</li>
+<li>Copia la invitación y envíasela. Lleva los pasos para unirse.</li>
+</ol>
+<h3 id="join">Si te han invitado</h3>
+<ol>
+<li>Haz que la carpeta que te han compartido se sincronice con tu equipo. En OneDrive, ábrela en la web y pulsa <strong>Agregar acceso directo a Mis archivos</strong>.</li>
+<li>Activa <strong>Compartir tableros</strong> y pulsa <strong>Unirme a un tablero</strong>. Los que haya en tus carpetas salen en la lista.</li>
+</ol>
+<h3>Después</h3>
+<p>Los cambios llegan cuando la carpeta se sincroniza, casi siempre en unos segundos. Arriba ves quién está conectado y, en cada tarjeta, quién la edita. También puedes trabajar sin conexión: todo se junta al volver.</p>
+<h3 id="conflicts">Si dos personas cambian lo mismo</h3>
+<p>No se pierde nada. La tarjeta se marca con ⚠, queda puesto el último valor y, al abrirla, eliges con cuál quedarte.</p>
+<h2 id="ai">Conectar tu IA</h2>
+<p>En <strong>Guía y ayuda</strong>, pestaña <strong>Conectar una IA</strong>, pulsa el botón de la tuya. Vale para Claude Code, Claude Desktop, Gemini, GitHub Copilot y Cursor. Después ciérrala y vuelve a abrirla.</p>
+<p>Ya puedes pedirle cosas como estas:</p>
+<ul>
+<li>«¿Qué tengo pendiente y qué está bloqueado?»</li>
+<li>«Crea una épica para la mudanza con sus tareas y sus dependencias.»</li>
+<li>«Pasa a hecho lo que hemos terminado hoy.»</li>
+</ul>
+<p>La IA cambia el tablero igual que tú: lo ves al momento y queda en el historial. Atalaya tiene que estar en marcha.</p>
+<h3 id="ai-other">Otra IA con MCP</h3>
+<p>Cualquier programa que admita servidores MCP locales vale. En la misma pestaña, <strong>Otra IA con MCP</strong> tiene el texto que hay que pegar en su configuración.</p>
+<h3 id="ai-chat">Un chat del navegador</h3>
+<p>Microsoft Copilot, Gemini o ChatGPT en el navegador no pueden llegar a un programa de tu equipo. Se trabaja copiando y pegando: copias el tablero, lo pegas en el chat con lo que quieres, y traes su respuesta. Verás los cambios antes de aplicarlos. Ten en cuenta que, al pegarlo, el contenido del tablero sale de tu equipo hacia ese servicio.</p>
+<h2 id="import">Importar y exportar</h2>
+<p>En los ajustes del tablero, <strong>Importar y exportar</strong> ofrece dos formatos. <strong>Markdown</strong> es texto que se lee y se escribe a mano, o se lo pides a una IA. <strong>JSON</strong> es la copia exacta del tablero. Al importar ves antes qué se va a crear y a cambiar.</p>
+<h2 id="data">Tus datos</h2>
+<p>Están en la carpeta <code>.atalaya</code> de tu usuario; en <strong>Guía y ayuda</strong>, pestaña <strong>En tu equipo</strong>, puedes copiar su ruta. Para hacer una copia de seguridad, cierra Atalaya y copia esa carpeta. Para llevarla a otro equipo, ponla en el mismo sitio.</p>
+<h2 id="problems">Si algo no va</h2>
+<h3>La página dice que no hay conexión</h3>
+<p>Atalaya no está en marcha. Ábrela otra vez con su acceso directo y la página sigue donde estaba.</p>
+<h3>Windows avisa al abrirla</h3>
+<p>Mira <a href="start.html#warning">por qué pasa y cómo evitarlo</a>.</p>
+<h3>Mi IA no ve los tableros</h3>
+<p>Comprueba que Atalaya está en marcha, y cierra del todo la IA antes de volver a abrirla. Si has movido la carpeta de Atalaya, abre la pestaña <strong>Conectar una IA</strong> y pulsa <strong>Usar esta</strong>.</p>
+<h3>Es otra cosa</h3>
+<p><a href="{{repo}}/issues/new/choose">Cuéntanoslo</a>. El enlace <strong>Avisar de un fallo</strong>, al pie de Atalaya, rellena la versión por ti.</p>
+</div>

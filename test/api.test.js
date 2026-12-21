@@ -255,6 +255,37 @@ test('columns are created with a role, renamed, reordered and their role is uniq
   assert.equal(columns.length, 4);
 });
 
+test('a column or the catalogs changed by someone else are not overwritten: 409 with the current one', async () => {
+  const { id, version } = (await api('POST', `/api/boards/${boardId}/columns`, { name: 'Vigilada' })).body.column;
+  const url = `/api/boards/${boardId}/columns/${id}`;
+  assert.equal((await board()).columns.find((c) => c.id === id).version, version);
+  const second = (await api('PATCH', url, { name: 'Vigilada 2', version })).body.column;
+  for (const [method, fields] of [['PATCH', { color: '#112233' }], ['DELETE', {}]]) {
+    const { status, body } = await api(method, url, { ...fields, version });
+    assert.equal(status, 409);
+    assert.deepEqual(body.column, second);
+  }
+  assert.equal((await api('DELETE', url, { version: second.version })).status, 200);
+
+  const { catalogs } = await board();
+  const changed = (await api('PUT', `/api/boards/${boardId}/catalogs`, { validations: [...catalogs.validations, 'Otra'], version: catalogs.version })).body.catalogs;
+  const refused = await api('PUT', `/api/boards/${boardId}/catalogs`, { validations: catalogs.validations, version: catalogs.version });
+  assert.equal(refused.status, 409);
+  assert.deepEqual(refused.body.catalogs, changed);
+  const back = await api('PUT', `/api/boards/${boardId}/catalogs`, { validations: catalogs.validations, version: changed.version });
+  assert.equal(back.body.catalogs.version, catalogs.version);
+});
+
+test('undo of a given change undoes that one, not the last, and only once', async () => {
+  const [a, b] = [(await api('POST', `/api/boards/${boardId}/cards`, { title: 'a' })).body.card, (await api('POST', `/api/boards/${boardId}/cards`, { title: 'b' })).body.card];
+  const { change } = (await api('PATCH', `/api/boards/${boardId}/cards/${a.id}`, { column: 'doing' })).body;
+  await api('PATCH', `/api/boards/${boardId}/cards/${b.id}`, { title: 'b2' });
+  assert.equal((await api('POST', `/api/boards/${boardId}/undo`, { change })).status, 200);
+  assert.equal((await card(a.id)).column, a.column);
+  assert.equal((await card(b.id)).title, 'b2');
+  assert.equal((await api('POST', `/api/boards/${boardId}/undo`, { change })).status, 404);
+});
+
 test('deleting a column with cards asks where to move them', async () => {
   const col = (await api('POST', `/api/boards/${boardId}/columns`, { name: 'Efímera' })).body.column.id;
   const t = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'En la efímera', column: col })).body.card;

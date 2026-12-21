@@ -7,14 +7,17 @@
     es: {
       share: '⇄ Compartir…', shareHint: 'Compartir este tablero o una épica por una carpeta compartida (OneDrive, SharePoint, unidad de red)',
       shared: '⇄ Compartido', sharedHint: 'Estado de la compartición y personas conectadas', offline: 'sin carpeta',
-      folder: 'Carpeta compartida', folderHelp: 'Ruta completa de una carpeta que todos tengáis sincronizada, p. ej. la de OneDrive del equipo.',
+      folder: 'Ruta de la carpeta', folderHelp: 'En el Explorador de archivos, entra en ella, haz clic en la barra de direcciones y copia la ruta.',
+      looking: 'Buscando las carpetas que sincroniza este equipo…', where_: 'Dónde se comparte', willCreate: 'Se creará dentro la carpeta «{0}», solo para este tablero.', notReady: '{0} no parece tener la sesión iniciada en este equipo: iníciala antes, o los cambios no llegarán a nadie.',
+      noPlaces: 'No he encontrado ninguna carpeta sincronizada en este equipo. Sirve cualquiera que veáis todos: OneDrive, SharePoint, Dropbox, Google Drive o una unidad de red.', otherFolder: 'Otra carpeta', otherFolderHelp: 'Por ejemplo, una de la red.',
+      invite: 'Invitar a otras personas', giveAccess: 'Da acceso a la carpeta «{0}», con permiso para editar. En OneDrive: botón derecho sobre ella y «Compartir». Si es una biblioteca de SharePoint de tu equipo, ya lo tienen.', showFolder: 'Ver la carpeta', sendInvite: 'Envíales la invitación, con los pasos para unirse.', copyInvite: 'Copiar la invitación', inviteCopied: 'Invitación copiada: pégala en un correo o un chat',
+      invitation: 'Te invito al tablero «{0}» de Atalaya.\n\n1. Te he compartido la carpeta «{1}». Si es de OneDrive, ábrela en la web y pulsa «Agregar acceso directo a Mis archivos»; si no, haz que se sincronice con tu equipo.\n2. Si no tienes Atalaya, descárgala de {2}\n3. En Atalaya, abre «Guía y ayuda», pestaña «Extensiones», y activa «Compartir tableros».\n4. Pulsa «Unirme a un tablero»: «{0}» aparecerá en la lista. Si acabas de añadir la carpeta, puede tardar un minuto.',
       scope: 'Qué se comparte', whole: 'El tablero entero', epic: 'Solo la épica {0}', start: 'Compartir', started: 'Tablero compartido',
-      join: 'Unirse a uno de la carpeta', joinHelp: 'Para unirte, usa un tablero vacío (sin tarjetas ni épicas): se llena con el compartido.',
+      join: 'Unirse a un tablero compartido', openIt: 'Abrirlo', noneYet: 'Todavía no hay ninguno en las carpetas de este equipo. Si te acaban de dar acceso, espera a que se sincronice.', elsewhere: 'Buscar en otra carpeta',
       search: 'Buscar', none: 'No hay tableros compartidos en esa carpeta.', joinOne: 'Unirme', joined: 'Unido al tablero compartido',
       guideTitle: 'Compartir tableros', guideLead: 'Varias personas usan el mismo tablero, cada una desde su Atalaya. No hace falta ningún servidor: basta una carpeta que todas tengáis sincronizada, como una de OneDrive, SharePoint o la red.',
-      guideFirst: 'Si el tablero es tuyo', guideFirstSteps: ['Crea una carpeta en OneDrive (o donde trabajéis) y compártela con tu equipo con permiso para editar.', 'En el Explorador de archivos, entra en ella, haz clic en la barra de direcciones y copia la ruta.', 'Pulsa «Compartir este tablero», pega la ruta y elige si compartes el tablero entero o solo una épica.'],
-      guideOthers: 'Si te han invitado', guideOthersSteps: ['Comprueba que la carpeta compartida se sincroniza en tu equipo y copia su ruta, igual que arriba.', 'Crea un tablero nuevo, sin tarjetas, y activa en él esta extensión.', 'Pulsa «Unirme a un tablero», pega la ruta y usa «Unirse a uno de la carpeta».'],
-      guideAfter: 'Después', guideAfterFacts: ['Los cambios llegan cuando la carpeta se sincroniza.', 'Arriba ves quién está conectado y, en cada tarjeta, quién la edita.', 'Si dos personas cambian lo mismo a la vez no se pierde nada: la tarjeta se marca con ⚠ y eliges con qué quedarte.', 'Sin conexión puedes seguir trabajando: se junta todo al volver.'],
+      guideFirst: 'Si el tablero es tuyo', guideFirstSteps: ['Pulsa «Compartir este tablero» y elige dónde: Atalaya encuentra tus carpetas de OneDrive o SharePoint y crea dentro una para el tablero.', 'Da acceso a esa carpeta a tu equipo, con permiso para editar.', 'Copia la invitación y envíasela: lleva los pasos para unirse.'],
+      guideOthers: 'Si te han invitado', guideOthersSteps: ['Añade a tu OneDrive la carpeta que te han compartido («Agregar acceso directo a Mis archivos»), o haz que se sincronice con tu equipo.', 'Pulsa «Unirme a un tablero»: los que haya en tus carpetas salen en la lista.', 'Se abre como un tablero más; los tuyos no cambian.'],
       guideShare: 'Compartir este tablero', guideJoin: 'Unirme a un tablero', guideStatus: 'Ver cómo está compartido',
       by: 'de {0}', onlyEpic: 'épica {0}', where: 'Carpeta: {0}', what: 'Se comparte: {0}', node: 'Este equipo: {0} · {1} entradas en los diarios',
       people: 'Conectados ahora', nobody: 'Nadie más conectado.', editing: 'editando {0}', editingField: 'editando {0} ({1})', online: 'conectado',
@@ -34,14 +37,17 @@
     en: {
       share: '⇄ Share…', shareHint: 'Share this board or an epic through a shared folder (OneDrive, SharePoint, network drive)',
       shared: '⇄ Shared', sharedHint: 'Sharing status and people connected', offline: 'no folder',
-      folder: 'Shared folder', folderHelp: 'Full path of a folder you all have in sync, e.g. the team OneDrive folder.',
+      folder: 'Path of the folder', folderHelp: 'In File Explorer, open it, click the address bar and copy the path.',
+      looking: 'Looking for the folders this computer syncs…', where_: 'Where to share it', willCreate: 'The folder "{0}" will be created inside, only for this board.', notReady: '{0} does not seem to be signed in on this computer: sign in first, or the changes will not reach anyone.',
+      noPlaces: 'I found no synced folder on this computer. Any folder you can all see works: OneDrive, SharePoint, Dropbox, Google Drive or a network drive.', otherFolder: 'Another folder', otherFolderHelp: 'For example, one on the network.',
+      invite: 'Invite other people', giveAccess: 'Give access to the folder "{0}", with permission to edit. In OneDrive: right-click it and choose "Share". If it is a SharePoint library of your team, they already have it.', showFolder: 'See the folder', sendInvite: 'Send them the invitation, with the steps to join.', copyInvite: 'Copy the invitation', inviteCopied: 'Invitation copied: paste it in an email or a chat',
+      invitation: 'I invite you to the board "{0}" in Atalaya.\n\n1. I have shared the folder "{1}" with you. If it is in OneDrive, open it on the web and choose "Add shortcut to My files"; if not, make it sync to your computer.\n2. If you do not have Atalaya, download it from {2}\n3. In Atalaya, open "Guide and help", tab "Extensions", and turn on "Share boards".\n4. Press "Join a board": "{0}" will be in the list. If you have just added the folder, it may take a minute.',
       scope: 'What is shared', whole: 'The whole board', epic: 'Only the epic {0}', start: 'Share', started: 'Board shared',
-      join: 'Join one in the folder', joinHelp: 'To join, use an empty board (no cards or epics): it fills with the shared one.',
+      join: 'Join a shared board', openIt: 'Open it', noneYet: 'There is none yet in the folders of this computer. If you have just been given access, wait for it to sync.', elsewhere: 'Look in another folder',
       search: 'Search', none: 'No shared boards in that folder.', joinOne: 'Join', joined: 'Joined the shared board',
       guideTitle: 'Share boards', guideLead: 'Several people use the same board, each from their own Atalaya. No server is needed: a folder you all have in sync is enough, such as one in OneDrive, SharePoint or the network.',
-      guideFirst: 'If the board is yours', guideFirstSteps: ['Create a folder in OneDrive (or wherever you work) and share it with your team with permission to edit.', 'In File Explorer, open it, click the address bar and copy the path.', 'Press "Share this board", paste the path and choose whether to share the whole board or only an epic.'],
-      guideOthers: 'If you were invited', guideOthersSteps: ['Check that the shared folder syncs on your computer and copy its path, as above.', 'Create a new board, with no cards, and enable this extension on it.', 'Press "Join a board", paste the path and use "Join one in the folder".'],
-      guideAfter: 'Afterwards', guideAfterFacts: ['Changes arrive when the folder syncs.', 'At the top you see who is connected and, on each card, who is editing it.', 'If two people change the same thing at once nothing is lost: the card is marked with ⚠ and you choose what to keep.', 'You can go on working offline: everything is merged when you are back.'],
+      guideFirst: 'If the board is yours', guideFirstSteps: ['Press "Share this board" and choose where: Atalaya finds your OneDrive or SharePoint folders and creates one inside for the board.', 'Give your team access to that folder, with permission to edit.', 'Copy the invitation and send it: it has the steps to join.'],
+      guideOthers: 'If you were invited', guideOthersSteps: ['Add the folder shared with you to your OneDrive ("Add shortcut to My files"), or make it sync to your computer.', 'Press "Join a board": the ones in your folders are in the list.', 'It opens as one more board; yours do not change.'],
       guideShare: 'Share this board', guideJoin: 'Join a board', guideStatus: 'See how it is shared',
       by: 'by {0}', onlyEpic: 'epic {0}', where: 'Folder: {0}', what: 'Shared: {0}', node: 'This computer: {0} · {1} journal entries',
       people: 'Connected now', nobody: 'Nobody else connected.', editing: 'editing {0}', editingField: 'editing {0} ({1})', online: 'connected',
@@ -62,6 +68,8 @@
   const tx = (ctx, key, ...args) => String(TEXTS[ctx.lang]?.[key] ?? TEXTS.en[key]).replace(/\{(\d)\}/g, (_, i) => args[i] ?? '');
   // Detalle abierto: qué tarjeta y campo se anuncian, y el temporizador que lo renueva.
   let session = null;
+  // El contexto del último pintado, para abrir una vista con los datos ya refrescados.
+  let latest = null;
 
   function report(ctx, card, field) {
     ctx.api('POST', ctx.url('presence'), { card, field }).catch(() => {});
@@ -89,42 +97,109 @@
     return node;
   }
 
-  function joinList(ctx, folder, boards) {
-    if (!boards.length) return ctx.el('p', 'muted', tx(ctx, 'none'));
+  // Un tablero ya unido a otro compartido, o con tarjetas suyas, no se toca: se entra desde uno nuevo.
+  async function joinBoard(ctx, b) {
+    const empty = !ctx.view.shared && !ctx.board.cards.length && !ctx.board.epics.length;
+    let { id } = ctx.board;
+    if (!empty) {
+      ({ board: { id } } = await ctx.api('POST', '/api/boards', { title: b.title, lang: ctx.lang }));
+      await ctx.api('PUT', `/api/boards/${id}/extensions`, { share: {} });
+    }
+    try {
+      await ctx.api('POST', `/api/boards/${id}/ext/share/join`, { folder: b.folder, id: b.id });
+    } catch (e) {
+      // El que se había creado para unirse no se queda vacío.
+      if (!empty) await ctx.api('DELETE', `/api/boards/${id}`);
+      throw e;
+    }
+    ctx.toast(tx(ctx, 'joined'));
+    ctx.closeView();
+    return ctx.showBoard(id);
+  }
+
+  function joinList(ctx, boards) {
     const list = ctx.el('ul', 'list');
     for (const b of boards) {
       const item = ctx.el('li', 'row');
       const text = ctx.el('span', '', b.title);
       text.append(ctx.el('span', 'sub', [b.epic && tx(ctx, 'onlyEpic', `${b.epic} ${b.epicTitle}`), tx(ctx, 'by', b.name || b.by)].filter(Boolean).join(' · ')));
-      item.append(text, ctx.el('span', 'spacer'), ctx.button(tx(ctx, 'joinOne'), () => ctx.run(ctx.api('POST', ctx.url('join'), { folder, id: b.id }).then(() => {
-        ctx.toast(tx(ctx, 'joined'));
-        ctx.closeView();
-        ctx.refresh();
-      })), 'primary'));
+      const go = b.here
+        ? ctx.button(tx(ctx, 'openIt'), () => { ctx.closeView(); ctx.showBoard(b.here); })
+        : ctx.button(tx(ctx, 'joinOne'), () => { go.disabled = true; ctx.run(joinBoard(ctx, b)).finally(() => { go.disabled = false; }); }, 'primary');
+      go.setAttribute('aria-label', `${go.textContent}: ${b.title}`);
+      item.append(text, ctx.el('span', 'spacer'), go);
       list.append(item);
     }
     return list;
   }
 
-  function openShare(ctx, joining = false) {
-    const folder = ctx.el('input');
-    folder.placeholder = 'C:\\Users\\…\\OneDrive\\…';
+  // Dónde compartir: una de las carpetas que este equipo ya sincroniza, con una nueva dentro para este tablero, u otra a mano.
+  function placeChoice(ctx, { places, create }) {
+    const set = ctx.el('fieldset', 'ext-list');
+    set.append(ctx.el('legend', '', tx(ctx, 'where_')));
+    const other = Object.assign(ctx.el('input'), { placeholder: 'C:\\Users\\…', spellcheck: false });
+    const option = (value, name, ...details) => {
+      const label = ctx.el('label');
+      const radio = Object.assign(ctx.el('input'), { type: 'radio', name: 'place', value });
+      radio.addEventListener('change', update);
+      label.append(radio, ctx.el('b', '', name), ...details.filter(Boolean).map((text) => ctx.el('small', '', text)));
+      set.append(label);
+      return radio;
+    };
+    const otherBox = field(ctx, tx(ctx, 'folder'), other, tx(ctx, 'folderHelp'));
+    const update = () => { otherBox.hidden = set.querySelector('input:checked')?.value !== ''; };
+    if (!places.length) set.append(ctx.el('p', 'muted', tx(ctx, 'noPlaces')));
+    for (const p of places) option(p.path, p.name, p.path, p.ready ? tx(ctx, 'willCreate', create) : tx(ctx, 'notReady', p.name));
+    option('', tx(ctx, 'otherFolder'), places.length ? '' : tx(ctx, 'otherFolderHelp'));
+    set.append(otherBox);
+    (set.querySelector(`input[value="${CSS.escape(places.find((p) => p.ready)?.path ?? '')}"]`) ?? set.querySelector('input')).checked = true;
+    update();
+    return { node: set, read: () => { const chosen = set.querySelector('input:checked').value; return chosen ? { folder: chosen, create: true } : { folder: other.value }; } };
+  }
+
+  async function openShare(ctx, joining = false) {
+    const panel = ctx.el('div', 'panel');
+    panel.append(ctx.el('p', 'muted', tx(ctx, 'looking')));
+    ctx.openView(tx(ctx, joining ? 'join' : 'guideShare'), panel);
+    // Si no se pueden buscar, queda escribir la ruta.
+    const found = await ctx.api('GET', ctx.url('places')).catch(() => ({ places: [], boards: [], create: '' }));
+
+    const join = ctx.el('details', 'box');
+    // Con uno al que unirse, casi siempre es a lo que se viene.
+    join.open = joining || found.boards.some((b) => !b.here);
+    const path = Object.assign(ctx.el('input'), { placeholder: 'C:\\Users\\…', spellcheck: false });
+    const results = ctx.el('div', 'stack');
+    const search = ctx.button(tx(ctx, 'search'), () => ctx.run(ctx.api('GET', ctx.url(`folder?path=${encodeURIComponent(path.value)}`))
+      .then(({ boards }) => results.replaceChildren(boards.length ? joinList(ctx, boards) : ctx.el('p', 'muted', tx(ctx, 'none'))))));
+    const elsewhere = ctx.el('details');
+    elsewhere.append(ctx.el('summary', '', tx(ctx, 'elsewhere')), field(ctx, tx(ctx, 'folder'), path, tx(ctx, 'folderHelp')), search, results);
+    join.append(ctx.el('summary', '', tx(ctx, 'join')), ...(found.boards.length ? [joinList(ctx, found.boards)] : [ctx.el('p', 'muted', tx(ctx, 'noneYet'))]), elsewhere);
+    if (joining) return panel.replaceChildren(join);
+
+    const place = placeChoice(ctx, found);
     const scope = ctx.el('select');
     scope.append(new Option(tx(ctx, 'whole'), ''), ...ctx.board.epics.filter((e) => !e.archived).map((e) => new Option(tx(ctx, 'epic', `${e.id} ${e.title}`), e.id)));
-    const start = ctx.button(tx(ctx, 'start'), () => ctx.run(ctx.api('POST', ctx.url('start'), { folder: folder.value, epic: scope.value }).then(() => {
+    const start = ctx.button(tx(ctx, 'start'), () => ctx.run(ctx.api('POST', ctx.url('start'), { ...place.read(), epic: scope.value }).then(async () => {
       ctx.toast(tx(ctx, 'started'));
-      ctx.closeView();
-      ctx.refresh();
+      await ctx.refresh();
+      openStatus(latest);
     })), 'primary');
-    const found = ctx.el('div', 'stack');
-    const search = ctx.button(tx(ctx, 'search'), () => ctx.run(ctx.api('GET', ctx.url(`folder?path=${encodeURIComponent(folder.value)}`)).then(({ boards }) => found.replaceChildren(joinList(ctx, folder.value, boards)))));
-    const join = ctx.el('details', 'box');
-    join.open = joining;
-    join.append(ctx.el('summary', '', tx(ctx, 'join')), ctx.el('p', 'muted', tx(ctx, 'joinHelp')), search, found);
-    const panel = ctx.el('div', 'panel');
-    panel.append(field(ctx, tx(ctx, 'folder'), folder, tx(ctx, 'folderHelp')), field(ctx, tx(ctx, 'scope'), scope), ctx.el('div', 'row'), join);
-    panel.querySelector('.row').append(ctx.el('span', 'spacer'), start);
-    ctx.openView(tx(ctx, 'shareHint'), panel);
+    const row = ctx.el('div', 'row');
+    row.append(ctx.el('span', 'spacer'), start);
+    panel.replaceChildren(...(join.open ? [join] : []), place.node, field(ctx, tx(ctx, 'scope'), scope), row, ...(join.open ? [] : [join]));
+  }
+
+  // Lo que falta para que entren los demás: darles acceso a la carpeta y decirles cómo unirse.
+  function inviteBox(ctx) {
+    const box = ctx.el('details', 'box');
+    box.open = !ctx.view.presence.length;
+    const name = ctx.view.folder.split(/[\\/]/).at(-1);
+    const steps = ctx.el('ol', 'steps');
+    const step = (text, button) => { const li = ctx.el('li', '', text); const row = ctx.el('div', 'row'); row.append(button); li.append(row); steps.append(li); };
+    step(tx(ctx, 'giveAccess', name), ctx.button(tx(ctx, 'showFolder'), () => ctx.run(ctx.api('POST', ctx.url('show'), {}))));
+    step(tx(ctx, 'sendInvite'), ctx.button(tx(ctx, 'copyInvite'), () => ctx.copy(tx(ctx, 'invitation', ctx.board.title, name, ctx.homepage), tx(ctx, 'inviteCopied'))));
+    box.append(ctx.el('summary', '', tx(ctx, 'invite')), steps);
+    return box;
   }
 
   // Pestaña de la guía de la página: aparece al activar la extensión.
@@ -148,7 +223,7 @@
       section(texts.guideFirst, list('ol', 'steps', texts.guideFirstSteps), shared ? ctx.button(texts.guideStatus, () => openStatus(ctx)) : ctx.button(texts.guideShare, () => openShare(ctx), 'primary')),
       section(texts.guideOthers, list('ol', 'steps', texts.guideOthersSteps), shared ? null : ctx.button(texts.guideJoin, () => openShare(ctx, true))),
     );
-    return { title: texts.guideTitle, nodes: [ctx.el('p', '', texts.guideLead), columns, ctx.el('h3', 'muted', texts.guideAfter), list('ul', 'facts', texts.guideAfterFacts)] };
+    return { title: texts.guideTitle, nodes: [ctx.el('p', '', texts.guideLead), columns] };
   }
 
   function presenceLine(ctx, p) {
@@ -166,6 +241,7 @@
       ctx.el('div', 'subline', tx(ctx, 'where', v.folder)),
       ctx.el('div', 'subline', tx(ctx, 'what', v.epic ? tx(ctx, 'epic', `${v.epic} ${epic?.title ?? ''}`) : tx(ctx, 'whole'))),
       ctx.el('div', 'subline', tx(ctx, 'node', v.node, v.entries)),
+      ...(v.online ? [inviteBox(ctx)] : []),
       ctx.el('h3', '', tx(ctx, 'people')),
     );
     if (v.presence.length) {
@@ -282,8 +358,16 @@
   }
 
   Atalaya.register('share', {
+    errors: { es: [
+      [/^folder must be an absolute path$/, 'escribe la ruta entera de la carpeta, como C:\\Users\\…'], [/^folder not found: (.+)$/, 'no existe la carpeta $1'],
+      [/^the folder is inside a git repository .+$/, 'la carpeta está dentro de un repositorio de git que no la ignora: elige otra'],
+      [/^already joined in the board (.+)$/, 'ya estás en ese tablero compartido, en «$1»'], [/^this board is already shared$/, 'este tablero ya está compartido'], [/^this board is not shared$/, 'este tablero no está compartido'],
+      [/^join from an empty board: .+$/, 'únete desde un tablero vacío: este ya tiene tarjetas o épicas'], [/^shared board not found: .+$/, 'en esa carpeta no está ese tablero compartido'],
+      [/^no conflict on (\S+) of (\S+)$/, 'ese conflicto de $2 ya está resuelto'], [/^value must be one of the values in conflict.*$/, 'elige uno de los valores en conflicto'],
+    ] },
     guide,
     header: (ctx) => {
+      latest = ctx;
       if (!ctx.view.shared) {
         const share = ctx.button(tx(ctx, 'share'), () => openShare(ctx), 'ghost');
         share.title = tx(ctx, 'shareHint');

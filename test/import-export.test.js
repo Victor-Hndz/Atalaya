@@ -61,7 +61,9 @@ after(() => {
 test('JSON export is the exact board', async () => {
   const { content: text, filename } = await exportOf('format=json');
   assert.match(filename, /\.json$/);
-  assert.deepEqual(JSON.parse(text), await getBoard());
+  // La versión de las columnas y los catálogos no se guarda: la calcula quien lee el tablero.
+  const { columns, catalogs: { version, ...catalogs }, ...rest } = await getBoard();
+  assert.deepEqual(JSON.parse(text), { ...rest, catalogs, columns: columns.map(({ version: _, ...c }) => c) });
 });
 
 test('Markdown export is readable: front matter, catalogs, epics and columns with their cards', async () => {
@@ -166,6 +168,13 @@ test('import merges: shows what it creates, changes or ignores and applies only 
   assert.ok(after.next.T > 51);
   assert.equal((await api('POST', `/api/boards/${boardId}/undo`)).status, 200);
   assert.deepEqual(content(await getBoard()), content(before));
+});
+
+test('Markdown written by hand: a card names its epic by title, also a new one of the same file', async () => {
+  const content = '# Notas\n\n## Columns\n\n### Por hacer\n- [ ] Uno\n  - epic: alta de clientes\n- [ ] Dos\n  - epic: No existe\n\n## Epics\n\n### Alta de clientes\n';
+  const { body } = await api('POST', '/api/boards', { content, apply: true });
+  assert.deepEqual(body.board.cards.map((c) => [c.title, c.epic]), [['Uno', 'E-1']]);
+  assert.match(body.plan.ignore[0].reason, /epic not found/);
 });
 
 test('Markdown written by hand: epic matched by title, unindented epic text and an empty list that clears', async () => {

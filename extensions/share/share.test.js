@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createServer } = require('../../core/server.js');
+const { findPlaces, folderName } = require('./places.js');
 
 // Dos personas, cada una con su servidor y su carpeta de datos, y una carpeta compartida como la de OneDrive.
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-share-'));
@@ -12,11 +13,15 @@ const folder = path.join(root, 'shared');
 const people = {};
 let clock = Date.now();
 
+// Lo que contesta el equipo de cada prueba, sin mirar las carpetas de verdad.
+let places = [];
+const shown = [];
+
 async function start(id, name, host) {
   const dir = path.join(root, id);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ user: { id, name, color: id === 'ana' ? '#cc3333' : '#2f9e44' } }));
-  const server = createServer(dir, { timers: false, now: () => new Date(clock), services: { hostname: host } });
+  const server = createServer(dir, { timers: false, now: () => new Date(clock), services: { hostname: host, places: async () => places, showFolder: (dir) => shown.push(dir) } });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   people[id] = { dir, server, base: `http://127.0.0.1:${server.address().port}` };
   return people[id];
@@ -95,6 +100,40 @@ test('another person finds the shared boards of a folder and joins one from an e
   sameCards(luis, ana);
   assert.equal(luis.people.ana.name, 'Ana');
   assert.deepEqual((await read('luis', luisBoard)).views.share.recent, {}, 'what arrives on joining is not marked as recent');
+});
+
+test('the synced folders of the computer are offered, a folder is created for the board, and the others find it on their own', async () => {
+  const cloud = path.join(root, 'OneDrive - Equipo');
+  fs.mkdirSync(path.join(cloud, 'Fotos'), { recursive: true });
+  places = [{ name: 'OneDrive - Equipo', path: cloud, ready: true }];
+  const id = await newBoard('ana', 'Web: "nueva"?');
+  const offered = (await api('ana', 'GET', `/api/boards/${id}/ext/share/places`)).body;
+  assert.deepEqual([offered.places, offered.boards, offered.create], [places, [], 'Atalaya - Web nueva']);
+  assert.equal((await api('ana', 'POST', `/api/boards/${id}/ext/share/show`, {})).status, 409);
+  const { share } = (await api('ana', 'POST', `/api/boards/${id}/ext/share/start`, { folder: cloud, create: true })).body;
+  assert.equal(share.folder, path.join(cloud, 'Atalaya - Web nueva'));
+  assert.equal((await api('ana', 'POST', `/api/boards/${id}/ext/share/show`, {})).status, 200);
+  assert.deepEqual(shown, [share.folder]);
+
+  const mine = await newBoard('luis', 'Otro vacío');
+  const list = async (board) => (await api('luis', 'GET', `/api/boards/${board}/ext/share/places`)).body.boards.map((b) => [b.title, b.folder, b.here]);
+  assert.deepEqual(await list(mine), [['Web: "nueva"?', share.folder, '']]);
+  assert.equal((await api('luis', 'POST', `/api/boards/${mine}/ext/share/join`, { folder: share.folder, id: share.id })).status, 200);
+  const another = await newBoard('luis', 'Uno más');
+  assert.deepEqual(await list(another), [['Web: "nueva"?', share.folder, mine]]);
+  const twice = await api('luis', 'POST', `/api/boards/${another}/ext/share/join`, { folder: share.folder, id: share.id });
+  assert.equal(twice.status, 409, 'two boards of one computer never write the same journal');
+  places = [];
+});
+
+test('the folders that OneDrive really syncs come from the registry; the one of a closed session is marked', async () => {
+  const home = path.join(root, 'casa');
+  const [work, site, old] = ['OneDrive - Compañía', path.join('Compañía', 'Ventas - Documentos'), 'OneDrive'].map((d) => path.join(home, d));
+  for (const d of [work, site, old, path.join(home, 'Dropbox')]) fs.mkdirSync(d, { recursive: true });
+  const query = async (key, value) => `\r\nHKEY_CURRENT_USER\\Software\r\n    ${value}    REG_SZ    ${value === 'UserFolder' ? work : site}\r\n    ${value}    REG_SZ    ${path.join(home, 'borrada')}\r\n`;
+  const found = await findPlaces({ home, env: { OneDrive: old, OneDriveCommercial: work }, platform: 'win32', query });
+  assert.deepEqual(found.map((p) => [p.name, p.ready]), [['OneDrive - Compañía', true], ['Ventas - Documentos', true], ['OneDrive', false], ['Dropbox', true]]);
+  assert.deepEqual(['a/b:c', '  ', 'fin. '].map(folderName), ['Atalaya - a b c', 'Atalaya - board', 'Atalaya - fin']);
 });
 
 test('changes travel both ways with their author, and the local copy keeps its own versions', async () => {

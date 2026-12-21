@@ -36,6 +36,7 @@ All green before handing back, and `node dev/a11y.js` too when the page changes 
 | Change the code | [docs/ia/making-changes.md](docs/ia/making-changes.md) |
 | Accessibility: what is checked and what to keep | [docs/ia/accessibility.md](docs/ia/accessibility.md) |
 | Extensions and packages | [docs/ia/extensions.md](docs/ia/extensions.md) |
+| Releases, the Windows warning, Docker, the web and updates | [docs/ia/distribution.md](docs/ia/distribution.md) |
 | Share a board through a folder (journal format, merge rules, conflicts, presence) | [docs/ia/sharing.md](docs/ia/sharing.md) |
 
 | Path | What |
@@ -45,12 +46,14 @@ All green before handing back, and `node dev/a11y.js` too when the page changes 
 | `core/page/guide.js` | Welcome and help (guide tabs, extensions, shortcut, AI connection) and the guided tour, served at `/guide.js` |
 | `core/page/icons.js` | Icons, languages and their flags, served at `/icons.js` |
 | `core/page/logic.js` | Pure page logic (filters, columns, lanes, Loose and Archive views, header summary, copy texts, history lines), served at `/logic.js`; tests in `test/page.test.js` |
-| `app/` | Atalaya as an app on the computer: `launch.js` (start if needed and open the browser), `desktop.js` (Windows shortcuts), `connect.js` + `ai-clients.json` (add the MCP server to the settings of each AI), icon |
+| `app/` | Atalaya as an app on the computer: `launch.js` (start if needed and open the browser), `desktop.js` (Windows shortcuts), `connect.js` + `ai-clients.json` (add the MCP server to the settings of each AI), `update.js` (new versions, only if the user wants), `install.js` (extensions from GitHub), icon |
 | `mcp/atalaya-mcp.js` | MCP server (stdio), a client of the HTTP API; adds the tools of the extensions |
-| `extensions/` | Generic extensions (`git`, `hours`, `azure-prs` with "Search Azure", `share`), each with its tests |
+| `extensions/` | Generic extensions (`git`, `github`, `hours`, `azure-prs` with "Search Azure", `share`), each with its tests |
+| `web/` | The public web (GitHub Pages): pages in Spanish and English, the catalog of extensions and `build.js` |
 | `dev/` | Demo (`demo.js`), the accessibility check (`a11y.js`), the portable folder for Windows (`build-portable.js`) and the OneDrive measuring script |
 | `test/` | `node:test` suites |
 | `docs/ia/` | Docs for AI agents |
 | `docs/img/` | Logo, screenshots of the README (the demo in each language, light and dark) and `social.png`, the image GitHub shows when the repo is shared |
 | `README.md`, `README.es.md` | For people, in English and Spanish: change both |
+| `Dockerfile`, `compose.yaml` | Atalaya in Docker |
 | `.github/` | CI, the release on each `v*` tag, issue and pull request forms |

@@ -1,0 +1,39 @@
+<!-- Empezar con Atalaya | Cómo descargar y abrir Atalaya en Windows, con Docker, en macOS o en Linux, y cómo se actualiza. -->
+<h1>Empezar</h1>
+<p class="lead">En Windows son dos minutos y no hacen falta permisos de administrador.</p>
+<h2 id="windows">En Windows</h2>
+<ol>
+<li>Descarga <a href="{{repo}}/releases/latest">el zip de la última versión</a>, <code>Atalaya-…-win-x64.zip</code>.</li>
+<li>Haz clic derecho en el zip, <strong>Propiedades</strong>, marca <strong>Desbloquear</strong> y acepta. Así Windows no pregunta al abrirla.</li>
+<li>Extrae el zip entero donde quieras, por ejemplo en Documentos.</li>
+<li>Haz doble clic en <strong>Atalaya</strong>. Se abre en tu navegador.</li>
+</ol>
+<p>La bienvenida te ayuda con lo demás: tu nombre, un acceso directo en el escritorio, las extensiones, tu IA y un tour guiado.</p>
+<h3 id="warning">Si Windows avisa</h3>
+<p>Windows pregunta cuando abres algo descargado de internet que no lleva la firma de su autor, y Atalaya todavía no la lleva. No significa que haya encontrado nada malo. Desbloquear el zip antes de extraerlo, como en el paso 2, evita la pregunta.</p>
+<p>Si quieres asegurarte de que el zip es el nuestro, cada versión la construye GitHub a partir del código público y lo certifica. Con la herramienta <a href="https://cli.github.com">gh</a>:</p>
+<pre><code>gh attestation verify Atalaya-{{version}}-win-x64.zip --repo Victor-Hndz/atalaya</code></pre>
+<h2 id="docker">Con Docker</h2>
+<p>Descarga <a href="{{repo}}/blob/main/compose.yaml">compose.yaml</a> y, en su carpeta:</p>
+<pre><code>docker compose up -d</code></pre>
+<p>Se abre en <code>http://127.0.0.1:6431</code>, solo en tu equipo. Los tableros quedan en un volumen y siguen ahí aunque borres el contenedor. Atalaya no pide contraseña: no la publiques en la red.</p>
+<h2 id="repo">En macOS, Linux o desde el código</h2>
+<p>Hace falta <a href="https://nodejs.org">Node 22</a> o posterior. No hay nada que compilar ni dependencias que instalar.</p>
+<pre><code>git clone {{repo}}
+cd atalaya
+npm start</code></pre>
+<p>Para probarla antes con datos de ejemplo, que se borran al salir: <code>npm run demo</code>.</p>
+<h2 id="update">Actualizar</h2>
+<p>En <strong>Guía y ayuda</strong>, pestaña <strong>En tu equipo</strong>, eliges si Atalaya busca versiones nuevas. Hasta que lo actives no busca ninguna.</p>
+<ul>
+<li><strong>Avisarme</strong>: una vez al día mira si hay una versión nueva y te lo dice al pie de la página. La instalas con un botón.</li>
+<li><strong>Instalarlas solas</strong>: además la instala cuando no tienes Atalaya abierta en el navegador.</li>
+</ul>
+<p>Eso vale para la carpeta de Windows. Con Docker se actualiza con <code>docker compose pull</code> y otra vez <code>docker compose up -d</code>; desde el código, con <code>git pull</code>.</p>
+<p>Tus tableros no están en la carpeta de Atalaya, así que cambiarla no los toca.</p>
+<h2 id="remove">Quitarla</h2>
+<ol>
+<li>En <strong>Guía y ayuda</strong>, pestaña <strong>En tu equipo</strong>, quita el acceso directo y el arranque con Windows, y desconecta tu IA en su pestaña.</li>
+<li>Pulsa <strong>Cerrar Atalaya</strong> y borra su carpeta.</li>
+<li>Tus tableros siguen en la carpeta <code>.atalaya</code> de tu usuario. Bórrala también si no los quieres.</li>
+</ol>

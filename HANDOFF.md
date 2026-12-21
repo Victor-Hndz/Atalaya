@@ -15,7 +15,7 @@ Node 22 or later (the test command uses glob patterns; built and tested with Nod
 ## Start
 
 ```
-node --test "**/*.test.js"                      # 190 tests, all green
+node --test "**/*.test.js"                      # all green
 node dev/demo.js [--lang es|en]                 # demo on http://127.0.0.1:6439, data in $TEMP, deleted on Ctrl+C
 node dev/demo.js --dos-usuarios                 # two users sharing a board (6439 and 6440)
 node dev/demo.js --azure-falso                  # "Search Azure" with recorded answers, never calls Azure
@@ -35,11 +35,13 @@ Everything planned is built and tested:
 2. **Import and export:** exact JSON copy and a Markdown format for humans and AIs ([docs/ia/markdown-format.md](docs/ia/markdown-format.md)), with a preview plan before applying; round trip tested.
 3. **MCP:** hand-written JSON-RPC over stdio, 18 core tools plus the tools and card fields of the extensions; short answers by default (`full` for everything); usage rules in `initialize` and in the `atalaya://guide` resource.
 4. **Extensions contract** (fields, roles, server hooks, routes, periodic tasks, MCP tools, page hooks) and **packages** (seed columns, catalogs and extension settings).
-5. **Generic extensions:** `git` (project, branch, commit, files), `hours` (clock inside a workday with vacations and holidays, summaries), `azure-prs` (read-only pull requests and work items with `az`, automatic forward moves and blocks, "Search Azure"), `share` (sharing through a folder such as OneDrive: one journal per user and computer, hybrid logical clock, merge by field type, conflict marks resolved by the user, presence).
+5. **Generic extensions:** `git` (project, branch, commit, files), `hours` (clock inside a workday with vacations and holidays, summaries), `github` (pull requests and CI of a repository with `gh`, read only: links, moves and blocks cards), `azure-prs` (read-only pull requests and work items with `az`, automatic forward moves and blocks, "Search Azure"), `share` (sharing through a folder such as OneDrive: one journal per user and computer, hybrid logical clock, merge by field type, conflict marks resolved by the user, presence).
 6. **Page:** own dialogs, moving cards by dragging, with the keyboard or from their menu, filters, a View menu (lanes, one line per card, hide done and empty columns), light and dark theme, a side menu that can be hidden (`M`), a footer with the connection status, the version, help, the keyboard shortcuts (`?`), the bug form and the source, Spanish and English texts. The user's preferences are kept by the server, so they survive restarts, another port or another browser.
 7. **App for anyone (Windows):** a portable folder with Node inside, no installation and no administrator rights; desktop shortcut and start with Windows; a welcome that explains the extensions, a tab per extension that has a guide (`share`), a 12-step tour, connection with AI apps in one click and a copy and paste route for browser chats.
 8. **Accessibility:** WCAG 2.2 AA as a self-assessment, with an automatic check of every screen (`dev/a11y.js`, also in CI) and the rest by hand ([docs/ia/accessibility.md](docs/ia/accessibility.md)).
-9. **Repo:** README, contributing, security and conduct guides and forms in English and Spanish; MIT license; CI on Linux and Windows; pushing a `v<version>` tag publishes the release with the Windows zip (`.github/workflows/release.yml`).
+9. **Repo:** README, contributing, security and conduct guides and forms in English and Spanish; MIT license; CI on Linux and Windows; pushing a `v<version>` tag publishes the release with the Windows zip (`.github/workflows/release.yml`) and the Docker image.
+10. **Extensions from others:** installed from GitHub on the page, at the commit the user accepted, without a restart ([docs/ia/extensions.md](docs/ia/extensions.md)).
+11. **Distribution:** Docker with `compose.yaml`, updates that the user turns on, and a public web in `web/` that the page links to ([docs/ia/distribution.md](docs/ia/distribution.md)).
 
 ## Version
 
@@ -47,17 +49,15 @@ It stays at 2.1.0 while it settles, whatever is added. Once the owner says that 
 
 ## Known gaps and decisions worth revisiting
 
-- Not tried with a real screen reader. The messages of the extensions' servers reach the page in English.
-- "Depends on" is typed as ids by hand: a picker with search would avoid mistakes.
-- Undo is a button at the top and `Ctrl+Z`: the notice after a move or a delete could offer it too.
-- The portable folder is only for Windows (the launcher works on macOS and Linux, without shortcuts) and it is not signed: Windows may warn when the zip comes from the internet. `node.exe` keeps the signature of the OpenJS Foundation.
+- Not tried with a real screen reader.
+- The portable folder is only for Windows (the launcher works on macOS and Linux, without shortcuts) and it is not signed: Windows may warn when the zip comes from the internet. Why, and the way out through the Microsoft Store, in [docs/ia/distribution.md](docs/ia/distribution.md).
+- Updates are tested with a made-up release: no real one has been published yet. The Docker image is built and checked only in the CI.
 - The entries for Claude Desktop, Antigravity, Gemini CLI, GitHub Copilot and Cursor follow their documentation and the MCP server starts from them, but they have not been tried inside each app. When an app changes the place of its settings, change `app/ai-clients.json`.
 - The chats of Microsoft Copilot, Gemini and ChatGPT in the browser only accept remote servers, so they cannot reach a program that is local only: they get the copy and paste route.
 - Not tested against the real services: `az boards query` with actual results (only recorded answers) and OneDrive delay between two computers (`dev/onedrive-latency.js` measures it; one computer gave a median of about 2 s).
-- Columns and catalogs have no `version`: two people changing them at once, the last one wins.
 - A board that stops sharing keeps the conflict marks of its cards, and they can only be resolved while sharing.
 - The MCP cannot enable extensions or create a board from a package: that is done on the page.
 - Cards of archived epics are hidden unless "show archived" is on.
-- Only one share per board (the whole board or one epic), and a board can only join a share when it is empty.
+- Only one share per board (the whole board or one epic), and a board can only join a share when it is empty (the page makes a new one). Google Drive on Windows is a drive letter and is not detected: its path is typed.
 - Work items are a copy taken when linked; they are not read again.
 - Several timings are constants, not settings: PR reading every 10 min, auto-archive sweep every 10 min, presence every 3 s with a 60 s expiry.

@@ -11,7 +11,7 @@
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue)](LICENSE)
 [![WCAG 2.2 AA, autoevaluado](https://img.shields.io/badge/WCAG_2.2-AA_autoevaluado-047857)](#accesibilidad)
 
-[English](README.md) · **Español**
+[Web y guía](https://victor-hndz.github.io/atalaya/es/) · [English](README.md) · **Español**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/board.es.dark.png">
@@ -24,7 +24,7 @@
 - **Sin instalar nada.** En Windows, extrae el zip y haz doble clic. No hacen falta permisos de administrador.
 - **Hecho también para la IA.** Un servidor MCP da a Claude, Gemini, GitHub Copilot, Cursor y otras el mismo tablero que ves tú, y todo lo que hacen queda en el historial.
 - **Deshacer sin miedo.** Cada cambio se guarda con su autor, y `Ctrl+Z` deshace los tuyos.
-- **Compartido sin servidor.** Varias personas en el mismo tablero por una carpeta que todas tengáis, como una de OneDrive.
+- **Compartido sin servidor.** Varias personas en el mismo tablero por una carpeta que todas tengáis, como una de OneDrive. Atalaya encuentra las tuyas y redacta la invitación.
 - **En español e inglés**, con modo claro y oscuro.
 
 ## Empezar en Windows
@@ -33,9 +33,19 @@
 2. Extrae el zip entero donde quieras y haz doble clic en `Atalaya`. Se abre en tu navegador.
 3. La bienvenida te ayuda con lo demás: tu nombre, un acceso directo en el escritorio, las extensiones, tu IA y un tour guiado.
 
-El zip no va firmado, así que Windows puede preguntar la primera vez: elige «Más información» y «Ejecutar de todas formas».
+Windows puede preguntar la primera vez, porque el zip viene de internet y no va firmado. Para que no lo haga: antes de extraerlo, clic derecho en el zip, «Propiedades», marca «Desbloquear» y acepta. Cada versión publicada la construye GitHub a partir de este código, y cualquiera puede comprobarlo: `gh attestation verify Atalaya-….zip --repo Victor-Hndz/atalaya`.
 
-Para actualizar, cierra Atalaya desde su menú y cambia la carpeta por la nueva. Tus datos no están en ella.
+Para actualizar, elige en «Guía y ayuda», «En tu equipo», si quieres que Atalaya te avise de las versiones nuevas o las instale sola; hasta entonces no busca ninguna. A mano: cierra Atalaya desde su menú y cambia la carpeta por la nueva. Tus datos no están en ella.
+
+## Con Docker
+
+Descarga [`compose.yaml`](compose.yaml) y, en su carpeta:
+
+```
+docker compose up -d
+```
+
+Se abre en http://127.0.0.1:6431, solo en tu equipo. Los tableros quedan en un volumen. Para actualizar: `docker compose pull` y lo mismo otra vez.
 
 ## Usarla desde el repo
 
@@ -67,7 +77,10 @@ Se eligen por tablero, en **Guía y ayuda → Extensiones**.
 | Compartir tableros | Varias personas en el mismo tablero por una carpeta compartida, con avisos de conflicto |
 | Horas | Tiempo de cada tarjeta dentro de tu jornada, con vacaciones y resúmenes |
 | Git | Proyecto, rama, commits y ficheros de cada tarjeta |
+| GitHub | Pull requests y CI de un repositorio, enlazadas a las tarjetas, que se mueven cuando avanzan. Solo lee |
 | Azure DevOps | Pull requests y work items enlazados a las tarjetas. Solo lee |
+
+Ahí también se instalan las que hacen otras personas: pega la dirección de su repositorio de GitHub, mira qué es y de quién, y acepta. Una extensión es un programa, así que instala solo las de gente de la que te fíes.
 
 Puedes [escribir la tuya](docs/ia/extensions.md) sin tocar el núcleo.
 

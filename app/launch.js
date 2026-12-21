@@ -11,13 +11,13 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const { newer } = require('./update.js');
 const { version } = require('../package.json');
 
 const SERVER = path.join(__dirname, '..', 'core', 'server.js');
 const PORTS = 5;
 const START_MS = 20000;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-const newer = (a, b) => String(a).localeCompare(String(b), 'en', { numeric: true }) > 0;
 
 // Qué hay en un puerto: nada (free), Atalaya (con su versión y sus datos) u otro programa.
 async function probe(port) {

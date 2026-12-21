@@ -3,13 +3,14 @@
 // Repaso de accesibilidad (WCAG 2.2 AA) de la página: abre la demo en un Edge o Chrome sin ventana, recorre sus pantallas y diálogos
 // en claro y oscuro y a varios tamaños, y mide lo que se puede medir. Termina con error si algo falla.
 //
-//   node dev/a11y.js [--port 6471] [--lang es|en] [--only <parte del nombre de una pantalla>]
+//   node dev/a11y.js [--port 6471] [--lang es|en] [--only <parte del nombre de una pantalla>] [--web: la web pública de web/]
 //
 // Mide: contraste del texto (1.4.3) y de los campos (1.4.11), tamaño de lo que se pulsa (2.5.8), nombres (4.1.2, 2.5.3), títulos y
 // estructura (1.3.1), que nada se salga a 320 px (1.4.10) o con más espacio en el texto (1.4.12), y con el tabulador, que el foco
 // se vea y no quede tapado (2.4.7, 2.4.11). Lo demás de WCAG pide a una persona: docs/ia/accessibility.md dice cómo se ha mirado.
 
 const fs = require('node:fs');
+const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
@@ -19,6 +20,7 @@ const option = (name, value) => (args.includes(`--${name}`) ? args[args.indexOf(
 const port = Number(option('port', 6471));
 const lang = option('lang', 'es');
 const only = option('only', '');
+const web = args.includes('--web');
 const LIMIT_MS = 90000;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -28,7 +30,7 @@ const BROWSERS = {
 }[process.platform] ?? ['/usr/bin/google-chrome', '/usr/bin/microsoft-edge', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
 
 // Lo que se mide dentro de la página. Devuelve frases con lo que falla.
-function audit({ reflow }) {
+function audit({ reflow, web }) {
   const problems = new Set();
   const top = [...document.querySelectorAll('dialog[open]')].at(-1);
   const menu = document.querySelector('.menu:popover-open');
@@ -98,7 +100,7 @@ function audit({ reflow }) {
   for (const n of document.querySelectorAll('[aria-labelledby], [aria-describedby], [aria-controls]')) {
     for (const a of ['aria-labelledby', 'aria-describedby', 'aria-controls']) for (const id of (n.getAttribute(a) ?? '').split(/\s+/).filter(Boolean)) if (!document.getElementById(id)) problems.add(`4.1.2 ${a} apunta a nada: ${id}`);
   }
-  if (document.documentElement.scrollHeight > innerHeight) problems.add('la página entera se mueve: algo se sale del alto de la ventana');
+  if (!web && document.documentElement.scrollHeight > innerHeight) problems.add('la página entera se mueve: algo se sale del alto de la ventana');
   if (!document.documentElement.lang) problems.add('3.1.1 falta el idioma');
   const levels = [...(top ?? document).querySelectorAll('h1, h2, h3, h4, h5, h6')].filter((h) => shown(h) && (top || !h.closest('dialog'))).map((h) => [Number(h.tagName[1]), h]);
   if (!menu) levels.forEach(([level, h], i) => { if (level > (levels[i - 1]?.[0] ?? (top ? 1 : level)) + 1) problems.add(`1.3.1 título que salta de nivel: ${name(h)}`); });
@@ -141,7 +143,8 @@ function focused() {
 }
 
 // Cada pantalla: cómo se llega a ella desde el tablero de ejemplo. Entre una y otra se recarga la página.
-const EXTENSIONS = "await api('PUT', boardUrl('/extensions'), { git: {}, hours: {}, share: {} }); await load(); await w(200);";
+// Todas las pantallas piden las mismas: las pestañas comparten el tablero, y una que pidiera otras se las quitaría a las demás.
+const EXTENSIONS = "await api('PUT', boardUrl('/extensions'), { git: {}, github: {}, hours: {}, share: {} }); await load(); await w(200);";
 const SCREENS = {
   tablero: '',
   'una línea por tarjeta': 'prefs.compact = true; render();',
@@ -172,7 +175,10 @@ const SCREENS = {
   'sin conexión': 'setOnline(false);',
   bienvenida: 'await openGuide();',
   'guía: extensiones': "await openGuide('extensions');",
+  'guía: instalar una extensión': `await openGuide('extensions'); catalog.git.origin = { source: 'https://github.com/ana/git', repo: 'ana/git', commit: 'a1b2c3d4' }; renderGuide(); document.querySelector('#guideBody details').open = true;`,
   'guía: este equipo': "await openGuide(); showGuideTab('computer');",
+  'guía: hay versión nueva': `await openGuide(); showGuideTab('computer'); Object.assign(guideSetup.update, { kind: 'portable', canInstall: true, latest: { version: '9.0.0', url: 'https://example.com/', size: 1 } });
+    $('updateBtn').hidden = false; $('updateBtn').textContent = t('newVersion', '9.0.0'); renderGuide(); $('guideBody').scrollTop = 9999;`,
   'guía: IA': "await openGuide('ai'); for (const d of document.querySelectorAll('#guideBody details')) d.open = true;",
   tour: 'await startTour();',
   'tour, tarjeta': 'await startTour(); await tourGo(3);',
@@ -181,29 +187,52 @@ const SCREENS = {
   'extensiones, tarjeta': `${EXTENSIONS} await openCard('T-2');`,
   'extensiones, resumen de horas': `${EXTENSIONS} hooks.hours.keys.r(extContext('hours'));`,
   'extensiones, jornada': `${EXTENSIONS} document.querySelector('#extHeader button.chip, #extHeader .chip')?.click();`,
-  'extensiones, compartir': `${EXTENSIONS} [...document.querySelectorAll('#extHeader button')].at(-1).click();`,
+  'extensiones, compartir': `${EXTENSIONS} [...document.querySelectorAll('#extHeader button')].at(-1).click(); while (!document.querySelector('#viewBody details')) await w(50);`,
+  'extensiones, compartido': `${EXTENSIONS} views.share = { shared: true, online: true, folder: 'C:/OneDrive/Atalaya - Web', epic: '', node: 'ana-pc', entries: 3, recent: {}, presence: [] }; render(); [...document.querySelectorAll('#extHeader button')].at(-1).click();`,
+  'extensiones, GitHub': `${EXTENSIONS} board.cards[0].pulls = ['#7']; views.github = { repo: 'acme/web', url: 'https://github.com/acme/web', base: 'main', at: '2026-12-21T10:00:00Z', error: '', runs: [{ name: 'CI', state: 'ok', url: '#' }, { name: 'Lint', state: 'bad', url: '#' }], prs: [{ key: '#7', title: 'Alta de clientes', state: 'OPEN', conflicts: true, review: 'APPROVED', url: '#', branch: 'alta', base: 'main', checks: { ok: 1, pending: 0, failed: [{ name: 'test', url: '#' }] } }, { key: '#6', title: 'Pie', state: 'MERGED', url: '#', branch: 'pie', base: 'main', checks: { ok: 1, pending: 0, failed: [] } }] }; render(); document.querySelector('#extHeader button').click();`,
+  'extensiones, guía de GitHub': `${EXTENSIONS} await openGuide('ext.github');`,
   'extensiones, guía': `${EXTENSIONS} await openGuide('ext.share');`,
 };
 const SIZES = [{ width: 1440, height: 900 }, { width: 1100, height: 800 }, { width: 375, height: 812 }, { width: 320, height: 640 }, { width: 320, height: 256 }];
+
+// La web pública, servida desde la memoria: solo se contesta con los ficheros que ha creado, nunca con una ruta que llegue de fuera.
+function serveWeb(folder) {
+  const { build } = require('../web/build.js');
+  build(folder);
+  const files = new Map(fs.readdirSync(folder, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => {
+    const file = path.join(f.parentPath, f.name);
+    return [`/${path.relative(folder, file).split(path.sep).join('/')}`, fs.readFileSync(file)];
+  }));
+  const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
+  const server = http.createServer((req, res) => {
+    const name = req.url.endsWith('/') ? `${req.url}index.html` : req.url;
+    if (!files.has(name)) return res.writeHead(404).end();
+    res.writeHead(200, { 'content-type': types[path.extname(name)] ?? 'application/octet-stream' }).end(files.get(name));
+  }).listen(port, '127.0.0.1');
+  return { kill: () => { server.close(); server.closeAllConnections(); } };
+}
 
 async function main() {
   const program = BROWSERS.find((p) => fs.existsSync(p));
   if (!program) throw new Error('No encuentro Edge ni Chrome.');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-a11y-'));
-  const demo = spawn(process.execPath, [path.join(__dirname, 'demo.js'), '--port', String(port), '--lang', lang], { stdio: 'ignore' });
-  const browser = spawn(program, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
+  const demo = web ? serveWeb(path.join(profile, 'web')) : spawn(process.execPath, [path.join(__dirname, 'demo.js'), '--port', String(port), '--lang', lang], { stdio: 'ignore' });
+  const browser = spawn(program, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let said = '';
+  browser.stderr.on('data', (text) => { said = `${said}${text}`.slice(-2000); });
   try {
     const url = `http://127.0.0.1:${port}/`;
     const portFile = path.join(profile, 'DevToolsActivePort');
-    for (let i = 0; !fs.existsSync(portFile); i++) { if (i > 150) throw new Error('El navegador no arranca.'); await wait(100); }
-    for (let i = 0; !(await fetch(`${url}api/boards/demo-web`).catch(() => null))?.ok; i++) { if (i > 100) throw new Error('La demo no arranca.'); await wait(100); }
+    for (let i = 0; !fs.existsSync(portFile); i++) { if (i > 300 || browser.exitCode !== null) throw new Error(`El navegador no arranca. ${said}`); await wait(100); }
+    for (let i = 0; !web && !(await fetch(`${url}api/boards/demo-web`).catch(() => null))?.ok; i++) { if (i > 100) throw new Error('La demo no arranca.'); await wait(100); }
     const debug = `http://127.0.0.1:${fs.readFileSync(portFile, 'utf8').split('\n')[0]}`;
     // Cada tamaño y tema va en su pestaña, a la vez. Las que cambian el tablero usan todas los mismos datos y piden lo mismo.
     const runs = [...SIZES.map((size) => ({ size, theme: 'light' })), { size: SIZES[0], theme: 'dark' }, { size: SIZES[2], theme: 'dark' }];
-    const screens = Object.entries(SCREENS).filter(([name]) => name.includes(only));
+    const pages = { portada: `${lang}/`, empezar: `${lang}/start.html`, guía: `${lang}/guide.html`, extensiones: `${lang}/extensions.html` };
+    const screens = Object.entries(web ? pages : SCREENS).filter(([name]) => name.includes(only));
     const found = new Map();
     let checks = 0;
-    const late = setTimeout(() => { console.error(`Más de ${LIMIT_MS / 1000} s: ${checks} pantallas hechas.`); browser.kill(); demo.kill(); process.exit(2); }, LIMIT_MS);
+    const late = setTimeout(() => { console.error(`Más de ${LIMIT_MS / 1000} s: ${checks} pantallas hechas.`); browser.kill(); demo.kill(); process.exit(2); }, LIMIT_MS).unref();
     await Promise.all(runs.map(async ({ size, theme }) => {
       const page = await openTab(debug);
       await page.send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: 1, mobile: size.width === 375 });
@@ -211,10 +240,10 @@ async function main() {
       const where = `${size.width}×${size.height} ${theme === 'dark' ? 'oscuro' : 'claro'}`;
       const note = (screen, list) => { for (const x of list) { if (!found.has(x)) found.set(x, new Set()); found.get(x).add(`${screen} (${where})`); } };
       for (const [screen, steps] of screens) {
-        await page.go(url);
+        await page.go(web ? url + steps : url);
         // Lo que cada pantalla cambia no se guarda: savePrefs no llega al servidor.
-        await page.run(`(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); savePrefs = () => {}; Object.assign(prefs, { board: 'demo-web', theme: '${theme}', view: {}, groupBy: {}, filters: {}, compact: false, sideHidden: false, folded: [] }); await load(); ${steps} await w(120); })()`);
-        note(screen, await page.run(`(${audit})(${JSON.stringify({ reflow: size.width <= 375 })})`));
+        if (!web) await page.run(`(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); savePrefs = () => {}; Object.assign(prefs, { board: 'demo-web', theme: '${theme}', view: {}, groupBy: {}, filters: {}, compact: false, sideHidden: false, folded: [] }); await load(); ${steps} await w(120); })()`);
+        note(screen, await page.run(`(${audit})(${JSON.stringify({ reflow: size.width <= 375, web })})`));
         const names = await page.send('Accessibility.getFullAXTree');
         note(screen, names.nodes.filter((n) => !n.ignored && ['button', 'link', 'textbox', 'searchbox', 'combobox', 'checkbox', 'spinbutton', 'dialog', 'img', 'heading', 'ColorWell', 'Date'].includes(n.role?.value) && !n.name?.value?.trim()).map((n) => `4.1.2 sin nombre: ${n.role.value}`));
         if (size.width === 1440 && theme === 'light') note(screen, await page.run(`(${spacing})()`));
@@ -285,7 +314,7 @@ async function openTab(debug) {
     const done = new Promise((ok) => { loaded = ok; });
     await page.send('Page.navigate', { url });
     await done;
-    for (let i = 0; i < 50 && !(await page.run('typeof board === "object" && Boolean(board) && Boolean(document.querySelector("#columns > *"))')); i++) await wait(50);
+    for (let i = 0; !web && i < 50 && !(await page.run('typeof board === "object" && Boolean(board) && Boolean(document.querySelector("#columns > *"))')); i++) await wait(50);
   };
   page.key = async (key, code) => { for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code }); };
   await page.send('Page.enable');
