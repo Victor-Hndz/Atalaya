@@ -1,15 +1,22 @@
 <div align="center">
 
+<img src="docs/img/logo.svg" alt="" width="84" height="84">
+
 # Atalaya
 
 **Un tablero Kanban que vive en tu equipo y que tu IA también puede usar.**
 
 [![CI](https://github.com/Victor-Hndz/atalaya/actions/workflows/ci.yml/badge.svg)](https://github.com/Victor-Hndz/atalaya/actions/workflows/ci.yml)
 [![Versión](https://img.shields.io/github/v/release/Victor-Hndz/atalaya?label=versi%C3%B3n)](https://github.com/Victor-Hndz/atalaya/releases/latest)
+[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue)](LICENSE)
+[![WCAG 2.2 AA, autoevaluado](https://img.shields.io/badge/WCAG_2.2-AA_autoevaluado-047857)](#accesibilidad)
 
 [English](README.md) · **Español**
 
-![Un tablero de Atalaya con cuatro columnas y las tarjetas agrupadas por épica](docs/img/board.es.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/board.es.dark.png">
+  <img src="docs/img/board.es.png" alt="Un tablero de Atalaya con cuatro columnas y las tarjetas agrupadas por épica">
+</picture>
 
 </div>
 
@@ -41,6 +48,7 @@ Hace falta Node 22 o posterior, en Windows, macOS o Linux. No hay `npm install` 
 | `npm run demo` | Una demo con datos de ejemplo en http://127.0.0.1:6439. Se borra con Ctrl+C |
 | `npm run portable` | Crea la carpeta para Windows y su zip en `dist/` |
 | `npm test` | Todos los tests |
+| `npm run a11y` | La comprobación de accesibilidad, con el Edge o Chrome que tengas |
 
 Para pasar opciones, llama a Node directamente: `node core/server.js --port 7000`, `node dev/demo.js --lang en`.
 
@@ -62,6 +70,12 @@ Se eligen por tablero, en **Guía y ayuda → Extensiones**.
 | Azure DevOps | Pull requests y work items enlazados a las tarjetas. Solo lee |
 
 Puedes [escribir la tuya](docs/ia/extensions.md) sin tocar el núcleo.
+
+## Accesibilidad
+
+Atalaya busca cumplir el nivel AA de las [WCAG 2.2](https://www.w3.org/TR/WCAG22/). Todo se puede hacer con el teclado, con el dedo y sin arrastrar, con el zoom al 400 % y con los temas de contraste alto de Windows. Una comprobación automática recorre todas las pantallas en cada cambio.
+
+Es una autoevaluación, no un certificado, y aún no se ha probado con un lector de pantalla real. [Qué se comprueba y sus límites](docs/ia/accessibility.md), en inglés. Si algo te lo pone difícil, [cuéntalo](https://github.com/Victor-Hndz/atalaya/issues/new/choose): se trata como un fallo.
 
 ## Colaborar
 

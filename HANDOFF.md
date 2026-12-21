@@ -21,6 +21,7 @@ node dev/demo.js --dos-usuarios                 # two users sharing a board (643
 node dev/demo.js --azure-falso                  # "Search Azure" with recorded answers, never calls Azure
 node app/launch.js [--no-open] [--port 6431] [--data <folder>]   # real use: starts it hidden if needed and opens the browser; data in ~/.atalaya
 node core/server.js [--port 6431] [--data <folder>]   # the same server in this console
+node dev/a11y.js [--lang es|en]                 # accessibility check in a real browser, about 30 s
 node dev/build-portable.js                      # dist/Atalaya + zip for Windows, with Node inside
 ```
 
@@ -35,12 +36,20 @@ Everything planned is built and tested:
 3. **MCP:** hand-written JSON-RPC over stdio, 18 core tools plus the tools and card fields of the extensions; short answers by default (`full` for everything); usage rules in `initialize` and in the `atalaya://guide` resource.
 4. **Extensions contract** (fields, roles, server hooks, routes, periodic tasks, MCP tools, page hooks) and **packages** (seed columns, catalogs and extension settings).
 5. **Generic extensions:** `git` (project, branch, commit, files), `hours` (clock inside a workday with vacations and holidays, summaries), `azure-prs` (read-only pull requests and work items with `az`, automatic forward moves and blocks, "Search Azure"), `share` (sharing through a folder such as OneDrive: one journal per user and computer, hybrid logical clock, merge by field type, conflict marks resolved by the user, presence).
-6. **Page:** own dialogs, drag and keyboard reorder, filters, a View menu (lanes, one line per card, hide done and empty columns), light and dark theme, a side menu that can be hidden (`M`), a footer with the connection status and the keyboard shortcuts (`?`), Spanish and English texts. The user's preferences are kept by the server, so they survive restarts, another port or another browser.
+6. **Page:** own dialogs, moving cards by dragging, with the keyboard or from their menu, filters, a View menu (lanes, one line per card, hide done and empty columns), light and dark theme, a side menu that can be hidden (`M`), a footer with the connection status, the version, help, the keyboard shortcuts (`?`), the bug form and the source, Spanish and English texts. The user's preferences are kept by the server, so they survive restarts, another port or another browser.
 7. **App for anyone (Windows):** a portable folder with Node inside, no installation and no administrator rights; desktop shortcut and start with Windows; a welcome that explains the extensions, a tab per extension that has a guide (`share`), a 12-step tour, connection with AI apps in one click and a copy and paste route for browser chats.
-8. **Repo:** README, contributing, security and conduct guides and forms in English and Spanish; MIT license; CI on Linux and Windows; pushing a `v<version>` tag publishes the release with the Windows zip (`.github/workflows/release.yml`).
+8. **Accessibility:** WCAG 2.2 AA as a self-assessment, with an automatic check of every screen (`dev/a11y.js`, also in CI) and the rest by hand ([docs/ia/accessibility.md](docs/ia/accessibility.md)).
+9. **Repo:** README, contributing, security and conduct guides and forms in English and Spanish; MIT license; CI on Linux and Windows; pushing a `v<version>` tag publishes the release with the Windows zip (`.github/workflows/release.yml`).
+
+## Version
+
+It stays at 2.1.0 while it settles, whatever is added. Once the owner says that 2.1.0 is stable, tag `v2.1.0` (the first release; the workflow has not run for real yet) and from then on each change raises the version by semver.
 
 ## Known gaps and decisions worth revisiting
 
+- Not tried with a real screen reader. The messages of the extensions' servers reach the page in English.
+- "Depends on" is typed as ids by hand: a picker with search would avoid mistakes.
+- Undo is a button at the top and `Ctrl+Z`: the notice after a move or a delete could offer it too.
 - The portable folder is only for Windows (the launcher works on macOS and Linux, without shortcuts) and it is not signed: Windows may warn when the zip comes from the internet. `node.exe` keeps the signature of the OpenJS Foundation.
 - The entries for Claude Desktop, Antigravity, Gemini CLI, GitHub Copilot and Cursor follow their documentation and the MCP server starts from them, but they have not been tried inside each app. When an app changes the place of its settings, change `app/ai-clients.json`.
 - The chats of Microsoft Copilot, Gemini and ChatGPT in the browser only accept remote servers, so they cannot reach a program that is local only: they get the copy and paste route.

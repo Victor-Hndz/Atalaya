@@ -23,7 +23,7 @@ body:
     attributes:
       label: Version / Versión
       description: At the bottom of the page / Al pie de la página
-      placeholder: Atalaya 1.1.0
+      placeholder: Atalaya 2.1.0
     validations:
       required: true
   - type: input

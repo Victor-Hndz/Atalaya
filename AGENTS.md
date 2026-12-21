@@ -12,6 +12,7 @@ Atalaya is a local Kanban board and task manager: a small Node server with no de
 - **Shared boards replay the same everywhere.** `extensions/share/journal.js` must give the same board and the same conflict marks for the same journal entries in any order; every merge rule has its test. Conflicts are resolved only when the user asks.
 - **Generic core.** No company names, URLs, workflows or team fields in `core/` or `mcp/`. The AI apps Atalaya can connect to are data, in `app/ai-clients.json`.
 - **The user's computer is theirs.** Shortcuts and the settings of an AI app change only when the user presses the button, and only Atalaya's own entry. Tests pass `home` and `folders` to `createServer`, never the real ones.
+- **Accessible.** The page keeps WCAG 2.2 AA: everything works with the keyboard and without dragging. `node dev/a11y.js` must end without problems.
 - **Code and docs for agents in English; page texts in `TEXTS`** (Spanish and English). These docs are never served by HTTP.
 
 ## Test
@@ -20,7 +21,7 @@ Atalaya is a local Kanban board and task manager: a small Node server with no de
 node --test "**/*.test.js"
 ```
 
-All green before handing back (the glob also runs the tests of `extensions/`; plain `node --test` would run fixture scripts). Try the page with `node dev/demo.js` (port 6439, example data in `$TEMP/atalaya-demo-<port>`, emptied on start and deleted with Ctrl+C; `--lang es` or `--lang en`, by default the language of the system; `--package <folder>` adds a board from a package; `--dos-usuarios` starts two servers, Ana on 6439 and Luis on 6440, sharing a board through a temporary folder; `--azure-falso` answers `az` with the recorded `dev/examples/azure.json` and adds a "Demo Azure" board to try "Search Azure"), never against the user's real boards. `node dev/onedrive-latency.js` measures how long OneDrive takes to sync (see its header).
+All green before handing back, and `node dev/a11y.js` too when the page changes (the glob also runs the tests of `extensions/`; plain `node --test` would run fixture scripts). Try the page with `node dev/demo.js` (port 6439, example data in `$TEMP/atalaya-demo-<port>`, emptied on start and deleted with Ctrl+C; `--lang es` or `--lang en`, by default the language of the system; `--package <folder>` adds a board from a package; `--dos-usuarios` starts two servers, Ana on 6439 and Luis on 6440, sharing a board through a temporary folder; `--azure-falso` answers `az` with the recorded `dev/examples/azure.json` and adds a "Demo Azure" board to try "Search Azure"), never against the user's real boards. `node dev/onedrive-latency.js` measures how long OneDrive takes to sync (see its header).
 
 ## More
 
@@ -33,6 +34,7 @@ All green before handing back (the glob also runs the tests of `extensions/`; pl
 | Data model and HTTP API | [docs/ia/data-and-api.md](docs/ia/data-and-api.md) |
 | Write a file to import | [docs/ia/markdown-format.md](docs/ia/markdown-format.md) |
 | Change the code | [docs/ia/making-changes.md](docs/ia/making-changes.md) |
+| Accessibility: what is checked and what to keep | [docs/ia/accessibility.md](docs/ia/accessibility.md) |
 | Extensions and packages | [docs/ia/extensions.md](docs/ia/extensions.md) |
 | Share a board through a folder (journal format, merge rules, conflicts, presence) | [docs/ia/sharing.md](docs/ia/sharing.md) |
 
@@ -46,9 +48,9 @@ All green before handing back (the glob also runs the tests of `extensions/`; pl
 | `app/` | Atalaya as an app on the computer: `launch.js` (start if needed and open the browser), `desktop.js` (Windows shortcuts), `connect.js` + `ai-clients.json` (add the MCP server to the settings of each AI), icon |
 | `mcp/atalaya-mcp.js` | MCP server (stdio), a client of the HTTP API; adds the tools of the extensions |
 | `extensions/` | Generic extensions (`git`, `hours`, `azure-prs` with "Search Azure", `share`), each with its tests |
-| `dev/` | Demo (`demo.js`), the portable folder for Windows (`build-portable.js`) and the OneDrive measuring script |
+| `dev/` | Demo (`demo.js`), the accessibility check (`a11y.js`), the portable folder for Windows (`build-portable.js`) and the OneDrive measuring script |
 | `test/` | `node:test` suites |
 | `docs/ia/` | Docs for AI agents |
-| `docs/img/` | Screenshots of the README, taken from the demo in each language |
+| `docs/img/` | Logo, screenshots of the README (the demo in each language, light and dark) and `social.png`, the image GitHub shows when the repo is shared |
 | `README.md`, `README.es.md` | For people, in English and Spanish: change both |
 | `.github/` | CI, the release on each `v*` tag, issue and pull request forms |

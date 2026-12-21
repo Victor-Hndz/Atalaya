@@ -148,7 +148,7 @@
       section(texts.guideFirst, list('ol', 'steps', texts.guideFirstSteps), shared ? ctx.button(texts.guideStatus, () => openStatus(ctx)) : ctx.button(texts.guideShare, () => openShare(ctx), 'primary')),
       section(texts.guideOthers, list('ol', 'steps', texts.guideOthersSteps), shared ? null : ctx.button(texts.guideJoin, () => openShare(ctx, true))),
     );
-    return { title: texts.guideTitle, nodes: [ctx.el('p', '', texts.guideLead), columns, ctx.el('h4', 'muted', texts.guideAfter), list('ul', 'facts', texts.guideAfterFacts)] };
+    return { title: texts.guideTitle, nodes: [ctx.el('p', '', texts.guideLead), columns, ctx.el('h3', 'muted', texts.guideAfter), list('ul', 'facts', texts.guideAfterFacts)] };
   }
 
   function presenceLine(ctx, p) {

@@ -64,7 +64,7 @@ Board:
 | `PATCH /api/me` | `{name?, color?}` | `{user}` (the id cannot change) |
 | `GET /api/prefs` | | `{prefs}` |
 | `PATCH /api/prefs` | `{prefs: {key: value, …}}` | `{prefs}`, merged by key |
-| `GET /api/app` | | `{name: 'atalaya', version, homepage, dataDir, canStop}`: how the launcher recognises a running Atalaya, and what the footer shows |
+| `GET /api/app` | | `{name: 'atalaya', version, homepage, bugs, dataDir, canStop}`: how the launcher recognises a running Atalaya, and what the footer shows (`homepage` and `bugs` come from `package.json`) |
 | `GET /api/app/setup` | | `{dataDir, shortcuts: {desktop, startup}, ai: {clients, chats, config}}`. A shortcut is `here`, `other` (it opens another folder) or `none`; `shortcuts` is `null` outside Windows. A client is `{id, name, file, detected, state}` with state `connected`, `other` (another folder or port), `none` or `unreadable` |
 | `PUT /api/app/shortcuts/:kind` | `{on}` | The same as `setup`. `kind`: `desktop` or `startup` |
 | `PUT /api/app/ai/:id` | `{on}` | The same as `setup`. Adds or removes only the `atalaya` entry of that AI and keeps the previous file as `<file>.before-atalaya`; 409 if the file is not plain JSON |

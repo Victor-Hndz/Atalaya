@@ -94,6 +94,8 @@ test('columns fill the width with a minimum and empty ones become a narrow strip
 test('the page offers to clear the filters only when there is one', () => {
   for (const none of [undefined, {}, { text: '', blocked: false, ext: { 'git.branch': '' } }]) assert.equal(logic.hasFilters(none), false);
   for (const some of [{ text: 'a' }, { hideDone: true }, { ext: { 'git.branch': 'main' } }]) assert.equal(logic.hasFilters(some), true);
+  assert.equal(logic.countFilters(undefined), 0);
+  assert.equal(logic.countFilters({ text: 'a', hideDone: true, type: 'bug', blocked: true, ext: { 'git.branch': 'main', 'git.project': '' } }), 3);
 });
 
 test('an epic view has one lane per group, empty ones included, and a lane for cards without group', () => {
