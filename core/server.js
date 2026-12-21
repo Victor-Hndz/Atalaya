@@ -17,6 +17,7 @@ const { version: VERSION, homepage: HOMEPAGE, bugs: BUGS } = require('../package
 const { createConnector } = require('../app/connect.js');
 const { createDesktop } = require('../app/desktop.js');
 const { createUpdater, relaunch, clean } = require('../app/update.js');
+const { createInstaller, readOrigin } = require('../app/install.js');
 
 const DEFAULT_PORT = 6431;
 const DEFAULT_DATA = path.join(os.homedir(), '.atalaya');
@@ -301,28 +302,32 @@ function loadUser(dataDir) {
   return { id, name: id, color: '#2f6fde', ...loadConfig(dataDir).user };
 }
 
-// Extensiones del repo (extensions/) y de los paquetes de config.json (packages: [ruta…]), con las suyas en <paquete>/extensions/.
-// Un nombre repetido o un campo que choca con el núcleo o con otra extensión impide arrancar.
-function loadExtensions(packagePaths) {
+const readJsonFile = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+
+// Una extensión de su carpeta. Un nombre repetido o un campo que choca con el núcleo o con otra extensión no vale.
+function readExtension(folder, extensions, pkg = '') {
+  const name = path.basename(folder);
+  const manifest = readJsonFile(path.join(folder, 'extension.json'));
+  if (manifest.name !== name) throw new Error(`${folder}: the name in extension.json must be the folder name`);
+  if (extensions.has(name)) throw new Error(`extension ${name} is defined twice`);
+  for (const [kind, core] of [['card', CARD_DEFAULTS], ['epic', EPIC_DEFAULTS]]) {
+    for (const [field, spec] of Object.entries(manifest.fields?.[kind] ?? {})) {
+      const taken = field in core || ['id', 'createdAt', ...META].includes(field) || [...extensions.values()].some((e) => field in (e.manifest.fields?.[kind] ?? {}));
+      if (taken) throw new Error(`extension ${name}: ${kind} field ${field} is already taken`);
+      if (!(spec.type in FIELD_TYPES)) throw new Error(`extension ${name}: ${kind} field ${field} has an unknown type`);
+    }
+  }
+  const file = (x) => (fs.existsSync(path.join(folder, x)) ? path.join(folder, x) : '');
+  return { name, package: pkg, manifest, server: file('server.js') ? require(file('server.js')) : {}, pageFile: file('page.js') };
+}
+
+// Extensiones del repo (extensions/), de los paquetes de config.json (packages: [ruta…]), con las suyas en <paquete>/extensions/, y
+// las que ha instalado el usuario (<datos>/extensions/). Si falla una de las primeras no se arranca; una instalada se deja fuera.
+function loadExtensions(packagePaths, installed) {
   const extensions = new Map();
   const packages = new Map();
-  const readJsonFile = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
-  const addFolder = (dir, pkg) => {
-    if (!fs.existsSync(dir)) return;
-    for (const name of fs.readdirSync(dir).sort()) {
-      const folder = path.join(dir, name);
-      if (!fs.existsSync(path.join(folder, 'extension.json'))) continue;
-      const manifest = readJsonFile(path.join(folder, 'extension.json'));
-      if (manifest.name !== name) throw new Error(`${folder}: the name in extension.json must be the folder name`);
-      if (extensions.has(name)) throw new Error(`extension ${name} is defined twice`);
-      const serverFile = path.join(folder, 'server.js');
-      extensions.set(name, {
-        name, package: pkg, manifest,
-        server: fs.existsSync(serverFile) ? require(serverFile) : {},
-        pageFile: fs.existsSync(path.join(folder, 'page.js')) ? path.join(folder, 'page.js') : '',
-      });
-    }
-  };
+  const foldersIn = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []).filter((name) => !name.startsWith('.')).map((name) => path.join(dir, name)).filter((folder) => fs.existsSync(path.join(folder, 'extension.json')));
+  const addFolder = (dir, pkg) => { for (const folder of foldersIn(dir)) extensions.set(path.basename(folder), readExtension(folder, extensions, pkg)); };
   addFolder(EXTENSIONS, '');
   for (const p of packagePaths) {
     const dir = path.resolve(p);
@@ -331,14 +336,11 @@ function loadExtensions(packagePaths) {
     packages.set(manifest.name, { dir, manifest });
     addFolder(path.join(dir, 'extensions'), manifest.name);
   }
-  const taken = new Set();
-  for (const ext of extensions.values()) {
-    for (const [kind, core] of [['card', CARD_DEFAULTS], ['epic', EPIC_DEFAULTS]]) {
-      for (const [field, spec] of Object.entries(ext.manifest.fields?.[kind] ?? {})) {
-        if (field in core || ['id', 'createdAt', ...META].includes(field) || taken.has(`${kind}.${field}`)) throw new Error(`extension ${ext.name}: ${kind} field ${field} is already taken`);
-        if (!(spec.type in FIELD_TYPES)) throw new Error(`extension ${ext.name}: ${kind} field ${field} has an unknown type`);
-        taken.add(`${kind}.${field}`);
-      }
+  for (const folder of foldersIn(installed)) {
+    try {
+      extensions.set(path.basename(folder), { ...readExtension(folder, extensions), origin: readOrigin(folder) ?? { source: '', repo: '', commit: '' } });
+    } catch (e) {
+      console.error(`Atalaya: installed extension left out: ${e.message}`);
     }
   }
   return { extensions, packages };
@@ -999,7 +1001,8 @@ function dependencyWarnings(board, card) {
 // que llegan a las extensiones en su contexto.
 function createServer(dataDir, options = {}) {
   const clients = new Set();
-  const { extensions: registry, packages } = loadExtensions(loadConfig(dataDir).packages ?? []);
+  const installer = createInstaller({ dataDir, ...options.install });
+  const { extensions: registry, packages } = loadExtensions(loadConfig(dataDir).packages ?? [], installer.dir);
   const now = options.now ?? (() => new Date());
   const timers = [];
   const activeOf = (board) => Object.keys(board.extensions).map((n) => registry.get(n)).filter(Boolean);
@@ -1201,9 +1204,9 @@ function createServer(dataDir, options = {}) {
         return { board: { ...board, columns: board.columns.map(stamped), catalogs: stamped(board.catalogs) }, views };
       }
       case 'extensions': return {
-        extensions: [...registry.values()].map(({ name, package: pkg, manifest, server, pageFile }) => ({
+        extensions: [...registry.values()].map(({ name, package: pkg, manifest, server, pageFile, origin = null }) => ({
           name, package: pkg, version: manifest.version ?? '', description: manifest.description ?? '', about: manifest.about ?? {},
-          roles: manifest.roles ?? [], requires: manifest.requires ?? [], fields: manifest.fields ?? {}, labels: manifest.labels ?? {}, page: Boolean(pageFile),
+          roles: manifest.roles ?? [], requires: manifest.requires ?? [], fields: manifest.fields ?? {}, labels: manifest.labels ?? {}, page: Boolean(pageFile), origin,
           tools: (server.tools ?? []).map(({ name: tool, description, route, inputSchema }) => ({ name: tool, description, route, inputSchema })),
         })),
       };
@@ -1555,14 +1558,55 @@ function createServer(dataDir, options = {}) {
       console.error(`Atalaya: update failed: ${e.message}`);
     }
   };
+  const startTasks = (ext) => {
+    ext.timers = (ext.server.tasks ?? []).flatMap((task) => {
+      const run = () => Promise.all([...boards.values()].filter((b) => b.extensions[ext.name]).map((b) => runTask(b, ext, task)));
+      return [setInterval(run, (task.seconds ?? task.minutes * 60) * 1000), ...(task.atStart ? [setTimeout(run, 3000)] : [])];
+    });
+    for (const t of ext.timers) t.unref();
+  };
+
+  // Instalar, cambiar o quitar una extensión con el servidor en marcha.
+  const usedIn = (name) => [...boards.values()].filter((b) => b.extensions[name]);
+  const unloadExtension = (name) => {
+    for (const t of registry.get(name)?.timers ?? []) clearInterval(t);
+    registry.delete(name);
+    const folder = path.join(installer.dir, name) + path.sep;
+    for (const file of Object.keys(require.cache)) if (file.startsWith(folder)) delete require.cache[file];
+  };
+  const loadExtension = (folder) => {
+    const ext = { ...readExtension(folder, registry), origin: readOrigin(folder) };
+    registry.set(ext.name, ext);
+    for (const b of usedIn(ext.name)) fillDefaults(b);
+    if (options.timers !== false) startTasks(ext);
+  };
+  // Sin commit solo enseña lo que hay; con él, lo instala.
+  let installing = false;
+  const installExtension = async ({ source, commit }) => {
+    if (installing) throw httpError('another extension is being installed: try again', 409);
+    installing = true;
+    try {
+      const found = await installer.download(source, commit);
+      const { name, version = '', about = {}, description = '' } = found.manifest;
+      const present = registry.get(name);
+      if (present && !present.origin) throw httpError(`there is already an extension called ${name}`, 409);
+      if (commit) await installer.place(found, loadExtension, unloadExtension);
+      return { name, version, about, description, ...found.origin, runs: found.runs, installed: present?.origin ?? null };
+    } finally {
+      installing = false;
+      installer.clean();
+    }
+  };
+  const removeExtension = (name) => {
+    if (!registry.get(name)?.origin) throw httpError(`extension not found: ${name}`, 404);
+    const using = usedIn(name);
+    if (using.length) throw httpError(`turn it off first in: ${using.map((b) => b.title).join(', ')}`, 409);
+    unloadExtension(name);
+    installer.remove(name);
+  };
   const openNew = () => (options.relaunch ?? relaunch)({ dataDir, port: server.address().port });
   if (options.timers !== false) {
-    for (const ext of registry.values()) {
-      for (const task of ext.server.tasks ?? []) {
-        const run = () => Promise.all([...boards.values()].filter((b) => b.extensions[ext.name]).map((b) => runTask(b, ext, task)));
-        timers.push(setInterval(run, (task.seconds ?? task.minutes * 60) * 1000), ...(task.atStart ? [setTimeout(run, 3000)] : []));
-      }
-    }
+    for (const ext of registry.values()) startTasks(ext);
     timers.push(setInterval(sweepBoards, SWEEP_MINUTES * 60000), setTimeout(sweepBoards, 3000));
     if (options.onStop || options.container) timers.push(setInterval(updateTask, UPDATE_MINUTES * 60000), setTimeout(updateTask, 60000));
     for (const t of timers) t.unref();
@@ -1583,6 +1627,11 @@ function createServer(dataDir, options = {}) {
     if (route === 'PUT ai/:') {
       connector.set(id, body.on === true, url);
       return reply(res, 200, await setup());
+    }
+    if (route === 'POST extensions') return reply(res, 200, await installExtension(body));
+    if (route === 'DELETE extensions/:') {
+      removeExtension(id);
+      return reply(res, 200, { removed: id });
     }
     if (route === 'POST update') {
       if (body.install === true && options.onStop) {
@@ -1649,7 +1698,7 @@ function createServer(dataDir, options = {}) {
 
   const close = server.close.bind(server);
   server.close = (done) => {
-    for (const t of timers) clearInterval(t);
+    for (const t of [...timers, ...[...registry.values()].flatMap((e) => e.timers ?? [])]) clearInterval(t);
     for (const c of clients) c.end();
     server.closeAllConnections();
     retryWaiting(5000);

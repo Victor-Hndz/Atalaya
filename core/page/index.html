@@ -389,7 +389,7 @@ details.advanced[open] { display: grid; gap: 6px; }
 #guideBody p.big { font-size: 17px; }
 #guideBody .panels { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
 #guideBody .panel { box-shadow: none; grid-template-rows: auto 1fr auto; }
-#guideBody .list label { font-weight: 600; cursor: pointer; }
+#guideBody .list label { display: flex; align-items: center; min-height: 24px; font-weight: 600; cursor: pointer; }
 #guideBody .list li { align-items: center; }
 #guideBody .list .sub { overflow-wrap: anywhere; }
 #guideBody details.box > button { justify-self: start; }
@@ -870,9 +870,12 @@ const TEXTS = {
       [/^the board files are busy.*$/, 'otro programa tiene abiertos los ficheros del tablero: prueba otra vez'], [/^board not found: .+$/, 'ese tablero ya no existe'], [/^route not found$/, 'Atalaya se ha actualizado: recarga la página'],
       [/^extension not active on this board: (.+)$/, 'la extensión $1 no está activa en este tablero'], [/^extension not found: (.+)$/, 'la extensión $1 no está instalada'], [/^settings of (\S+) must be an object$/, 'la configuración de $1 no es válida'],
       [/^extensions must be an object .+$/, 'la configuración de las extensiones no es válida'], [/^(\S+) must be a number( ≥ 0)?$/, '$1 tiene que ser un número$2'], [/^archiveAfterH must be .+$/, 'las horas para archivar tienen que ser 0 o más'],
+      [/^that is not the address of a GitHub repository .+$/, 'esa no es la dirección de un repositorio de GitHub (https://github.com/dueño/nombre)'], [/^GitHub has no public repository or branch there$/, 'GitHub no tiene ahí ningún repositorio público ni esa rama'],
+      [/^there is no Atalaya extension there: .+$/, 'ahí no hay una extensión de Atalaya: su carpeta debe tener un extension.json válido'], [/^there is already an extension called (.+)$/, 'ya hay una extensión llamada $1'], [/^turn it off first in: (.+)$/, 'desactívala antes en: $1'],
+      [/^the extension does not start: (.+)$/, 'la extensión no arranca y no se ha instalado: $1'], [/^the repository is larger than (.+)$/, 'el repositorio ocupa más de $1'], [/^another extension is being installed: .+$/, 'ya se está instalando otra: prueba en un momento'],
       [/^GitHub does not answer: .+$/, 'GitHub no contesta: comprueba la conexión'], [/^GitHub answered (\d+): .+$/, 'GitHub ha contestado $1: prueba más tarde'], [/^the download was cut: .+$/, 'la descarga se ha cortado: prueba otra vez'],
       [/^the downloaded file is not .+$/, 'lo descargado no es la versión publicada: no se ha instalado nada'], [/^GitHub does not give the fingerprint .+$/, 'GitHub no da la huella del fichero: descárgalo a mano'], [/^an update is already in progress$/, 'ya se está actualizando'],
-      [/^the update could not be (?:installed, everything is as it was|extracted): (.+)$/, 'no se ha podido actualizar y todo sigue como estaba: $1'], [/^there is nothing to install$/, 'no hay nada que instalar'],
+      [/^the update could not be installed, everything is as it was: (.+)$/, 'no se ha podido actualizar y todo sigue como estaba: $1'], [/^the downloaded file could not be extracted: (.+)$/, 'no se ha podido abrir lo descargado: $1'], [/^there is nothing to install$/, 'no hay nada que instalar'],
       [/^a group needs its epic$/, 'el grupo necesita su épica'], [/^nothing to undo$/, 'no hay nada que deshacer'], [/^(.+) changed afterwards: undo it by hand$/, '$1 ha cambiado después: deshazlo a mano'],
       [/^invalid JSON file$/, 'el fichero JSON no es válido'], [/^the import has no columns$/, 'lo importado no tiene columnas'], [/^content is required: .+$/, 'falta el contenido: un fichero Markdown o JSON exportado'],
       [/^extension (\S+) needs columns with roles: (.+)$/, 'la extensión $1 necesita columnas con estos roles: $2'], [/^extension (\S+) needs the extensions: (.+)$/, 'la extensión $1 necesita estas extensiones: $2'],

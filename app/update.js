@@ -23,9 +23,11 @@ function kindOf(root, container = false, execPath = process.execPath) {
   return fs.existsSync(path.join(root, '.git')) ? 'git' : 'other';
 }
 
-function unzip(zip, dir) {
+// El tar de Windows abre también un zip; el de Git, que puede ir antes en el PATH, no.
+function extract(file, dir) {
+  const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
   return new Promise((done, stop) => {
-    execFile(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), ['-xf', zip, '-C', dir], { windowsHide: true, timeout: 120000 }, (e) => (e ? stop(fail(`the update could not be extracted: ${e.message}`)) : done()));
+    execFile(tar, ['-xzf', file, '-C', dir], { windowsHide: true, timeout: 120000 }, (e) => (e ? stop(fail(`the downloaded file could not be extracted: ${e.message}`)) : done()));
   });
 }
 
@@ -65,7 +67,7 @@ function clean(root) {
 }
 
 // options: request, extract, root, execPath y platform se cambian en los tests.
-function createUpdater({ homepage, container, request = fetch, extract = unzip, root = ROOT, execPath, arch = process.arch }) {
+function createUpdater({ homepage, container, request = fetch, extract: open = extract, root = ROOT, execPath, arch = process.arch }) {
   const repo = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+?)\/?$/.exec(homepage ?? '')?.[1];
   const { version } = readPackage(root);
   const kind = kindOf(root, container, execPath);
@@ -120,7 +122,7 @@ function createUpdater({ homepage, container, request = fetch, extract = unzip, 
       if (crypto.createHash('sha256').update(data).digest('hex') !== digest) throw fail('the downloaded file is not the published one: it is not installed');
       const zip = path.join(ready, 'atalaya.zip');
       fs.writeFileSync(zip, data);
-      await extract(zip, ready);
+      await open(zip, ready);
       const fresh = path.join(ready, 'Atalaya');
       const found = readPackage(fresh);
       if (found.name !== 'atalaya' || found.version !== latest.version || !fs.existsSync(path.join(fresh, 'runtime', 'node.exe'))) throw fail('the downloaded file is not an Atalaya folder: it is not installed');
@@ -139,4 +141,4 @@ function relaunch({ dataDir, port, root = ROOT }) {
   spawn(path.join(root, 'runtime', 'node.exe'), [path.join(root, 'app', 'launch.js'), '--no-open', '--port', String(port), '--data', dataDir], { cwd: root, detached: true, windowsHide: true, stdio: 'ignore' }).on('error', () => {}).unref();
 }
 
-module.exports = { createUpdater, relaunch, clean, swap, kindOf, newer };
+module.exports = { createUpdater, relaunch, clean, swap, kindOf, newer, extract, rename };

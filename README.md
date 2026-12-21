@@ -80,6 +80,8 @@ They are chosen per board, in **Guide and help → Extensions**.
 | GitHub | Pull requests and CI of a repository, linked to the cards, which move as they progress. Read only |
 | Azure DevOps | Pull requests and work items linked to cards. Read only |
 
+There you can also install those made by others: paste the address of their GitHub repository, see what it is and whose, and accept. An extension is a program, so install only those of people you trust.
+
 You can [write your own](docs/ia/extensions.md) without touching the core.
 
 ## Accessibility

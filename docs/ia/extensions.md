@@ -4,7 +4,7 @@ Everything specific to a tool, a team or a company is an extension or a package.
 
 ## Extension
 
-A folder named like the extension, in `extensions/` of this repo or in `<package>/extensions/`:
+A folder named like the extension, in `extensions/` of this repo, in `<package>/extensions/` or, when the user installs it, in `<data>/extensions/`:
 
 | File | Required | What |
 |---|---|---|
@@ -124,6 +124,15 @@ Atalaya.register('git', {
 - The page already edits text, list and number fields that are not `readOnly` or `hidden`, with their `labels`; a text field with `"multiline": true` gets a textarea.
 - CSS classes ready for views: `panel`, `panels`, `subline`, `row`, `stack`, `spacer`, `muted`, `chip` (with `tone-*`), `list` (`.sub` for a second line), `figures`, `segmented`, `ol.steps`, `details.box`, `file-pick`, `total`, and buttons `primary`, `ghost`, `danger`, `link`, `a.button`. No external fonts, icons or CSS.
 - Texts in Spanish and English inside the file.
+
+## Install one, and publish yours
+
+In "Guide and help", "Extensions", the user pastes the address of a public GitHub repository, or of a folder in it (`https://github.com/owner/repo/tree/main/folder`). The page shows what the extension is, whose and which commit; only after accepting is that same commit installed in `<data>/extensions/<name>/`, with its origin in `.origin.json`. It works at once, without a restart. "Look for changes" does the same with the latest commit, and "Uninstall" asks to turn it off on every board first (`app/install.js`).
+
+- **It is a program.** `server.js` runs with the user's permissions and `page.js` inside the page: there is no sandbox. That is why nothing is installed or updated on its own, and why the MCP has no tool for it: only the user installs, on the page. Never do it for them through the API unless they ask for that extension.
+- An installed extension that clashes or does not start is not installed, and the previous version stays. If it breaks later, it is left out at start with a line in `atalaya.log`, and Atalaya opens without it.
+- One made by hand works too: put its folder in `<data>/extensions/` and restart.
+- **To publish one:** a public repository with `extension.json` at the root (or a folder for each), `about` in Spanish and English, no dependencies and no build: what is in the repository is what runs. To appear in the catalog of the web, add it to `web/community.json` in a pull request.
 
 ## Package
 

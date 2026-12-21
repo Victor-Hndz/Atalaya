@@ -172,6 +172,7 @@ const SCREENS = {
   'sin conexión': 'setOnline(false);',
   bienvenida: 'await openGuide();',
   'guía: extensiones': "await openGuide('extensions');",
+  'guía: instalar una extensión': `await openGuide('extensions'); catalog.git.origin = { source: 'https://github.com/ana/git', repo: 'ana/git', commit: 'a1b2c3d4' }; renderGuide(); document.querySelector('#guideBody details').open = true;`,
   'guía: este equipo': "await openGuide(); showGuideTab('computer');",
   'guía: hay versión nueva': `await openGuide(); showGuideTab('computer'); Object.assign(guideSetup.update, { kind: 'portable', canInstall: true, latest: { version: '9.0.0', url: 'https://example.com/', size: 1 } });
     $('updateBtn').hidden = false; $('updateBtn').textContent = t('newVersion', '9.0.0'); renderGuide(); $('guideBody').scrollTop = 9999;`,

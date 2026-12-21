@@ -18,6 +18,9 @@ const GUIDE_TEXTS = {
     gStartup: 'Abrir al encender el equipo', gStartupHelp: 'Atalaya arranca sola con Windows, sin abrir ninguna ventana. Así tu IA la encuentra siempre en marcha.', gActivate: 'Activar', gActivated: 'Activado',
     gRemove: 'Quitar', gOther: 'Abre otra copia de Atalaya', gUseThis: 'Usar esta', gMove: 'Si mueves la carpeta de Atalaya a otro sitio, ábrela desde allí, vuelve aquí y pulsa «Usar esta».',
     gData: 'Tus datos', gDataHelp: 'Están en {0}, aparte de la carpeta de Atalaya: puedes cambiarla por una versión nueva sin perder nada.', gCopyPath: 'Copiar la ruta',
+    gInstall: 'Instalar otra extensión', gInstallHelp: 'Las publica quien las hace, en GitHub. Pega la dirección de su repositorio: verás qué es y de quién antes de instalar nada.', gInstallUrl: 'Dirección en GitHub', gInstallLook: 'Ver la extensión', gInstallTitle: '¿Instalar «{0}»?', gInstallAgain: '¿Actualizar «{0}»?',
+    gInstallText: 'De {0}, versión {1}, commit {2}.', gInstallTrust: 'Una extensión es un programa: puede leer y cambiar tus tableros y los ficheros de tu usuario. Sigue solo si te fías de quien la publica.', gInstallOther: 'Sustituye a la que tienes, que es de {0}.',
+    gInstallOk: 'Instalar', gInstalled: '«{0}» está instalada: actívala aquí cuando quieras.', gUpToDateExt: 'Ya tienes lo último de «{0}».', gFrom: 'De {0} · {1}', gFromFolder: 'Puesta a mano en la carpeta de extensiones', gExtUpdate: 'Buscar cambios', gExtRemove: 'Desinstalar', gExtRemoveTitle: '¿Desinstalar «{0}»?', gExtRemoveText: 'Lo que haya guardado en tus tableros se conserva, por si la instalas otra vez.',
     gUpdates: 'Actualizaciones', gUpdatesHelp: 'Atalaya solo sale a internet para esto si tú quieres: pregunta a GitHub una vez al día cuál es la última versión, sin enviar nada tuyo.', gUpdatesMode: 'Versiones nuevas', gUpdatesOff: 'No buscarlas', gUpdatesNotify: 'Avisarme', gUpdatesAuto: 'Instalarlas solas, con Atalaya cerrada en el navegador',
     gUpdatesCheck: 'Buscar ahora', gUpdatesNow: 'Actualizar ahora', gUpdatesWait: 'Actualizando: la página se recargará sola…', gUpdatesNews: 'Qué cambia', gUpToDate: 'Tienes la última versión', gUpdatesGit: 'Esta copia es un clon del repositorio. Se actualiza en su carpeta con:', gUpdatesDocker: 'Se actualiza en la carpeta de compose.yaml con:', gUpdatesOther: 'Descárgala y cambia la carpeta de Atalaya por la nueva.', gCopied: 'Copiado',
     closeApp: 'Cerrar Atalaya', closeAppHelp: 'Atalaya sigue en marcha aunque cierres el navegador. Con esto se apaga del todo.', closeAppText: 'Se apaga en este equipo. Tus datos están guardados. Para volver a abrirla, haz doble clic en su acceso directo.', closedTitle: 'Atalaya está cerrada', closedText: 'Tus datos están guardados. Ya puedes cerrar esta pestaña. Si vuelves a abrir Atalaya, esta página sigue donde estaba.',
@@ -58,6 +61,9 @@ const GUIDE_TEXTS = {
     gStartup: 'Open when the computer starts', gStartupHelp: 'Atalaya starts with Windows, with no window. That way your AI always finds it running.', gActivate: 'Enable', gActivated: 'Enabled',
     gRemove: 'Remove', gOther: 'Opens another copy of Atalaya', gUseThis: 'Use this one', gMove: 'If you move the Atalaya folder somewhere else, open it from there, come back here and press "Use this one".',
     gData: 'Your data', gDataHelp: 'It is in {0}, apart from the Atalaya folder: you can replace that folder with a new version and lose nothing.', gCopyPath: 'Copy the path',
+    gInstall: 'Install another extension', gInstallHelp: 'Whoever makes them publishes them on GitHub. Paste the address of the repository: you will see what it is and whose before anything is installed.', gInstallUrl: 'Address on GitHub', gInstallLook: 'See the extension', gInstallTitle: 'Install "{0}"?', gInstallAgain: 'Update "{0}"?',
+    gInstallText: 'From {0}, version {1}, commit {2}.', gInstallTrust: 'An extension is a program: it can read and change your boards and the files of your user. Go on only if you trust whoever publishes it.', gInstallOther: 'It replaces the one you have, which is from {0}.',
+    gInstallOk: 'Install', gInstalled: '"{0}" is installed: turn it on here when you want.', gUpToDateExt: 'You already have the latest of "{0}".', gFrom: 'From {0} · {1}', gFromFolder: 'Put by hand in the extensions folder', gExtUpdate: 'Look for changes', gExtRemove: 'Uninstall', gExtRemoveTitle: 'Uninstall "{0}"?', gExtRemoveText: 'What it has saved in your boards is kept, in case you install it again.',
     gUpdates: 'Updates', gUpdatesHelp: 'Atalaya only goes to the internet for this if you want: it asks GitHub once a day which is the latest version, and sends nothing of yours.', gUpdatesMode: 'New versions', gUpdatesOff: 'Do not look for them', gUpdatesNotify: 'Tell me', gUpdatesAuto: 'Install them on their own, while Atalaya is closed in the browser',
     gUpdatesCheck: 'Look now', gUpdatesNow: 'Update now', gUpdatesWait: 'Updating: the page will reload on its own…', gUpdatesNews: 'What changes', gUpToDate: 'You have the latest version', gUpdatesGit: 'This copy is a clone of the repository. Update it in its folder with:', gUpdatesDocker: 'Update it in the folder of compose.yaml with:', gUpdatesOther: 'Download it and replace the Atalaya folder with the new one.', gCopied: 'Copied',
     closeApp: 'Close Atalaya', closeAppHelp: 'Atalaya keeps running even if you close the browser. This turns it off completely.', closeAppText: 'It is turned off on this computer. Your data is saved. To open it again, double-click its shortcut.', closedTitle: 'Atalaya is closed', closedText: 'Your data is saved. You can close this tab now. If you open Atalaya again, this page goes on where it was.',
@@ -221,9 +227,63 @@ function guideExtensions() {
     const how = active && hooks[x.name]?.guide ? button(t('gExtHow'), () => showGuideTab(`ext.${x.name}`), 'link') : el('span');
     item.append(box, name, how, el('span', 'sub', text));
     if (needs) item.append(el('span', 'sub', t('gExtNeeds', needs)));
+    if (x.origin) {
+      const row = el('span', 'row sub');
+      row.append(
+        el('span', '', x.origin.repo ? t('gFrom', x.origin.repo, x.origin.commit.slice(0, 7)) : t('gFromFolder')),
+        ...(x.origin.source ? [button(t('gExtUpdate'), () => run(installExtension(x.origin.source)))] : []),
+        button(t('gExtRemove'), () => run(removeExtension(x)), 'ghost'),
+      );
+      item.append(row);
+    }
     return item;
   }));
-  return [paragraph(t('gExtLead')), el('span', 'chip', t('gExtBoard', board.title)), list];
+  return [paragraph(t('gExtLead')), el('span', 'chip', t('gExtBoard', board.title)), list, installBox()];
+}
+
+function installBox() {
+  const box = el('details', 'box');
+  const form = el('form', 'row');
+  const source = Object.assign(el('input'), { type: 'text', required: true, placeholder: 'https://github.com/…', autocomplete: 'off', spellcheck: false });
+  source.setAttribute('aria-label', t('gInstallUrl'));
+  form.append(source, Object.assign(el('button', 'primary', t('gInstallLook')), { type: 'submit' }));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    form.lastChild.disabled = true;
+    run(installExtension(source.value)).finally(() => { form.lastChild.disabled = false; });
+  });
+  box.append(el('summary', '', t('gInstall')), paragraph(t('gInstallHelp'), 'muted'), form);
+  return box;
+}
+
+// Primero se enseña qué es y de quién; al aceptar se instala ese mismo commit.
+async function installExtension(source) {
+  const found = await api('POST', '/api/app/extensions', { source });
+  const { title, text } = aboutExtension(found);
+  const again = found.installed;
+  if (again?.commit === found.commit) return toast(t('gUpToDateExt', title));
+  const other = again?.repo && again.repo !== found.repo ? t('gInstallOther', again.repo) : '';
+  const ok = await ask({
+    title: t(again ? 'gInstallAgain' : 'gInstallTitle', title), ok: t(again ? 'gUpdatesNow' : 'gInstallOk'),
+    text: [text, [t('gInstallText', found.repo, found.version || '—', found.commit.slice(0, 7)), other].filter(Boolean).join(' '), t('gInstallTrust')].filter(Boolean).join('\n\n'),
+  });
+  if (!ok) return;
+  await api('POST', '/api/app/extensions', { source: found.source, commit: found.commit });
+  // Su código de la página ya estaba cargado: solo se cambia recargando.
+  if (again && loadedScripts.has(found.name)) return location.reload();
+  await load();
+  renderGuide();
+  document.getElementById(`gx-${found.name}`)?.focus();
+  toast(t('gInstalled', title));
+}
+
+async function removeExtension(x) {
+  const { title } = aboutExtension(x);
+  if (!(await ask({ title: t('gExtRemoveTitle', title), text: t('gExtRemoveText'), ok: t('gExtRemove'), danger: true }))) return;
+  await api('DELETE', `/api/app/extensions/${x.name}`, {});
+  await load();
+  renderGuide();
+  $('guideNext').focus();
 }
 
 function guideComputer() {
