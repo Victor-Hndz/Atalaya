@@ -134,7 +134,8 @@ function syncCards(board, changes, at, sweep = false) {
   }
 }
 
-// Una épica con tarjetas, todas en la columna con rol done, se completa y se archiva; si una vuelve atrás deja de estar completada pero sigue archivada.
+// Una épica con tarjetas, todas en la columna con rol done, se completa y se archiva; si vuelve a tener algo pendiente, se reabre y
+// sale del archivo: si no, lo pendiente quedaría oculto. Archivar a mano una épica sin completar no cambia aquí.
 function syncEpics(board, changes) {
   const done = new Set(board.columns.filter((c) => c.role === 'done').map((c) => c.id));
   for (const epic of board.epics) {
@@ -143,7 +144,7 @@ function syncEpics(board, changes) {
     if (completed === epic.completed) continue;
     touch(board, changes, 'epic', epic.id);
     epic.completed = completed;
-    if (completed) epic.archived = true;
+    epic.archived = completed;
   }
 }
 
@@ -1207,6 +1208,7 @@ function createServer(dataDir, options = {}) {
         extensions: [...registry.values()].map(({ name, package: pkg, manifest, server, pageFile, origin = null }) => ({
           name, package: pkg, version: manifest.version ?? '', description: manifest.description ?? '', about: manifest.about ?? {},
           roles: manifest.roles ?? [], requires: manifest.requires ?? [], fields: manifest.fields ?? {}, labels: manifest.labels ?? {}, page: Boolean(pageFile), origin,
+          exclusive: manifest.exclusive === true, active: [...boards.values()].some((b) => name in b.extensions),
           tools: (server.tools ?? []).map(({ name: tool, description, route, inputSchema }) => ({ name: tool, description, route, inputSchema })),
         })),
       };

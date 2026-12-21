@@ -8,7 +8,7 @@ Goal: [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA, in Spanish and English
 node dev/a11y.js [--lang es|en] [--only <part of a screen's name>] [--port 6471] [--web]
 ```
 
-It starts its own demo and an Edge or Chrome without a window, goes through 43 screens and dialogs in 7 sizes and themes, and exits with an error if something fails. It takes about half a minute. CI runs it too (job `accessibility`, not required to merge, because a new browser version could change a measurement).
+It starts its own demo and an Edge or Chrome without a window, goes through 45 screens and dialogs in 7 sizes and themes, and exits with an error if something fails. It takes about half a minute. CI runs it too (job `accessibility`, not required to merge, because a new browser version could change a measurement).
 
 | It measures | Criterion |
 |---|---|
@@ -38,7 +38,7 @@ Checked by hand, with keyboard and mouse. Keep it when you change the page:
 
 ## Known limits
 
-- The server speaks English. The page translates the core's messages (`TEXTS.es.server`); those of the extensions still arrive in English.
+- The server speaks English. The page translates the messages of the core (`TEXTS.es.server`) and those of each extension (`errors` in its `page.js`); one without a translation is shown in English.
 - Colours that the user picks for columns and epics may have little contrast as a dot or a bar, which only repeat what is written next to them.
 - Undo, errors and other notices go away on their own (5 s or more, by length). What they say is also in the history, except errors.
 - Files written by the user in Markdown are shown as plain text, without structure.

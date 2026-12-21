@@ -33,7 +33,7 @@ Everything planned is built and tested:
 
 1. **Core:** several boards (private or shared), columns as data with stable roles, fractional order, creator and several owners, card and epic versions with 409 on stale writes, one server per data folder, history per board with undo, epics with groups that complete and archive themselves, loose cards with auto-archive and an Archive view, catalogs (types, sizes, validations), dependencies and blocked cards.
 2. **Import and export:** exact JSON copy and a Markdown format for humans and AIs ([docs/ia/markdown-format.md](docs/ia/markdown-format.md)), with a preview plan before applying; round trip tested.
-3. **MCP:** hand-written JSON-RPC over stdio, 18 core tools plus the tools and card fields of the extensions; short answers by default (`full` for everything); usage rules in `initialize` and in the `atalaya://guide` resource.
+3. **MCP:** hand-written JSON-RPC over stdio, 19 core tools plus the tools and card fields of the extensions that some board uses; short answers by default (`full` for everything); usage rules in `initialize` and in the `atalaya://guide` resource.
 4. **Extensions contract** (fields, roles, server hooks, routes, periodic tasks, MCP tools, page hooks) and **packages** (seed columns, catalogs and extension settings).
 5. **Generic extensions:** `git` (project, branch, commit, files), `hours` (clock inside a workday with vacations and holidays, summaries), `github` (pull requests and CI of a repository with `gh`, read only: links, moves and blocks cards), `azure-prs` (read-only pull requests and work items with `az`, automatic forward moves and blocks, "Search Azure"), `share` (sharing through a folder such as OneDrive: one journal per user and computer, hybrid logical clock, merge by field type, conflict marks resolved by the user, presence).
 6. **Page:** own dialogs, moving cards by dragging, with the keyboard or from their menu, filters, a View menu (lanes, one line per card, hide done and empty columns), light and dark theme, a side menu that can be hidden (`M`), a footer with the connection status, the version, help, the keyboard shortcuts (`?`), the bug form and the source, Spanish and English texts. The user's preferences are kept by the server, so they survive restarts, another port or another browser.
@@ -56,7 +56,7 @@ It stays at 2.1.0 while it settles, whatever is added. Once the owner says that 
 - The chats of Microsoft Copilot, Gemini and ChatGPT in the browser only accept remote servers, so they cannot reach a program that is local only: they get the copy and paste route.
 - Not tested against the real services: `az boards query` with actual results (only recorded answers) and OneDrive delay between two computers (`dev/onedrive-latency.js` measures it; one computer gave a median of about 2 s).
 - A board that stops sharing keeps the conflict marks of its cards, and they can only be resolved while sharing.
-- The MCP cannot enable extensions or create a board from a package: that is done on the page.
+- The MCP can enable an installed extension, but not turn it off, install it or create a board from a package: that is done on the page.
 - Cards of archived epics are hidden unless "show archived" is on.
 - Only one share per board (the whole board or one epic), and a board can only join a share when it is empty (the page makes a new one). Google Drive on Windows is a drive letter and is not detected: its path is typed.
 - Work items are a copy taken when linked; they are not read again.

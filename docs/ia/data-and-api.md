@@ -51,7 +51,7 @@ Board:
 - Column `role` is unique per board (`[a-z][a-z0-9-]*`). The `done` role completes cards and epics.
 - `order` is fractional: to place a card between two, use the mean of their orders. The server renumbers the column when two get closer than 1e-6.
 - `owners[0]` is the main owner. A card with `parent` is a subtask; with no `epic` given it takes its parent's epic and group. No cycles in `parent`.
-- Epic `completed` is computed on every write; never send it. When it turns true, `archived` turns true too. Its `version` goes up on every change, also on these.
+- Epic `completed` is computed on every write; never send it. When it turns true, `archived` turns true too; when it turns false again (a card goes back, or a new one is added), the epic comes out of the archive, so that nothing pending stays hidden. Its `version` goes up on every change, also on these.
 - `version`, `updatedAt`, `updatedBy`, `creator`, `createdAt` are set by the server.
 - `blocked` is the reason a card is blocked (empty: not blocked). Moving a card into the `doing` column or a later one with unfinished `dependsOn` still works, and the response has `warnings: ["…"]`.
 - A card with no `epic` is a loose card. `archived` hides a card from the board; it can be set by hand on any card. A loose card that reaches the `done` column is archived on its own after `archiveAfterH` hours (board setting, default 24; `0` archives at once): the server checks every 10 minutes and writes it with `via: "auto-archive"`. `doneAt` is when the card reached `done` (server-set; restoring a done card restarts it).
@@ -80,7 +80,7 @@ Board:
 | `GET /api/boards/:id` | | `{board, views}`; `views[extension]` is what each active extension computes for the page |
 | `PUT /api/boards/:id/extensions` | `{name: settings, …}` | `{extensions}`; 400 if an extension misses a column role or a required extension |
 | `METHOD /api/boards/:id/ext/:name/…` | per extension | Routes of an active extension ([extensions.md](extensions.md)) |
-| `GET /api/extensions` | | `{extensions: [{name, package, version, description, about, roles, requires, fields, labels, page, tools, origin}]}`; `origin` is `{source, repo, commit}` for one the user installed, `null` for the rest |
+| `GET /api/extensions` | | `{extensions: [{name, package, version, description, about, roles, requires, fields, labels, page, tools, origin, exclusive, active}]}`; `active` says if any board uses it; `origin` is `{source, repo, commit}` for one the user installed, `null` for the rest |
 | `GET /api/packages` | | `{packages: [{name, title, version, description, extensions}]}` |
 | `PATCH /api/boards/:id` | `{title?, mode?, archiveAfterH?}` | `{board}`; 400 if `archiveAfterH` is not a number ≥ 0 |
 | `DELETE /api/boards/:id` | | Moves it to `deleted/`; 409 for the last board |

@@ -44,7 +44,7 @@ Anything else in the folder (tests, docs, `server.js`, `extension.json`) is neve
   - `signed`: a number that may be negative (otherwise ≥ 0).
   - `hidden`: the page does not show it in the generic form (the extension shows it its own way).
 
-  The MCP adds the fields that are not `readOnly` to `create_card`, `update_card` and `save_epic`, with their English label.
+  The MCP adds the fields that are not `readOnly` to `create_card`, `update_card` and `save_epic`, with their English label, while some board has the extension on.
 - `labels`: field names for the page, per language.
 
 Fields of an extension the board does not have are ignored on write. Enabling it fills its fields with the defaults.
@@ -93,7 +93,7 @@ Rules:
 - **Routes** are mounted at `/api/boards/:id/ext/<name>/<path>` and only answer on boards that enable the extension. A handler returns the body, or `[status, body]`. Its writes are the user's: undoable.
 - **Tasks** run every `minutes` or `seconds` (and once at start with `atStart`) for each board that enables the extension. Their writes are marked `via: <name>` and undo skips them. Tests pass `timers: false` to `createServer` and call `server.runTasks(name)`.
 - If a route or a task throws, what it touched goes back to how it was.
-- **Tools** become MCP tools: the MCP adds the required `board` argument, fills `:params` of the route from the arguments, and sends the rest as the query (GET) or the body. A `GET` tool is marked as read only for the client.
+- **Tools** become MCP tools, listed while some board has the extension on (the MCP sends `tools/list_changed` when that changes): the MCP adds the required `board` argument, fills `:params` of the route from the arguments, and sends the rest as the query (GET) or the body. A `GET` tool is marked as read only for the client.
 - No dependencies, no build. External systems are read only unless the user's own tool decides otherwise; never store credentials.
 
 ### page.js
@@ -129,7 +129,7 @@ Atalaya.register('git', {
 
 In "Guide and help", "Extensions", the user pastes the address of a public GitHub repository, or of a folder in it (`https://github.com/owner/repo/tree/main/folder`). The page shows what the extension is, whose and which commit; only after accepting is that same commit installed in `<data>/extensions/<name>/`, with its origin in `.origin.json`. It works at once, without a restart. "Look for changes" does the same with the latest commit, and "Uninstall" asks to turn it off on every board first (`app/install.js`).
 
-- **It is a program.** `server.js` runs with the user's permissions and `page.js` inside the page: there is no sandbox. That is why nothing is installed or updated on its own, and why the MCP has no tool for it: only the user installs, on the page. Never do it for them through the API unless they ask for that extension.
+- **It is a program.** `server.js` runs with the user's permissions and `page.js` inside the page: there is no sandbox. That is why nothing is installed or updated on its own, and why the MCP has no tool for it: only the user installs, on the page. The MCP can turn on one that is already installed (`enable_extension`, which shows its `description`: name its settings there), but not write the settings of an `exclusive` one. Never do it for them through the API unless they ask for that extension.
 - An installed extension that clashes or does not start is not installed, and the previous version stays. If it breaks later, it is left out at start with a line in `atalaya.log`, and Atalaya opens without it.
 - One made by hand works too: put its folder in `<data>/extensions/` and restart.
 - **To publish one:** a public repository with `extension.json` at the root (or a folder for each), `about` in Spanish and English, no dependencies and no build: what is in the repository is what runs. To appear in the catalog of the web, add it to `web/community.json` in a pull request.
