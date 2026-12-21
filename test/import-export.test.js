@@ -1,0 +1,209 @@
+'use strict';
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createServer } = require('../core/server.js');
+
+let dataDir;
+let server;
+let base;
+let boardId;
+
+async function api(method, url, body) {
+  const res = await fetch(`${base}${url}`, {
+    method,
+    headers: { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: res.status, body: await res.json() };
+}
+
+const getBoard = async (id = boardId) => (await api('GET', `/api/boards/${id}`)).body.board;
+const exportOf = async (query, id = boardId) => (await api('GET', `/api/boards/${id}/export?${query}`)).body;
+
+// Lo que cuenta para "el mismo tablero": sin metadatos de escritura ni fechas.
+function content(board, { order = false } = {}) {
+  const strip = ({ version, updatedAt, updatedBy, createdAt, doneAt, ...c }) => (order ? c : { ...c, order: undefined });
+  const sequence = Object.fromEntries(board.columns.map((col) => [col.id, board.cards.filter((c) => c.column === col.id).sort((a, b) => a.order - b.order).map((c) => c.id)]));
+  return { title: board.title, mode: board.mode, columns: board.columns, catalogs: board.catalogs, epics: board.epics, cards: board.cards.map(strip).sort((a, b) => a.id.localeCompare(b.id)), sequence };
+}
+
+before(async () => {
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-io-'));
+  fs.writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify({ user: { id: 'ana', name: 'Ana', color: '#cc3333' } }));
+  server = createServer(dataDir);
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  base = `http://127.0.0.1:${server.address().port}`;
+  boardId = (await api('POST', '/api/boards', { title: 'Ida y vuelta', mode: 'shared' })).body.board.id;
+  const b = `/api/boards/${boardId}`;
+  await api('POST', `${b}/columns`, { name: 'En revisión', role: 'review', color: '#d98a1c', index: 2 });
+  await api('PUT', `${b}/catalogs`, { types: ['feature', 'bug'], sizes: [{ id: 'S', hours: 2 }, { id: 'XL', hours: 40 }], validations: ['Tests', 'Docs'] });
+  const e1 = (await api('POST', `${b}/epics`, { title: 'Alta', color: '#7c3aed', description: 'Primera línea\n\n- no es un campo: de verdad\n### tampoco un título', groups: [{ code: 'API', title: 'Servidor, rutas' }, { code: 'WEB', title: 'Página' }] })).body.epic.id;
+  const e2 = (await api('POST', `${b}/epics`, { title: 'Aparcada' })).body.epic.id;
+  const t1 = (await api('POST', `${b}/cards`, { title: 'Formulario', epic: e1, group: 'API', type: 'feature', size: 'XL', priority: 'high', tags: ['web', 'móvil'], owners: ['luis', 'ana'],
+    description: 'Hacer el formulario.\n\n- priority: low\n  con sangría\n\nFin.' })).body.card.id;
+  const t2 = (await api('POST', `${b}/cards`, { title: 'Validar', parent: t1, dependsOn: [t1], estimateH: 1.5, column: 'doing' })).body.card.id;
+  await api('PATCH', `${b}/cards/${t2}`, { validations: [{ name: 'Tests', ok: true }, { name: 'Docs', ok: false }] });
+  const t3 = (await api('POST', `${b}/cards`, { title: 'Primera en Pendiente', column: 'todo', epic: e2 })).body.card.id;
+  // Un orden fraccionario: la ida y vuelta conserva la secuencia, no el número.
+  await api('PATCH', `${b}/cards/${t3}`, { order: 0.5 });
+  await api('POST', `${b}/cards`, { title: 'Hecha', column: 'done', owners: [] });
+  await api('PATCH', `${b}/epics/${e2}`, { archived: true });
+});
+
+after(() => {
+  server.close();
+  fs.rmSync(dataDir, { recursive: true, force: true });
+});
+
+test('JSON export is the exact board', async () => {
+  const { content: text, filename } = await exportOf('format=json');
+  assert.match(filename, /\.json$/);
+  assert.deepEqual(JSON.parse(text), await getBoard());
+});
+
+test('Markdown export is readable: front matter, catalogs, epics and columns with their cards', async () => {
+  const { content: md, filename } = await exportOf('format=md');
+  assert.match(filename, /\.md$/);
+  assert.match(md, /^---\nformat: atalaya\/1\n/);
+  assert.match(md, /\n# Ida y vuelta\n/);
+  assert.match(md, /\n- types: feature, bug\n/);
+  assert.match(md, /\n### E-1 Alta\n- color: #7c3aed\n/);
+  assert.match(md, /\n- group: API Servidor, rutas\n/);
+  assert.match(md, /\n### En revisión\n- id: [^\n]+\n- role: review\n/);
+  assert.match(md, /\n- \[ \] T-1 Formulario\n  - priority: high\n/);
+  assert.match(md, /\n  - owners: luis, ana\n/);
+  assert.match(md, /\n- \[x\] T-4 Hecha\n/);
+  assert.match(md, /\n  - validations: \[x\] Tests, \[ \] Docs\n/);
+});
+
+test('Markdown export of an epic or a card only has its cards', async () => {
+  const epic = (await exportOf('format=md&epic=E-1')).content;
+  assert.match(epic, /\nscope: epic E-1\n/);
+  assert.match(epic, /T-1 Formulario/);
+  assert.match(epic, /T-2 Validar/);
+  assert.doesNotMatch(epic, /T-3|T-4|E-2/);
+  const card = (await exportOf('format=md&card=T-1')).content;
+  assert.match(card, /\nscope: card T-1\n/);
+  assert.match(card, /T-2 Validar/);
+  assert.doesNotMatch(card, /T-3|T-4/);
+  assert.equal((await api('GET', `/api/boards/${boardId}/export?format=md&card=T-99`)).status, 404);
+  assert.equal((await api('GET', `/api/boards/${boardId}/export?format=pdf`)).status, 400);
+});
+
+test('importing its own export changes nothing', async () => {
+  for (const format of ['md', 'json']) {
+    const { content: text } = await exportOf(`format=${format}`);
+    const { body } = await api('POST', `/api/boards/${boardId}/import`, { content: text });
+    assert.deepEqual([body.plan.create, body.plan.change], [[], []], format);
+    assert.ok(body.plan.ignore.some((x) => x.kind === 'card' && x.id === 'T-1'));
+  }
+});
+
+test('Markdown round trip: export and import into a new board gives the same board', async () => {
+  const original = await getBoard();
+  const { content: md } = await exportOf('format=md');
+  const preview = await api('POST', '/api/boards', { content: md });
+  assert.equal(preview.status, 200);
+  assert.equal(preview.body.plan.create.filter((x) => x.kind === 'card').length, 4);
+  assert.equal((await api('GET', '/api/boards')).body.boards.length, 2);
+  const created = await api('POST', '/api/boards', { content: md, apply: true });
+  assert.equal(created.status, 201);
+  const copy = await getBoard(created.body.board.id);
+  assert.notEqual(copy.id, original.id);
+  assert.deepEqual(content(copy), content(original));
+  assert.equal(copy.next.T, original.next.T);
+});
+
+test('JSON round trip keeps also the order numbers', async () => {
+  const original = await getBoard();
+  const { content: text } = await exportOf('format=json');
+  const copy = await getBoard((await api('POST', '/api/boards', { content: text, apply: true })).body.board.id);
+  assert.deepEqual(content(copy, { order: true }), content(original, { order: true }));
+});
+
+test('import merges: shows what it creates, changes or ignores and applies only with apply', async () => {
+  const md = [
+    '# Ignored title',
+    '## Columns',
+    '### En curso',
+    '- [ ] T-2 Validar con datos reales',
+    '  - tags: urgente',
+    '- [ ] Nueva sin id',
+    '- [ ] T-50 Con un tipo que no existe',
+    '  - type: nope',
+    '### Bloqueado',
+    '- role: blocked',
+    '- [ ] T-51 Esperando',
+    '  - parent: T-2',
+  ].join('\n');
+  const before = await getBoard();
+  const { body } = await api('POST', `/api/boards/${boardId}/import`, { content: md });
+  assert.deepEqual(body.plan.create.map((x) => `${x.kind} ${x.title}`).sort(), ['card Esperando', 'card Nueva sin id', 'column Bloqueado']);
+  assert.deepEqual(body.plan.change.map((x) => [x.id, x.fields]), [['T-2', ['title', 'tags']]]);
+  const ignored = body.plan.ignore.filter((x) => x.kind === 'card');
+  assert.deepEqual(ignored.map((x) => x.id), ['T-50']);
+  assert.match(ignored[0].reason, /type/);
+  assert.deepEqual(body.plan.ignore.filter((x) => x.kind === 'column').map((x) => [x.id, x.reason]), [['doing', 'unchanged']]);
+  assert.deepEqual(await getBoard(), before);
+
+  const applied = (await api('POST', `/api/boards/${boardId}/import`, { content: md, apply: true })).body;
+  assert.ok(applied.entry);
+  const after = await getBoard();
+  assert.equal(after.title, before.title);
+  const t2 = after.cards.find((c) => c.id === 'T-2');
+  assert.equal(t2.title, 'Validar con datos reales');
+  assert.deepEqual(t2.tags, ['urgente']);
+  assert.equal(t2.estimateH, 1.5);
+  assert.equal(t2.version, before.cards.find((c) => c.id === 'T-2').version + 1);
+  const doing = after.cards.filter((c) => c.column === 'doing').sort((a, b) => a.order - b.order).map((c) => c.title);
+  assert.deepEqual(doing, ['Validar con datos reales', 'Nueva sin id']);
+  const blocked = after.columns.find((c) => c.name === 'Bloqueado');
+  assert.equal(blocked.role, 'blocked');
+  assert.equal(after.cards.find((c) => c.id === 'T-51').column, blocked.id);
+  assert.ok(after.next.T > 51);
+  assert.equal((await api('POST', `/api/boards/${boardId}/undo`)).status, 200);
+  assert.deepEqual(content(await getBoard()), content(before));
+});
+
+test('Markdown written by hand: epic matched by title, unindented epic text and an empty list that clears', async () => {
+  const md = [
+    '## Epics', '### Alta', 'Texto sin sangría.',
+    '## Columns', '### Pendiente', '- id: todo', '- [ ] T-1 Formulario', '  - tags:',
+  ].join('\n');
+  const { body } = await api('POST', `/api/boards/${boardId}/import`, { content: md, apply: true });
+  assert.deepEqual(body.plan.create, []);
+  const b = await getBoard();
+  assert.equal(b.epics.find((e) => e.id === 'E-1').description, 'Texto sin sangría.');
+  assert.deepEqual(b.cards.find((c) => c.id === 'T-1').tags, []);
+  assert.deepEqual(b.cards.find((c) => c.id === 'T-1').owners, ['luis', 'ana']);
+  await api('POST', `/api/boards/${boardId}/undo`);
+});
+
+test('a new imported card without owners gets the importing user as creator and only owner; owners in the file are kept', async () => {
+  const md = [
+    '## Columns', '### Pendiente', '- id: todo',
+    '- [ ] Sin propietarios',
+    '- [ ] Con propietarios', '  - owners: luis, eva',
+    '- [ ] Vacía a propósito', '  - owners:',
+  ].join('\n');
+  const { body } = await api('POST', `/api/boards/${boardId}/import`, { content: md, apply: true });
+  const created = Object.fromEntries((await getBoard()).cards.filter((c) => body.plan.create.some((x) => x.id === c.id)).map((c) => [c.title, c]));
+  assert.deepEqual(created['Sin propietarios'].owners, ['ana']);
+  assert.equal(created['Sin propietarios'].creator, 'ana');
+  assert.deepEqual(created['Con propietarios'].owners, ['luis', 'eva']);
+  assert.deepEqual(created['Vacía a propósito'].owners, []);
+  await api('POST', `/api/boards/${boardId}/undo`);
+});
+
+test('a card without owners is exported with an empty owners line, so it comes back without owners', async () => {
+  assert.match((await exportOf('format=md')).content, /\n- \[x\] T-4 Hecha\n  - column: done\n  - owners:\n/);
+});
+
+test('a new board needs columns and a broken file is refused', async () => {
+  assert.equal((await api('POST', '/api/boards', { content: '- [ ] T-1 sin columna', apply: true })).status, 400);
+  assert.equal((await api('POST', `/api/boards/${boardId}/import`, { content: '{"cards": 3' })).status, 400);
+  assert.equal((await api('POST', `/api/boards/${boardId}/import`, {})).status, 400);
+});

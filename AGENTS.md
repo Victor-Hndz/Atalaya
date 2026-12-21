@@ -1,0 +1,47 @@
+# Atalaya · notes for AI agents
+
+Atalaya is a local Kanban board and task manager: a small Node server with no dependencies, one HTML page and an MCP server. Everything specific to a team or a company lives in extensions and packages, never in the core.
+
+## Rules that must not break
+
+- **No dependencies, no build.** Only Node's standard library and plain browser JS.
+- **One writer.** While the server runs, it is the only process that writes the board files. Change boards through the HTTP API or the MCP, never by editing the JSON.
+- **Every write is logged and versioned.** Board writes go through `touch` + `commit` in `core/server.js`. A card write with an old `version` gets 409. The only write the core makes on its own is the auto-archive sweep of loose done cards (`via: "auto-archive"`, every 10 minutes).
+- **Local only.** `127.0.0.1`, local `Host` header only, no CORS headers, writes only with `content-type: application/json`.
+- **Private data** in `~/.atalaya/`, never inside a git repo that does not ignore it.
+- **Shared boards replay the same everywhere.** `extensions/share/journal.js` must give the same board and the same conflict marks for the same journal entries in any order; every merge rule has its test. Conflicts are resolved only when the user asks.
+- **Generic core.** No company names, URLs, workflows or team fields in `core/` or `mcp/`.
+- **Code and docs for agents in English; page texts in `TEXTS`** (Spanish and English). These docs are never served by HTTP.
+
+## Test
+
+```
+node --test "**/*.test.js"
+```
+
+All green before handing back (the glob also runs the tests of `extensions/`; plain `node --test` would run fixture scripts). Try the page with `node dev/demo.js` (port 6439, example data in `$TEMP/atalaya-demo-<port>`, emptied on start and deleted with Ctrl+C; `--package <folder>` adds a board from a package; `--dos-usuarios` starts two servers, Ana on 6439 and Luis on 6440, sharing a board through a temporary folder; `--azure-falso` answers `az` with the recorded `dev/examples/azure.json` and adds a "Demo Azure" board to try "Search Azure"), never against the user's real boards. `node dev/onedrive-latency.js` measures how long OneDrive takes to sync (see its header).
+
+## More
+
+| To | Read |
+|---|---|
+| Pick up the project (state, gaps, how to start) | [HANDOFF.md](HANDOFF.md) |
+| Use the board for the user | [docs/ia/using-atalaya.md](docs/ia/using-atalaya.md) (also MCP resource `atalaya://guide`) |
+| Connect the MCP server | [docs/ia/mcp-setup.md](docs/ia/mcp-setup.md) |
+| Understand the design rules | [docs/ia/philosophy.md](docs/ia/philosophy.md) |
+| Data model and HTTP API | [docs/ia/data-and-api.md](docs/ia/data-and-api.md) |
+| Write a file to import | [docs/ia/markdown-format.md](docs/ia/markdown-format.md) |
+| Change the code | [docs/ia/making-changes.md](docs/ia/making-changes.md) |
+| Extensions and packages | [docs/ia/extensions.md](docs/ia/extensions.md) |
+| Share a board through a folder (journal format, merge rules, conflicts, presence) | [docs/ia/sharing.md](docs/ia/sharing.md) |
+
+| Path | What |
+|---|---|
+| `core/server.js` | HTTP server, storage, history, import and export |
+| `core/page/index.html` | The page |
+| `core/page/logic.js` | Pure page logic (filters, columns, lanes, Loose and Archive views, header summary, copy texts, history lines), served at `/logic.js`; tests in `test/page.test.js` |
+| `mcp/atalaya-mcp.js` | MCP server (stdio), a client of the HTTP API; adds the tools of the extensions |
+| `extensions/` | Generic extensions (`git`, `hours`, `azure-prs` with "Search Azure", `share`), each with its tests |
+| `dev/` | Demo (`demo.js`) and the OneDrive measuring script |
+| `test/` | `node:test` suites |
+| `docs/ia/` | Docs for AI agents |

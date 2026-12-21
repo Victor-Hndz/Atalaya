@@ -1,0 +1,61 @@
+[
+  {
+    "id": "demo-web",
+    "title": "Web de ejemplo",
+    "mode": "private",
+    "next": { "T": 12, "E": 4 },
+    "columns": [
+      { "id": "todo", "name": "Pendiente", "role": "todo", "color": "#8a94a6" },
+      { "id": "doing", "name": "En curso", "role": "doing", "color": "#2f6fde" },
+      { "id": "review", "name": "En revisión", "role": "review", "color": "#d98a1c" },
+      { "id": "done", "name": "Hecho", "role": "done", "color": "#2e9d5b" }
+    ],
+    "catalogs": {
+      "types": ["tarea", "error", "mejora"],
+      "sizes": [{ "id": "S", "hours": 2 }, { "id": "M", "hours": 8 }, { "id": "L", "hours": 24 }],
+      "validations": ["Probado", "Revisado", "Probado en móvil"]
+    },
+    "people": {
+      "demo": { "name": "Demo Usuaria", "color": "#2f6fde" },
+      "luis": { "name": "Luis Ejemplo", "color": "#c2410c" },
+      "eva": { "name": "Eva Muestra", "color": "#15803d" }
+    },
+    "epics": [
+      { "id": "E-1", "title": "Alta de clientes", "color": "#7c3aed", "description": "Todo lo necesario para que un cliente se registre.", "groups": [{ "code": "FORM", "title": "Formulario" }, { "code": "MAIL", "title": "Correo de bienvenida" }], "completed": false, "archived": false },
+      { "id": "E-2", "title": "Rediseño", "color": "#0891b2", "description": "", "groups": [], "completed": false, "archived": false },
+      { "id": "E-3", "title": "Lanzamiento de la beta", "color": "#be185d", "description": "Ya terminada: se completó y se archivó sola.", "groups": [], "completed": true, "archived": true }
+    ],
+    "cards": [
+      { "id": "T-1", "title": "Página de contacto", "column": "todo", "order": 1, "priority": "low", "type": "tarea", "size": "S", "estimateH": 2, "tags": ["web"], "creator": "demo", "owners": ["demo"], "version": 1 },
+      { "id": "T-2", "title": "Formulario de alta", "column": "todo", "order": 2, "priority": "high", "type": "tarea", "size": "M", "estimateH": 8, "epic": "E-1", "group": "FORM", "dependsOn": ["T-6"], "creator": "demo", "owners": ["luis", "demo", "eva"], "version": 1,
+        "description": "Campos: nombre, correo y contraseña.\n\nEl botón de enviar se activa cuando todo es válido.",
+        "validations": [{ "name": "Probado", "ok": false }, { "name": "Revisado", "ok": false }] },
+      { "id": "T-3", "title": "Menú principal", "column": "doing", "order": 1, "type": "mejora", "size": "M", "estimateH": 8, "epic": "E-2", "tags": ["web", "móvil"], "creator": "luis", "owners": ["demo", "luis"], "version": 1,
+        "validations": [{ "name": "Probado", "ok": true }, { "name": "Revisado", "ok": false }, { "name": "Probado en móvil", "ok": false }] },
+      { "id": "T-4", "title": "Pie de página", "column": "review", "order": 1, "type": "tarea", "size": "S", "estimateH": 2, "epic": "E-2", "creator": "demo", "owners": ["demo"], "version": 1 },
+      { "id": "T-5", "title": "Logotipo", "column": "done", "order": 1, "type": "mejora", "creator": "luis", "owners": ["luis"], "version": 1 },
+      { "id": "T-6", "title": "Validar el correo electrónico", "column": "doing", "order": 2, "priority": "high", "type": "error", "size": "S", "estimateH": 3, "epic": "E-1", "group": "FORM", "creator": "demo", "owners": ["demo"], "version": 1 },
+      { "id": "T-7", "title": "Texto del correo de bienvenida", "column": "todo", "order": 3, "type": "tarea", "epic": "E-1", "group": "MAIL", "parent": "T-8", "creator": "demo", "owners": ["luis"], "version": 1 },
+      { "id": "T-8", "title": "Enviar correo de bienvenida", "column": "todo", "order": 4, "type": "tarea", "size": "L", "estimateH": 24, "epic": "E-1", "group": "MAIL", "creator": "demo", "owners": ["demo"], "version": 1 },
+      { "id": "T-9", "title": "Invitar a los probadores", "column": "done", "order": 2, "type": "tarea", "epic": "E-3", "creator": "demo", "owners": ["eva"], "version": 1 },
+      { "id": "T-10", "title": "Recoger opiniones", "column": "done", "order": 3, "type": "tarea", "epic": "E-3", "creator": "eva", "owners": ["eva", "demo"], "version": 1 },
+      { "id": "T-11", "title": "Revisar textos legales", "column": "review", "order": 2, "type": "tarea", "size": "S", "estimateH": 2, "creator": "luis", "owners": [], "version": 1 }
+    ]
+  },
+  {
+    "id": "demo-mudanza",
+    "title": "Mudanza (compartido)",
+    "mode": "shared",
+    "columns": [
+      { "id": "todo", "name": "Por hacer", "role": "todo" },
+      { "id": "doing", "name": "Haciendo", "role": "doing" },
+      { "id": "done", "name": "Hecho", "role": "done" }
+    ],
+    "epics": [],
+    "cards": [
+      { "id": "T-1", "title": "Pedir presupuestos", "column": "done", "order": 1, "owner": "demo" },
+      { "id": "T-2", "title": "Embalar la cocina", "column": "doing", "order": 1 },
+      { "id": "T-3", "title": "Cambiar la dirección en el banco", "column": "todo", "order": 1 }
+    ]
+  }
+]

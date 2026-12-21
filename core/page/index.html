@@ -1,0 +1,2230 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atalaya</title>
+<link rel="icon" id="favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23c2410c'/%3E%3Cpath fill='%23fff' d='M10 7h3v2h2V7h2v2h2V7h3v6h-2l1.5 12h-11L12 13h-2z'/%3E%3Crect x='7' y='25' width='18' height='2' rx='1' fill='%23fff'/%3E%3Crect x='14.5' y='16' width='3' height='4.5' rx='1.5' fill='%23c2410c'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #f4f3ef; --surface: #ffffff; --surface-2: #eeece6; --surface-3: #e5e2da;
+  --text: #1d1d1f; --muted: #5f5f66; --border: #e2dfd8;
+  --accent: #c2410c; --accent-soft: #fdeee6; --on-accent: #ffffff;
+  --c1: #1d4ed8; --c1-soft: #e6eefc; --c2: #047857; --c2-soft: #e3f4ee; --c3: #92400e; --c3-soft: #fbefdc;
+  --c4: #6d28d9; --c4-soft: #efe8fd; --c5: #b91c1c; --c5-soft: #fce8e8;
+  --radius: 14px; --shadow: 0 1px 2px rgb(0 0 0 / .05), 0 6px 20px rgb(0 0 0 / .06);
+  --shadow-high: 0 4px 10px rgb(0 0 0 / .08), 0 14px 34px rgb(0 0 0 / .10);
+  --curve: cubic-bezier(.2, .8, .2, 1);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121214; --surface: #1b1b1e; --surface-2: #232327; --surface-3: #2c2c31; --text: #ececef; --muted: #a1a1aa; --border: #33333a;
+    --accent: #fb923c; --accent-soft: #3a2415; --on-accent: #1b1b1e;
+    --c1: #7aa7ff; --c1-soft: #1c2a45; --c2: #4fd1a5; --c2-soft: #16342b; --c3: #f5b453; --c3-soft: #3a2c15;
+    --c4: #b69cff; --c4-soft: #2b2245; --c5: #f87171; --c5-soft: #3d1d1d;
+    --shadow: 0 1px 2px rgb(0 0 0 / .4); --shadow-high: 0 10px 30px rgb(0 0 0 / .5); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121214; --surface: #1b1b1e; --surface-2: #232327; --surface-3: #2c2c31; --text: #ececef; --muted: #a1a1aa; --border: #33333a;
+  --accent: #fb923c; --accent-soft: #3a2415; --on-accent: #1b1b1e;
+  --c1: #7aa7ff; --c1-soft: #1c2a45; --c2: #4fd1a5; --c2-soft: #16342b; --c3: #f5b453; --c3-soft: #3a2c15;
+  --c4: #b69cff; --c4-soft: #2b2245; --c5: #f87171; --c5-soft: #3d1d1d;
+  --shadow: 0 1px 2px rgb(0 0 0 / .4); --shadow-high: 0 10px 30px rgb(0 0 0 / .5); color-scheme: dark;
+}
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 1px solid var(--border); background: var(--surface); border-radius: 10px; padding: 7px 12px; transition: background .15s, border-color .15s, transform .15s var(--curve), box-shadow .15s; white-space: nowrap; }
+button:hover:not(:disabled) { border-color: var(--muted); }
+button:active:not(:disabled) { transform: scale(.97); }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.primary:hover:not(:disabled) { box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 35%, transparent); border-color: var(--accent); }
+button.primary.danger { background: var(--c5); border-color: var(--c5); color: var(--on-accent); }
+button.ghost { background: transparent; border-color: transparent; }
+button.ghost:hover:not(:disabled) { background: var(--surface-2); border-color: transparent; }
+button.danger { color: var(--c5); }
+button.icon { padding: 4px 8px; line-height: 1.2; }
+button.link { border: 0; background: transparent; padding: 0; color: var(--accent); text-align: left; }
+button.link:hover { text-decoration: underline; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input, select, textarea { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 7px 10px; min-width: 0; transition: border-color .15s, box-shadow .15s; }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
+input[type=checkbox], input[type=radio] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+input[type=color] { padding: 2px; width: 44px; height: 34px; cursor: pointer; }
+textarea { width: 100%; resize: vertical; }
+.muted { color: var(--muted); }
+.spacer { flex: 1; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.stack { display: grid; gap: 10px; }
+/* Tonos: t1 azul, t2 verde, t3 ámbar, t4 morado, t5 rojo. Las extensiones usan tone: info, ok, warn, accent, bad. */
+.t1, .tone-info { --c: var(--c1); --cs: var(--c1-soft); } .t2, .tone-ok { --c: var(--c2); --cs: var(--c2-soft); }
+.t3, .tone-warn { --c: var(--c3); --cs: var(--c3-soft); } .t4, .tone-accent { --c: var(--c4); --cs: var(--c4-soft); }
+.t5, .tone-bad { --c: var(--c5); --cs: var(--c5-soft); }
+.chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: var(--cs, var(--surface-2)); color: var(--c, var(--muted)); border: 0; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; line-height: 18px; }
+button.chip { cursor: pointer; padding: 1px 8px; }
+button.chip:hover { filter: brightness(.95); }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c, var(--muted)); flex: none; }
+.bar { height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--c, var(--c2)); border-radius: 99px; transition: width .5s var(--curve); }
+.avatar { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; font-size: 10px; font-weight: 700; flex: none; letter-spacing: .02em; box-shadow: 0 0 0 2px var(--surface); }
+.avatar.big { width: 34px; height: 34px; font-size: 13px; }
+.owner { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 140px; font-size: 12px; color: var(--muted); }
+.owner .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avatar-wrap { position: relative; display: inline-flex; flex: none; }
+.avatar-wrap:has(.more) { margin-right: 8px; }
+.more { position: absolute; top: -6px; right: -10px; background: var(--text); color: var(--surface); border-radius: 99px; font-size: 9.5px; font-weight: 700; line-height: 15px; padding: 0 4px; box-shadow: 0 0 0 2px var(--surface); }
+
+/* Estructura: barra lateral y zona principal */
+.app { display: grid; grid-template-columns: 264px minmax(0, 1fr); height: 100vh; }
+.side { background: var(--surface); border-right: 1px solid var(--border); padding: 16px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 6px 12px; }
+.brand-text { display: grid; min-width: 0; flex: 1; line-height: 1.15; gap: 2px; }
+.brand-text b { font-size: 17px; letter-spacing: -.01em; }
+.brand-text select { border-color: transparent; background: transparent; padding: 1px 4px; margin-left: -5px; font-size: 12.5px; color: var(--muted); border-radius: 6px; max-width: 100%; }
+.brand-text select:hover { border-color: var(--border); }
+.logo { width: 34px; height: 34px; border-radius: 10px; flex: none; box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent); }
+.side h3 { display: flex; justify-content: space-between; align-items: center; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 8px 6px; }
+.side ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.nav { width: 100%; min-width: 0; text-align: left; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; border: 0; background: transparent; border-radius: 10px; padding: 9px 10px; }
+.nav:hover:not(:disabled) { background: var(--surface-2); }
+.nav[aria-current=true] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.nav .line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.nav .line b { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav small { color: var(--muted); font-size: 12px; }
+.nav.archived { opacity: .62; }
+.side ul.fixed { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.archive { display: grid; gap: 12px; max-width: 900px; }
+.archive .list li { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+.archive .list .row { flex-wrap: nowrap; }
+.side .check { color: var(--muted); font-size: 12.5px; margin: 8px; display: flex; gap: 6px; align-items: center; }
+.side-foot { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border); display: grid; gap: 2px; }
+.side-foot button { text-align: left; display: flex; align-items: center; gap: 10px; }
+.side-foot .ico { width: 18px; text-align: center; color: var(--muted); }
+.side-foot select { margin: 6px 4px 0; }
+main { display: flex; flex-direction: column; min-width: 0; height: 100vh; }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 18px 20px 10px; }
+.head-title { flex: 1 1 280px; min-width: 0; }
+.crumb { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.head-title h1 { margin: 2px 0 0; font-size: 24px; letter-spacing: -.02em; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.head-title p { margin: 4px 0 0; color: var(--muted); max-width: 760px; }
+.summary { flex: 0 1 340px; display: grid; gap: 6px; min-width: 200px; }
+.summary small { color: var(--muted); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.only-mobile { display: none; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 20px 12px; border-bottom: 1px solid var(--border); }
+.filters input[type=search] { flex: 1 1 220px; }
+.filters label { display: inline-flex; gap: 5px; align-items: center; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.filters select.on { border-color: var(--accent); color: var(--accent); }
+.filters select { max-width: 11rem; text-overflow: ellipsis; }
+
+/* Tablero: columnas que llenan el ancho, carriles con el título fijo a la izquierda */
+.scroller { flex: 1; overflow: auto; padding: 14px 20px 28px; }
+.board { display: grid; gap: 10px; align-items: stretch; min-width: min-content; }
+.col-head { position: sticky; top: -14px; z-index: 3; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); padding: 8px 2px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--c, var(--muted)); border-bottom: 3px solid var(--c, var(--border)); min-width: 0; user-select: none; cursor: grab; }
+.col-head .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.col-head .num { margin-left: auto; color: var(--muted); font-weight: 600; background: var(--surface-2); border-radius: 99px; padding: 0 8px; }
+.col-head button { padding: 0 6px; color: var(--muted); }
+.col-head input { flex: 1; padding: 2px 6px; font-size: 12px; text-transform: none; letter-spacing: 0; }
+.col-head.narrow { justify-content: center; padding-inline: 0; flex-direction: column; gap: 2px; }
+.col-head.narrow .name, .col-head.narrow .dot, .col-head.narrow .num { display: none; }
+.col-head.drop-col { outline: 2px dashed var(--accent); outline-offset: 2px; border-radius: 6px; }
+.col-add { position: sticky; top: -14px; z-index: 3; display: flex; align-items: center; justify-content: center; padding: 6px 0; }
+.lane { grid-column: 1 / -1; padding: 12px 0 0; }
+.lane-in { position: sticky; left: 0; display: inline-flex; align-items: center; gap: 10px; max-width: min(100%, calc(100vw - 340px)); padding: 4px 10px 4px 4px; border-radius: 10px; background: var(--bg); }
+.lane button.fold { border: 0; background: transparent; padding: 2px 6px; transition: transform .2s var(--curve); }
+.lane.folded button.fold { transform: rotate(-90deg); }
+.lane h2 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lane h2 span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lane .bar { width: 120px; flex: none; }
+.lane small { color: var(--muted); white-space: nowrap; }
+.cell { min-height: 56px; border-radius: var(--radius); background: color-mix(in srgb, var(--surface-2) 55%, transparent); border: 1px solid color-mix(in srgb, var(--border) 60%, transparent); padding: 6px; display: grid; gap: 8px; align-content: start; transition: background .2s, outline-color .2s; outline: 2px dashed transparent; outline-offset: -2px; min-width: 0; }
+.cell.narrow { background: transparent; border-style: dashed; display: grid; place-items: start center; padding: 10px 0; }
+.cell.narrow::before { content: attr(data-name); writing-mode: vertical-rl; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--c, var(--muted)); opacity: .6; }
+.cell.narrow > :not(.card) { display: none; }
+.cell.over { background: color-mix(in srgb, var(--c, var(--accent)) 14%, var(--surface-2)); outline-color: var(--c, var(--accent)); }
+.cell.folded { display: none; }
+.quick { opacity: 0; justify-self: start; font-size: 12.5px; color: var(--muted); padding: 2px 8px; transition: opacity .15s; }
+.cell:hover .quick, .quick:focus-visible { opacity: 1; }
+@media (hover: none) { .quick { opacity: .8; } }
+.quick-form input { width: 100%; padding: 6px 10px; }
+.empty { color: var(--muted); text-align: center; padding: 48px 16px; grid-column: 1 / -1; }
+
+/* Tarjeta */
+.card { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px 10px 14px; box-shadow: var(--shadow); cursor: grab; display: grid; gap: 6px; min-width: 0; transition: transform .18s var(--curve), box-shadow .18s, opacity .18s, border-color .18s; }
+.card::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 4px; border-radius: 0 4px 4px 0; background: var(--epic, var(--border)); }
+.card:hover { transform: translateY(-2px); box-shadow: var(--shadow-high); }
+.card:focus-visible { outline-offset: 1px; }
+.card.dragging { opacity: .45; transform: rotate(1.5deg) scale(.98); }
+.card.enter { animation: enter .35s var(--curve) both; }
+.card.celebrate { animation: celebrate 1.1s var(--curve) both; }
+.card.is-blocked { background: linear-gradient(var(--c5-soft), var(--c5-soft)) padding-box; border-color: color-mix(in srgb, var(--c5) 45%, var(--border)); }
+.card.is-done { opacity: .82; }
+.card.is-done:hover { opacity: 1; }
+.card.is-done .title { color: var(--muted); }
+.card.drop-before { box-shadow: 0 -3px 0 var(--accent), var(--shadow); }
+.cell.drop-end { box-shadow: inset 0 -3px 0 var(--accent); }
+.card .top { display: flex; gap: 6px; align-items: center; min-width: 0; flex-wrap: wrap; }
+.card .id { font-weight: 700; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.card .title { font-weight: 600; overflow-wrap: anywhere; line-height: 1.35; }
+.card .copy { margin-left: auto; padding: 0 7px; font-size: 13px; line-height: 22px; opacity: .5; border-color: transparent; background: transparent; }
+.card:hover .copy, .card .copy:focus-visible { opacity: 1; }
+.card .reason { font-size: 12px; color: var(--c5); overflow-wrap: anywhere; }
+.card .meta { display: flex; flex-wrap: wrap; gap: 4px 8px; color: var(--muted); font-size: 12px; align-items: center; min-width: 0; }
+.card .meta .owner { margin-left: auto; }
+.card .flash { position: absolute; inset: -2px; border: 2px solid var(--hl); border-radius: 13px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--hl) 22%, transparent); pointer-events: none; animation: flash linear forwards; }
+.card-bar { height: 3px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.card-bar > span { display: block; height: 100%; background: var(--c2); border-radius: 99px; }
+.card-bar.over > span { background: var(--c5); }
+.board.compact .cell { gap: 4px; }
+.board.compact .card { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 5px 10px 5px 12px; border-radius: 9px; }
+.board.compact .card .top { display: contents; }
+.board.compact .card .top > :not(.id), .board.compact .card .meta, .board.compact .card .reason, .board.compact .card .card-bar { display: none; }
+.board.compact .card .title { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.board.compact .card .mini { display: inline-flex; }
+.card .mini { display: none; }
+
+/* Diálogos */
+dialog { border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--text); padding: 0; width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 32px); box-shadow: var(--shadow-high); }
+dialog[open] { animation: appear .22s var(--curve); }
+dialog::backdrop { background: rgb(10 10 14 / .42); backdrop-filter: blur(2px); animation: fade .22s ease; }
+dialog > form, dialog > .box { padding: 20px; display: grid; gap: 14px; }
+dialog h2 { margin: 0; font-size: 19px; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; }
+dialog .lead { margin: -6px 0 0; color: var(--muted); }
+dialog .foot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-items: center; }
+dialog .foot .left { margin-right: auto; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 12px; }
+.fields label, label.wide, .field { display: grid; gap: 4px; color: var(--muted); font-size: 12px; min-width: 0; align-content: start; }
+.fields label > :not(span), label.wide > :not(span), .field > :not(span) { color: var(--text); font-size: 14px; width: 100%; min-width: 0; }
+.fields .wide { grid-column: 1 / -1; }
+label.check { display: inline-flex; flex-direction: row; gap: 8px; align-items: center; font-size: 13.5px; color: var(--text); }
+.fields label.check > input { width: 16px; flex: none; }
+#toEpicCards { max-height: 46vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 12px; padding: 4px; }
+.section { display: grid; gap: 8px; }
+.section > h4 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+dialog.drawer { margin: 0 0 0 auto; height: 100vh; max-height: 100vh; max-width: 100vw; width: min(680px, 100vw); border-radius: 18px 0 0 18px; border-right: 0; }
+dialog.drawer[open] { animation: slide .3s var(--curve); }
+dialog.drawer form { height: 100%; grid-template-rows: auto minmax(0, 1fr) auto; padding: 0; gap: 0; }
+.drawer-top { display: flex; align-items: center; gap: 8px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+.drawer-top select { max-width: 50%; }
+.drawer-top .icon { margin-left: auto; }
+.drawer-body { overflow-y: auto; padding: 16px 18px 24px; display: grid; gap: 18px; align-content: start; grid-template-columns: minmax(0, 1fr); }
+.big-title { font-size: 20px; font-weight: 700; border-color: transparent; padding: 6px 8px; margin: -6px -8px 0; width: calc(100% + 16px); }
+.big-title:hover { border-color: var(--border); }
+.drawer-bottom { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding: 12px 18px; border-top: 1px solid var(--border); background: var(--surface); }
+.drawer-bottom .left { margin-right: auto; }
+.checks { display: grid; gap: 2px; }
+.checks label { display: flex; gap: 10px; align-items: center; padding: 5px 8px; border-radius: 8px; font-size: 14px; color: var(--text); cursor: pointer; }
+.checks label:hover { background: var(--surface-2); }
+.checks label.ok span { text-decoration: line-through; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.person { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 99px; padding: 3px 4px 3px 3px; font-size: 13px; }
+.person button { padding: 0 6px; border: 0; background: transparent; color: var(--muted); }
+.person button:hover { color: var(--text); }
+.meta-line { font-size: 12px; color: var(--muted); margin: 0; }
+.swatches { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.swatches button { width: 26px; height: 26px; border-radius: 50%; padding: 0; background: var(--sw); border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--border); }
+.swatches button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--sw); }
+.swatches input[type=color] { width: 30px; height: 30px; border-radius: 50%; padding: 0; border: 1px solid var(--border); overflow: hidden; }
+.swatches input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+.swatches input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+#askDialog { width: min(440px, calc(100vw - 24px)); }
+#askDialog h2 .warn { color: var(--c5); }
+#askText { margin: 0; color: var(--muted); white-space: pre-line; }
+#viewDialog { width: min(980px, calc(100vw - 24px)); }
+#viewDialog .box { grid-template-rows: auto minmax(0, 1fr) auto; max-height: calc(100vh - 34px); }
+#viewBody { overflow: auto; display: grid; gap: 12px; align-content: start; }
+#viewBody table, .table { border-collapse: collapse; width: 100%; font-size: 13px; }
+#viewBody th, #viewBody td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
+#viewBody th { color: var(--muted); font-size: 12px; font-weight: 600; }
+.timeline { list-style: none; margin: 0; padding: 0 0 0 28px; background: linear-gradient(var(--border), var(--border)) 9px 0 / 2px 100% no-repeat; display: grid; gap: 12px; max-height: 62vh; overflow: auto; }
+.timeline .day { padding: 6px 0 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); border: 0; }
+.timeline .entry { position: relative; display: grid; gap: 3px; }
+.timeline .entry::before { content: ""; position: absolute; left: -24px; top: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--who, var(--muted)); border: 2px solid var(--surface); }
+.timeline .who { font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.timeline .who b { color: var(--text); }
+.timeline .change { font-size: 13.5px; overflow-wrap: anywhere; }
+.timeline .undone .change { text-decoration: line-through; color: var(--muted); }
+.plan details { border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; }
+.plan summary { cursor: pointer; font-weight: 600; }
+.plan ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 2px; font-size: 13px; }
+.file-pick { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.file-pick input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.file-pick label { display: inline-flex; padding: 7px 12px; border: 1px dashed var(--muted); border-radius: 10px; cursor: pointer; color: var(--text); font-size: 14px; }
+.file-pick label:hover { background: var(--surface-2); }
+.file-pick:focus-within label { outline: 2px solid var(--accent); outline-offset: 2px; }
+.segmented { display: inline-flex; gap: 2px; padding: 3px; background: var(--surface-2); border-radius: 10px; flex-wrap: wrap; }
+.segmented button { border: 0; background: transparent; padding: 4px 12px; border-radius: 8px; }
+.segmented button[aria-pressed=true] { background: var(--surface); box-shadow: var(--shadow); font-weight: 600; }
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.figures > div { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; display: grid; }
+.figures b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.figures small { color: var(--muted); }
+.ext-list { display: grid; gap: 6px; }
+.ext-list label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; align-items: start; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-size: 13.5px; cursor: pointer; }
+.ext-list label input { margin-top: 3px; }
+.ext-list small { grid-column: 2; color: var(--muted); font-size: 12px; }
+.panels { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); display: grid; gap: 8px; align-content: start; min-width: 0; animation: enter .35s var(--curve) both; }
+.panel h3 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.subline { color: var(--muted); font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+a.button { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 10px; padding: 7px 12px; text-decoration: none; color: inherit; background: var(--surface); }
+a.button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; cursor: grab; }
+ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 10px; }
+details.box { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+details.box summary { cursor: pointer; font-weight: 600; }
+details.box[open] { display: grid; gap: 10px; }
+.workday { display: grid; grid-template-columns: minmax(96px, auto) repeat(3, minmax(0, 1fr)) 64px; gap: 6px 10px; align-items: center; font-size: 13px; }
+.workday > b { color: var(--muted); font-size: 12px; font-weight: 600; }
+.workday input:not([type=checkbox]) { width: 100%; }
+.workday .h { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.workday .off { opacity: .45; }
+.total { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 12px; background: var(--surface-2); font-weight: 600; }
+.list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: baseline; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
+.list li .sub { grid-column: 2 / -1; color: var(--muted); font-size: 12px; }
+details.advanced summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+details.advanced[open] { display: grid; gap: 6px; }
+
+/* Avisos */
+.toasts { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 8px; z-index: 50; max-width: min(420px, calc(100vw - 32px)); }
+.toast { background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: 12px; box-shadow: var(--shadow-high); animation: rise .3s var(--curve) both; }
+.toast.leaving { animation: sink .25s ease both; }
+.scrim { position: fixed; inset: 0; background: rgb(10 10 14 / .35); z-index: 39; }
+
+@keyframes enter { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes appear { from { opacity: 0; transform: scale(.96) translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes slide { from { transform: translateX(40px); opacity: .3; } to { transform: none; opacity: 1; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes sink { to { opacity: 0; transform: translateY(10px); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes flash { from { opacity: 1; } to { opacity: 0; } }
+@keyframes celebrate {
+  0% { transform: scale(.96); box-shadow: 0 0 0 0 color-mix(in srgb, var(--c2) 55%, transparent); }
+  35% { transform: scale(1.03); box-shadow: 0 0 0 9px color-mix(in srgb, var(--c2) 22%, transparent); }
+  100% { transform: none; box-shadow: var(--shadow); }
+}
+.spin { display: inline-block; animation: spin 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after, dialog::backdrop { animation: none !important; transition: none !important; } }
+
+@media (max-width: 900px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .side { position: fixed; inset: 0 auto 0 0; width: 280px; z-index: 40; transform: translateX(-105%); transition: transform .28s var(--curve); box-shadow: var(--shadow-high); }
+  .side.open { transform: none; }
+  .only-mobile { display: inline-block; }
+  .head { padding: 14px 16px 8px; }
+  .filters, .scroller { padding-left: 16px; padding-right: 16px; }
+  .filters { flex-wrap: nowrap; overflow-x: auto; }
+  .filters > * { flex: none; }
+  .filters input[type=search] { flex: 0 0 200px; }
+  .summary { flex-basis: 100%; }
+  .lane-in { max-width: calc(100vw - 40px); }
+  dialog.drawer { border-radius: 0; }
+}
+@media (max-width: 480px) {
+  .head-title h1 { font-size: 20px; }
+  .actions { width: 100%; }
+  .actions > .primary { margin-left: auto; }
+  #undoBtn span { display: none; }
+  .lane .bar { width: 48px; }
+  dialog > form, dialog > .box { padding: 16px; }
+  .drawer-bottom { gap: 6px; padding: 10px 12px; }
+  .drawer-bottom button { padding: 6px 9px; font-size: 13px; }
+  .drawer-top, .drawer-body { padding-left: 14px; padding-right: 14px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side" data-tl="sideLabel">
+    <div class="brand">
+      <img class="logo" id="logo" alt="">
+      <div class="brand-text"><b>Atalaya</b><select id="board" data-tl="board"></select></div>
+      <button type="button" class="icon ghost" id="themeBtn"></button>
+    </div>
+    <ul><li><button type="button" class="nav" id="allBtn"><span class="line"><span class="dot"></span><b data-t="allCards"></b><small id="allCount"></small></span></button></li></ul>
+    <h3><span data-t="epics"></span><button type="button" class="icon ghost" id="newEpicBtn" data-tt="newEpic" data-tl="newEpic">＋</button></h3>
+    <ul id="epicList"></ul>
+    <ul id="fixedList" class="fixed"></ul>
+    <label class="check"><input type="checkbox" id="showArchived"><span data-t="showArchived"></span></label>
+    <div class="side-foot">
+      <button type="button" class="ghost" id="boardBtn"><span class="ico">⚙</span><span data-t="boardSettings"></span></button>
+      <button type="button" class="ghost" id="catalogsBtn"><span class="ico">☷</span><span data-t="catalogs"></span></button>
+      <button type="button" class="ghost" id="historyBtn"><span class="ico">↺</span><span data-t="history"></span></button>
+      <button type="button" class="ghost" id="newBoardBtn"><span class="ico">＋</span><span data-t="newBoard"></span></button>
+      <button type="button" class="ghost" id="meBtn" data-tt="me"></button>
+      <select id="lang" aria-label="Idioma / Language"><option value="es">Español</option><option value="en">English</option></select>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim" hidden></div>
+
+  <main>
+    <header class="head">
+      <button type="button" class="icon only-mobile" id="menuBtn" data-tl="menu">☰</button>
+      <div class="head-title">
+        <div class="crumb" id="crumb"></div>
+        <h1 id="viewTitleH"></h1>
+        <p id="viewDesc" hidden></p>
+      </div>
+      <div class="summary" aria-live="polite">
+        <div class="bar"><span id="progress" style="width:0"></span></div>
+        <small id="summaryText"></small>
+      </div>
+      <div class="actions">
+        <span id="extHeader" class="row"></span>
+        <button type="button" id="undoBtn" data-tt="undoHint">↶ <span data-t="undo"></span></button>
+        <button type="button" id="editEpicBtn" hidden data-t="editEpic"></button>
+        <button type="button" id="toEpicBtn" hidden data-t="toEpic"></button>
+        <button type="button" class="primary" id="newCardBtn" data-t="newCardBtn"></button>
+      </div>
+    </header>
+    <div class="filters" id="filters">
+      <input type="search" id="fText" data-tp="search" data-tl="searchLabel">
+      <select id="fType" data-tl="type"></select>
+      <select id="fPriority" data-tl="priority"></select>
+      <select id="fTag" data-tl="tags"></select>
+      <select id="fOwner" data-tl="owners"></select>
+      <span id="extFilters" class="row"></span>
+      <select id="fGroup" data-tl="groupBy"></select>
+      <label><input type="checkbox" id="fBlocked"><span data-t="onlyBlocked"></span></label>
+      <label><input type="checkbox" id="fHideDone"><span data-t="hideDone"></span></label>
+      <label><input type="checkbox" id="fHideEmpty"><span data-t="hideEmpty"></span></label>
+      <label data-tt="compactHint"><input type="checkbox" id="fCompact"><span data-t="compact"></span></label>
+      <button type="button" class="ghost" id="clearBtn" data-t="clear"></button>
+    </div>
+    <div class="scroller" id="scroller"><div class="board" id="columns"></div></div>
+  </main>
+</div>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<dialog id="cardDialog" class="drawer" aria-labelledby="cardHeading">
+  <form id="cardForm" method="dialog">
+    <div class="drawer-top">
+      <span class="chip" id="cardHeading"></span>
+      <select name="column" data-tl="column"></select>
+      <span class="chip" id="cardHours" hidden></span>
+      <button type="button" class="icon ghost" data-close data-tl="close">✕</button>
+    </div>
+    <div class="drawer-body">
+      <button type="button" class="link" id="parentLink" hidden></button>
+      <input name="title" class="big-title" required data-tl="title" data-tp="titlePlaceholder">
+      <div class="section"><h4 data-t="classification"></h4>
+        <div class="fields">
+          <label><span data-t="epic"></span><select name="epic"></select></label>
+          <label><span data-t="group"></span><select name="group"></select></label>
+          <label><span data-t="parent"></span><select name="parent"></select></label>
+        </div>
+      </div>
+      <div class="section"><h4 data-t="planning"></h4>
+        <div class="fields">
+          <label><span data-t="type"></span><select name="type"></select></label>
+          <label><span data-t="priority"></span><select name="priority"></select></label>
+          <label><span data-t="size"></span><select name="size"></select></label>
+          <label><span data-t="estimateH"></span><input name="estimateH" type="number" min="0" step="0.25"></label>
+        </div>
+      </div>
+      <div class="section"><h4 data-t="owners"></h4>
+        <div class="chips" id="ownerChips"></div>
+        <div class="row"><input id="ownerInput" list="peopleList" data-tl="addOwner" data-tp="addOwnerHint"><button type="button" id="addOwnerBtn" data-t="add"></button></div>
+      </div>
+      <label class="wide"><span data-t="blockedField"></span><input name="blocked" data-tp="blockedHint"></label>
+      <label class="check" data-tt="archivedCardHint"><input type="checkbox" name="archived"><span data-t="archivedCard"></span></label>
+      <label class="wide"><span data-t="description"></span><textarea name="description" rows="6"></textarea></label>
+      <div class="section" id="validationsSection"><h4 id="validationsHeading"></h4><div class="checks" id="validations"></div></div>
+      <div class="section"><h4 data-t="links"></h4>
+        <div class="fields">
+          <label><span data-t="dependsOn"></span><input name="dependsOn" data-tp="cardIds"></label>
+          <label><span data-t="tags"></span><input name="tags" data-tp="commaList"></label>
+        </div>
+        <div class="chips" id="depChips"></div>
+      </div>
+      <div class="section" id="extSection"><h4 data-t="more"></h4><div class="fields" id="extFields"></div><div class="stack" id="extDetail"></div></div>
+      <div class="section" id="subtasksSection"><h4 data-t="subtasks_"></h4><div class="chips" id="subtaskChips"></div></div>
+      <p class="meta-line" id="cardMeta"></p>
+    </div>
+    <div class="drawer-bottom">
+      <button type="button" class="ghost danger left" id="deleteCardBtn" data-t="delete"></button>
+      <button type="button" class="ghost" id="cardHistoryBtn" data-t="history"></button>
+      <button type="button" class="ghost" id="exportCardBtn" data-t="exportMd"></button>
+      <button type="button" id="copyFullBtn" data-t="copyFull" data-tt="copyFullHint"></button>
+      <button type="button" data-close data-t="cancel"></button>
+      <button class="primary" value="save" data-t="save"></button>
+    </div>
+  </form>
+  <datalist id="peopleList"></datalist>
+</dialog>
+
+<dialog id="columnDialog" aria-labelledby="columnHeading">
+  <form id="columnForm" method="dialog">
+    <h2 id="columnHeading" data-t="columnSettings"></h2>
+    <div class="fields">
+      <label><span data-t="name"></span><input name="name" required></label>
+      <label><span data-t="role"></span><input name="role" list="roleList" pattern="[a-z][a-z0-9\-]*" data-tp="roleHelp"><span id="roleName"></span></label>
+      <div class="field wide"><span data-t="color"></span><div class="swatches" id="columnSwatches"></div></div>
+      <label id="moveToLabel" class="wide"><span data-t="moveCardsTo"></span><select name="moveTo"></select></label>
+    </div>
+    <div class="foot">
+      <button type="button" class="ghost danger left" id="deleteColumnBtn" data-t="delete"></button>
+      <button type="button" class="ghost" id="columnLeftBtn" data-t="moveLeft"></button>
+      <button type="button" class="ghost" id="columnRightBtn" data-t="moveRight"></button>
+      <button type="button" data-close data-t="cancel"></button>
+      <button class="primary" value="save" data-t="save"></button>
+    </div>
+  </form>
+  <datalist id="roleList"></datalist>
+</dialog>
+
+<dialog id="boardDialog" aria-labelledby="boardHeading">
+  <form id="boardForm" method="dialog">
+    <h2 id="boardHeading" data-t="boardSettings"></h2>
+    <div class="fields">
+      <label><span data-t="title"></span><input name="title" required></label>
+      <label><span data-t="mode"></span><select name="mode"><option value="private" data-t="private"></option><option value="shared" data-t="shared"></option></select></label>
+      <label><span data-t="archiveAfterH"></span><input name="archiveAfterH" type="number" min="0" step="any" required data-tt="archiveAfterHelp"></label>
+    </div>
+    <p class="meta-line" data-t="modeHelp"></p>
+    <div class="section"><h4 data-t="extensions"></h4>
+      <p class="meta-line" id="packageLine"></p>
+      <div class="ext-list" id="extChecks"></div>
+      <details class="advanced"><summary data-t="advanced"></summary><textarea name="extensions" rows="6" spellcheck="false" data-tl="extensionsHelp"></textarea><small class="muted" data-t="extensionsHelp"></small></details>
+    </div>
+    <div class="foot">
+      <button type="button" class="ghost danger left" id="deleteBoardBtn" data-t="delete"></button>
+      <button type="button" class="ghost" id="exportMdBtn" data-t="exportMd"></button>
+      <button type="button" class="ghost" id="exportJsonBtn" data-t="exportJson"></button>
+      <button type="button" class="ghost" id="importBtn" data-t="import"></button>
+      <button type="button" data-close data-t="cancel"></button>
+      <button class="primary" value="save" data-t="save"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="importDialog" aria-labelledby="importHeading">
+  <form id="importForm" method="dialog">
+    <h2 id="importHeading" data-t="importTitle"></h2>
+    <p class="lead" data-t="importLead"></p>
+    <div class="file-pick"><input type="file" name="file" id="importFile" accept=".md,.markdown,.json,.txt"><label for="importFile" data-t="chooseFile"></label><span class="muted" id="importFileName"></span></div>
+    <label class="wide"><span data-t="importText"></span><textarea name="content" rows="7" spellcheck="false"></textarea></label>
+    <div class="fields"><label><span data-t="importTarget"></span><select name="target"><option value="merge" data-t="importMerge"></option><option value="new" data-t="importNew"></option></select></label></div>
+    <div id="importPlan" class="plan stack"></div>
+    <div class="foot">
+      <button type="button" data-close data-t="close"></button>
+      <button value="preview" data-t="preview"></button>
+      <button type="button" class="primary" id="importApplyBtn" data-t="apply"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="epicsDialog" aria-labelledby="epicHeading">
+  <form id="epicForm" method="dialog">
+    <h2 id="epicHeading"></h2>
+    <div class="fields">
+      <label class="wide"><span data-t="epic"></span><select name="id"></select></label>
+      <label class="wide"><span data-t="title"></span><input name="title" required></label>
+      <div class="field wide"><span data-t="color"></span><div class="swatches" id="epicSwatches"></div></div>
+      <label class="wide"><span data-t="description"></span><textarea name="description" rows="3"></textarea></label>
+      <label class="wide"><span data-t="groupsHelp"></span><textarea name="groups" rows="4" data-tp="groupsPlaceholder"></textarea></label>
+      <div class="field wide"><label class="check"><input type="checkbox" name="archived"><span data-t="archived"></span></label><span class="chips" id="epicState"></span></div>
+    </div>
+    <div class="foot">
+      <button type="button" class="ghost danger left" id="deleteEpicBtn" data-t="delete"></button>
+      <button type="button" class="ghost" id="exportEpicBtn" data-t="exportMd"></button>
+      <button type="button" data-close data-t="close"></button>
+      <button class="primary" value="save" data-t="save"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="toEpicDialog" aria-labelledby="toEpicHeading">
+  <form id="toEpicForm" method="dialog">
+    <h2 id="toEpicHeading" data-t="toEpicTitle"></h2>
+    <div class="fields">
+      <label><span data-t="toEpicTarget"></span><select name="target"></select></label>
+      <label id="toEpicNameLabel"><span data-t="toEpicName"></span><input name="title"></label>
+    </div>
+    <div class="checks" id="toEpicCards"></div>
+    <div class="foot">
+      <button type="button" data-close data-t="cancel"></button>
+      <button class="primary" value="save" data-t="apply"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="catalogsDialog" aria-labelledby="catalogsHeading">
+  <form id="catalogsForm" method="dialog">
+    <h2 id="catalogsHeading" data-t="catalogs"></h2>
+    <div class="fields">
+      <label><span data-t="typesHelp"></span><textarea name="types" rows="7"></textarea></label>
+      <label><span data-t="sizesHelp"></span><textarea name="sizes" rows="7"></textarea></label>
+      <label><span data-t="validationsHelp"></span><textarea name="validations" rows="7"></textarea></label>
+    </div>
+    <div class="foot">
+      <button type="button" data-close data-t="cancel"></button>
+      <button class="primary" value="save" data-t="save"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="historyDialog" aria-labelledby="historyHeading">
+  <div class="box">
+    <h2 id="historyHeading"></h2>
+    <ol class="timeline" id="historyList"></ol>
+    <div class="foot"><button type="button" class="primary" data-close data-t="close"></button></div>
+  </div>
+</dialog>
+
+<dialog id="viewDialog" aria-labelledby="viewTitle">
+  <div class="box">
+    <h2 id="viewTitle"></h2>
+    <div id="viewBody"></div>
+    <div class="foot"><button type="button" data-close data-t="close"></button></div>
+  </div>
+</dialog>
+
+<dialog id="meDialog" aria-labelledby="meHeading">
+  <form id="meForm" method="dialog">
+    <h2 id="meHeading"><span id="mePreview"></span><span data-t="me"></span></h2>
+    <div class="fields">
+      <label class="wide"><span data-t="name"></span><input name="name" required></label>
+      <div class="field wide"><span data-t="color"></span><div class="swatches" id="meSwatches"></div></div>
+    </div>
+    <p class="meta-line" id="meId"></p>
+    <div class="foot">
+      <button type="button" data-close data-t="cancel"></button>
+      <button class="primary" value="save" data-t="save"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="askDialog" aria-labelledby="askTitle" aria-describedby="askText">
+  <form id="askForm" method="dialog">
+    <h2><span class="warn" id="askIcon" aria-hidden="true">⚠</span><span id="askTitle"></span></h2>
+    <p id="askText"></p>
+    <input name="answer" data-tl="answer">
+    <select name="choice" id="askChoice" data-tl="answer"></select>
+    <div class="foot">
+      <button type="button" id="askCancel" data-close></button>
+      <button value="ok" class="primary" id="askOk"></button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/logic.js"></script>
+<script>
+'use strict';
+const TEXTS = {
+  es: {
+    board: 'Tablero', private: 'Privado', shared: 'Compartido', error: 'Error', sideLabel: 'Épicas y ajustes',
+    boardSettings: 'Tablero…', newBoard: 'Nuevo tablero', newBoardTitle: 'Título del nuevo tablero', epics: 'Épicas', catalogs: 'Catálogos',
+    history: 'Historial', undo: 'Deshacer', undoHint: 'Deshace tu último cambio en este tablero (Ctrl+Z)', undone: 'Cambio deshecho', nothingToUndo: 'No hay nada tuyo que deshacer',
+    me: 'Mi usuario', name: 'Nombre', color: 'Color', save: 'Guardar', cancel: 'Cancelar', close: 'Cerrar', delete: 'Borrar',
+    title: 'Título', mode: 'Modo', modeHelp: 'Para sincronizar un tablero o una épica por una carpeta compartida, activa la extensión «share» y usa su botón «Compartir». Ella pone el modo; sin ella, el modo es solo una etiqueta.',
+    confirmDeleteBoard: '¿Borrar el tablero «{0}»? Se mueve a la carpeta deleted de los datos.',
+    newColumn: '＋ Columna', newColumnName: 'Nombre de la columna', columnSettings: 'Columna', role: 'Rol', roleHelp: 'p. ej. todo, doing, done',
+    moveCardsTo: 'Para borrarla, mover sus tarjetas a', moveLeft: '← Izquierda', moveRight: 'Derecha →', columnMenu: 'Opciones de la columna', renameHint: 'Doble clic para renombrar; arrastra para reordenar',
+    confirmDeleteRole: 'La columna tiene el rol «{0}», que pueden usar las extensiones. ¿Borrarla?', chooseMoveTo: 'Elige a qué columna mover sus tarjetas',
+    description: 'Descripción', column: 'Columna', priority: 'Prioridad', high: 'Alta', medium: 'Media', low: 'Baja',
+    type: 'Tipo', size: 'Talla', estimateH: 'Estimación (h)', epic: 'Épica', group: 'Grupo', parent: 'Subtarea de', tags: 'Etiquetas',
+    dependsOn: 'Depende de', owner: 'Propietario', validations: 'Validaciones', creator: 'Creador', commaList: 'separadas por comas', cardIds: 'T-1, T-4',
+    none: '—', newSubtask: '＋ Subtarea', subtaskTitle: 'Título de la subtarea', confirmDeleteCard: '¿Borrar {0}? Se puede deshacer desde el historial.',
+    metaLine: 'Creada por {0} el {1} · Última edición: {2} el {3} · Versión {4}',
+    conflict: 'Alguien ha cambiado {0} mientras editabas. Puedes guardar tus cambios encima o descartarlos y ver los nuevos.',
+    newEpic: 'Nueva épica', editEpic: 'Editar épica', groupsHelp: 'Grupos: uno por línea, «CÓDIGO Título»', groupsPlaceholder: 'FORM Formulario\nMAIL Correo',
+    typesHelp: 'Tipos de tarea (uno por línea)', sizesHelp: 'Tallas: «S 2» (talla y horas)', validationsHelp: 'Validaciones (una por línea)',
+    boardHistory: 'Historial del tablero', cardHistory: 'Historial de {0}', noHistory: 'Sin cambios todavía',
+    undoes: 'deshizo un cambio', wasUndone: 'deshecho', columns: 'Columnas', catalogs_: 'los catálogos', board_: 'Tablero', people_: 'las personas',
+    blocked: 'Depende de tarjetas sin terminar', subtasks: 'subtareas', moveHint: 'Arrastra para mover · Alt+↑/↓ para reordenar · Intro para abrir',
+    owners: 'Propietarios', mainOwner: 'principal', makeMain: 'Hacer principal', removeOwner: 'Quitar', add: 'Añadir', addOwner: 'Añadir propietario', addOwnerHint: 'id o nombre',
+    showArchived: 'Ver archivadas', archived: 'Archivada', archivedTag: 'archivada', completed: 'Completada', notCompleted: 'Sin completar',
+    epicCompleted: '{0}: todas sus tareas están hechas; completada y archivada', epicReopened: '{0} ya no está completada (sigue archivada)',
+    exportMd: 'Exportar Markdown', exportJson: 'Exportar JSON', import: 'Importar…', importTitle: 'Importar', importLead: 'Un Markdown o un JSON exportado de Atalaya. Primero se enseña qué cambia; nada se borra.',
+    chooseFile: 'Elegir fichero…', importText: 'O pega el contenido',
+    importTarget: 'Destino', importMerge: 'Fusionar en este tablero', importNew: 'Tablero nuevo', preview: 'Ver cambios', apply: 'Aplicar',
+    plan_create: 'Crea', plan_change: 'Cambia', plan_ignore: 'Ignora', unchanged: 'sin cambios', imported: 'Importado: {0} nuevos, {1} cambiados',
+    card_: 'tarjeta', column_: 'columna', epic_: 'épica', ext_: 'extensión', accept: 'Aceptar', yes: 'sí', no: 'no', answer: 'Respuesta',
+    conflictTitle: 'Conflicto de edición', keepMine: 'Guardar lo mío', seeTheirs: 'Ver lo nuevo',
+    blockedField: 'Bloqueada (motivo)', blockedHint: 'vacío si no lo está', blocked_: 'Bloqueada',
+    extensions: 'Extensiones', advanced: 'Configuración de las extensiones (JSON)', extensionsHelp: 'Activas y su configuración: {"nombre": {…}}', none_: 'ninguna',
+    package: 'Paquete', noPackage: '(sin paquete)', newBoardPackage: 'Paquete del nuevo tablero', needs: 'necesita',
+    allCards: 'Todas las tarjetas', newCardBtn: '＋ Nueva tarjeta', newCardTitle: 'Nueva tarjeta', titlePlaceholder: 'Título de la tarjeta',
+    search: 'Buscar…  ( / )', searchLabel: 'Buscar', anyType: 'Tipo: todos', anyPriority: 'Prioridad: todas', anyTag: 'Etiqueta: todas', anyOwner: 'Propietario: todos', noOwner: 'Sin propietario',
+    groupBy: 'Agrupar', groupNone: 'Sin agrupar', groupEpic: 'Agrupar por épica', groupGroup: 'Agrupar por grupo',
+    onlyBlocked: 'Bloqueadas', hideDone: 'Ocultar hechas', hideEmpty: 'Ocultar columnas vacías', compact: 'Compacta', compactHint: 'Una línea por tarjeta (C)', clear: 'Limpiar',
+    noGroup: 'Sin grupo', noEpic: 'Sin épica', noMatch: 'Ninguna tarjeta cumple los filtros.', noCards: 'Todavía no hay tarjetas. Crea una con «＋ Nueva tarjeta» o con N.',
+    progress: '{0}/{1} hechas', blockedCount: '{0} bloqueadas', estimateTotal: '{0} h estimadas',
+    copyShort: 'Copiar id, título y lo básico', copied: '{0} copiada (lo básico)', copiedFull: '{0} copiada entera', copyFull: 'Copiar tarea completa', copyFullHint: 'La tarea entera como prompt autocontenido',
+    copyFailed: 'El navegador no deja copiar: abre la página en 127.0.0.1 o localhost', copyFooter: 'Mueve la tarjeta {0} en el tablero «{1}» de Atalaya según avances.',
+    subtasks_: 'Subtareas', classification: 'Clasificación', planning: 'Planificación', links: 'Enlaces', more: 'Seguimiento',
+    unsavedTitle: 'Cambios sin guardar', unsavedText: 'Hay cambios sin guardar. ¿Salir sin guardarlos?', discard: 'Salir sin guardar',
+    themeDark: 'Pasar a modo oscuro', themeLight: 'Pasar a modo claro', menu: 'Abrir el menú', fold: 'Plegar', unfold: 'Desplegar',
+    newInLane: 'Nueva tarjeta en este carril', quickAdd: '＋ Añadir', quickAddLabel: 'Título de la nueva tarjeta en {0}',
+    hCreated: 'creó {0} «{1}»', hDeleted: 'borró {0} «{1}»', hMoved: 'de «{0}» a «{1}»', hReordered: 'reordenó {0}', hExt: 'cambió los datos de {0}', hChanged: 'cambió {0}',
+    today: 'Hoy', yesterday: 'Ayer', parentLink: '↑ Subtarea de {0} · {1}', depOpen: 'sin terminar', depDone: 'terminada',
+    validationsCount: 'Validaciones · {0}/{1}', groups: 'Grupos', order: 'Orden', mode_: 'Modo', via: 'vía {0}',
+    loose: 'Sueltas', looseHint: 'Tarjetas sin épica', archive: 'Archivo', archiveHint: 'Épicas y tarjetas archivadas', archiveEpics: 'Épicas', archiveLoose: 'Sueltas', archiveAll: 'Todas',
+    archiveSearch: 'Buscar en el archivo', archiveEmpty: 'Nada archivado aquí.', archiveCount: '{0} archivadas', restore: 'Restaurar', open: 'Abrir', see: 'Ver', cardsCount: '{0} tarjetas',
+    archivedCard: 'Archivada', archivedCardHint: 'Fuera del tablero; se ve en el Archivo', archiveAfterH: 'Archivar sueltas hechas tras (h)', archiveAfterHelp: '0: al llegar a la columna de hechas',
+    groupTag: 'Agrupar por etiqueta', groupOwner: 'Agrupar por propietario', noTag: 'Sin etiqueta',
+    toEpic: 'Pasar a épica…', toEpicTitle: 'Pasar sueltas a una épica', toEpicTarget: 'Épica', toEpicNew: '＋ Crear épica con estas', toEpicName: 'Título de la épica nueva',
+    toEpicDone: '{0} tarjetas pasadas a {1}', chooseCards: 'Elige al menos una tarjeta', roleIs: 'Rol: {0}', via_auto_archive: 'archivado automático',
+    roles: { todo: 'Pendiente', doing: 'En curso', done: 'Hecho', studied: 'Estudiada', review: 'Por revisar', ready: 'Lista para subir', committed: 'En commit', 'in-review': 'En revisión', merged: 'Integrada' },
+  },
+  en: {
+    board: 'Board', private: 'Private', shared: 'Shared', error: 'Error', sideLabel: 'Epics and settings',
+    boardSettings: 'Board…', newBoard: 'New board', newBoardTitle: 'Title of the new board', epics: 'Epics', catalogs: 'Catalogs',
+    history: 'History', undo: 'Undo', undoHint: 'Undo your last change on this board (Ctrl+Z)', undone: 'Change undone', nothingToUndo: 'Nothing of yours to undo',
+    me: 'My user', name: 'Name', color: 'Color', save: 'Save', cancel: 'Cancel', close: 'Close', delete: 'Delete',
+    title: 'Title', mode: 'Mode', modeHelp: 'To sync a board or an epic through a shared folder, enable the "share" extension and use its "Share" button. It sets the mode; without it, the mode is only a label.',
+    confirmDeleteBoard: 'Delete the board "{0}"? It is moved to the deleted folder of the data.',
+    newColumn: '＋ Column', newColumnName: 'Column name', columnSettings: 'Column', role: 'Role', roleHelp: 'e.g. todo, doing, done',
+    moveCardsTo: 'To delete it, move its cards to', moveLeft: '← Left', moveRight: 'Right →', columnMenu: 'Column options', renameHint: 'Double-click to rename; drag to reorder',
+    confirmDeleteRole: 'The column has the role "{0}", which extensions may use. Delete it?', chooseMoveTo: 'Choose where to move its cards',
+    description: 'Description', column: 'Column', priority: 'Priority', high: 'High', medium: 'Medium', low: 'Low',
+    type: 'Type', size: 'Size', estimateH: 'Estimate (h)', epic: 'Epic', group: 'Group', parent: 'Subtask of', tags: 'Tags',
+    dependsOn: 'Depends on', owner: 'Owner', validations: 'Validations', creator: 'Creator', commaList: 'comma separated', cardIds: 'T-1, T-4',
+    none: '—', newSubtask: '＋ Subtask', subtaskTitle: 'Subtask title', confirmDeleteCard: 'Delete {0}? It can be undone from the history.',
+    metaLine: 'Created by {0} on {1} · Last edit: {2} on {3} · Version {4}',
+    conflict: 'Someone changed {0} while you were editing. You can save your changes on top or discard them and see the new ones.',
+    newEpic: 'New epic', editEpic: 'Edit epic', groupsHelp: 'Groups: one per line, "CODE Title"', groupsPlaceholder: 'FORM Form\nMAIL Email',
+    typesHelp: 'Task types (one per line)', sizesHelp: 'Sizes: "S 2" (size and hours)', validationsHelp: 'Validations (one per line)',
+    boardHistory: 'Board history', cardHistory: 'History of {0}', noHistory: 'No changes yet',
+    undoes: 'undid a change', wasUndone: 'undone', columns: 'Columns', catalogs_: 'the catalogs', board_: 'Board', people_: 'the people',
+    blocked: 'Depends on unfinished cards', subtasks: 'subtasks', moveHint: 'Drag to move · Alt+↑/↓ to reorder · Enter to open',
+    owners: 'Owners', mainOwner: 'main', makeMain: 'Make main', removeOwner: 'Remove', add: 'Add', addOwner: 'Add owner', addOwnerHint: 'id or name',
+    showArchived: 'Show archived', archived: 'Archived', archivedTag: 'archived', completed: 'Completed', notCompleted: 'Not completed',
+    epicCompleted: '{0}: all its tasks are done; completed and archived', epicReopened: '{0} is no longer completed (still archived)',
+    exportMd: 'Export Markdown', exportJson: 'Export JSON', import: 'Import…', importTitle: 'Import', importLead: 'A Markdown or JSON file exported from Atalaya. You see what changes first; nothing is deleted.',
+    chooseFile: 'Choose a file…', importText: 'Or paste the content',
+    importTarget: 'Target', importMerge: 'Merge into this board', importNew: 'New board', preview: 'Show changes', apply: 'Apply',
+    plan_create: 'Creates', plan_change: 'Changes', plan_ignore: 'Ignores', unchanged: 'unchanged', imported: 'Imported: {0} new, {1} changed',
+    card_: 'card', column_: 'column', epic_: 'epic', ext_: 'extension', accept: 'OK', yes: 'yes', no: 'no', answer: 'Answer',
+    conflictTitle: 'Edit conflict', keepMine: 'Save mine', seeTheirs: 'See theirs',
+    blockedField: 'Blocked (reason)', blockedHint: 'empty if it is not', blocked_: 'Blocked',
+    extensions: 'Extensions', advanced: 'Extension settings (JSON)', extensionsHelp: 'Enabled ones and their settings: {"name": {…}}', none_: 'none',
+    package: 'Package', noPackage: '(no package)', newBoardPackage: 'Package of the new board', needs: 'needs',
+    allCards: 'All cards', newCardBtn: '＋ New card', newCardTitle: 'New card', titlePlaceholder: 'Card title',
+    search: 'Search…  ( / )', searchLabel: 'Search', anyType: 'Type: all', anyPriority: 'Priority: all', anyTag: 'Tag: all', anyOwner: 'Owner: all', noOwner: 'No owner',
+    groupBy: 'Group by', groupNone: 'No grouping', groupEpic: 'Group by epic', groupGroup: 'Group by group',
+    onlyBlocked: 'Blocked', hideDone: 'Hide done', hideEmpty: 'Hide empty columns', compact: 'Compact', compactHint: 'One line per card (C)', clear: 'Clear',
+    noGroup: 'No group', noEpic: 'No epic', noMatch: 'No card matches the filters.', noCards: 'No cards yet. Create one with "＋ New card" or N.',
+    progress: '{0}/{1} done', blockedCount: '{0} blocked', estimateTotal: '{0} h estimated',
+    copyShort: 'Copy id, title and the basics', copied: '{0} copied (the basics)', copiedFull: '{0} copied in full', copyFull: 'Copy full task', copyFullHint: 'The whole task as a self-contained prompt',
+    copyFailed: 'The browser does not allow copying: open the page on 127.0.0.1 or localhost', copyFooter: 'Move card {0} on the Atalaya board "{1}" as you progress.',
+    subtasks_: 'Subtasks', classification: 'Classification', planning: 'Planning', links: 'Links', more: 'Tracking',
+    unsavedTitle: 'Unsaved changes', unsavedText: 'There are unsaved changes. Leave without saving them?', discard: 'Leave without saving',
+    themeDark: 'Switch to dark mode', themeLight: 'Switch to light mode', menu: 'Open the menu', fold: 'Fold', unfold: 'Unfold',
+    newInLane: 'New card in this lane', quickAdd: '＋ Add', quickAddLabel: 'Title of the new card in {0}',
+    hCreated: 'created {0} "{1}"', hDeleted: 'deleted {0} "{1}"', hMoved: 'from "{0}" to "{1}"', hReordered: 'reordered {0}', hExt: 'changed the data of {0}', hChanged: 'changed {0}',
+    today: 'Today', yesterday: 'Yesterday', parentLink: '↑ Subtask of {0} · {1}', depOpen: 'not done', depDone: 'done',
+    validationsCount: 'Validations · {0}/{1}', groups: 'Groups', order: 'Order', mode_: 'Mode', via: 'via {0}',
+    loose: 'Loose', looseHint: 'Cards without epic', archive: 'Archive', archiveHint: 'Archived epics and cards', archiveEpics: 'Epics', archiveLoose: 'Loose', archiveAll: 'All',
+    archiveSearch: 'Search the archive', archiveEmpty: 'Nothing archived here.', archiveCount: '{0} archived', restore: 'Restore', open: 'Open', see: 'View', cardsCount: '{0} cards',
+    archivedCard: 'Archived', archivedCardHint: 'Off the board; shown in the Archive', archiveAfterH: 'Archive done loose cards after (h)', archiveAfterHelp: '0: as they reach the done column',
+    groupTag: 'Group by tag', groupOwner: 'Group by owner', noTag: 'No tag',
+    toEpic: 'Move to epic…', toEpicTitle: 'Move loose cards to an epic', toEpicTarget: 'Epic', toEpicNew: '＋ Create an epic with them', toEpicName: 'Title of the new epic',
+    toEpicDone: '{0} cards moved to {1}', chooseCards: 'Choose at least one card', roleIs: 'Role: {0}', via_auto_archive: 'auto-archive',
+    roles: { todo: 'To do', doing: 'Doing', done: 'Done', studied: 'Studied', review: 'To review', ready: 'Ready to push', committed: 'Committed', 'in-review': 'In review', merged: 'Merged' },
+  },
+};
+const L = window.AtalayaLogic;
+const SWATCHES = ['#1d4ed8', '#0891b2', '#047857', '#65a30d', '#ca8a04', '#c2410c', '#b91c1c', '#be185d', '#7c3aed', '#64748b'];
+const $ = (id) => document.getElementById(id);
+const prefs = Object.assign({ theme: '', compact: false, filters: {}, groupBy: {}, view: {}, folded: [] }, JSON.parse(localStorage.getItem('atalaya.prefs') || '{}'));
+let lang = localStorage.getItem('atalaya.lang') || (navigator.language.startsWith('es') ? 'es' : 'en');
+let board = null;
+let me = null;
+let editing = null;
+let editingColumn = null;
+let editingOwners = [];
+let editingDetail = [];
+let showArchived = localStorage.getItem('atalaya.showArchived') === '1';
+let lastColumns = null;
+// Extensiones: lo que declaran (GET /api/extensions), la vista de cada una para el tablero y los ganchos de su page.js.
+let catalog = {};
+let packages = [];
+let views = {};
+const hooks = {};
+const loadedScripts = new Set();
+// Diálogos abiertos (el último es el de encima), quién los abrió y su contenido al abrirse para saber si hay cambios.
+const stack = [];
+const openers = new Map();
+const snapshots = new Map();
+const t = (key, ...args) => (TEXTS[lang][key] ?? key).replace(/\{(\d)\}/g, (_, i) => args[i] ?? '');
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function button(label, onClick, className = '') {
+  const node = el('button', className, label);
+  node.type = 'button';
+  if (onClick) node.addEventListener('click', onClick);
+  return node;
+}
+
+function toast(message) {
+  const node = el('div', 'toast', message);
+  $('toasts').append(node);
+  setTimeout(() => { node.classList.add('leaving'); setTimeout(() => node.remove(), 260); }, 4200);
+}
+
+async function api(method, url, body) {
+  const res = await fetch(url, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const data = await res.json();
+  if (!res.ok) throw Object.assign(new Error(data.error), { status: res.status, data });
+  return data;
+}
+
+// Las acciones de la página: un fallo se enseña en el aviso en vez de perderse.
+function run(promise) {
+  return promise.catch((e) => toast(`${t('error')}: ${e.message}`));
+}
+
+async function copy(text, message) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(message);
+  } catch {
+    toast(t('copyFailed'));
+  }
+}
+
+const savePrefs = () => localStorage.setItem('atalaya.prefs', JSON.stringify(prefs));
+const boardUrl = (rest = '') => `/api/boards/${encodeURIComponent(board.id)}${rest}`;
+const person = (id) => (id === me.id ? me : { name: id, color: '#888888', ...board.people[id] });
+const initials = (name) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+const toList = (value) => [...new Set(String(value).split(',').map((x) => x.trim()).filter(Boolean))];
+const epicOf = (id) => board.epics.find((e) => e.id === id);
+const doneColumns = () => new Set(board.columns.filter((c) => c.role === 'done').map((c) => c.id));
+const isDone = (card) => board.columns.find((c) => c.id === card?.column)?.role === 'done';
+const openDeps = (card) => card.dependsOn.filter((id) => !isDone(board.cards.find((c) => c.id === id)));
+// Vista: '' (todas), el id de una épica, L.LOOSE (sueltas) o L.ARCHIVE (archivo).
+const currentView = () => {
+  const view = prefs.view[board.id];
+  return view === L.LOOSE || view === L.ARCHIVE || epicOf(view) ? view : '';
+};
+const epicView = () => (epicOf(currentView()) ? currentView() : '');
+const inScope = (card) => L.inView(card, currentView(), { epics: board.epics, showArchived });
+const roleName = (role) => TEXTS[lang].roles[role] ?? role;
+const epicLabel = (e) => `${e.id} ${e.title}${e.archived ? ` (${t('archivedTag')})` : ''}`;
+const when = (iso) => (iso ? new Date(iso).toLocaleString(lang) : t('none'));
+const knownPeople = () => [...new Set([me.id, ...Object.keys(board.people)])];
+
+function avatar(id, big = false) {
+  const p = person(id);
+  const node = el('span', `avatar${big ? ' big' : ''}`, initials(p.name));
+  node.style.background = p.color;
+  node.style.color = L.inkFor(p.color);
+  node.title = p.name;
+  node.setAttribute('aria-hidden', 'true');
+  return node;
+}
+
+// Círculo del propietario principal con su nombre y, si hay más, +N en la esquina superior derecha.
+function ownerBadge(owners, withName = true) {
+  const circle = el('span', 'avatar-wrap');
+  circle.append(avatar(owners[0]));
+  if (owners.length > 1) circle.append(el('span', 'more', `+${owners.length - 1}`));
+  const node = el('span', 'owner');
+  node.title = `${t('owners')}: ${owners.map((id) => person(id).name).join(', ')}`;
+  node.append(circle);
+  if (withName) node.append(el('span', 'name', person(owners[0]).name));
+  return node;
+}
+
+// ---------- Diálogos ----------
+function snapshot(dialog) {
+  if (dialog.id === 'cardDialog') return JSON.stringify(readCardForm());
+  const form = dialog.querySelector('form');
+  if (!form || dialog.id === 'askDialog') return '';
+  return JSON.stringify([...form.elements].filter((c) => c.name && c.type !== 'file').map((c) => (c.type === 'checkbox' ? c.checked : c.value)));
+}
+
+const markClean = (dialog) => snapshots.set(dialog, snapshot(dialog));
+const isDirty = (dialog) => dialog.open && snapshots.has(dialog) && snapshots.get(dialog) !== snapshot(dialog);
+
+// Abre un diálogo modal, recuerda quién lo abrió (para devolverle el foco) y enfoca lo pedido.
+function openDialog(dialog, focus) {
+  if (!dialog.open) {
+    openers.set(dialog, document.activeElement);
+    dialog.showModal();
+    stack.push(dialog);
+  }
+  markClean(dialog);
+  (focus ?? dialog.querySelector('[autofocus], input:not([type=hidden]):not([type=checkbox]), select, textarea, button.primary'))?.focus({ preventScroll: true });
+}
+
+// Cerrar con Cancelar, Escape o un clic fuera: si hay cambios sin guardar, se pregunta antes.
+async function requestClose(dialog) {
+  if (isDirty(dialog) && !(await ask({ title: t('unsavedTitle'), text: t('unsavedText'), ok: t('discard'), danger: true }))) return false;
+  dialog.close('cancel');
+  return true;
+}
+
+function setupDialog(dialog) {
+  let downOutside = false;
+  dialog.addEventListener('mousedown', (e) => { downOutside = e.target === dialog; });
+  // El clic fuera solo cuenta si también empezó fuera: seleccionar texto y soltar fuera no cierra.
+  dialog.addEventListener('click', (e) => {
+    if (e.target === dialog && downOutside) requestClose(dialog);
+    if (e.target.closest('[data-close]')) requestClose(dialog);
+  });
+  dialog.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    requestClose(dialog);
+  });
+  dialog.addEventListener('close', () => {
+    if (stack.includes(dialog)) stack.splice(stack.indexOf(dialog), 1);
+    snapshots.delete(dialog);
+    const opener = openers.get(dialog);
+    openers.delete(dialog);
+    // Si el que lo abrió se ha vuelto a pintar (una tarjeta), se busca el nuevo por su id.
+    const target = opener?.isConnected ? opener : opener?.dataset?.id && document.querySelector(`.card[data-id="${CSS.escape(opener.dataset.id)}"]`);
+    target?.focus?.({ preventScroll: true });
+  });
+}
+
+// Diálogo propio en lugar de prompt y confirm: devuelve el texto escrito (o true) al aceptar y null al cancelar.
+// Con choices ([[valor, texto]…]) enseña un desplegable y devuelve el valor elegido.
+function ask({ title, text = '', input = false, choices = null, ok = t('accept'), cancel = t('cancel'), danger = false, value = '' }) {
+  const dialog = $('askDialog');
+  const answer = $('askForm').answer;
+  $('askTitle').textContent = title;
+  $('askText').textContent = text;
+  $('askText').hidden = !text;
+  $('askIcon').hidden = !danger;
+  answer.hidden = !input;
+  answer.required = input;
+  answer.value = value;
+  $('askChoice').hidden = !choices;
+  if (choices) options($('askChoice'), choices, choices[0]?.[0]);
+  $('askOk').textContent = ok;
+  $('askOk').className = danger ? 'primary danger' : 'primary';
+  $('askCancel').textContent = cancel;
+  dialog.returnValue = '';
+  openDialog(dialog, input ? answer : choices ? $('askChoice') : $('askOk'));
+  return new Promise((resolve) => dialog.addEventListener('close', () => {
+    resolve(dialog.returnValue !== 'ok' ? null : input ? answer.value.trim() || null : choices ? $('askChoice').value : true);
+  }, { once: true }));
+}
+
+// Los formularios se envían con su botón principal (Intro, Ctrl+S o Ctrl+Intro); se cierran solo si save no devuelve false.
+function onSave(formId, save) {
+  $(formId).addEventListener('submit', (e) => {
+    if (e.submitter?.value !== 'save' && e.submitter) return;
+    e.preventDefault();
+    const dialog = $(formId).closest('dialog');
+    Promise.resolve(save()).then((keep) => {
+      if (keep === false) return;
+      snapshots.delete(dialog);
+      dialog.close('save');
+    }).catch((err) => toast(`${t('error')}: ${err.message}`));
+  });
+}
+
+function swatches(container, input, value) {
+  const custom = Object.assign(el('input'), { type: 'color', value: value || SWATCHES[0] });
+  custom.setAttribute('aria-label', t('color'));
+  input.value = custom.value;
+  const mark = () => { for (const b of container.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.color === input.value)); };
+  container.replaceChildren(...SWATCHES.map((color) => {
+    const b = button('', () => { input.value = color; custom.value = color; mark(); });
+    b.dataset.color = color;
+    b.style.setProperty('--sw', color);
+    b.setAttribute('aria-label', `${t('color')} ${color}`);
+    return b;
+  }), custom);
+  custom.addEventListener('input', () => { input.value = custom.value; mark(); });
+  mark();
+}
+
+// ---------- Extensiones ----------
+// Contrato de page.js: Atalaya.register(nombre, {badges, header, detail, filters, keys, highlight}). Solo se cargan los de las
+// extensiones activas del tablero.
+window.Atalaya = { register: (name, value) => { hooks[name] = value; } };
+
+const activeExtensions = () => Object.keys(board.extensions ?? {}).filter((name) => catalog[name]);
+
+function loadScripts() {
+  const missing = activeExtensions().filter((name) => catalog[name].page && !loadedScripts.has(name));
+  return Promise.all(missing.map((name) => new Promise((done) => {
+    loadedScripts.add(name);
+    const script = el('script');
+    script.src = `/ext/${encodeURIComponent(name)}/page.js`;
+    script.onload = done;
+    script.onerror = done;
+    document.head.append(script);
+  })));
+}
+
+function extContext(name) {
+  return {
+    name, board, me, lang, el, api, run, toast, ask, refresh, avatar, button, copy, openCard,
+    view: views[name] ?? {},
+    config: board.extensions[name] ?? {},
+    data: board.ext?.[name] ?? {},
+    url: (rest = '') => boardUrl(`/ext/${encodeURIComponent(name)}/${rest}`),
+    openView: (title, ...nodes) => {
+      $('viewTitle').textContent = title;
+      $('viewBody').replaceChildren(...nodes);
+      openDialog($('viewDialog'), $('viewBody').querySelector('input, select, textarea, button') ?? $('viewDialog').querySelector('[data-close]'));
+    },
+    closeView: () => $('viewDialog').close(),
+  };
+}
+
+// Lo que devuelve cada extensión activa para un gancho, con su contexto; un fallo de una extensión no rompe la página.
+function fromHooks(hook, ...args) {
+  return activeExtensions().flatMap((name) => {
+    const fn = hooks[name]?.[hook];
+    if (typeof fn !== 'function') return [];
+    try {
+      return [[name, fn(...args, extContext(name))]];
+    } catch (e) {
+      console.error(`Atalaya: ${name}.${hook}`, e);
+      return [];
+    }
+  });
+}
+
+// Campos que declaran las extensiones activas y la página edita sin código propio: texto, lista y número, salvo hidden y readOnly.
+function extFields() {
+  return activeExtensions().flatMap((name) => Object.entries(catalog[name].fields?.card ?? {})
+    .filter(([, spec]) => ['text', 'list', 'number'].includes(spec.type) && !spec.hidden && !spec.readOnly)
+    .map(([field, spec]) => ({ field, spec, label: catalog[name].labels?.[lang]?.[field] ?? field })));
+}
+
+function fieldLabel(field) {
+  for (const name of activeExtensions()) {
+    const label = catalog[name].labels?.[lang]?.[field];
+    if (label) return label;
+  }
+  return field === 'blocked' ? t('blocked_') : t(field);
+}
+
+const skipInHistory = (field) => field === 'doneAt' || activeExtensions().some((name) => catalog[name].fields?.card?.[field]?.type === 'json');
+const extFilterList = () => fromHooks('filters').flatMap(([name, list]) => (list ?? []).map((f) => ({ ...f, id: `${name}.${f.id}` })));
+
+const badgesOf = (card) => fromHooks('badges', card).flatMap(([, items]) => items ?? []).filter(Boolean);
+const badgeText = (item) => (item instanceof Node ? item.textContent : typeof item === 'string' ? item : item.text ?? '');
+
+function badgeNode(item) {
+  if (item instanceof Node) return item;
+  const { text, title = '', tone = '', className = '' } = typeof item === 'string' ? { text: item } : item;
+  const node = el('span', `chip ${tone ? `tone-${tone}` : ''} ${className}`.trim(), text);
+  if (title) node.title = title;
+  return node;
+}
+
+async function download(query) {
+  const { content, filename } = await api('GET', boardUrl(`/export?${query}`));
+  const link = el('a');
+  link.href = URL.createObjectURL(new Blob([content], { type: filename.endsWith('.json') ? 'application/json' : 'text/markdown' }));
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+function applyTexts() {
+  document.documentElement.lang = lang;
+  for (const node of document.querySelectorAll('[data-t]')) node.textContent = t(node.dataset.t);
+  for (const node of document.querySelectorAll('[data-tp]')) node.placeholder = t(node.dataset.tp);
+  for (const node of document.querySelectorAll('[data-tt]')) node.title = t(node.dataset.tt);
+  for (const node of document.querySelectorAll('[data-tl]')) node.setAttribute('aria-label', t(node.dataset.tl));
+}
+
+function applyTheme() {
+  if (prefs.theme) document.documentElement.dataset.theme = prefs.theme;
+  const dark = (prefs.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+  $('themeBtn').textContent = dark ? '☀' : '☾';
+  $('themeBtn').title = t(dark ? 'themeLight' : 'themeDark');
+  $('themeBtn').setAttribute('aria-label', $('themeBtn').title);
+}
+
+async function load() {
+  const [{ boards }, { user }, { extensions }, pkgs] = await Promise.all([api('GET', '/api/boards'), api('GET', '/api/me'), api('GET', '/api/extensions'), api('GET', '/api/packages')]);
+  me = user;
+  catalog = Object.fromEntries(extensions.map((e) => [e.name, e]));
+  packages = pkgs.packages;
+  const current = localStorage.getItem('atalaya.board');
+  const selected = boards.some((b) => b.id === current) ? current : boards[0].id;
+  $('board').replaceChildren(...boards.map((b) => new Option(b.title, b.id, false, b.id === selected)));
+  const before = board?.id === selected ? board.epics : [];
+  if (board?.id !== selected) lastColumns = null;
+  ({ board, views } = await api('GET', `/api/boards/${encodeURIComponent(selected)}`));
+  await loadScripts();
+  // Aviso cuando una épica se completa sola o deja de estarlo.
+  const notes = board.epics
+    .filter((e) => before.some((p) => p.id === e.id && p.completed !== e.completed))
+    .map((e) => t(e.completed ? 'epicCompleted' : 'epicReopened', `${e.id} ${e.title}`));
+  if (notes.length) toast(notes.join(' · '));
+  render();
+  if ($('cardDialog').open && editing) renderSubtasks(editing.id);
+}
+
+// ---------- Pintado ----------
+function render() {
+  applyTexts();
+  applyTheme();
+  const active = document.activeElement;
+  const focusCard = active?.closest?.('.card')?.dataset.id;
+  const quick = active?.closest?.('.quick-form') ? { key: active.closest('.cell').dataset.key, value: active.value } : null;
+  const searching = active?.id === 'archiveSearch';
+  renderSide();
+  renderHead();
+  renderFilters();
+  renderBoard();
+  if (focusCard) document.querySelector(`.card[data-id="${CSS.escape(focusCard)}"]`)?.focus({ preventScroll: true });
+  if (searching) $('archiveSearch')?.focus({ preventScroll: true });
+  if (quick) {
+    const cell = document.querySelector(`.cell[data-key="${CSS.escape(quick.key)}"]`);
+    if (cell) quickAdd(cell, quick.value);
+  }
+  lastColumns = new Map(board.cards.map((c) => [c.id, c.column]));
+}
+
+function progressBar(done, total, color) {
+  const bar = el('div', 'bar');
+  const fill = el('span');
+  fill.style.width = total ? `${(done / total) * 100}%` : '0';
+  if (color) fill.style.background = color;
+  bar.append(fill);
+  return bar;
+}
+
+// Entrada del lateral con punto, título, recuento y, si se da, barra de progreso.
+function navItem({ title, count, color, bar, current, onClick, hint, className = '' }) {
+  const b = button('', onClick, `nav ${className}`.trim());
+  b.setAttribute('aria-current', String(current));
+  const line = el('span', 'line');
+  const dot = el('span', 'dot');
+  dot.style.background = color || 'var(--muted)';
+  line.append(dot, el('b', '', title), el('small', '', count));
+  b.append(line);
+  if (bar) b.append(progressBar(bar[0], bar[1], color));
+  if (hint) b.title = hint;
+  const li = el('li');
+  li.append(b);
+  return li;
+}
+
+function renderSide() {
+  const view = currentView();
+  $('allBtn').setAttribute('aria-current', String(!view));
+  $('allCount').textContent = String(board.cards.filter((c) => L.inView(c, '', { epics: board.epics, showArchived })).length);
+  const loose = board.cards.filter((c) => L.inView(c, L.LOOSE, { epics: board.epics, showArchived }));
+  const looseDone = loose.filter(isDone).length;
+  const archived = L.archiveList(board, 'all', '').length;
+  $('fixedList').replaceChildren(
+    navItem({ title: t('loose'), count: `${looseDone}/${loose.length}`, bar: [looseDone, loose.length], current: view === L.LOOSE, onClick: () => setView(L.LOOSE), hint: t('looseHint') }),
+    navItem({ title: t('archive'), count: String(archived), current: view === L.ARCHIVE, onClick: () => setView(L.ARCHIVE), hint: t('archiveHint') }),
+  );
+  $('epicList').replaceChildren(...board.epics.filter((e) => showArchived || !e.archived || e.id === view).map((e) => {
+    const own = board.cards.filter((c) => c.epic === e.id);
+    const done = own.filter(isDone).length;
+    return navItem({
+      title: e.title, count: `${e.completed ? '✓ ' : ''}${done}/${own.length}`, color: e.color, bar: [done, own.length], current: view === e.id,
+      onClick: () => setView(e.id), className: e.archived ? 'archived' : '',
+      hint: [e.id, e.completed ? t('completed') : '', e.archived ? t('archived') : ''].filter(Boolean).join(' · '),
+    });
+  }));
+  $('showArchived').checked = showArchived;
+  $('meBtn').replaceChildren(avatar(me.id), el('span', '', me.name));
+}
+
+function renderHead() {
+  const view = currentView();
+  const epic = epicOf(view);
+  const title = epic ? epic.title : { [L.LOOSE]: t('loose'), [L.ARCHIVE]: t('archive') }[view] ?? t('allCards');
+  document.title = `${title} · Atalaya`;
+  $('viewTitleH').replaceChildren(title);
+  if (epic?.completed) $('viewTitleH').append(el('span', 'chip t2', `✓ ${t('completed')}`));
+  if (epic?.archived) $('viewTitleH').append(el('span', 'chip', t('archived')));
+  $('crumb').replaceChildren(el('span', '', board.title), el('span', 'chip', t(board.mode)), ...(epic ? [el('span', '', `· ${epic.id}`)] : []));
+  $('viewDesc').textContent = epic?.description ?? '';
+  $('viewDesc').hidden = !epic?.description;
+  $('editEpicBtn').hidden = !epic;
+  $('toEpicBtn').hidden = view !== L.LOOSE;
+  $('newCardBtn').hidden = view === L.ARCHIVE;
+  $('filters').hidden = view === L.ARCHIVE;
+  $('progress').parentElement.hidden = view === L.ARCHIVE;
+  const s = L.summary(board.cards.filter(inScope), { isDone });
+  $('progress').style.width = s.total ? `${(s.done / s.total) * 100}%` : '0';
+  $('summaryText').textContent = view === L.ARCHIVE
+    ? t('archiveCount', L.archiveList(board, 'all', '').length)
+    : [t('progress', s.done, s.total), t('blockedCount', s.blocked), s.estimate ? t('estimateTotal', s.estimate) : ''].filter(Boolean).join(' · ');
+  $('extHeader').replaceChildren(...fromHooks('header').flatMap(([, nodes]) => nodes ?? []));
+}
+
+function fillFilter(select, entries, allLabel, value) {
+  select.replaceChildren(new Option(allLabel, ''), ...entries.map(([v, label]) => new Option(label, v)));
+  select.value = entries.some(([v]) => v === value) ? value : '';
+  select.classList.toggle('on', Boolean(select.value));
+}
+
+function renderFilters() {
+  const f = prefs.filters;
+  if (document.activeElement !== $('fText')) $('fText').value = f.text ?? '';
+  fillFilter($('fType'), board.catalogs.types.map((x) => [x, x]), t('anyType'), f.type);
+  fillFilter($('fPriority'), ['high', 'medium', 'low'].map((p) => [p, t(p)]), t('anyPriority'), f.priority);
+  fillFilter($('fTag'), [...new Set(board.cards.flatMap((c) => c.tags))].sort().map((x) => [x, x]), t('anyTag'), f.tag);
+  fillFilter($('fOwner'), [...knownPeople().map((id) => [id, person(id).name]), ['-', t('noOwner')]], t('anyOwner'), f.owner);
+  $('extFilters').replaceChildren(...extFilterList().map((x) => {
+    const select = el('select');
+    select.setAttribute('aria-label', x.label);
+    fillFilter(select, x.options ?? [], x.label, f.ext?.[x.id]);
+    select.addEventListener('change', () => { f.ext = { ...f.ext, [x.id]: select.value }; savePrefs(); render(); });
+    return select;
+  }));
+  const names = { '': t('groupNone'), epic: t('groupEpic'), group: t('groupGroup'), tag: t('groupTag'), owner: t('groupOwner') };
+  options($('fGroup'), groupModes().map((m) => [m, names[m]]), groupMode());
+  for (const [id, key] of [['fBlocked', 'blocked'], ['fHideDone', 'hideDone'], ['fHideEmpty', 'hideEmpty']]) $(id).checked = Boolean(f[key]);
+  $('fCompact').checked = Boolean(prefs.compact);
+}
+
+// Agrupaciones de cada vista; la segunda es la de por defecto, salvo en las sueltas, que van sin agrupar.
+const groupModes = () => {
+  const view = currentView();
+  return view === L.LOOSE ? ['', 'tag', 'owner'] : view ? ['', 'group'] : ['', 'epic', 'group'];
+};
+const groupMode = () => {
+  const view = currentView();
+  const mode = prefs.groupBy[view || '*'];
+  return groupModes().includes(mode) ? mode : view === L.LOOSE ? '' : groupModes()[1];
+};
+
+function renderBoard() {
+  const grid = $('columns');
+  grid.classList.toggle('archive', currentView() === L.ARCHIVE);
+  if (currentView() === L.ARCHIVE) return renderArchive();
+  const f = prefs.filters;
+  const extFilters = extFilterList();
+  const visible = board.cards.filter((c) => inScope(c) && L.cardMatches(c, f, { isDone, extFilters })).sort((a, b) => a.order - b.order);
+  const counts = Object.fromEntries(board.columns.map((c) => [c.id, visible.filter((x) => x.column === c.id).length]));
+  const { shown, template } = L.columnTracks(board.columns, counts, f.hideEmpty);
+  grid.classList.toggle('compact', Boolean(prefs.compact));
+  grid.style.gridTemplateColumns = `${template} 40px`;
+  const nodes = shown.map(({ column, narrow }) => columnHead(column, counts[column.id], narrow));
+  const add = button('＋', addColumn, 'icon ghost');
+  add.title = t('newColumn');
+  add.setAttribute('aria-label', t('newColumn'));
+  const addWrap = el('div', 'col-add');
+  addWrap.append(add);
+  nodes.push(addWrap);
+  const celebrate = lastColumns ? L.newlyDone(lastColumns, board.cards, doneColumns()) : new Set();
+  for (const lane of L.lanes(visible, board.epics, groupMode(), epicView(), { noGroup: t('noGroup'), noEpic: t('noEpic'), noTag: t('noTag'), noOwner: t('noOwner'), person: (id) => person(id).name })) {
+    const folded = prefs.folded.includes(`${board.id}|${lane.key}`);
+    if (lane.title) nodes.push(laneHead(lane, folded));
+    for (const { column, narrow } of shown) {
+      const cell = el('div', `cell${narrow ? ' narrow' : ''}${folded ? ' folded' : ''}`);
+      cell.dataset.column = column.id;
+      cell.dataset.lane = lane.key;
+      cell.dataset.key = `${column.id}|${lane.key}`;
+      cell.dataset.name = column.name;
+      if (column.color) cell.style.setProperty('--c', column.color);
+      cell.append(...lane.cards.filter((c) => c.column === column.id).map((c) => renderCard(c, celebrate)));
+      const plus = button(t('quickAdd'), () => quickAdd(cell), 'quick ghost');
+      plus.setAttribute('aria-label', t('quickAddLabel', column.name));
+      cell.append(plus);
+      nodes.push(cell);
+    }
+    nodes.push(el('div'));
+  }
+  if (!visible.length) nodes.push(el('div', 'empty', board.cards.some(inScope) ? t('noMatch') : t('noCards')));
+  grid.replaceChildren(...nodes);
+}
+
+// Archivo: pestañas de épicas, sueltas y todas, con buscar, abrir y restaurar. Las tarjetas de una épica archivada van con ella.
+let archiveText = '';
+function renderArchive() {
+  const grid = $('columns');
+  grid.style.gridTemplateColumns = '';
+  const tab = ['epics', 'loose', 'all'].includes(prefs.archiveTab) ? prefs.archiveTab : 'all';
+  const tabs = el('div', 'segmented');
+  tabs.setAttribute('role', 'group');
+  tabs.append(...[['epics', 'archiveEpics'], ['loose', 'archiveLoose'], ['all', 'archiveAll']].map(([id, key]) => {
+    const b = button(t(key), () => { prefs.archiveTab = id; savePrefs(); renderBoard(); });
+    b.setAttribute('aria-pressed', String(tab === id));
+    return b;
+  }));
+  const search = Object.assign(el('input'), { type: 'search', id: 'archiveSearch', value: archiveText, placeholder: t('archiveSearch') });
+  search.setAttribute('aria-label', t('archiveSearch'));
+  const list = el('ul', 'list');
+  const fill = () => {
+    const items = L.archiveList(board, tab, archiveText);
+    list.replaceChildren(...(items.length ? items.map(archiveRow) : [el('li', 'muted', t('archiveEmpty'))]));
+  };
+  search.addEventListener('input', () => { archiveText = search.value; fill(); });
+  fill();
+  const top = el('div', 'row');
+  top.append(tabs, search);
+  grid.replaceChildren(top, list);
+}
+
+function archiveRow({ kind, item }) {
+  const li = el('li');
+  const dot = el('span', 'dot');
+  const sub = el('span', 'sub');
+  const actions = el('span', 'row');
+  if (kind === 'epic') {
+    dot.style.background = item.color || 'var(--muted)';
+    const own = board.cards.filter((c) => c.epic === item.id);
+    sub.textContent = [t('cardsCount', own.length), item.completed ? `✓ ${t('completed')}` : t('notCompleted')].join(' · ');
+    actions.append(button(t('see'), () => setView(item.id), 'ghost'), button(t('restore'), () => run(api('PATCH', boardUrl(`/epics/${encodeURIComponent(item.id)}`), { archived: false }))));
+  } else {
+    const epic = epicOf(item.epic);
+    if (epic?.color) dot.style.background = epic.color;
+    sub.textContent = [board.columns.find((c) => c.id === item.column)?.name, epic ? `${t('epic')} «${epic.title}»` : t('loose')].filter(Boolean).join(' · ');
+    actions.append(button(t('open'), () => openCard(item.id), 'ghost'), button(t('restore'), () => run(api('PATCH', boardUrl(`/cards/${encodeURIComponent(item.id)}`), { archived: false, version: item.version }))));
+  }
+  li.append(dot, el('span', '', `${item.id} · ${item.title}`), actions, sub);
+  return li;
+}
+
+function columnHead(column, count, narrow) {
+  const head = el('div', `col-head${narrow ? ' narrow' : ''}`);
+  head.dataset.column = column.id;
+  head.draggable = true;
+  head.title = `${column.name}${column.role ? ` · ${t('roleIs', roleName(column.role))}` : ''} · ${t('renameHint')}`;
+  if (column.color) head.style.setProperty('--c', column.color);
+  const name = el('span', 'name', column.name);
+  name.addEventListener('dblclick', () => renameColumn(name, column));
+  head.append(el('span', 'dot'), name, el('span', 'num', String(count)));
+  const menu = button('⋯', () => openColumn(column), 'icon ghost');
+  menu.setAttribute('aria-label', `${t('columnMenu')}: ${column.name}`);
+  head.append(menu);
+  head.addEventListener('dragstart', (e) => { if (e.target === head) e.dataTransfer.setData('text/x-column', column.id); });
+  head.addEventListener('dragover', (e) => {
+    if (!e.dataTransfer.types.includes('text/x-column')) return;
+    e.preventDefault();
+    clearDrop();
+    head.classList.add('drop-col');
+  });
+  head.addEventListener('dragleave', () => head.classList.remove('drop-col'));
+  head.addEventListener('drop', (e) => {
+    const id = e.dataTransfer.getData('text/x-column');
+    if (!id) return;
+    e.preventDefault();
+    clearDrop();
+    if (id !== column.id) run(api('PATCH', boardUrl(`/columns/${encodeURIComponent(id)}`), { index: board.columns.findIndex((c) => c.id === column.id) }));
+  });
+  return head;
+}
+
+function laneHead(lane, folded) {
+  const head = el('div', `lane${folded ? ' folded' : ''}`);
+  const fold = button('▾', () => {
+    const key = `${board.id}|${lane.key}`;
+    prefs.folded = prefs.folded.includes(key) ? prefs.folded.filter((x) => x !== key) : [...prefs.folded, key];
+    savePrefs();
+    renderBoard();
+  }, 'fold');
+  fold.setAttribute('aria-label', `${t(folded ? 'unfold' : 'fold')}: ${lane.title}`);
+  fold.setAttribute('aria-expanded', String(!folded));
+  const h2 = el('h2');
+  const dot = el('span', 'dot');
+  if (lane.color) dot.style.background = lane.color;
+  h2.append(dot, el('span', '', lane.title));
+  h2.title = lane.title;
+  const done = lane.cards.filter(isDone).length;
+  const plus = button('＋', () => openCard(null, laneFields(lane.key)), 'icon ghost');
+  plus.title = t('newInLane');
+  plus.setAttribute('aria-label', `${t('newInLane')}: ${lane.title}`);
+  const inner = el('div', 'lane-in');
+  inner.append(fold, h2, progressBar(done, lane.cards.length, lane.color), el('small', '', `${done}/${lane.cards.length}`), plus);
+  head.append(inner);
+  return head;
+}
+
+// Épica y grupo que da un carril a una tarjeta nueva o soltada en él.
+// En las sueltas por etiqueta o propietario, la etiqueta o el propietario del carril pasa a ser el primero de la tarjeta.
+function laneFields(key, card = null) {
+  const mode = groupMode();
+  if (mode === 'tag' || mode === 'owner') {
+    const field = mode === 'tag' ? 'tags' : 'owners';
+    const value = key.slice(1);
+    const list = card?.[field] ?? [];
+    return !value || (card && list[0] === value) ? {} : { [field]: [value, ...list.filter((x) => x !== value)] };
+  }
+  const [epic, group = ''] = key.split(':');
+  if (!mode || (mode === 'group' && !epic && !epicView())) return {};
+  if (mode === 'epic') return card && epic === card.epic ? {} : { epic, group: '' };
+  const target = { epic: epic || epicView(), group };
+  return card && card.epic === target.epic && card.group === target.group ? {} : target;
+}
+
+function renderCard(card, celebrate) {
+  const node = el('article', 'card');
+  node.dataset.id = card.id;
+  node.tabIndex = 0;
+  node.draggable = true;
+  node.title = t('moveHint');
+  node.setAttribute('aria-label', `${card.id} ${card.title}`);
+  const epic = epicOf(card.epic);
+  if (epic?.color) node.style.setProperty('--epic', epic.color);
+  const deps = openDeps(card);
+  node.classList.toggle('is-blocked', Boolean(card.blocked));
+  node.classList.toggle('is-done', isDone(card));
+  if (celebrate.has(card.id)) node.classList.add('celebrate');
+  else if (lastColumns && !lastColumns.has(card.id)) node.classList.add('enter');
+  const badges = badgesOf(card);
+
+  const top = el('div', 'top');
+  top.append(el('span', 'id', card.id));
+  if (card.archived) top.append(el('span', 'chip', t('archivedTag')));
+  if (card.type) top.append(el('span', 'chip t1', card.type));
+  if (card.priority !== 'medium') top.append(el('span', `chip ${card.priority === 'high' ? 't5' : ''}`, `${card.priority === 'high' ? '▲' : '▼'} ${t(card.priority)}`));
+  if (card.size) top.append(el('span', 'chip', card.size));
+  if (deps.length) top.append(Object.assign(el('span', 'chip t5', `⛓ ${deps.length}`), { title: `${t('blocked')}: ${deps.join(', ')}` }));
+  const copyBtn = button('⧉', (e) => { e.stopPropagation(); copy(L.shortText(card, copyContext()), t('copied', card.id)); }, 'copy');
+  copyBtn.title = t('copyShort');
+  copyBtn.setAttribute('aria-label', `${t('copyShort')}: ${card.id}`);
+  top.append(copyBtn);
+  node.append(top, el('div', 'title', card.title));
+  if (card.owners.length) node.append(Object.assign(ownerBadge(card.owners, false), { className: 'owner mini' }));
+  if (card.blocked) node.append(el('div', 'reason', `⛔ ${card.blocked}`));
+
+  const meta = el('div', 'meta');
+  if (epic && currentView() !== epic.id) {
+    const chip = el('span', 'chip', `${epic.title}${card.group ? ` › ${card.group}` : ''}`);
+    chip.style.setProperty('--c', epic.color || 'var(--muted)');
+    chip.style.setProperty('--cs', `color-mix(in srgb, ${epic.color || 'var(--muted)'} 14%, transparent)`);
+    meta.append(chip);
+  } else if (card.group && groupMode() !== 'group') meta.append(el('span', 'chip', card.group));
+  if (card.parent) meta.append(el('span', '', `↳ ${card.parent}`));
+  const children = board.cards.filter((c) => c.parent === card.id);
+  if (children.length) meta.append(el('span', '', `▦ ${children.filter(isDone).length}/${children.length}`));
+  if (card.validations.length) meta.append(el('span', '', `✓ ${card.validations.filter((v) => v.ok).length}/${card.validations.length}`));
+  // Las etiquetas y las insignias quiet (p. ej. proyecto y rama) no van en la cara: están en el detalle, los filtros y la copia.
+  for (const item of badges.filter((b) => b.bar === undefined && !b.quiet)) meta.append(badgeNode(item));
+  if (card.owners.length) meta.append(ownerBadge(card.owners));
+  if (meta.childNodes.length) node.append(meta);
+  // Barra de horas: la aporta una extensión con {bar: gastado/estimado, title, over}.
+  for (const item of badges.filter((b) => b.bar !== undefined)) {
+    const bar = el('div', `card-bar${item.over ? ' over' : ''}`);
+    const fill = el('span');
+    fill.style.width = `${Math.min(100, Math.max(0, item.bar * 100))}%`;
+    bar.append(fill);
+    if (item.title) bar.title = item.title;
+    node.append(bar);
+  }
+
+  // Resalte que pide una extensión (p. ej. un cambio de otra persona): un borde de su color que se apaga en seconds.
+  const mark = fromHooks('highlight', card).map(([, h]) => h).find((h) => h?.color);
+  if (mark) {
+    const ring = el('span', 'flash');
+    ring.style.setProperty('--hl', mark.color);
+    ring.style.animationDuration = `${Math.max(1, mark.seconds ?? 60)}s`;
+    if (mark.title) ring.title = mark.title;
+    node.append(ring);
+  }
+
+  node.addEventListener('click', () => openCard(card.id));
+  node.addEventListener('keydown', (e) => cardKey(e, card));
+  node.addEventListener('dragstart', (e) => {
+    e.dataTransfer.setData('text/x-card', card.id);
+    e.dataTransfer.effectAllowed = 'move';
+    requestAnimationFrame(() => node.classList.add('dragging'));
+  });
+  node.addEventListener('dragend', () => { node.classList.remove('dragging'); clearDrop(); });
+  return node;
+}
+
+function copyContext() {
+  return {
+    board, t, person,
+    badges: (card) => badgesOf(card).filter((b) => b.bar === undefined).map(badgeText).filter(Boolean),
+    fields: (card) => extFields().map(({ field, spec, label }) => [label, spec.type === 'list' ? (card[field] ?? []).join(', ') : card[field]]).filter(([, v]) => v !== '' && v !== 0 && v !== undefined),
+  };
+}
+
+// ---------- Arrastrar y mover ----------
+function moveCard(card, fields) {
+  return run(api('PATCH', boardUrl(`/cards/${encodeURIComponent(card.id)}`), { ...fields, version: card.version }).then(warn));
+}
+
+// Orden entre las vecinas de la celda (el orden es por columna, así que la media cae entre ellas).
+function orderBetween(list, index, column) {
+  const prev = list[index - 1];
+  const next = list[index];
+  if (!prev && !next) return board.cards.filter((c) => c.column === column).reduce((m, c) => Math.max(m, c.order), 0) + 1;
+  if (!prev) return next.order - 1;
+  if (!next) return prev.order + 1;
+  return (prev.order + next.order) / 2;
+}
+
+function cellCards(cell, exceptId) {
+  return [...cell.querySelectorAll('.card')].map((n) => board.cards.find((c) => c.id === n.dataset.id)).filter((c) => c && c.id !== exceptId);
+}
+
+function cardKey(e, card) {
+  if (e.target !== e.currentTarget) return;
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); return openCard(card.id); }
+  if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  e.preventDefault();
+  const cell = e.currentTarget.closest('.cell');
+  const list = cellCards(cell);
+  const i = list.findIndex((c) => c.id === card.id);
+  const target = e.key === 'ArrowUp' ? i - 1 : i + 1;
+  if (target < 0 || target >= list.length) return;
+  moveCard(card, { order: orderBetween(list.filter((c) => c.id !== card.id), target, card.column) });
+}
+
+function dropIndex(e, cell) {
+  const nodes = [...cell.querySelectorAll('.card:not(.dragging)')];
+  const i = nodes.findIndex((n) => e.clientY < n.getBoundingClientRect().top + n.offsetHeight / 2);
+  return i < 0 ? nodes.length : i;
+}
+
+function clearDrop() {
+  for (const n of document.querySelectorAll('.drop-before, .drop-end, .drop-col, .over')) n.classList.remove('drop-before', 'drop-end', 'drop-col', 'over');
+}
+
+$('columns').addEventListener('dragover', (e) => {
+  const cell = e.target.closest('.cell');
+  if (!cell || !e.dataTransfer.types.includes('text/x-card')) return;
+  e.preventDefault();
+  clearDrop();
+  cell.classList.add('over');
+  const nodes = cell.querySelectorAll('.card:not(.dragging)');
+  const i = dropIndex(e, cell);
+  if (i < nodes.length) nodes[i].classList.add('drop-before');
+  else if (nodes.length) cell.classList.add('drop-end');
+});
+$('columns').addEventListener('dragleave', (e) => { if (!e.relatedTarget || !$('columns').contains(e.relatedTarget)) clearDrop(); });
+$('columns').addEventListener('drop', (e) => {
+  const cell = e.target.closest('.cell');
+  const card = board.cards.find((c) => c.id === e.dataTransfer.getData('text/x-card'));
+  if (!cell || !card) return;
+  e.preventDefault();
+  const index = dropIndex(e, cell);
+  clearDrop();
+  const fields = { ...laneFields(cell.dataset.lane, card) };
+  if (cell.dataset.column !== card.column) fields.column = cell.dataset.column;
+  const list = cellCards(cell, card.id);
+  const order = orderBetween(list, index, cell.dataset.column);
+  const sameSpot = !Object.keys(fields).length && list[index - 1]?.order < card.order && (!list[index] || card.order < list[index].order);
+  if (!sameSpot) moveCard(card, { ...fields, order });
+});
+
+// Los avisos del servidor (p. ej. dependencias sin terminar) se enseñan sin parar nada.
+function warn(result) {
+  if (result?.warnings?.length) toast(result.warnings.join(' · '));
+  return result;
+}
+
+// Alta rápida en una celda: Intro crea, Escape o salir sin texto cancela.
+function quickAdd(cell, value = '') {
+  const form = el('form', 'quick-form');
+  const input = el('input');
+  input.value = value;
+  input.setAttribute('aria-label', t('quickAddLabel', cell.dataset.name));
+  input.placeholder = t('titlePlaceholder');
+  form.append(input);
+  cell.querySelector('.quick')?.replaceWith(form);
+  input.focus();
+  const cancel = () => { if (form.isConnected) renderBoard(); };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); cancel(); } });
+  input.addEventListener('blur', () => setTimeout(() => { if (!input.value.trim() && document.activeElement !== input) cancel(); }, 150));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const title = input.value.trim();
+    if (!title) return;
+    input.value = '';
+    run(api('POST', boardUrl('/cards'), { title, column: cell.dataset.column, ...laneFields(cell.dataset.lane) }).then(warn).catch((err) => { input.value = title; throw err; }));
+  });
+}
+
+// ---------- Columnas ----------
+function renameColumn(nameNode, column) {
+  const input = el('input');
+  input.value = column.name;
+  input.setAttribute('aria-label', t('name'));
+  nameNode.replaceWith(input);
+  input.focus();
+  input.select();
+  let done = false;
+  const finish = (save) => {
+    if (done) return;
+    done = true;
+    if (save && input.value.trim() && input.value.trim() !== column.name) run(api('PATCH', boardUrl(`/columns/${encodeURIComponent(column.id)}`), { name: input.value }));
+    else renderBoard();
+  };
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') finish(true);
+    if (e.key === 'Escape') finish(false);
+  });
+  input.addEventListener('blur', () => finish(true));
+}
+
+async function addColumn() {
+  const name = await ask({ title: t('newColumnName'), input: true });
+  if (name) run(api('POST', boardUrl('/columns'), { name }));
+}
+
+function openColumn(column) {
+  editingColumn = column;
+  const form = $('columnForm');
+  form.reset();
+  form.name.value = column.name;
+  form.role.value = column.role ?? '';
+  const colorInput = form.querySelector('input[name=color]') ?? Object.assign(el('input'), { type: 'hidden', name: 'color' });
+  form.append(colorInput);
+  swatches($('columnSwatches'), colorInput, column.color || '#8a94a6');
+  const roles = [...new Set(['todo', 'doing', 'done', ...Object.keys(TEXTS[lang].roles), ...Object.values(catalog).flatMap((x) => x.roles ?? [])])];
+  $('roleList').replaceChildren(...roles.map((r) => new Option(roleName(r), r)));
+  showRoleName();
+  form.moveTo.replaceChildren(new Option(t('none'), ''), ...board.columns.filter((c) => c.id !== column.id).map((c) => new Option(c.name, c.id)));
+  $('moveToLabel').hidden = !board.cards.some((c) => c.column === column.id);
+  openDialog($('columnDialog'), form.name);
+}
+
+function showRoleName() {
+  const role = $('columnForm').role.value.trim();
+  $('roleName').textContent = role ? t('roleIs', roleName(role)) : '';
+}
+
+function shiftColumn(step) {
+  const index = board.columns.findIndex((c) => c.id === editingColumn.id) + step;
+  if (index < 0 || index >= board.columns.length) return;
+  run(api('PATCH', boardUrl(`/columns/${encodeURIComponent(editingColumn.id)}`), { index }));
+  $('columnDialog').close();
+}
+
+async function deleteColumn() {
+  const form = $('columnForm');
+  const count = board.cards.filter((c) => c.column === editingColumn.id).length;
+  if (count && !form.moveTo.value) { form.moveTo.focus(); return toast(t('chooseMoveTo')); }
+  if (editingColumn.role && !(await ask({ title: t('delete'), text: t('confirmDeleteRole', editingColumn.role), ok: t('delete'), danger: true }))) return;
+  await run(api('DELETE', boardUrl(`/columns/${encodeURIComponent(editingColumn.id)}`), count ? { moveTo: form.moveTo.value } : {}));
+  $('columnDialog').close();
+}
+
+function options(select, entries, value) {
+  select.replaceChildren(...entries.map(([v, label]) => new Option(label, v)));
+  select.value = value ?? '';
+}
+
+// ---------- Detalle de la tarjeta ----------
+function fillGroups(form, epicId, value) {
+  const epic = epicOf(epicId);
+  options(form.group, [['', t('none')], ...(epic?.groups ?? []).map((g) => [g.code, `${g.code} · ${g.title}`])], value);
+  form.group.disabled = !epic?.groups.length;
+}
+
+function cardValidations(card) {
+  const names = [...new Set([...card.validations.map((v) => v.name), ...board.catalogs.validations])];
+  return names.map((name) => ({ name, ok: card.validations.some((v) => v.name === name && v.ok) }));
+}
+
+function descendants(id) {
+  return board.cards.filter((c) => c.parent === id).flatMap((c) => [c.id, ...descendants(c.id)]);
+}
+
+// Abre el detalle de una tarjeta (id) o de una nueva (id null, con base: columna, épica, grupo, padre…).
+async function openCard(id, base = {}) {
+  const dialog = $('cardDialog');
+  if (dialog.open && !(await requestCloseCard())) return;
+  const card = id ? board.cards.find((c) => c.id === id) : null;
+  if (id && !card) return;
+  const fresh = { id: '', title: '', description: '', column: board.columns[0].id, epic: epicView(), group: '', archived: false, parent: '', priority: 'medium', tags: [], dependsOn: [], type: '', size: '', estimateH: 0, validations: [], blocked: '', owners: [me.id], ...base };
+  const values = card ?? fresh;
+  editing = card ? structuredClone(card) : null;
+  const form = $('cardForm');
+  $('cardHeading').textContent = card ? card.id : t('newCardTitle');
+  form.title.value = values.title;
+  form.description.value = values.description;
+  options(form.column, board.columns.map((c) => [c.id, c.name]), values.column);
+  options(form.priority, ['high', 'medium', 'low'].map((p) => [p, t(p)]), values.priority);
+  options(form.type, [['', t('none')], ...board.catalogs.types.map((x) => [x, x])], values.type);
+  options(form.size, [['', t('none')], ...board.catalogs.sizes.map((s) => [s.id, `${s.id} (${s.hours} h)`])], values.size);
+  form.estimateH.value = values.estimateH;
+  editingOwners = [...values.owners];
+  renderOwners();
+  $('ownerInput').value = '';
+  $('peopleList').replaceChildren(...knownPeople().map((p) => new Option(person(p).name, p)));
+  options(form.epic, [['', t('none')], ...board.epics.filter((e) => !e.archived || e.id === values.epic).map((e) => [e.id, epicLabel(e)])], values.epic);
+  fillGroups(form, values.epic, values.group);
+  const excluded = card ? [card.id, ...descendants(card.id)] : [];
+  options(form.parent, [['', t('none')], ...board.cards.filter((c) => !excluded.includes(c.id)).map((c) => [c.id, `${c.id} · ${c.title}`])], values.parent);
+  form.tags.value = values.tags.join(', ');
+  form.dependsOn.value = values.dependsOn.join(', ');
+  form.blocked.value = values.blocked ?? '';
+  form.archived.checked = Boolean(values.archived);
+  const parent = board.cards.find((c) => c.id === values.parent);
+  $('parentLink').hidden = !parent || !card;
+  $('parentLink').textContent = parent ? t('parentLink', parent.id, parent.title) : '';
+  $('parentLink').dataset.id = parent?.id ?? '';
+  $('extFields').replaceChildren(...extFields().map(({ field, spec, label }) => {
+    const wrap = el('label', spec.type === 'list' || spec.multiline ? 'wide' : '');
+    const input = el(spec.multiline ? 'textarea' : 'input');
+    input.dataset.field = field;
+    if (spec.multiline) input.rows = 3;
+    if (spec.type === 'number') Object.assign(input, { type: 'number', step: 'any' });
+    input.value = spec.type === 'list' ? (values[field] ?? []).join(', ') : values[field] ?? '';
+    wrap.append(el('span', '', label), input);
+    return wrap;
+  }));
+  editingDetail = card ? fromHooks('detail', card).filter(([, part]) => part?.node) : [];
+  $('extDetail').replaceChildren(...editingDetail.map(([, part]) => part.node));
+  $('extSection').hidden = !$('extFields').childNodes.length && !editingDetail.length;
+  renderValidations(card ? cardValidations(card) : null);
+  renderDeps(values.dependsOn);
+  renderSubtasks(card?.id);
+  const hours = card && badgesOf(card).find((b) => b.bar !== undefined);
+  $('cardHours').hidden = !hours?.label;
+  $('cardHours').textContent = hours?.label ?? '';
+  $('cardMeta').textContent = card ? t('metaLine', person(card.creator).name, when(card.createdAt), card.updatedBy ? person(card.updatedBy).name : t('none'), when(card.updatedAt), card.version) : '';
+  for (const node of [$('deleteCardBtn'), $('cardHistoryBtn'), $('exportCardBtn'), $('copyFullBtn'), $('cardMeta')]) node.hidden = !card;
+  openDialog(dialog, form.title);
+  dialog.querySelector('.drawer-body').scrollTop = 0;
+}
+
+const requestCloseCard = () => requestClose($('cardDialog')).then((closed) => closed);
+
+function renderValidations(list) {
+  $('validationsSection').hidden = !list;
+  if (!list) return $('validations').replaceChildren();
+  const update = () => {
+    const boxes = [...$('validations').querySelectorAll('input')];
+    $('validationsHeading').textContent = t('validationsCount', boxes.filter((b) => b.checked).length, boxes.length);
+    for (const b of boxes) b.closest('label').classList.toggle('ok', b.checked);
+  };
+  $('validations').replaceChildren(...list.map((v) => {
+    const label = el('label', v.ok ? 'ok' : '');
+    const box = Object.assign(el('input'), { type: 'checkbox', checked: v.ok });
+    box.dataset.name = v.name;
+    box.addEventListener('change', update);
+    label.append(box, el('span', '', v.name));
+    return label;
+  }));
+  update();
+}
+
+function renderDeps(ids) {
+  $('depChips').replaceChildren(...ids.map((id) => {
+    const dep = board.cards.find((c) => c.id === id);
+    const done = isDone(dep);
+    const chip = button(`⛓ ${id}${dep ? ` · ${dep.title}` : ''}`, () => dep && openCard(id), `chip ${done ? 't2' : 't5'}`);
+    chip.title = done ? t('depDone') : t('depOpen');
+    return chip;
+  }));
+}
+
+function renderSubtasks(id) {
+  $('subtasksSection').hidden = !id;
+  if (!id) return;
+  const children = board.cards.filter((c) => c.parent === id);
+  $('subtaskChips').replaceChildren(...children.map((c) => {
+    const chip = button(`${isDone(c) ? '✓' : '○'} ${c.id} · ${c.title}`, () => openCard(c.id), `chip ${isDone(c) ? 't2' : ''}`);
+    chip.title = board.columns.find((x) => x.id === c.column)?.name ?? '';
+    return chip;
+  }), button(t('newSubtask'), addSubtask, 'ghost'));
+}
+
+async function addSubtask() {
+  const title = await ask({ title: t('subtaskTitle'), input: true });
+  if (title) run(api('POST', boardUrl('/cards'), { title, parent: editing.id, column: editing.column }).then(warn));
+}
+
+function renderOwners() {
+  const small = (text, label, onClick) => {
+    const node = button(text, () => { onClick(); renderOwners(); });
+    node.title = label;
+    node.setAttribute('aria-label', label);
+    return node;
+  };
+  $('ownerChips').replaceChildren(...(editingOwners.length ? editingOwners.map((id, i) => {
+    const chip = el('span', 'person');
+    const name = person(id).name;
+    chip.append(avatar(id), name);
+    if (i === 0) chip.append(el('span', 'chip t4', t('mainOwner')));
+    else chip.append(small('★', `${t('makeMain')}: ${name}`, () => { editingOwners = [id, ...editingOwners.filter((x) => x !== id)]; }));
+    chip.append(small('×', `${t('removeOwner')}: ${name}`, () => { editingOwners = editingOwners.filter((x) => x !== id); }));
+    return chip;
+  }) : [el('span', 'muted', t('none'))]));
+}
+
+// Se acepta el id o el nombre de alguien conocido; si no, el texto se toma como id.
+function addOwner() {
+  const text = $('ownerInput').value.trim();
+  if (!text) return;
+  const id = knownPeople().find((p) => p === text || person(p).name.toLowerCase() === text.toLowerCase()) ?? text;
+  if (!editingOwners.includes(id)) editingOwners.push(id);
+  $('ownerInput').value = '';
+  renderOwners();
+}
+
+function readCardForm() {
+  const form = $('cardForm');
+  return {
+    title: form.title.value.trim(),
+    description: form.description.value.trim(),
+    column: form.column.value,
+    priority: form.priority.value,
+    type: form.type.value,
+    size: form.size.value,
+    estimateH: Number(form.estimateH.value) || 0,
+    owners: editingOwners,
+    epic: form.epic.value,
+    group: form.group.value,
+    parent: form.parent.value,
+    tags: toList(form.tags.value),
+    dependsOn: toList(form.dependsOn.value),
+    blocked: form.blocked.value.trim(),
+    archived: form.archived.checked,
+    ...(editing ? { validations: [...$('validations').querySelectorAll('input')].map((box) => ({ name: box.dataset.name, ok: box.checked })) } : {}),
+    ...Object.fromEntries(extFields().map(({ field, spec }) => {
+      const value = $('extFields').querySelector(`[data-field="${field}"]`)?.value ?? '';
+      return [field, spec.type === 'list' ? toList(value) : spec.type === 'number' ? Number(value) || 0 : value.trim()];
+    })),
+    ...Object.assign({}, ...editingDetail.map(([, part]) => part.read?.() ?? {})),
+  };
+}
+
+// Solo se envían los campos cambiados. Si otro guardó antes, se reintenta sola cuando no tocó los mismos campos.
+// Devuelve false para dejar el diálogo abierto con la versión nueva.
+async function saveCard() {
+  const values = readCardForm();
+  if (!editing) {
+    const fields = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== '' && !(Array.isArray(v) && !v.length) && v !== 0));
+    warn(await api('POST', boardUrl('/cards'), { ...fields, owners: values.owners }));
+    return;
+  }
+  const original = editing;
+  const base = { ...original, validations: cardValidations(original) };
+  const patch = Object.fromEntries(Object.entries(values).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(base[k])));
+  if (!Object.keys(patch).length) return;
+  const url = boardUrl(`/cards/${encodeURIComponent(original.id)}`);
+  try {
+    warn(await api('PATCH', url, { ...patch, version: original.version }));
+  } catch (e) {
+    if (e.status !== 409 || !e.data.card) throw e;
+    const current = e.data.card;
+    const clashes = Object.keys(patch).filter((k) => JSON.stringify(current[k]) !== JSON.stringify(original[k]));
+    if (clashes.length && !(await ask({ title: t('conflictTitle'), text: t('conflict', clashes.map(fieldLabel).join(', ')), ok: t('keepMine'), cancel: t('seeTheirs') }))) {
+      board.cards = board.cards.map((c) => (c.id === current.id ? current : c));
+      snapshots.delete($('cardDialog'));
+      openCard(current.id);
+      return false;
+    }
+    warn(await api('PATCH', url, { ...patch, version: current.version }));
+  }
+}
+
+// ---------- Tablero, épicas, catálogos, usuario ----------
+function openBoard() {
+  const form = $('boardForm');
+  form.title.value = board.title;
+  form.mode.value = board.mode;
+  form.archiveAfterH.value = board.archiveAfterH;
+  form.extensions.value = JSON.stringify(board.extensions ?? {}, null, 2);
+  $('packageLine').textContent = `${t('package')}: ${board.package || t('noPackage')}`;
+  renderExtChecks();
+  openDialog($('boardDialog'), form.title);
+}
+
+// Las casillas de extensiones escriben en el JSON de configuración, que es lo que se guarda.
+function renderExtChecks() {
+  const form = $('boardForm');
+  let config = {};
+  try { config = JSON.parse(form.extensions.value || '{}'); } catch { /* el JSON a medio escribir no cambia las casillas */ }
+  $('extChecks').replaceChildren(...Object.values(catalog).map((x) => {
+    const label = el('label');
+    const box = Object.assign(el('input'), { type: 'checkbox', checked: x.name in config });
+    box.addEventListener('change', () => {
+      let current = {};
+      try { current = JSON.parse(form.extensions.value || '{}'); } catch { current = config; }
+      if (box.checked) current[x.name] = current[x.name] ?? {};
+      else delete current[x.name];
+      form.extensions.value = JSON.stringify(current, null, 2);
+    });
+    const needs = [...(x.requires ?? []), ...(x.roles ?? []).map((r) => `${t('role').toLowerCase()} ${r}`)];
+    label.append(box, el('b', '', `${x.name}${x.package ? ` · ${x.package}` : ''}`), el('small', '', `${x.description ?? ''}${needs.length ? ` (${t('needs')}: ${needs.join(', ')})` : ''}`));
+    return label;
+  }));
+  if (!Object.keys(catalog).length) $('extChecks').append(el('span', 'muted', t('none_')));
+}
+
+async function saveBoard() {
+  const form = $('boardForm');
+  const extensions = JSON.parse(form.extensions.value || '{}');
+  await api('PATCH', boardUrl(), { title: form.title.value, mode: form.mode.value, archiveAfterH: Number(form.archiveAfterH.value) });
+  if (JSON.stringify(extensions) !== JSON.stringify(board.extensions ?? {})) await api('PUT', boardUrl('/extensions'), extensions);
+  refresh();
+}
+
+function openEpics(id = '') {
+  const form = $('epicForm');
+  options(form.id, [['', `＋ ${t('newEpic')}`], ...board.epics.map((e) => [e.id, epicLabel(e)])], id);
+  const epic = epicOf(id);
+  $('epicHeading').textContent = epic ? `${t('epic')} ${epic.id}` : t('newEpic');
+  form.title.value = epic?.title ?? '';
+  const colorInput = form.querySelector('input[name=color]') ?? Object.assign(el('input'), { type: 'hidden', name: 'color' });
+  form.append(colorInput);
+  swatches($('epicSwatches'), colorInput, epic?.color || SWATCHES[board.epics.length % SWATCHES.length]);
+  form.description.value = epic?.description ?? '';
+  form.groups.value = (epic?.groups ?? []).map((g) => `${g.code} ${g.title}`.trim()).join('\n');
+  form.archived.checked = epic?.archived ?? false;
+  $('epicState').replaceChildren(...(epic ? [el('span', `chip ${epic.completed ? 't2' : ''}`, epic.completed ? `✓ ${t('completed')}` : t('notCompleted'))] : []));
+  $('deleteEpicBtn').hidden = !epic;
+  $('exportEpicBtn').hidden = !epic;
+  openDialog($('epicsDialog'), form.title);
+}
+
+async function saveEpic() {
+  const form = $('epicForm');
+  const groups = form.groups.value.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
+    const [code, ...title] = line.split(/\s+/);
+    return { code, title: title.join(' ') };
+  });
+  const body = { title: form.title.value, color: form.color.value, description: form.description.value, groups, archived: form.archived.checked };
+  const { epic } = form.id.value
+    ? await api('PATCH', boardUrl(`/epics/${encodeURIComponent(form.id.value)}`), body)
+    : await api('POST', boardUrl('/epics'), body);
+  // El aviso del servidor puede llegar después: el tablero se pinta ya con la épica guardada.
+  board.epics = [...board.epics.filter((e) => e.id !== epic.id), epic].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+  if (!form.id.value) setView(epic.id);
+}
+
+// Pasar sueltas a una épica: nueva con estas o una existente, en una sola escritura (cards en la épica).
+function openToEpic() {
+  const form = $('toEpicForm');
+  form.reset();
+  options(form.target, [['', t('toEpicNew')], ...board.epics.filter((e) => !e.archived).map((e) => [e.id, epicLabel(e)])], '');
+  $('toEpicNameLabel').hidden = false;
+  const loose = board.cards.filter((c) => L.inView(c, L.LOOSE, { epics: board.epics, showArchived: false }));
+  $('toEpicCards').replaceChildren(...loose.map((c) => {
+    const label = el('label');
+    const box = Object.assign(el('input'), { type: 'checkbox', value: c.id });
+    label.append(box, el('span', '', `${c.id} · ${c.title}`));
+    return label;
+  }));
+  openDialog($('toEpicDialog'), form.target);
+}
+
+async function saveToEpic() {
+  const form = $('toEpicForm');
+  const cards = [...$('toEpicCards').querySelectorAll('input:checked')].map((box) => box.value);
+  if (!cards.length) {
+    toast(t('chooseCards'));
+    return false;
+  }
+  if (!form.target.value && !form.title.value.trim()) {
+    form.title.focus();
+    return false;
+  }
+  const { epic } = form.target.value
+    ? await api('PATCH', boardUrl(`/epics/${encodeURIComponent(form.target.value)}`), { cards })
+    : await api('POST', boardUrl('/epics'), { title: form.title.value, color: SWATCHES[board.epics.length % SWATCHES.length], cards });
+  toast(t('toEpicDone', cards.length, epic.title));
+}
+
+function openCatalogs() {
+  const form = $('catalogsForm');
+  form.types.value = board.catalogs.types.join('\n');
+  form.sizes.value = board.catalogs.sizes.map((s) => `${s.id} ${s.hours}`).join('\n');
+  form.validations.value = board.catalogs.validations.join('\n');
+  openDialog($('catalogsDialog'), form.types);
+}
+
+function saveCatalogs() {
+  const form = $('catalogsForm');
+  const lines = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean);
+  const sizes = lines(form.sizes.value).map((line) => {
+    const [id, hours] = line.split(/\s+/);
+    return { id, hours: Number(hours ?? 0) };
+  });
+  return api('PUT', boardUrl('/catalogs'), { types: lines(form.types.value), sizes, validations: lines(form.validations.value) });
+}
+
+function openMe() {
+  const form = $('meForm');
+  form.name.value = me.name;
+  const colorInput = form.querySelector('input[name=color]') ?? Object.assign(el('input'), { type: 'hidden', name: 'color' });
+  form.append(colorInput);
+  swatches($('meSwatches'), colorInput, me.color);
+  const preview = () => {
+    const node = avatar(me.id, true);
+    node.textContent = initials(form.name.value || me.name);
+    node.style.background = colorInput.value;
+    node.style.color = L.inkFor(colorInput.value);
+    $('mePreview').replaceChildren(node);
+  };
+  form.oninput = preview;
+  $('meSwatches').onclick = () => setTimeout(preview);
+  preview();
+  $('meId').textContent = `id: ${me.id}`;
+  openDialog($('meDialog'), form.name);
+}
+
+// ---------- Historial ----------
+function dayLabel(iso) {
+  const day = new Date(iso).toDateString();
+  const today = new Date();
+  const yesterday = new Date(Date.now() - 864e5);
+  if (day === today.toDateString()) return t('today');
+  if (day === yesterday.toDateString()) return t('yesterday');
+  return new Date(iso).toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+async function openHistory(cardId) {
+  const { entries } = await api('GET', boardUrl(`/history${cardId ? `?card=${encodeURIComponent(cardId)}` : ''}`));
+  const undone = new Set(entries.map((e) => e.undoes).filter(Boolean));
+  const ctx = { t, board, person, label: fieldLabel, skip: skipInHistory };
+  $('historyHeading').textContent = cardId ? t('cardHistory', cardId) : t('boardHistory');
+  const items = [];
+  let lastDay = '';
+  for (const entry of entries) {
+    const day = dayLabel(entry.at);
+    if (day !== lastDay) items.push(el('li', 'day', (lastDay = day)));
+    const item = el('li', `entry${undone.has(entry.id) ? ' undone' : ''}`);
+    item.style.setProperty('--who', person(entry.by).color);
+    const who = el('div', 'who');
+    who.append(el('b', '', person(entry.by).name), new Date(entry.at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }));
+    if (entry.via) who.append(el('span', 'chip', entry.via === 'auto-archive' ? t('via_auto_archive') : t('via', entry.via)));
+    if (entry.undoes) who.append(el('span', 'chip t3', t('undoes')));
+    if (undone.has(entry.id)) who.append(el('span', 'chip', t('wasUndone')));
+    item.title = new Date(entry.at).toLocaleString(lang);
+    item.append(who, ...entry.changes.map((c) => L.describeChange(c, ctx)).filter(Boolean).map((text) => el('div', 'change', text)));
+    items.push(item);
+  }
+  $('historyList').replaceChildren(...(items.length ? items : [el('li', 'muted', t('noHistory'))]));
+  openDialog($('historyDialog'), $('historyDialog').querySelector('[data-close]'));
+}
+
+async function undo() {
+  try {
+    await api('POST', boardUrl('/undo'));
+    toast(t('undone'));
+  } catch (e) {
+    toast(e.status === 404 ? t('nothingToUndo') : `${t('error')}: ${e.message}`);
+  }
+}
+
+// ---------- Importar ----------
+function importRequest(apply) {
+  const form = $('importForm');
+  const body = { content: form.content.value, apply };
+  return form.target.value === 'new' ? api('POST', '/api/boards', body) : api('POST', boardUrl('/import'), body);
+}
+
+function renderPlan(plan) {
+  const line = (x) => {
+    const what = [t(`${x.kind}_`), x.id, x.title].filter(Boolean).join(' ');
+    if (x.fields) return `${what}: ${x.fields.map(fieldLabel).join(', ')}`;
+    return x.reason ? `${what} — ${x.reason === 'unchanged' ? t('unchanged') : x.reason}` : what;
+  };
+  $('importPlan').replaceChildren(...['create', 'change', 'ignore'].map((key) => {
+    const box = el('details');
+    box.open = plan[key].some((x) => x.reason !== 'unchanged');
+    const list = el('ul');
+    list.append(...plan[key].map((x) => el('li', '', line(x))));
+    const tone = { create: 't2', change: 't1', ignore: '' }[key];
+    const summary = el('summary', '', `${t(`plan_${key}`)} `);
+    summary.append(el('span', `chip ${tone}`, String(plan[key].length)));
+    box.append(summary, list);
+    return box;
+  }));
+}
+
+function resetImport() {
+  $('importPlan').replaceChildren();
+  $('importApplyBtn').disabled = true;
+}
+
+async function applyImport() {
+  const { plan, board: created } = await importRequest(true);
+  if (created) localStorage.setItem('atalaya.board', created.id);
+  snapshots.delete($('importDialog'));
+  $('importDialog').close();
+  toast(t('imported', plan.create.length, plan.change.length));
+  refresh();
+}
+
+function refresh() {
+  load().catch((e) => { $('columns').replaceChildren(el('div', 'empty', `${t('error')}: ${e.message}`)); });
+}
+
+function setView(id) {
+  prefs.view[board.id] = id;
+  savePrefs();
+  closeSide();
+  render();
+}
+
+function closeSide() {
+  $('side').classList.remove('open');
+  $('scrim').hidden = true;
+}
+
+// ---------- Eventos ----------
+$('logo').src = $('favicon').href;
+for (const dialog of document.querySelectorAll('dialog')) setupDialog(dialog);
+$('lang').value = lang;
+$('lang').addEventListener('change', () => { lang = $('lang').value; localStorage.setItem('atalaya.lang', lang); render(); });
+$('themeBtn').addEventListener('click', () => {
+  prefs.theme = $('themeBtn').textContent === '☀' ? 'light' : 'dark';
+  savePrefs();
+  applyTheme();
+});
+$('board').addEventListener('change', () => { localStorage.setItem('atalaya.board', $('board').value); refresh(); });
+$('allBtn').addEventListener('click', () => setView(''));
+$('newEpicBtn').addEventListener('click', () => openEpics(''));
+$('editEpicBtn').addEventListener('click', () => openEpics(currentView()));
+$('toEpicBtn').addEventListener('click', openToEpic);
+$('toEpicForm').target.addEventListener('change', () => { $('toEpicNameLabel').hidden = Boolean($('toEpicForm').target.value); });
+$('columnForm').role.addEventListener('input', showRoleName);
+$('boardBtn').addEventListener('click', openBoard);
+$('catalogsBtn').addEventListener('click', openCatalogs);
+$('historyBtn').addEventListener('click', () => run(openHistory()));
+$('meBtn').addEventListener('click', openMe);
+$('undoBtn').addEventListener('click', undo);
+$('menuBtn').addEventListener('click', () => { $('side').classList.add('open'); $('scrim').hidden = false; $('allBtn').focus(); });
+$('scrim').addEventListener('click', closeSide);
+$('newCardBtn').addEventListener('click', () => openCard(null));
+$('newBoardBtn').addEventListener('click', async () => {
+  const title = await ask({ title: t('newBoardTitle'), input: true });
+  if (!title) return;
+  const pkg = packages.length ? await ask({ title: t('newBoardPackage'), choices: [['', t('noPackage')], ...packages.map((p) => [p.name, p.title])] }) : '';
+  if (pkg === null) return;
+  run(api('POST', '/api/boards', { title, ...(pkg ? { package: pkg } : {}) }).then(({ board: created }) => { localStorage.setItem('atalaya.board', created.id); refresh(); }));
+});
+$('showArchived').addEventListener('change', () => {
+  showArchived = $('showArchived').checked;
+  localStorage.setItem('atalaya.showArchived', showArchived ? '1' : '0');
+  render();
+});
+let textTimer;
+$('fText').addEventListener('input', () => {
+  clearTimeout(textTimer);
+  textTimer = setTimeout(() => { prefs.filters.text = $('fText').value; savePrefs(); renderBoard(); }, 150);
+});
+for (const [id, key] of [['fType', 'type'], ['fPriority', 'priority'], ['fTag', 'tag'], ['fOwner', 'owner']]) {
+  $(id).addEventListener('change', () => { prefs.filters[key] = $(id).value; savePrefs(); render(); });
+}
+for (const [id, key] of [['fBlocked', 'blocked'], ['fHideDone', 'hideDone'], ['fHideEmpty', 'hideEmpty']]) {
+  $(id).addEventListener('change', () => { prefs.filters[key] = $(id).checked; savePrefs(); renderBoard(); });
+}
+$('fGroup').addEventListener('change', () => { prefs.groupBy[currentView() || '*'] = $('fGroup').value; savePrefs(); renderBoard(); });
+$('fCompact').addEventListener('change', () => { prefs.compact = $('fCompact').checked; savePrefs(); renderBoard(); });
+$('clearBtn').addEventListener('click', () => { prefs.filters = {}; savePrefs(); render(); });
+
+$('exportMdBtn').addEventListener('click', () => run(download('format=md')));
+$('exportJsonBtn').addEventListener('click', () => run(download('format=json')));
+$('exportEpicBtn').addEventListener('click', () => run(download(`format=md&epic=${encodeURIComponent($('epicForm').id.value)}`)));
+$('exportCardBtn').addEventListener('click', () => run(download(`format=md&card=${encodeURIComponent(editing.id)}`)));
+$('copyFullBtn').addEventListener('click', () => copy(L.fullText(editing, copyContext()), t('copiedFull', editing.id)));
+$('importBtn').addEventListener('click', async () => {
+  if (!(await requestClose($('boardDialog')))) return;
+  $('importForm').reset();
+  $('importFileName').textContent = '';
+  resetImport();
+  openDialog($('importDialog'), $('importFile'));
+});
+$('importFile').addEventListener('change', async () => {
+  const file = $('importFile').files[0];
+  $('importFileName').textContent = file?.name ?? '';
+  if (file) $('importForm').content.value = await file.text();
+  resetImport();
+});
+$('importForm').content.addEventListener('input', resetImport);
+$('importForm').target.addEventListener('change', resetImport);
+$('importForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  run(importRequest(false).then(({ plan }) => {
+    renderPlan(plan);
+    $('importApplyBtn').disabled = !plan.create.length && !plan.change.length;
+  }));
+});
+$('importApplyBtn').addEventListener('click', () => run(applyImport()));
+$('addOwnerBtn').addEventListener('click', addOwner);
+$('ownerInput').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  addOwner();
+});
+$('parentLink').addEventListener('click', () => openCard($('parentLink').dataset.id));
+$('cardForm').epic.addEventListener('change', () => fillGroups($('cardForm'), $('cardForm').epic.value, ''));
+$('cardForm').dependsOn.addEventListener('change', () => renderDeps(toList($('cardForm').dependsOn.value)));
+$('cardForm').size.addEventListener('change', () => {
+  const size = board.catalogs.sizes.find((s) => s.id === $('cardForm').size.value);
+  if (size) $('cardForm').estimateH.value = size.hours;
+});
+$('cardHistoryBtn').addEventListener('click', () => run(openHistory(editing.id)));
+$('deleteCardBtn').addEventListener('click', async () => {
+  if (!(await ask({ title: t('delete'), text: t('confirmDeleteCard', editing.id), ok: t('delete'), danger: true }))) return;
+  run(api('DELETE', boardUrl(`/cards/${encodeURIComponent(editing.id)}`), { version: editing.version }).then(() => { snapshots.delete($('cardDialog')); $('cardDialog').close(); }));
+});
+$('columnLeftBtn').addEventListener('click', () => shiftColumn(-1));
+$('columnRightBtn').addEventListener('click', () => shiftColumn(1));
+$('deleteColumnBtn').addEventListener('click', deleteColumn);
+$('deleteBoardBtn').addEventListener('click', async () => {
+  if (await ask({ title: t('delete'), text: t('confirmDeleteBoard', board.title), ok: t('delete'), danger: true })) {
+    run(api('DELETE', boardUrl()).then(() => { localStorage.removeItem('atalaya.board'); snapshots.delete($('boardDialog')); $('boardDialog').close(); refresh(); }));
+  }
+});
+$('boardForm').extensions.addEventListener('input', renderExtChecks);
+$('epicForm').id.addEventListener('change', () => openEpics($('epicForm').id.value));
+$('deleteEpicBtn').addEventListener('click', async () => {
+  const id = $('epicForm').id.value;
+  if (!(await ask({ title: t('delete'), text: `${epicLabel(epicOf(id))}?`, ok: t('delete'), danger: true }))) return;
+  run(api('DELETE', boardUrl(`/epics/${encodeURIComponent(id)}`)).then(() => {
+    board.epics = board.epics.filter((e) => e.id !== id);
+    if (currentView() === id) setView('');
+    openEpics('');
+  }));
+});
+$('viewDialog').addEventListener('close', refresh);
+
+onSave('cardForm', saveCard);
+onSave('columnForm', () => api('PATCH', boardUrl(`/columns/${encodeURIComponent(editingColumn.id)}`), {
+  name: $('columnForm').name.value, role: $('columnForm').role.value, color: $('columnForm').color.value,
+}));
+onSave('boardForm', saveBoard);
+onSave('catalogsForm', saveCatalogs);
+onSave('epicForm', saveEpic);
+onSave('toEpicForm', saveToEpic);
+onSave('meForm', () => api('PATCH', '/api/me', { name: $('meForm').name.value, color: $('meForm').color.value }).then(refresh));
+
+addEventListener('beforeunload', (e) => {
+  if (stack.some(isDirty)) e.preventDefault();
+});
+document.addEventListener('keydown', (e) => {
+  const top = stack.at(-1);
+  if (e.key === 'Escape' && !top && $('side').classList.contains('open')) { closeSide(); $('menuBtn').focus(); return; }
+  // Ctrl+S o Ctrl+Intro: el botón principal del diálogo de encima.
+  if (top && (e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'Enter')) {
+    e.preventDefault();
+    const primary = top.querySelector('.foot .primary, .drawer-bottom .primary, #viewBody .primary');
+    if (primary && !primary.disabled) primary.click();
+    return;
+  }
+  if (top || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undo(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === '/') { e.preventDefault(); $('fText').focus(); return; }
+  if (e.key === 'n') { e.preventDefault(); openCard(null); return; }
+  if (e.key === 'c') { e.preventDefault(); prefs.compact = !prefs.compact; savePrefs(); renderFilters(); renderBoard(); return; }
+  // Atajos de una tecla que aportan las extensiones (p. ej. r, el resumen de hours).
+  for (const name of activeExtensions()) {
+    const action = hooks[name]?.keys?.[e.key];
+    if (typeof action === 'function') { e.preventDefault(); action(extContext(name)); return; }
+  }
+});
+new EventSource('/api/events').onmessage = refresh;
+refresh();
+</script>
+</body>
+</html>

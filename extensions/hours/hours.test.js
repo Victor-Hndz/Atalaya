@@ -1,0 +1,169 @@
+'use strict';
+// node --test extensions/hours/
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createServer } = require('../../core/server.js');
+const { api: hours } = require('./server.js');
+
+const DOING = new Set(['doing']);
+// Horas locales: la jornada se mide con la hora del equipo.
+const local = (day, hour, min = 0) => new Date(2026, 11, day, hour, min);
+const card = (steps, adjustH = 0) => ({ steps: steps.map(([column, at]) => ({ column, at: at.toISOString() })), adjustH });
+
+test('the clock adds the spells in the doing column, the open one until now', () => {
+  const c = card([['todo', local(7, 9)], ['doing', local(7, 9)], ['review', local(7, 11)], ['doing', local(7, 12)]]);
+  assert.equal(hours.spentHours(c, local(7, 13, 30), hours.defaultWorkday(), DOING), 3.5);
+});
+
+test('the manual adjustment adds to the clock', () => {
+  assert.equal(hours.spentHours(card([['todo', local(7, 9)]], 1.25), local(7, 13), hours.defaultWorkday(), DOING), 1.25);
+});
+
+test('the clock only counts inside the workday: no nights, weekends, vacations or holidays', () => {
+  const workday = hours.normalizeWorkday({ vacations: [{ from: '2026-12-09', to: '2026-12-09' }], holidays: [{ date: '2026-12-08', reason: 'Inmaculada' }] }, hours.defaultWorkday());
+  // Viernes 4 a las 16:00 hasta el jueves 10 a las 9:30: viernes 1 h, lunes 8 h (las de su jornada aunque la ventana sea de 9),
+  // martes festivo, miércoles de vacaciones y jueves 1,5 h.
+  assert.equal(hours.spentHours(card([['doing', local(4, 16)]]), local(10, 9, 30), workday, DOING), 10.5);
+});
+
+test('a special workday shortens the end to start + hours', () => {
+  const workday = hours.normalizeWorkday({ special: [{ from: '12-01', to: '12-31', hours: { monday: 7 } }] }, hours.defaultWorkday());
+  assert.equal(hours.spentHours(card([['doing', local(7, 8)]]), local(7, 20), workday, DOING), 7);
+});
+
+test('default workday: Monday to Friday 8:00 to 17:00 with one hour of break, no weekend', () => {
+  const base = hours.defaultWorkday();
+  assert.deepEqual(base.days.monday, { start: '08:00', end: '17:00', breakMin: 60, hours: 8 });
+  assert.deepEqual(base.days.saturday, { start: '', end: '', breakMin: 0, hours: 0 });
+  assert.equal(base.weeklyH, 40);
+});
+
+test('normalizeWorkday takes the hours from start, end and break, and the weekly hours from their sum', () => {
+  const days = { friday: { start: '08:00', end: '14:00', breakMin: 0 } };
+  for (const d of ['monday', 'tuesday', 'wednesday', 'thursday']) days[d] = { start: '08:00', end: '17:30', breakMin: 60 };
+  const w = hours.normalizeWorkday({ days }, hours.defaultWorkday());
+  assert.equal(w.days.monday.hours, 8.5);
+  assert.equal(w.days.friday.hours, 6);
+  assert.equal(w.weeklyH, 40);
+  assert.deepEqual(hours.normalizeWorkday({ days: { monday: { start: '', end: '' } } }, w).days.monday, { start: '', end: '', breakMin: 0, hours: 0 });
+  // Con horas y sin pausa, la pausa es lo que sobra de la ventana.
+  assert.equal(hours.normalizeWorkday({ days: { monday: { start: '08:00', end: '17:30', hours: 8.5 } } }, hours.defaultWorkday()).days.monday.breakMin, 60);
+});
+
+test('normalizeWorkday checks hours, breaks, dates and ranges', () => {
+  const base = hours.defaultWorkday();
+  assert.throws(() => hours.normalizeWorkday({ days: { monday: { start: '25:00', end: '17:00' } } }, base), /time/);
+  assert.throws(() => hours.normalizeWorkday({ days: { monday: { start: '17:00', end: '08:00' } } }, base), /end/);
+  assert.throws(() => hours.normalizeWorkday({ days: { monday: { start: '08:00', end: '09:00', breakMin: 60 } } }, base), /break/);
+  assert.throws(() => hours.normalizeWorkday({ days: { holiday: {} } }, base), /day/);
+  assert.throws(() => hours.normalizeWorkday({ vacations: [{ from: '2026-12-10', to: '2026-12-01' }] }, base), /vacation/);
+  assert.throws(() => hours.normalizeWorkday({ holidays: [{ date: '8/12' }] }, base), /date/);
+});
+
+test('today says the workday of a day or why there is none', () => {
+  const w = hours.normalizeWorkday({ vacations: [{ from: '2026-12-09', to: '2026-12-09' }], holidays: [{ date: '2026-12-08', reason: 'Inmaculada' }] }, hours.defaultWorkday());
+  assert.deepEqual(hours.today(w, local(7, 12)), { date: '2026-12-07', working: true, start: '08:00', end: '17:00', hours: 8 });
+  assert.deepEqual(hours.today(w, local(8, 12)), { date: '2026-12-08', working: false, reason: 'holiday', note: 'Inmaculada' });
+  assert.deepEqual(hours.today(w, local(9, 12)), { date: '2026-12-09', working: false, reason: 'vacation', note: '' });
+  assert.deepEqual(hours.today(w, local(12, 12)), { date: '2026-12-12', working: false, reason: 'none', note: '' });
+});
+
+// Por HTTP, con el reloj del servidor fijado.
+let dataDir;
+let server;
+let base;
+let boardId;
+let review;
+let clock = local(4, 10);
+
+async function call(method, url, body) {
+  const res = await fetch(`${base}${url}`, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: res.status, body: await res.json() };
+}
+const boardUrl = (rest = '') => `/api/boards/${boardId}${rest}`;
+const move = async (id, column, at) => {
+  clock = at;
+  const current = (await call('GET', boardUrl())).body.board.cards.find((c) => c.id === id);
+  return call('PATCH', boardUrl(`/cards/${id}`), { column, version: current.version });
+};
+
+before(async () => {
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-hours-'));
+  server = createServer(dataDir, { timers: false, now: () => clock });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  base = `http://127.0.0.1:${server.address().port}`;
+  boardId = (await call('POST', '/api/boards', { title: 'Horas' })).body.board.id;
+  review = (await call('POST', boardUrl('/columns'), { name: 'Revisar', role: 'review', index: 2 })).body.column.id;
+  assert.equal((await call('PUT', boardUrl('/extensions'), { hours: {} })).status, 200);
+});
+
+after(() => {
+  server.close();
+  fs.rmSync(dataDir, { recursive: true, force: true });
+});
+
+test('each column change of a card is a step with its time, in the same write; no change, no step', async () => {
+  clock = local(4, 10);
+  const { card: created } = (await call('POST', boardUrl('/cards'), { title: 'a' })).body;
+  assert.deepEqual(created.steps, [{ column: 'todo', at: local(4, 10).toISOString() }]);
+  const { card: moved } = (await move(created.id, 'doing', local(7, 9))).body;
+  assert.deepEqual(moved.steps.at(-1), { column: 'doing', at: local(7, 9).toISOString() });
+  const { card: same } = (await call('PATCH', boardUrl(`/cards/${created.id}`), { description: 'x', version: moved.version })).body;
+  assert.equal(same.steps.length, 2);
+  assert.equal(created.adjustH, 0);
+  await move(created.id, 'todo', local(7, 10));
+});
+
+test('summary of a period: clock hours of each card in those days, its steps, done and blocked cards', async () => {
+  clock = local(4, 10);
+  const a = (await call('POST', boardUrl('/cards'), { title: 'resumen a' })).body.card;
+  await move(a.id, 'doing', local(14, 9));
+  await move(a.id, review, local(14, 11));
+  clock = local(14, 12);
+  const b = (await call('POST', boardUrl('/cards'), { title: 'resumen b', blocked: 'waiting for the OK' })).body.card;
+  await move(b.id, 'doing', local(15, 9));
+  await move(b.id, 'done', local(15, 10));
+  clock = local(16, 12);
+  const monday = (await call('GET', boardUrl('/ext/hours/summary?from=2026-12-14&to=2026-12-14'))).body;
+  assert.equal(monday.hours, 2);
+  const mine = monday.cards.filter((c) => [a.id, b.id].includes(c.id));
+  assert.deepEqual(mine.map((c) => [c.id, c.hours, c.steps.map((s) => s.column).join(',')]), [[a.id, 2, `doing,${review}`], [b.id, 0, 'todo']]);
+  const week = (await call('GET', boardUrl('/ext/hours/summary?from=2026-12-14&to=2026-12-20'))).body;
+  assert.equal(week.hours, 3);
+  assert.deepEqual(week.done, [b.id]);
+  assert.deepEqual(week.blocked.map((x) => x.id), [b.id]);
+  assert.deepEqual((await call('GET', boardUrl('/ext/hours/summary?from=2026-12-01&to=2026-12-03'))).body.cards, []);
+  assert.equal((await call('GET', boardUrl('/ext/hours/summary?from=7/12&to=2026-12-07'))).status, 400);
+});
+
+test('spentH corrects the hours with an adjustment, even subtracting', async () => {
+  clock = local(21, 9);
+  const c = (await call('POST', boardUrl('/cards'), { title: 'corregir' })).body.card;
+  await move(c.id, 'doing', local(21, 9));
+  clock = local(21, 13);
+  const current = (await call('GET', boardUrl())).body.board.cards.find((x) => x.id === c.id);
+  const { card: fixed } = (await call('PATCH', boardUrl(`/cards/${c.id}`), { spentH: 1.5, version: current.version })).body;
+  assert.equal(fixed.adjustH, -2.5);
+  assert.equal(fixed.spentH, undefined);
+  assert.equal((await call('GET', boardUrl())).body.views.hours.spentH[c.id], 1.5);
+  assert.equal((await call('PATCH', boardUrl(`/cards/${c.id}`), { spentH: -1 })).status, 400);
+  assert.equal((await call('POST', boardUrl('/cards'), { title: 'y', spentH: 2 })).body.card.adjustH, 2);
+});
+
+test('the board view has today, the week clock and the spent hours; the workday is edited with PUT', async () => {
+  clock = local(21, 12);
+  const { views } = (await call('GET', boardUrl())).body;
+  assert.equal(typeof views.hours.today.working, 'boolean');
+  assert.equal(views.hours.week.from, '2026-12-21');
+  assert.equal(typeof views.hours.week.clockH, 'number');
+  assert.equal((await call('PUT', boardUrl('/ext/hours/workday'), { days: { friday: { start: '08:00', end: '14:00', breakMin: 0 } } })).status, 200);
+  assert.equal((await call('PUT', boardUrl('/ext/hours/workday'), { holidays: [{ date: 'tomorrow' }] })).status, 400);
+  const { board } = (await call('GET', boardUrl())).body;
+  assert.equal(board.ext.hours.workday.weeklyH, 38);
+  // Cambiar la jornada es un cambio del usuario: se deshace.
+  assert.equal((await call('POST', boardUrl('/undo'))).status, 200);
+  assert.equal((await call('GET', boardUrl())).body.board.ext.hours.workday?.weeklyH ?? 40, 40);
+});

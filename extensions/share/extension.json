@@ -1,0 +1,12 @@
+{
+  "name": "share",
+  "version": "1.1.0",
+  "description": "Share a board or one epic through a shared folder (OneDrive, SharePoint, a network drive). Each computer writes only its own journal and rebuilds the board from all of them, merging by field type and marking real clashes. Shows who is editing what and marks changes by others for a while.",
+  "fields": {
+    "card": {"conflicts": {"type": "object", "readOnly": true, "hidden": true}}
+  },
+  "labels": {
+    "es": {"conflicts": "Conflictos"},
+    "en": {"conflicts": "Conflicts"}
+  }
+}

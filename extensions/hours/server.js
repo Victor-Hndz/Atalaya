@@ -1,0 +1,235 @@
+'use strict';
+// Horas: el reloj de una tarjeta corre mientras está en la columna con rol doing, solo dentro de la jornada (franja de cada día
+// con su pausa, jornadas especiales, sin vacaciones ni festivos) y como mucho las horas de ese día. Empleadas = reloj + adjustH.
+// Cada cambio de columna queda en card.steps; la jornada del tablero, en board.ext.hours.workday.
+
+// Por getDay().
+const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+const NO_DAY = { start: '', end: '', breakMin: 0, hours: 0 };
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const round = (n) => Math.round(n * 100) / 100;
+
+function defaultWorkday() {
+  const days = Object.fromEntries(DAYS.map((d) => [d, ['saturday', 'sunday'].includes(d) ? { ...NO_DAY } : { start: '08:00', end: '17:00', breakMin: 60, hours: 8 }]));
+  return { days, weeklyH: 40, special: [], vacations: [], holidays: [], importedAt: '' };
+}
+
+function toMinutes(clock) {
+  const [h, m] = clock.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function toClock(minutes) {
+  const m = Math.min(Math.round(minutes), 23 * 60 + 59);
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+function localDate(day) {
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+}
+
+function mondayOf(date) {
+  const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  return monday;
+}
+
+// Ventana de un día (hora local) en la que corre el reloj y horas que caben, o null si no se trabaja. Una jornada especial
+// (rango MM-DD que se repite cada año) cambia las horas y acorta la salida a entrada + horas.
+function dayWindow(workday, day) {
+  const date = localDate(day);
+  if (workday.holidays.some((h) => h.date === date) || workday.vacations.some((v) => v.from <= date && date <= v.to)) return null;
+  const name = DAYS[day.getDay()];
+  const { start, end, hours: normal } = workday.days[name];
+  const monthDay = date.slice(5);
+  const special = workday.special.find((s) => (s.from <= s.to ? s.from <= monthDay && monthDay <= s.to : monthDay >= s.from || monthDay <= s.to));
+  const hours = special ? special.hours[name] ?? 0 : normal;
+  if (!hours || !start) return null;
+  const from = toMinutes(start);
+  const to = special ? Math.min(toMinutes(end), from + hours * 60) : toMinutes(end);
+  const ymd = [day.getFullYear(), day.getMonth(), day.getDate()];
+  return { start: new Date(...ymd, 0, from), end: new Date(...ymd, 0, to), hours };
+}
+
+// Horas de reloj en las columnas doing (el tramo abierto, hasta now). Con from, solo lo que cae desde esa fecha.
+function clockHours(card, now, workday, doing, from = null) {
+  const steps = card.steps ?? [];
+  const byDay = new Map();
+  steps.forEach((step, i) => {
+    if (!doing.has(step.column)) return;
+    const end = new Date(Math.min(steps[i + 1] ? new Date(steps[i + 1].at) : now, now));
+    const start = from && new Date(step.at) < from ? from : new Date(step.at);
+    for (const day = new Date(start.getFullYear(), start.getMonth(), start.getDate()); day < end; day.setDate(day.getDate() + 1)) {
+      const w = dayWindow(workday, day);
+      if (!w) continue;
+      const ms = Math.min(end, w.end) - Math.max(start, w.start);
+      const key = localDate(day);
+      if (ms > 0) byDay.set(key, { ms: (byDay.get(key)?.ms ?? 0) + ms, cap: w.hours * 3600000 });
+    }
+  });
+  return [...byDay.values()].reduce((s, d) => s + Math.min(d.ms, d.cap), 0) / 3600000;
+}
+
+function spentHours(card, now, workday, doing) {
+  return round(clockHours(card, now, workday, doing) + (card.adjustH ?? 0));
+}
+
+// La jornada de un día, o por qué no se trabaja (holiday, vacation, none).
+function today(workday, now) {
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const date = localDate(day);
+  const w = dayWindow(workday, day);
+  const clock = (d) => toClock(d.getHours() * 60 + d.getMinutes());
+  if (w) return { date, working: true, start: clock(w.start), end: clock(w.end), hours: w.hours };
+  const holiday = workday.holidays.find((h) => h.date === date);
+  const vacation = workday.vacations.some((v) => v.from <= date && date <= v.to);
+  return { date, working: false, reason: holiday ? 'holiday' : vacation ? 'vacation' : 'none', note: holiday?.reason ?? '' };
+}
+
+// Valida una jornada parcial y la combina con la actual; vacaciones, festivos y especiales van como listas enteras. Las horas
+// de un día salen de entrada, salida y pausa; si llegan horas sin pausa, la pausa es lo que sobra de la ventana.
+function normalizeWorkday(input, current, error = (m) => Object.assign(new Error(m), { status: 400 })) {
+  const workday = structuredClone(current);
+  const clock = (value, field) => {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(value))) throw error(`${field}: invalid time (${value}), use HH:MM`);
+    return String(value);
+  };
+  const date = (value, field, format = DATE) => {
+    if (!format.test(String(value ?? ''))) throw error(`${field}: invalid date (${value})`);
+    return String(value);
+  };
+  for (const [name, day] of Object.entries(input.days ?? {})) {
+    if (!DAYS.includes(name)) throw error(`invalid day: ${name} (${DAYS.join(', ')})`);
+    const previous = workday.days[name] ?? NO_DAY;
+    const start = day.start ?? previous.start;
+    const end = day.end ?? previous.end;
+    if (!start || !end || (day.hours !== undefined && day.breakMin === undefined && !Number(day.hours))) {
+      workday.days[name] = { ...NO_DAY };
+      continue;
+    }
+    const window = toMinutes(clock(end, `${name}, end`)) - toMinutes(clock(start, `${name}, start`));
+    if (window <= 0) throw error(`${name}: the end must be after the start`);
+    const breakMin = day.breakMin !== undefined && day.breakMin !== '' ? Number(day.breakMin)
+      : day.hours !== undefined ? Math.round(window - Number(day.hours) * 60) : previous.breakMin ?? 0;
+    if (!Number.isFinite(breakMin) || breakMin < 0 || breakMin >= window) throw error(`${name}: the break (${breakMin} min) does not fit between start and end`);
+    workday.days[name] = { start, end, breakMin, hours: round((window - breakMin) / 60) };
+  }
+  workday.weeklyH = round(DAYS.reduce((s, d) => s + workday.days[d].hours, 0));
+  if (Array.isArray(input.vacations)) {
+    workday.vacations = input.vacations.map((v) => {
+      const clean = { from: date(v.from, 'vacation'), to: date(v.to || v.from, 'vacation'), type: String(v.type ?? ''), status: String(v.status ?? '') };
+      if (clean.to < clean.from) throw error(`vacation: ${clean.from} is after ${clean.to}`);
+      return clean;
+    }).sort((a, b) => a.from.localeCompare(b.from));
+  }
+  if (Array.isArray(input.holidays)) {
+    workday.holidays = input.holidays.map((h) => ({ date: date(h.date, 'holiday'), reason: String(h.reason ?? '') })).sort((a, b) => a.date.localeCompare(b.date));
+  }
+  if (Array.isArray(input.special)) {
+    workday.special = input.special.map((s) => ({
+      from: date(s.from, 'special workday', /^\d{2}-\d{2}$/),
+      to: date(s.to, 'special workday', /^\d{2}-\d{2}$/),
+      hours: Object.fromEntries(Object.entries(s.hours ?? {}).filter(([d]) => DAYS.includes(d)).map(([d, h]) => {
+        const n = Number(h ?? 0);
+        if (!Number.isFinite(n) || n < 0 || n > 24) throw error(`${d}: hours between 0 and 24`);
+        return [d, n];
+      })),
+    }));
+  }
+  if (input.importedAt !== undefined) workday.importedAt = String(input.importedAt);
+  return workday;
+}
+
+const workdayOf = (ctx) => ctx.data().workday ?? defaultWorkday();
+const doingOf = (board) => new Set(board.columns.filter((c) => c.role === 'doing').map((c) => c.id));
+
+// Lo hecho entre dos días (ambos incluidos): horas de reloj de cada tarjeta en el periodo, sus pasos, las que llegaron a la
+// columna done y las bloqueadas de ahora. El ajuste manual no tiene fecha y no entra.
+function summary(board, from, to, now, workday) {
+  for (const d of [from, to]) if (!DATE.test(String(d ?? ''))) throw Object.assign(new Error(`invalid date (${d}), use YYYY-MM-DD`), { status: 400 });
+  const start = new Date(`${from}T00:00:00`);
+  const end = new Date(`${to}T00:00:00`);
+  end.setDate(end.getDate() + 1);
+  const cut = new Date(Math.min(end, now));
+  const doing = doingOf(board);
+  const done = new Set(board.columns.filter((c) => c.role === 'done').map((c) => c.id));
+  const cards = board.cards.map((c) => ({
+    id: c.id, title: c.title, epic: c.epic, group: c.group, column: c.column,
+    hours: round(clockHours(c, cut, workday, doing, start)),
+    steps: (c.steps ?? []).filter((s) => new Date(s.at) >= start && new Date(s.at) < end),
+  })).filter((c) => c.hours > 0 || c.steps.length).sort((a, b) => b.hours - a.hours);
+  return {
+    from, to,
+    hours: round(cards.reduce((s, c) => s + c.hours, 0)),
+    cards,
+    done: cards.filter((c) => c.steps.some((s) => done.has(s.column))).map((c) => c.id),
+    blocked: board.cards.filter((c) => c.blocked).map((c) => ({ id: c.id, title: c.title, blocked: c.blocked })),
+  };
+}
+
+const WORKDAY_SCHEMA = {
+  type: 'object',
+  properties: {
+    days: { type: 'object', description: 'By day name (monday…sunday): {start: "HH:MM", end: "HH:MM", breakMin}. Empty start and end: no work that day.' },
+    special: { type: 'array', description: 'Yearly special workdays: [{from: "MM-DD", to: "MM-DD", hours: {monday: 7, …}}]. Replaces the list.' },
+    vacations: { type: 'array', description: '[{from: "YYYY-MM-DD", to, type, status}]. Replaces the list.' },
+    holidays: { type: 'array', description: '[{date: "YYYY-MM-DD", reason}]. Replaces the list.' },
+  },
+};
+
+module.exports = {
+  onChange(changes, ctx) {
+    for (const change of changes.filter((c) => c.kind === 'card')) {
+      const card = ctx.board.cards.find((c) => c.id === change.id);
+      if (!card || change.before?.column === card.column || card.steps?.at(-1)?.column === card.column) continue;
+      card.steps = [...(card.steps ?? []), { column: card.column, at: ctx.now().toISOString(), ...(ctx.via ? { via: ctx.via } : {}) }];
+    }
+  },
+  // spentH en la entrada corrige el total: se guarda el ajuste que, sumado al reloj de ahora, da esas horas.
+  validateCard(card, input, ctx) {
+    if (input.spentH === undefined || input.spentH === '') return;
+    const spent = Number(input.spentH);
+    if (!Number.isFinite(spent) || spent < 0) throw ctx.error('spentH must be a number of hours ≥ 0');
+    card.adjustH = round(spent - (ctx.before ? clockHours(ctx.before, ctx.now(), workdayOf(ctx), doingOf(ctx.board)) : 0));
+  },
+  view(ctx) {
+    const now = ctx.now();
+    const workday = workdayOf(ctx);
+    const doing = doingOf(ctx.board);
+    const monday = mondayOf(now);
+    return {
+      today: today(workday, now),
+      week: { from: localDate(monday), clockH: round(ctx.board.cards.reduce((s, c) => s + clockHours(c, now, workday, doing, monday), 0)) },
+      spentH: Object.fromEntries(ctx.board.cards.map((c) => [c.id, spentHours(c, now, workday, doing)])),
+    };
+  },
+  routes: {
+    'GET workday': (ctx) => ({ workday: workdayOf(ctx) }),
+    'PUT workday': (ctx) => {
+      const workday = normalizeWorkday(ctx.body, workdayOf(ctx), ctx.error);
+      ctx.touch('ext:hours');
+      ctx.data().workday = workday;
+      ctx.commit();
+      return { workday };
+    },
+    'GET summary': (ctx) => {
+      const date = localDate(ctx.now());
+      return summary(ctx.board, ctx.query.from ?? date, ctx.query.to ?? date, ctx.now(), workdayOf(ctx));
+    },
+  },
+  tools: [
+    {
+      name: 'hours_summary',
+      description: 'What was done between two days (both included): clock hours per card, column steps, cards that reached done and blocked cards. Without dates, today.',
+      route: 'GET summary',
+      inputSchema: { type: 'object', properties: { from: { type: 'string', description: 'YYYY-MM-DD' }, to: { type: 'string', description: 'YYYY-MM-DD' } } },
+    },
+    {
+      name: 'hours_set_workday',
+      description: 'Change the workday of the board: hours per day, special workdays, vacations and holidays. Only what is given changes; lists replace the whole list.',
+      route: 'PUT workday',
+      inputSchema: WORKDAY_SCHEMA,
+    },
+  ],
+  api: { DAYS, defaultWorkday, normalizeWorkday, spentHours, clockHours, today, summary, toMinutes, toClock },
+};

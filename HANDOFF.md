@@ -1,0 +1,44 @@
+# Atalaya · handoff
+
+Snapshot of the whole project, enough to keep developing from this folder alone. Start with [AGENTS.md](AGENTS.md) (rules, tests, map) and [docs/ia/](docs/ia/) (design, API, extensions, sharing).
+
+## What is in and what is not
+
+- **In:** the core, the MCP server, the generic extensions, all tests and fixtures, the docs and the local test bench `dev/`.
+- **Not in:** git history (there were no commits yet), any user data (`~/.atalaya/`) and any company package. Company-specific workflows always lived outside the repo as packages loaded from `~/.atalaya/config.json` (`packages: [path…]`); see [docs/ia/extensions.md](docs/ia/extensions.md) and the sample package in `test/fixtures/sample-package/`.
+- `dev/` was kept out of git on purpose (local test bench). If you `git init`, decide whether to track it or add `/dev/` to `.git/info/exclude`.
+
+## Requirements
+
+Node 22 or later (the test command uses glob patterns; built and tested with Node 26). No `npm install`: there are no dependencies and no build.
+
+## Start
+
+```
+node --test "**/*.test.js"                      # 162 tests, all green at handoff
+node dev/demo.js                                # demo on http://127.0.0.1:6439, data in $TEMP, deleted on Ctrl+C
+node dev/demo.js --dos-usuarios                 # two users sharing a board (6439 and 6440)
+node dev/demo.js --azure-falso                  # "Search Azure" with recorded answers, never calls Azure
+node core/server.js [--port 6431] [--data <folder>]   # real use; data in ~/.atalaya by default
+```
+
+The MCP server (`mcp/atalaya-mcp.js`) talks to a running server; setup for Claude Code, Claude Desktop, VS Code and Cursor in [docs/ia/mcp-setup.md](docs/ia/mcp-setup.md).
+
+## State
+
+Everything planned is built and tested:
+
+1. **Core:** several boards (private or shared), columns as data with stable roles, fractional order, creator and several owners, card versions with 409 on stale writes, history per board with undo, epics with groups that complete and archive themselves, loose cards with auto-archive and an Archive view, catalogs (types, sizes, validations), dependencies and blocked cards.
+2. **Import and export:** exact JSON copy and a Markdown format for humans and AIs ([docs/ia/markdown-format.md](docs/ia/markdown-format.md)), with a preview plan before applying; round trip tested.
+3. **MCP:** hand-written JSON-RPC over stdio, 18 core tools plus the tools of the active extensions; usage rules in `initialize` and in the `atalaya://guide` resource.
+4. **Extensions contract** (fields, roles, server hooks, routes, periodic tasks, MCP tools, page hooks) and **packages** (seed columns, catalogs and extension settings).
+5. **Generic extensions:** `git` (project, branch, commit, files), `hours` (clock inside a workday with vacations and holidays, summaries), `azure-prs` (read-only pull requests and work items with `az`, automatic forward moves and blocks, "Search Azure"), `share` (sharing through a folder such as OneDrive: one journal per user and computer, hybrid logical clock, merge by field type, conflict marks resolved by the user, presence).
+6. **Page:** own dialogs, drag and keyboard reorder, filters, lanes, compact view, light and dark theme, mobile menu, Spanish and English texts.
+
+## Known gaps and decisions worth revisiting
+
+- Not tested against the real services: `az boards query` with actual results (only recorded answers) and OneDrive delay between two computers (`dev/onedrive-latency.js` measures it; one computer gave a median of about 2 s).
+- Cards of archived epics are hidden unless "show archived" is on.
+- Only one share per board (the whole board or one epic), and a board can only join a share when it is empty.
+- Work items are a copy taken when linked; they are not read again.
+- Several timings are constants, not settings: PR reading every 10 min, auto-archive sweep every 10 min, presence every 3 s with a 60 s expiry.

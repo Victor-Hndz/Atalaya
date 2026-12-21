@@ -1,0 +1,185 @@
+'use strict';
+// Lógica pura de la página (sin DOM), para poder probarla con node:test. La página la carga como /logic.js.
+(() => {
+  // Texto oscuro o blanco según la luminancia del color de fondo (#rrggbb).
+  function inkFor(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex ?? ''));
+    if (!m) return '#ffffff';
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#1d1d1f' : '#ffffff';
+  }
+
+  // Todo el texto de la tarjeta, también el de los campos de las extensiones, para la búsqueda.
+  function searchable(card) {
+    return Object.values(card).flatMap((v) => (typeof v === 'string' ? [v] : Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [])).join(' ').toLowerCase();
+  }
+
+  // Vistas fijas del lateral, además de "todas" ('') y de cada épica (su id).
+  const LOOSE = '~loose';
+  const ARCHIVE = '~archive';
+
+  // Si una tarjeta sale en la vista: la de una épica enseña sus tarjetas, también si la épica está archivada; las demás
+  // dejan fuera las archivadas (por sí mismas o por su épica) salvo con showArchived. ctx: {epics, showArchived}.
+  function inView(card, view, ctx) {
+    const epic = ctx.epics.find((e) => e.id === card.epic);
+    if (view && view !== LOOSE) return card.epic === view && (ctx.showArchived || !card.archived);
+    if (view === LOOSE && epic) return false;
+    return ctx.showArchived || !(card.archived || epic?.archived);
+  }
+
+  // Cabecera de la vista: hechas, bloqueadas (con motivo; una dependencia abierta no es un bloqueo) y horas estimadas.
+  function summary(cards, ctx) {
+    return {
+      done: cards.filter(ctx.isDone).length,
+      total: cards.length,
+      blocked: cards.filter((c) => c.blocked).length,
+      estimate: Math.round(cards.reduce((s, c) => s + (c.estimateH || 0), 0) * 100) / 100,
+    };
+  }
+
+  // Lo archivado por pestaña: epics (épicas archivadas), loose (sueltas archivadas) o all (épicas y tarjetas archivadas por sí
+  // mismas). Las tarjetas de una épica archivada van con ella. text busca en id y título.
+  function archiveList(board, tab, text) {
+    const needle = String(text ?? '').trim().toLowerCase();
+    const epics = tab === 'loose' ? [] : board.epics.filter((e) => e.archived).map((item) => ({ kind: 'epic', item }));
+    const cards = tab === 'epics' ? [] : board.cards.filter((c) => c.archived && (tab === 'all' || !c.epic)).map((item) => ({ kind: 'card', item }));
+    return [...epics, ...cards].filter((x) => !needle || `${x.item.id} ${x.item.title}`.toLowerCase().includes(needle));
+  }
+
+  // filters: {text, type, priority, tag, owner ('-' = sin propietario), blocked, hideDone, ext: {id: value}}.
+  // ctx: {isDone(card), extFilters: [{id, match(card, value)}]}.
+  function cardMatches(card, filters, ctx) {
+    const f = filters ?? {};
+    const text = String(f.text ?? '').trim().toLowerCase();
+    return (!text || searchable(card).includes(text))
+      && (!f.type || card.type === f.type)
+      && (!f.priority || card.priority === f.priority)
+      && (!f.tag || card.tags.includes(f.tag))
+      && (!f.owner || (f.owner === '-' ? !card.owners.length : card.owners.includes(f.owner)))
+      && (!f.blocked || Boolean(card.blocked))
+      && (!f.hideDone || !ctx.isDone(card))
+      && (ctx.extFilters ?? []).every((x) => !f.ext?.[x.id] || x.match(card, f.ext[x.id]));
+  }
+
+  // Columnas que se pintan y su ancho: llenan el ancho con un mínimo de 232 px; las vacías quedan en una tira de 46 px.
+  function columnTracks(columns, counts, hideEmpty) {
+    const shown = columns.filter((c) => !hideEmpty || counts[c.id]);
+    return {
+      shown: shown.map((column) => ({ column, narrow: !counts[column.id] })),
+      template: shown.map((c) => (counts[c.id] ? 'minmax(232px, 1fr)' : '46px')).join(' ') || '1fr',
+    };
+  }
+
+  // Carriles del tablero. mode '' → uno sin título; 'epic' → uno por épica con tarjetas y "sin épica"; 'group' → uno por grupo
+  // de cada épica (la de la vista o las que tienen tarjetas), aunque esté vacío, y "sin grupo". key = "<épica>:<grupo>".
+  // Para las sueltas: 'tag' → uno por primera etiqueta (key "#<etiqueta>") y 'owner' → uno por propietario principal
+  // (key "@<id>", título labels.person(id)), con un carril para las que no tienen.
+  function lanes(cards, epics, mode, epicId, labels) {
+    if (!mode) return [{ key: '', title: '', color: '', cards }];
+    if (mode === 'tag' || mode === 'owner') {
+      const [mark, valueOf, title, none] = mode === 'tag'
+        ? ['#', (c) => c.tags[0] ?? '', (v) => v, labels.noTag]
+        : ['@', (c) => c.owners[0] ?? '', (v) => labels.person(v), labels.noOwner];
+      const values = [...new Set(cards.map(valueOf).filter(Boolean))].sort();
+      const list = values.map((v) => ({ key: `${mark}${v}`, title: title(v), color: '', cards: cards.filter((c) => valueOf(c) === v) }));
+      const rest = cards.filter((c) => !valueOf(c));
+      if (rest.length || !list.length) list.push({ key: mark, title: none, color: '', cards: rest });
+      return list;
+    }
+    const list = [];
+    if (mode === 'group') {
+      const inView = epicId ? epics.filter((e) => e.id === epicId) : epics.filter((e) => cards.some((c) => c.epic === e.id));
+      for (const e of inView) {
+        for (const g of e.groups) list.push({ key: `${e.id}:${g.code}`, title: `${inView.length > 1 ? `${e.title} › ` : ''}${g.code} · ${g.title}`, color: e.color, cards: cards.filter((c) => c.epic === e.id && c.group === g.code) });
+      }
+      const loose = cards.filter((c) => !c.group || !inView.some((e) => e.id === c.epic && e.groups.some((g) => g.code === c.group)));
+      if (loose.length || !list.length) list.push({ key: `${epicId ?? ''}:`, title: labels.noGroup, color: '', cards: loose });
+      return list;
+    }
+    for (const e of epics) {
+      const own = cards.filter((c) => c.epic === e.id);
+      if (own.length) list.push({ key: `${e.id}:`, title: e.title, color: e.color, cards: own });
+    }
+    const loose = cards.filter((c) => !c.epic || !epics.some((e) => e.id === c.epic));
+    if (loose.length || !list.length) list.push({ key: ':', title: labels.noEpic, color: '', cards: loose });
+    return list;
+  }
+
+  // Lo básico para citar la tarjeta en un chat. ctx: {board, t, badges(card) → textos de las insignias}.
+  function shortText(card, ctx) {
+    const { board, t } = ctx;
+    const epic = board.epics.find((e) => e.id === card.epic);
+    const group = epic?.groups.find((g) => g.code === card.group);
+    const parts = [
+      board.columns.find((c) => c.id === card.column)?.name, card.type, `${t('priority').toLowerCase()} ${t(card.priority).toLowerCase()}`, card.size,
+      card.estimateH ? `${card.estimateH} h` : '',
+      epic ? `${t('epic')} «${epic.title}»${group ? ` › ${group.code} ${group.title}` : ''}` : '',
+      ...(ctx.badges?.(card) ?? []),
+      card.blocked ? `${t('blocked_').toUpperCase()}: ${card.blocked}` : '',
+    ].filter(Boolean);
+    return `${card.id} · ${card.title}\n${parts.join(' · ')}`;
+  }
+
+  // La tarjeta entera como prompt autocontenido. ctx además: {person(id), fields(card) → [[etiqueta, valor]]}.
+  function fullText(card, ctx) {
+    const { board, t } = ctx;
+    const byId = new Map(board.cards.map((c) => [c.id, c]));
+    const columnOf = (id) => board.columns.find((c) => c.id === byId.get(id)?.column)?.name ?? '?';
+    const lines = [shortText(card, ctx)];
+    if (card.owners.length) lines.push(`${t('owners')}: ${card.owners.map((id) => ctx.person(id).name).join(', ')}`);
+    if (card.parent) lines.push(`${t('parent')}: ${card.parent} ${byId.get(card.parent)?.title ?? ''}`.trim());
+    if (card.dependsOn.length) lines.push(`${t('dependsOn')}: ${card.dependsOn.map((id) => `${id} (${columnOf(id)})`).join(', ')}`);
+    const children = board.cards.filter((c) => c.parent === card.id);
+    if (children.length) lines.push(`${t('subtasks_')}: ${children.map((c) => `${c.id} ${c.title} (${columnOf(c.id)})`).join('; ')}`);
+    if (card.tags.length) lines.push(`${t('tags')}: ${card.tags.join(', ')}`);
+    for (const [label, value] of ctx.fields?.(card) ?? []) lines.push(`${label}: ${value}`);
+    if (card.description) lines.push('', card.description);
+    if (card.validations.length) lines.push('', `${t('validations')}: ${card.validations.map((v) => `${v.ok ? '[x]' : '[ ]'} ${v.name}`).join(' · ')}`);
+    lines.push('', t('copyFooter', card.id, board.title));
+    return lines.join('\n');
+  }
+
+  // Tarjetas que acaban de llegar a una columna con rol done: para la animación.
+  function newlyDone(previous, cards, doneColumns) {
+    return new Set(cards.filter((c) => previous.has(c.id) && doneColumns.has(c.column) && !doneColumns.has(previous.get(c.id))).map((c) => c.id));
+  }
+
+  const META = ['version', 'updatedAt', 'updatedBy', 'order'];
+
+  // Un cambio del historial en una frase. ctx: {t, board, person(id), label(field), skip(field)}.
+  function describeChange(change, ctx) {
+    const { t, board } = ctx;
+    const { kind, id, before, after } = change;
+    const columnName = (value) => board.columns.find((c) => c.id === value)?.name ?? value;
+    const epicName = (value) => board.epics.find((e) => e.id === value)?.title ?? value;
+    const show = (field, value) => {
+      if (value === '' || value === null || value === undefined || (Array.isArray(value) && !value.length)) return t('none');
+      if (field === 'column') return columnName(value);
+      if (field === 'epic') return epicName(value);
+      if (field === 'priority') return t(value);
+      if (field === 'owners' || field === 'creator') return [].concat(value).map((p) => ctx.person(p).name).join(', ');
+      if (field === 'validations') return `✓ ${value.filter((v) => v.ok).length}/${value.length}`;
+      if (typeof value === 'boolean') return t(value ? 'yes' : 'no');
+      if (Array.isArray(value)) return value.map((x) => (typeof x === 'object' ? x.name ?? x.code ?? x.id ?? JSON.stringify(x) : x)).join(', ');
+      if (typeof value === 'object') return JSON.stringify(value);
+      const text = String(value).replace(/\s+/g, ' ');
+      return text.length > 60 ? `${text.slice(0, 59)}…` : text;
+    };
+    if (kind === 'card' || kind === 'epic') {
+      if (!before) return t('hCreated', id, after.title);
+      if (!after) return t('hDeleted', id, before.title);
+      const fields = Object.keys({ ...before, ...after }).filter((k) => !META.includes(k) && !ctx.skip?.(k) && JSON.stringify(before[k]) !== JSON.stringify(after[k]));
+      const parts = fields.map((k) => (k === 'column' ? t('hMoved', columnName(before.column), columnName(after.column)) : `${ctx.label(k)}: ${show(k, before[k])} → ${show(k, after[k])}`));
+      if (!parts.length) return JSON.stringify(before.order) !== JSON.stringify(after.order) ? t('hReordered', id) : '';
+      return `${id} · ${parts.join(' · ')}`;
+    }
+    if (kind === 'columns') return `${t('columns')}: ${(before ?? []).map((c) => c.name).join(', ')} → ${(after ?? []).map((c) => c.name).join(', ')}`;
+    if (kind === 'board') return `${t('board_')}: ${Object.keys({ ...before, ...after }).filter((k) => before?.[k] !== after?.[k]).map((k) => `${ctx.label(k)}: ${show(k, before?.[k])} → ${show(k, after?.[k])}`).join(' · ')}`;
+    if (kind.startsWith('ext:')) return t('hExt', kind.slice(4));
+    return t('hChanged', t(`${kind}_`));
+  }
+
+  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, inkFor, cardMatches, columnTracks, lanes, shortText, fullText, newlyDone, describeChange };
+  if (typeof module === 'object') module.exports = api;
+  else globalThis.AtalayaLogic = api;
+})();

@@ -1,0 +1,361 @@
+'use strict';
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createServer } = require('../core/server.js');
+
+let dataDir;
+let server;
+let base;
+let boardId;
+
+async function api(method, url, body) {
+  const res = await fetch(`${base}${url}`, {
+    method,
+    headers: { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: res.status, body: await res.json() };
+}
+
+const board = async () => (await api('GET', `/api/boards/${boardId}`)).body.board;
+const card = async (id) => (await board()).cards.find((c) => c.id === id);
+
+before(async () => {
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-api-'));
+  fs.writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify({ user: { id: 'ana', name: 'Ana', color: '#cc3333' } }));
+  server = createServer(dataDir);
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  base = `http://127.0.0.1:${server.address().port}`;
+  boardId = (await api('POST', '/api/boards', { title: 'Pruebas' })).body.board.id;
+});
+
+after(() => {
+  server.close();
+  fs.rmSync(dataDir, { recursive: true, force: true });
+});
+
+test('a write without application/json is refused with 415', async () => {
+  const res = await fetch(`${base}/api/boards`, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: '{"title":"x"}' });
+  assert.equal(res.status, 415);
+});
+
+test('the user comes from config.json and can change name and color', async () => {
+  assert.deepEqual((await api('GET', '/api/me')).body.user, { id: 'ana', name: 'Ana', color: '#cc3333' });
+  const { body } = await api('PATCH', '/api/me', { name: 'Ana G.', color: '#3366cc', id: 'other' });
+  assert.deepEqual(body.user, { id: 'ana', name: 'Ana G.', color: '#3366cc' });
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dataDir, 'config.json'), 'utf8')).user.name, 'Ana G.');
+  assert.equal((await api('PATCH', '/api/me', { color: 'red' })).status, 400);
+});
+
+test('without config.json the user id is the operating system user', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-me-'));
+  const other = createServer(dir);
+  await new Promise((ok) => other.listen(0, '127.0.0.1', ok));
+  try {
+    const { user } = await (await fetch(`http://127.0.0.1:${other.address().port}/api/me`)).json();
+    assert.equal(user.id, os.userInfo().username);
+  } finally {
+    other.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('boards are created, renamed, marked shared and deleted into the deleted folder', async () => {
+  const { status, body } = await api('POST', '/api/boards', { title: 'Temporal' });
+  assert.equal(status, 201);
+  assert.equal(body.board.mode, 'private');
+  assert.ok(body.board.catalogs.types.length);
+  const id = body.board.id;
+  assert.equal((await api('PATCH', `/api/boards/${id}`, { title: 'Otro', mode: 'shared' })).body.board.mode, 'shared');
+  assert.equal((await api('PATCH', `/api/boards/${id}`, { mode: 'public' })).status, 400);
+  assert.equal((await api('PATCH', `/api/boards/${id}`, { title: ' ' })).status, 400);
+  assert.equal((await api('DELETE', `/api/boards/${id}`)).status, 200);
+  assert.equal((await api('GET', `/api/boards/${id}`)).status, 404);
+  assert.ok(fs.existsSync(path.join(dataDir, 'deleted', `${id}.json`)));
+});
+
+test('a board saved before phase 1 is completed and keeps numbering after its cards', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-old-'));
+  fs.mkdirSync(path.join(dir, 'boards'));
+  const old = { id: 'old', title: 'Viejo', mode: 'private', columns: [{ id: 'todo', name: 'Pendiente' }], epics: [], cards: [{ id: 'T-7', title: 'x', column: 'todo', order: 1 }] };
+  fs.writeFileSync(path.join(dir, 'boards', 'old.json'), JSON.stringify(old));
+  const other = createServer(dir);
+  await new Promise((ok) => other.listen(0, '127.0.0.1', ok));
+  try {
+    const res = await fetch(`http://127.0.0.1:${other.address().port}/api/boards/old/cards`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"title":"nueva"}' });
+    assert.equal((await res.json()).card.id, 'T-8');
+  } finally {
+    other.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a phase 1 card with one owner gets owners with that owner', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-owner-'));
+  fs.mkdirSync(path.join(dir, 'boards'));
+  const old = { id: 'old', title: 'Viejo', mode: 'private', columns: [{ id: 'todo', name: 'Pendiente' }], epics: [{ id: 'E-1', title: 'e', groups: [] }],
+    cards: [{ id: 'T-1', title: 'x', column: 'todo', order: 1, owner: 'luis' }, { id: 'T-2', title: 'y', column: 'todo', order: 2, owner: '' }] };
+  fs.writeFileSync(path.join(dir, 'boards', 'old.json'), JSON.stringify(old));
+  const other = createServer(dir);
+  await new Promise((ok) => other.listen(0, '127.0.0.1', ok));
+  try {
+    const { board: b } = await (await fetch(`http://127.0.0.1:${other.address().port}/api/boards/old`)).json();
+    assert.deepEqual(b.cards.map((c) => c.owners), [['luis'], []]);
+    assert.ok(b.cards.every((c) => !('owner' in c)));
+    assert.deepEqual([b.epics[0].completed, b.epics[0].archived], [false, false]);
+  } finally {
+    other.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a card has several owners, the first is the main one', async () => {
+  const c = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'Varios', owners: ['luis', 'ana', 'luis', ' '] })).body.card;
+  assert.deepEqual(c.owners, ['luis', 'ana']);
+  const swapped = (await api('PATCH', `/api/boards/${boardId}/cards/${c.id}`, { owners: ['ana', 'luis', 'eva'] })).body.card;
+  assert.deepEqual(swapped.owners, ['ana', 'luis', 'eva']);
+  assert.deepEqual((await api('PATCH', `/api/boards/${boardId}/cards/${c.id}`, { owners: [] })).body.card.owners, []);
+});
+
+test('an epic is completed and archived when all its cards are done, and reopened but kept archived when one goes back', async () => {
+  const epic = (await api('POST', `/api/boards/${boardId}/epics`, { title: 'Se cierra' })).body.epic;
+  assert.deepEqual([epic.completed, epic.archived], [false, false]);
+  const a = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'a', epic: epic.id, column: 'todo' })).body.card;
+  const b = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'b', epic: epic.id, column: 'todo' })).body.card;
+  const epicNow = async () => (await board()).epics.find((e) => e.id === epic.id);
+  await api('PATCH', `/api/boards/${boardId}/cards/${a.id}`, { column: 'done' });
+  assert.equal((await epicNow()).completed, false);
+  await api('PATCH', `/api/boards/${boardId}/cards/${b.id}`, { column: 'done' });
+  assert.deepEqual([(await epicNow()).completed, (await epicNow()).archived], [true, true]);
+  const [last] = (await api('GET', `/api/boards/${boardId}/history?limit=1`)).body.entries;
+  assert.deepEqual(last.changes.find((c) => c.kind === 'epic').after.completed, true);
+  await api('PATCH', `/api/boards/${boardId}/cards/${a.id}`, { column: 'doing' });
+  assert.deepEqual([(await epicNow()).completed, (await epicNow()).archived], [false, true]);
+  await api('PATCH', `/api/boards/${boardId}/epics/${epic.id}`, { archived: false });
+  assert.equal((await epicNow()).archived, false);
+});
+
+test('an epic can be archived by hand without being completed', async () => {
+  const epic = (await api('POST', `/api/boards/${boardId}/epics`, { title: 'Aparcada' })).body.epic;
+  await api('POST', `/api/boards/${boardId}/cards`, { title: 'pendiente', epic: epic.id });
+  const archived = (await api('PATCH', `/api/boards/${boardId}/epics/${epic.id}`, { archived: true })).body.epic;
+  assert.deepEqual([archived.completed, archived.archived], [false, true]);
+  assert.equal((await api('PATCH', `/api/boards/${boardId}/epics/${epic.id}`, { archived: 'yes' })).status, 400);
+  assert.equal((await api('PATCH', `/api/boards/${boardId}/epics/${epic.id}`, { completed: true })).body.epic.completed, false);
+});
+
+test('the last board cannot be deleted', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-last-'));
+  const other = createServer(dir);
+  await new Promise((ok) => other.listen(0, '127.0.0.1', ok));
+  try {
+    const url = `http://127.0.0.1:${other.address().port}/api/boards`;
+    const { boards } = await (await fetch(url)).json();
+    const res = await fetch(`${url}/${boards[0].id}`, { method: 'DELETE', headers: { 'content-type': 'application/json' } });
+    assert.equal(res.status, 409);
+  } finally {
+    other.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('columns are created with a role, renamed, reordered and their role is unique', async () => {
+  const { status, body } = await api('POST', `/api/boards/${boardId}/columns`, { name: 'Bloqueado', role: 'blocked' });
+  assert.equal(status, 201);
+  const id = body.column.id;
+  assert.equal((await api('POST', `/api/boards/${boardId}/columns`, { name: 'Otro', role: 'blocked' })).status, 400);
+  assert.equal((await api('POST', `/api/boards/${boardId}/columns`, { name: '' })).status, 400);
+  await api('PATCH', `/api/boards/${boardId}/columns/${id}`, { name: 'Parado', index: 0 });
+  const columns = (await board()).columns;
+  assert.equal(columns[0].id, id);
+  assert.equal(columns[0].name, 'Parado');
+  assert.equal(columns.length, 4);
+});
+
+test('deleting a column with cards asks where to move them', async () => {
+  const col = (await api('POST', `/api/boards/${boardId}/columns`, { name: 'Efímera' })).body.column.id;
+  const t = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'En la efímera', column: col })).body.card;
+  const refused = await api('DELETE', `/api/boards/${boardId}/columns/${col}`);
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.cards, 1);
+  assert.equal((await api('DELETE', `/api/boards/${boardId}/columns/${col}`, { moveTo: col })).status, 400);
+  assert.equal((await api('DELETE', `/api/boards/${boardId}/columns/${col}`, { moveTo: 'done' })).status, 200);
+  assert.equal((await card(t.id)).column, 'done');
+  assert.ok(!(await board()).columns.some((c) => c.id === col));
+});
+
+test('a new card gets defaults, creator and owner, version 1 and the validations of the catalog', async () => {
+  const { status, body } = await api('POST', `/api/boards/${boardId}/cards`, { title: 'Primera', tags: 'a, b, a' });
+  assert.equal(status, 201);
+  const c = body.card;
+  assert.match(c.id, /^T-\d+$/);
+  assert.equal(c.column, (await board()).columns[0].id);
+  assert.equal(c.priority, 'medium');
+  assert.deepEqual(c.tags, ['a', 'b']);
+  assert.equal(c.creator, 'ana');
+  assert.deepEqual(c.owners, ['ana']);
+  assert.equal(c.owner, undefined);
+  assert.equal(c.version, 1);
+  assert.deepEqual(c.validations.map((v) => v.ok), (await board()).catalogs.validations.map(() => false));
+  assert.equal((await api('POST', `/api/boards/${boardId}/cards`, { title: '' })).status, 400);
+  assert.equal((await api('POST', `/api/boards/${boardId}/cards`, { title: 'x', priority: 'urgent' })).status, 400);
+  assert.equal((await api('POST', `/api/boards/${boardId}/cards`, { title: 'x', column: 'nope' })).status, 400);
+});
+
+test('catalogs are edited per board, cards use them and a size in use cannot be removed', async () => {
+  const { body } = await api('PUT', `/api/boards/${boardId}/catalogs`, {
+    types: ['feature', 'bug'],
+    sizes: [{ id: 'S', hours: 2 }, { id: 'M', hours: 6 }],
+    validations: ['Tests', 'Revisado'],
+  });
+  assert.deepEqual(body.catalogs.types, ['feature', 'bug']);
+  assert.equal((await api('PUT', `/api/boards/${boardId}/catalogs`, { sizes: [{ id: 'S', hours: -1 }] })).status, 400);
+  const c = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'Con talla', type: 'bug', size: 'M' })).body.card;
+  assert.equal(c.estimateH, 6);
+  assert.deepEqual(c.validations, [{ name: 'Tests', ok: false }, { name: 'Revisado', ok: false }]);
+  assert.equal((await api('POST', `/api/boards/${boardId}/cards`, { title: 'x', type: 'epic' })).status, 400);
+  assert.equal((await api('PUT', `/api/boards/${boardId}/catalogs`, { sizes: [{ id: 'S', hours: 2 }] })).status, 409);
+  assert.equal((await api('PATCH', `/api/boards/${boardId}/cards/${c.id}`, { estimateH: 3 })).body.card.estimateH, 3);
+});
+
+test('epics with groups, subtasks and dependencies are checked', async () => {
+  const epic = (await api('POST', `/api/boards/${boardId}/epics`, { title: 'Alta', groups: [{ code: 'API', title: 'Servidor' }] })).body.epic;
+  assert.match(epic.id, /^E-\d+$/);
+  const parent = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'Padre', epic: epic.id, group: 'API' })).body.card;
+  const child = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'Hija', parent: parent.id })).body.card;
+  assert.equal(child.epic, epic.id);
+  assert.equal(child.group, 'API');
+  assert.equal((await api('POST', `/api/boards/${boardId}/cards`, { title: 'x', group: 'API' })).status, 400);
+  assert.equal((await api('POST', `/api/boards/${boardId}/cards`, { title: 'x', epic: epic.id, group: 'WEB' })).status, 400);
+  assert.equal((await api('PATCH', `/api/boards/${boardId}/cards/${parent.id}`, { parent: child.id })).status, 400);
+  assert.equal((await api('PATCH', `/api/boards/${boardId}/cards/${parent.id}`, { dependsOn: [parent.id] })).status, 400);
+  const dep = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'Depende', dependsOn: [child.id] })).body.card;
+  assert.deepEqual(dep.dependsOn, [child.id]);
+  assert.equal((await api('PATCH', `/api/boards/${boardId}/epics/${epic.id}`, { groups: [] })).status, 409);
+  assert.equal((await api('DELETE', `/api/boards/${boardId}/epics/${epic.id}`)).status, 409);
+  assert.equal((await api('DELETE', `/api/boards/${boardId}/cards/${parent.id}`)).status, 409);
+  assert.equal((await api('DELETE', `/api/boards/${boardId}/cards/${child.id}`)).status, 200);
+  assert.deepEqual((await card(dep.id)).dependsOn, []);
+});
+
+test('a card can be blocked with a reason, and moving it to doing or further warns about unfinished dependencies', async () => {
+  const base = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'Base' })).body.card;
+  const top = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'Encima', dependsOn: [base.id], blocked: ' waiting for the OK ' })).body;
+  assert.equal(top.card.blocked, 'waiting for the OK');
+  assert.deepEqual(top.warnings, [], 'created in todo: before doing');
+  const moved = await api('PATCH', `/api/boards/${boardId}/cards/${top.card.id}`, { column: 'doing', version: top.card.version });
+  assert.match(moved.body.warnings.join(), new RegExp(base.id));
+  const edited = await api('PATCH', `/api/boards/${boardId}/cards/${top.card.id}`, { title: 'Encima (2)', version: moved.body.card.version });
+  assert.deepEqual(edited.body.warnings, [], 'only when it moves');
+  await api('PATCH', `/api/boards/${boardId}/cards/${base.id}`, { column: 'done' });
+  const after = await api('PATCH', `/api/boards/${boardId}/cards/${top.card.id}`, { column: 'done', version: edited.body.card.version });
+  assert.deepEqual(after.body.warnings, []);
+});
+
+test('a body in many network chunks keeps every ñ, even one split between two chunks', async () => {
+  for (const padding of ['', 'x']) {
+    const long = `${padding}${'ñ'.repeat(100000)}`;
+    const { status, body } = await api('POST', `/api/boards/${boardId}/cards`, { title: 'Diseño de la señal', description: long });
+    assert.equal(status, 201);
+    assert.equal(body.card.title, 'Diseño de la señal');
+    assert.equal(body.card.description, long);
+    await api('DELETE', `/api/boards/${boardId}/cards/${body.card.id}`);
+  }
+});
+
+test('cards keep their order in the column and are renumbered when the gap runs out', async () => {
+  const col = (await api('POST', `/api/boards/${boardId}/columns`, { name: 'Orden' })).body.column.id;
+  const ids = [];
+  for (const title of ['uno', 'dos', 'tres']) ids.push((await api('POST', `/api/boards/${boardId}/cards`, { title, column: col })).body.card.id);
+  const orders = await Promise.all(ids.map(async (id) => (await card(id)).order));
+  assert.ok(orders[0] < orders[1] && orders[1] < orders[2]);
+  await api('PATCH', `/api/boards/${boardId}/cards/${ids[2]}`, { order: (orders[0] + orders[1]) / 2 });
+  const inColumn = async () => (await board()).cards.filter((c) => c.column === col).sort((a, b) => a.order - b.order).map((c) => c.id);
+  assert.deepEqual(await inColumn(), [ids[0], ids[2], ids[1]]);
+  await api('PATCH', `/api/boards/${boardId}/cards/${ids[1]}`, { order: (await card(ids[0])).order + 1e-9 });
+  assert.deepEqual(await inColumn(), [ids[0], ids[1], ids[2]]);
+  assert.deepEqual(await Promise.all(ids.map(async (id) => (await card(id)).order)), [1, 2, 3]);
+  const moved = (await api('PATCH', `/api/boards/${boardId}/cards/${ids[0]}`, { column: 'done' })).body.card;
+  assert.ok(moved.order > Math.max(...(await board()).cards.filter((c) => c.column === 'done' && c.id !== moved.id).map((c) => c.order), 0));
+});
+
+test('saving over an old version gives 409 with the current card', async () => {
+  const c = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'Versiones' })).body.card;
+  const v2 = (await api('PATCH', `/api/boards/${boardId}/cards/${c.id}`, { title: 'Versiones 2', version: 1 })).body.card;
+  assert.equal(v2.version, 2);
+  const stale = await api('PATCH', `/api/boards/${boardId}/cards/${c.id}`, { title: 'pisado', version: 1 });
+  assert.equal(stale.status, 409);
+  assert.equal(stale.body.card.title, 'Versiones 2');
+  assert.equal((await api('PATCH', `/api/boards/${boardId}/cards/${c.id}`, { title: 'sin versión' })).body.card.version, 3);
+  assert.equal((await card(c.id)).updatedBy, 'ana');
+  const refused = await api('DELETE', `/api/boards/${boardId}/cards/${c.id}`, { version: 2 });
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.card.version, 3);
+  assert.equal((await api('DELETE', `/api/boards/${boardId}/cards/${c.id}`, { version: 3 })).status, 200);
+});
+
+test('every write goes to the history with who, before and after, and can be filtered by card', async () => {
+  const c = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'Historia' })).body.card;
+  await api('PATCH', `/api/boards/${boardId}/cards/${c.id}`, { priority: 'high' });
+  const { entries } = (await api('GET', `/api/boards/${boardId}/history?card=${c.id}`)).body;
+  assert.equal(entries.length, 2);
+  const [last, first] = entries;
+  assert.equal(last.by, 'ana');
+  assert.equal(last.changes[0].before.priority, 'medium');
+  assert.equal(last.changes[0].after.priority, 'high');
+  assert.equal(first.changes[0].before, null);
+  const lines = fs.readFileSync(path.join(dataDir, 'boards', `${boardId}.history.jsonl`), 'utf8').trim().split('\n');
+  assert.ok(lines.length >= 2);
+});
+
+test('undo reverts the last own change, one at a time', async () => {
+  const c = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'Deshacer' })).body.card;
+  await api('PATCH', `/api/boards/${boardId}/cards/${c.id}`, { title: 'Deshacer 2', tags: ['x'] });
+  assert.equal((await api('POST', `/api/boards/${boardId}/undo`)).status, 200);
+  const restored = await card(c.id);
+  assert.equal(restored.title, 'Deshacer');
+  assert.deepEqual(restored.tags, []);
+  assert.equal(restored.version, 3);
+  await api('POST', `/api/boards/${boardId}/undo`);
+  assert.equal(await card(c.id), undefined);
+});
+
+test('undo brings back a deleted column with its cards in place', async () => {
+  const col = (await api('POST', `/api/boards/${boardId}/columns`, { name: 'Volverá' })).body.column.id;
+  const t = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'Dentro', column: col })).body.card;
+  await api('DELETE', `/api/boards/${boardId}/columns/${col}`, { moveTo: 'todo' });
+  await api('POST', `/api/boards/${boardId}/undo`);
+  assert.ok((await board()).columns.some((c) => c.id === col));
+  assert.equal((await card(t.id)).column, col);
+});
+
+test('undo refuses when someone else changed the object afterwards', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-undo-'));
+  // Dos usuarios por turnos sobre la misma carpeta: nunca hay dos servidores a la vez.
+  const as = async (id, steps) => {
+    fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ user: { id, name: id, color: '#336699' } }));
+    const s = createServer(dir);
+    await new Promise((ok) => s.listen(0, '127.0.0.1', ok));
+    const call = async (method, url, body) => {
+      const res = await fetch(`http://127.0.0.1:${s.address().port}${url}`, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+      return { status: res.status, body: await res.json() };
+    };
+    try { return await steps(call); } finally { s.close(); }
+  };
+  try {
+    const { b, c } = await as('ana', async (call) => {
+      const b = (await call('GET', '/api/boards')).body.boards[0].id;
+      const c = (await call('POST', `/api/boards/${b}/cards`, { title: 'Compartida' })).body.card.id;
+      await call('PATCH', `/api/boards/${b}/cards/${c}`, { title: 'Compartida 2' });
+      return { b, c };
+    });
+    await as('luis', (call) => call('PATCH', `/api/boards/${b}/cards/${c}`, { priority: 'low' }));
+    const undo = await as('ana', (call) => call('POST', `/api/boards/${b}/undo`));
+    assert.equal(undo.status, 409);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

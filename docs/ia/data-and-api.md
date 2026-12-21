@@ -1,0 +1,93 @@
+# Data model and HTTP API
+
+For clients without MCP (scripts, other tools). The MCP server ([mcp-setup.md](mcp-setup.md)) wraps this same API.
+
+Base URL: `http://127.0.0.1:6431` (`node core/server.js [--port 6431] [--data ~/.atalaya]`).
+
+## Rules for clients
+
+- Send `content-type: application/json` on every non-GET request, even without body (415 otherwise). Use a local `Host` header (`127.0.0.1` or `localhost`).
+- Errors are `{error: "message"}` with status 400 (invalid data), 404 (not found), 409 (conflict), 413, 415. A card 409 also has `card`, the current card.
+- Send the card `version` you read in every card `PATCH` and `DELETE`. Without it the server accepts the write, but you may overwrite someone else's change.
+- `GET /api/events` is a Server-Sent Events stream: one `data: {"board": "<id>"}` per write. Reload that board when it comes.
+
+## Data
+
+Stored in `<data>/` (default `~/.atalaya/`):
+
+- `config.json`: `{user: {id, name, color}, packages: ["/path/to/package", …]}`. The id defaults to the OS user. `packages` loads external packages ([extensions.md](extensions.md)).
+- `boards/<id>.json`: one board.
+- `boards/<id>.history.jsonl`: one line per write, `{id, at, by, changes: [{kind, id, before, after}], undoes?, via?}`. `kind` is `card`, `epic`, `columns`, `catalogs`, `board`, `extensions` or `ext:<extension>` (that extension's board data). `via: <extension>` marks a write made by an extension on its own (periodic task), and `via: "auto-archive"` the core's own sweep: undo skips both.
+- `deleted/`: deleted boards with their history.
+- `ext/<extension>/`: files an extension keeps on its own (e.g. the local journals of `share`, [sharing.md](sharing.md)).
+
+`via: "share"` entries carry `foreign: true`: changes made by someone else on a shared board, written with their author in `by` ([sharing.md](sharing.md)).
+
+Board:
+
+```json
+{
+  "id": "uuid", "title": "…", "mode": "private | shared", "archiveAfterH": 24,
+  "package": "", "extensions": {"hours": {}}, "ext": {"hours": {"workday": {}}},
+  "next": {"T": 8, "E": 3},
+  "columns": [{"id": "todo", "name": "Pendiente", "role": "todo", "color": "#8a94a6"}],
+  "catalogs": {"types": ["tarea"], "sizes": [{"id": "M", "hours": 8}], "validations": ["Probado"]},
+  "people": {"ana": {"name": "Ana", "color": "#cc3333"}},
+  "epics": [{"id": "E-1", "title": "…", "color": "", "description": "", "groups": [{"code": "API", "title": "…"}], "completed": false, "archived": false}],
+  "cards": [{
+    "id": "T-1", "title": "…", "description": "", "column": "todo", "order": 1,
+    "epic": "", "group": "", "parent": "", "priority": "medium", "tags": [], "dependsOn": [],
+    "type": "", "size": "", "estimateH": 0, "validations": [{"name": "Probado", "ok": false}], "blocked": "",
+    "archived": false, "doneAt": "", "creator": "ana", "owners": ["ana"], "createdAt": "…",
+    "version": 1, "updatedAt": "…", "updatedBy": "ana"
+  }]
+}
+```
+
+- Column `role` is unique per board (`[a-z][a-z0-9-]*`). The `done` role completes cards and epics.
+- `order` is fractional: to place a card between two, use the mean of their orders. The server renumbers the column when two get closer than 1e-6.
+- `owners[0]` is the main owner. A card with `parent` is a subtask; with no `epic` given it takes its parent's epic and group. No cycles in `parent`.
+- Epic `completed` is computed on every write; never send it. When it turns true, `archived` turns true too.
+- `version`, `updatedAt`, `updatedBy`, `creator`, `createdAt` are set by the server.
+- `blocked` is the reason a card is blocked (empty: not blocked). Moving a card into the `doing` column or a later one with unfinished `dependsOn` still works, and the response has `warnings: ["…"]`.
+- A card with no `epic` is a loose card. `archived` hides a card from the board; it can be set by hand on any card. A loose card that reaches the `done` column is archived on its own after `archiveAfterH` hours (board setting, default 24; `0` archives at once): the server checks every 10 minutes and writes it with `via: "auto-archive"`. `doneAt` is when the card reached `done` (server-set; restoring a done card restarts it).
+- Boards and cards saved before these fields get them on load.
+- `extensions` are the board's active extensions with their settings; `package` is the package the board was created from; `ext` holds each extension's board data. Active extensions add their fields to cards and epics (flat, next to the core ones).
+
+## Endpoints
+
+| Method and path | Body or query | Result |
+|---|---|---|
+| `GET /api/me` | | `{user}` |
+| `PATCH /api/me` | `{name?, color?}` | `{user}` (the id cannot change) |
+| `GET /api/boards` | | `{boards: [{id, title, mode}]}` |
+| `POST /api/boards` | `{title, mode?, package?}` | 201 `{board}`; with `package`, seeded from it |
+| `POST /api/boards` | `{content, apply?, title?}` | New board from an export: `{plan}`, or 201 `{board, plan}` with `apply: true` |
+| `GET /api/boards/:id` | | `{board, views}`; `views[extension]` is what each active extension computes for the page |
+| `PUT /api/boards/:id/extensions` | `{name: settings, …}` | `{extensions}`; 400 if an extension misses a column role or a required extension |
+| `METHOD /api/boards/:id/ext/:name/…` | per extension | Routes of an active extension ([extensions.md](extensions.md)) |
+| `GET /api/extensions` | | `{extensions: [{name, package, version, description, roles, fields, labels, page, tools}]}` |
+| `GET /api/packages` | | `{packages: [{name, title, version, description, extensions}]}` |
+| `PATCH /api/boards/:id` | `{title?, mode?, archiveAfterH?}` | `{board}`; 400 if `archiveAfterH` is not a number ≥ 0 |
+| `DELETE /api/boards/:id` | | Moves it to `deleted/`; 409 for the last board |
+| `POST /api/boards/:id/columns` | `{name, role?, color?, index?}` | 201 `{column}` |
+| `PATCH /api/boards/:id/columns/:col` | `{name?, role?, color?, index?}` | `{column}` (`index` reorders) |
+| `DELETE /api/boards/:id/columns/:col` | `{moveTo?}` | 409 if it has cards and no `moveTo` |
+| `PUT /api/boards/:id/catalogs` | `{types?, sizes?, validations?}` | `{catalogs}`; 409 if a type or size in use is removed |
+| `POST /api/boards/:id/epics` | `{title, description?, color?, archived?, groups?, cards?}` | 201 `{epic}`; `cards` (ids) move into it, with no group |
+| `PATCH /api/boards/:id/epics/:epic` | same fields | `{epic}`; 409 if a group in use is removed; 400 if a `cards` id does not exist |
+| `DELETE /api/boards/:id/epics/:epic` | | 409 if it has cards |
+| `POST /api/boards/:id/cards` | card fields, `title` required | 201 `{card}`; creator and owner = current user unless `owners` |
+| `PATCH /api/boards/:id/cards/:card` | `{version, …fields}` | `{card, warnings?}`; 409 `{error, card}` on an old version |
+| `DELETE /api/boards/:id/cards/:card` | `{version}` | 409 with subtasks or on an old version |
+| `GET /api/boards/:id/history` | `?card=T-1&limit=200` | `{entries}`, newest first |
+| `POST /api/boards/:id/undo` | `{}` | `{entry}`; 404 nothing to undo, 409 changed afterwards |
+| `GET /api/boards/:id/export` | `?format=md\|json&epic=E-1&card=T-3` | `{content, filename}` |
+| `POST /api/boards/:id/import` | `{content, apply?}` | `{plan}`, or `{plan, entry}` with `apply: true` |
+| `GET /api/events` | | SSE stream |
+
+The import plan is `{create: [{kind, id, title}], change: [{kind, id, title, fields}], ignore: [{kind, id, title, reason}]}`. Formats: [markdown-format.md](markdown-format.md).
+
+The JSON export is the exact board. Importing it into a new board (`POST /api/boards {content}`) gives the same board, with its package, active extensions (those not installed here are listed in `ignore`), their board data (`ext`) and `readOnly` fields. Importing it into an existing board also brings `readOnly` fields and the `ext` data of the extensions active there (plan `kind: "ext"`). A JSON import does not run the extensions' `onChange`: the file already has what they computed.
+
+A write that cannot be saved to disk is refused with 500, and the board stays as it was in memory, on disk and in the history. A file that another process (OneDrive, antivirus, indexer) holds open is not a failure: the server tries for about 300 ms, answers as usual and keeps retrying in the background until it is saved (history lines keep their order; on start, a pending temp file `boards/<id>.json.<pid>-<n>.tmp` newer than the board is taken). `DELETE /api/boards/:id` waits up to 2 s and answers 409 if the files are still held.

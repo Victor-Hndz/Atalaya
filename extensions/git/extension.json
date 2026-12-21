@@ -1,0 +1,20 @@
+{
+  "name": "git",
+  "version": "1.0.0",
+  "description": "Project, branch, commits and files of a card. A subtask takes the project and branch of its parent.",
+  "fields": {
+    "card": {
+      "project": { "type": "text", "inherit": true },
+      "branch": { "type": "text", "inherit": true },
+      "commit": { "type": "text" },
+      "files": { "type": "list" }
+    },
+    "epic": {
+      "project": { "type": "text" }
+    }
+  },
+  "labels": {
+    "es": { "project": "Proyecto", "branch": "Rama", "commit": "Commit (uno o varios hashes)", "files": "Ficheros" },
+    "en": { "project": "Project", "branch": "Branch", "commit": "Commit (one or more hashes)", "files": "Files" }
+  }
+}

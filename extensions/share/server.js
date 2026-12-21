@@ -1,0 +1,473 @@
+'use strict';
+// Compartir un tablero o una épica por una carpeta compartida (OneDrive, SharePoint, una unidad de red). Cada equipo escribe
+// solo su diario (journal-<usuario>-<equipo>.jsonl) y su presencia (presence-<usuario>-<equipo>.json), lee los de los demás y
+// reconstruye el tablero reproduciéndolos todos en orden de reloj; el tablero local queda como caché. El diario propio se
+// escribe primero en <datos>/ext/share/<id>/ y se copia a la carpeta compartida: si OneDrive lo pierde o lo retiene, se
+// rehace. Formato en docs/ia/sharing.md.
+
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const J = require('./journal.js');
+const { isVersionable } = require('../../core/server.js');
+
+// Segundos que dura la presencia sin renovarla, cada cuánto se renueva, el mínimo entre dos escrituras (OneDrive no llega a
+// subir un fichero que se reescribe cada segundo) y cuánto se resalta un cambio ajeno.
+const PRESENCE_S = 60;
+const HEARTBEAT_S = 20;
+const PRESENCE_MIN_S = 3;
+const RECENT_S = 120;
+const ID = /^[\w-]+$/;
+// Campos de texto de la tarjeta con valores cerrados (un id o un catálogo): un conflicto en ellos se resuelve eligiendo uno
+// de los valores, nunca escribiéndolo a mano.
+const CHOICES = ['column', 'epic', 'group', 'parent', 'priority', 'type', 'size'];
+// Estado de cada tablero compartido, por el objeto del tablero (cada servidor carga los suyos).
+const runtimes = new WeakMap();
+
+function same(a, b) {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
+
+function withoutMeta(card) {
+  return Object.fromEntries(Object.entries(card).filter(([k]) => !['version', 'updatedAt', 'updatedBy'].includes(k)));
+}
+
+function nodeOf(ctx) {
+  return `${ctx.user.id}-${ctx.services.hostname ?? os.hostname()}`.toLowerCase().replace(/[^a-z0-9._-]+/g, '-');
+}
+
+function shareDir(rt) {
+  return path.join(rt.folder, rt.id);
+}
+
+function journalName(node) {
+  return `journal-${node}.jsonl`;
+}
+
+function readRange(file, start, end) {
+  const buffer = Buffer.alloc(end - start);
+  const fd = fs.openSync(file, 'r');
+  try {
+    fs.readSync(fd, buffer, 0, buffer.length, start);
+  } finally {
+    fs.closeSync(fd);
+  }
+  return buffer;
+}
+
+function endsWithNewline(file) {
+  try {
+    const { size } = fs.statSync(file);
+    return size === 0 || readRange(file, size - 1, size)[0] === 0x0a;
+  } catch {
+    return true;
+  }
+}
+
+// Si el fichero quedó con una línea a medias (una caída a mitad de escritura), las nuevas empiezan en otra línea.
+function appendLines(ctx, file, lines) {
+  ctx.appendLine(file, `${endsWithNewline(file) ? '' : '\n'}${lines.join('')}`);
+}
+
+// Lo nuevo de un diario desde lo ya leído. Si el diario propio desaparece o encoge, se vuelve a copiar entero.
+function readJournal(rt, file, own) {
+  let size;
+  try {
+    size = fs.statSync(file).size;
+  } catch {
+    if (own) rt.mirrored.clear();
+    rt.offsets.delete(file);
+    return 0;
+  }
+  let offset = rt.offsets.get(file) ?? 0;
+  if (size < offset) offset = 0;
+  if (own && offset === 0) rt.mirrored.clear();
+  if (size === offset) return 0;
+  let read;
+  try {
+    read = J.parseLines(readRange(file, offset, size));
+  } catch {
+    return 0;
+  }
+  if (read.broken) console.error(`Atalaya: ${read.broken} broken lines skipped in ${file}`);
+  rt.offsets.set(file, offset + read.used);
+  let fresh = 0;
+  for (const entry of read.entries) {
+    if (own) rt.mirrored.add(entry.hlc);
+    if (rt.entries.has(entry.hlc)) continue;
+    rt.entries.set(entry.hlc, entry);
+    fresh++;
+  }
+  return fresh;
+}
+
+// Todos los diarios de la carpeta (también las copias en conflicto que haga OneDrive: las entradas repetidas cuentan una vez).
+function readJournals(rt) {
+  rt.online = fs.existsSync(rt.folder);
+  if (!rt.online) return 0;
+  const dir = shareDir(rt);
+  const names = new Set([journalName(rt.node), ...(fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^journal-.+\.jsonl$/.test(f)) : [])]);
+  let fresh = 0;
+  for (const name of names) fresh += readJournal(rt, path.join(dir, name), name === journalName(rt.node));
+  return fresh;
+}
+
+// Copia a la carpeta compartida las entradas propias que aún no están.
+function mirror(ctx, rt) {
+  if (!rt.online) return;
+  const missing = [...rt.entries.values()].filter((e) => e.hlc.endsWith(`/${rt.node}`) && !rt.mirrored.has(e.hlc)).sort((a, b) => (a.hlc < b.hlc ? -1 : 1));
+  if (!missing.length) return;
+  appendLines(ctx, path.join(shareDir(rt), journalName(rt.node)), missing.map((e) => `${JSON.stringify(e)}\n`));
+  for (const entry of missing) rt.mirrored.add(entry.hlc);
+}
+
+// El estado de un tablero compartido; al crearlo lee el diario propio y los de la carpeta, para que la primera escritura
+// local ya sepa qué tarjetas existen y cuándo nacieron.
+function runtimeOf(ctx) {
+  const { folder, id, epic = '' } = ctx.board.extensions.share ?? {};
+  if (!folder || !id) return null;
+  const known = runtimes.get(ctx.board);
+  if (known?.id === id && known.folder === folder) return known;
+  const node = nodeOf(ctx);
+  const rt = {
+    id, folder, epic, node, online: true, fresh: true, wrote: 0,
+    master: path.join(ctx.dir, id, journalName(node)),
+    entries: new Map(), offsets: new Map(), mirrored: new Set(), presence: [], recent: new Map(), mine: { card: '', field: '', until: 0 },
+  };
+  if (fs.existsSync(rt.master)) for (const entry of J.parseLines(fs.readFileSync(rt.master)).entries) rt.entries.set(entry.hlc, entry);
+  readJournals(rt);
+  rt.state = J.replay([...rt.entries.values()]);
+  runtimes.set(ctx.board, rt);
+  return rt;
+}
+
+function boardPart(board) {
+  return board && { title: board.title, archiveAfterH: board.archiveAfterH };
+}
+
+function withoutShare(extensions) {
+  return extensions && Object.fromEntries(Object.entries(extensions).filter(([name]) => name !== 'share'));
+}
+
+// Lo que de un cambio local va al diario: el modo y la configuración de share son de cada equipo, y en una épica compartida
+// solo cuentan esa épica, sus tarjetas (una que sale es una baja y una que entra, un alta), las columnas, los catálogos y las
+// extensiones.
+function scope(rt, { kind, id, before, after }) {
+  if (kind === 'board') return rt.epic ? null : { before: boardPart(before), after: boardPart(after) };
+  if (kind === 'extensions') return { before: withoutShare(before), after: withoutShare(after) };
+  if (kind === 'epic' && rt.epic && id !== rt.epic) return null;
+  if (kind !== 'card' || !rt.epic) return { before, after };
+  const wasIn = before?.epic === rt.epic;
+  const isIn = after?.epic === rt.epic;
+  if (!wasIn && !isIn) return null;
+  return { before: wasIn ? before : null, after: isIn ? after : null };
+}
+
+function inScope(rt, kind, item) {
+  if (!rt.epic) return true;
+  return kind === 'card' ? item.epic === rt.epic : item.id === rt.epic;
+}
+
+// Una operación con el nacimiento de su tarjeta o épica, el reloj del valor del que partía (base) y el nacimiento de las
+// tarjetas o épicas a las que apunta (refs).
+function stamp(rt, op, hlc) {
+  const object = rt.state.objects.get(J.objectKey(op.kind, op.id));
+  const born = op.kind === 'card' || op.kind === 'epic' ? object?.born ?? `${hlc} ${op.id}` : undefined;
+  const base = op.op === 'set' || op.op === 'reorder' ? object?.clocks[op.field] : undefined;
+  const refs = J.refsOf(rt.state, op);
+  return { ...op, ...(born && { born }), ...(base && { base }), ...(refs && { refs }) };
+}
+
+function opsOf(rt, change, hlc) {
+  const scoped = scope(rt, change);
+  if (!scoped) return [];
+  return J.diff(change.kind, change.id, scoped.before, scoped.after).map((op) => stamp(rt, op, hlc));
+}
+
+function record(ctx, rt, hlc, ops, extra = {}) {
+  const entry = { v: J.FORMAT, hlc, by: ctx.user.id, person: { name: ctx.user.name, color: ctx.user.color }, next: { ...ctx.board.next }, ops, ...extra };
+  appendLines(ctx, rt.master, [`${JSON.stringify(entry)}\n`]);
+  rt.entries.set(hlc, entry);
+  J.applyEntry(rt.state, entry);
+  mirror(ctx, rt);
+}
+
+// El estado actual de lo que se comparte, como altas: el volcado al pasar de privado a compartido.
+function snapshotOps(ctx, rt, hlc) {
+  const board = ctx.board;
+  const parts = [
+    ['columns', null, board.columns], ['catalogs', null, board.catalogs], ['extensions', null, board.extensions], ['board', null, board],
+    ...Object.keys(board.ext).map((name) => [`ext:${name}`, null, board.ext[name]]),
+    ...board.epics.map((e) => ['epic', e.id, e]), ...board.cards.map((c) => ['card', c.id, c]),
+  ];
+  return parts.flatMap(([kind, id, after]) => opsOf(rt, { kind, id, before: null, after }, hlc));
+}
+
+// Una tarjeta o épica privada con el mismo id que una compartida que llega (en una épica compartida, el resto del tablero no
+// se comparte) pasa al siguiente id libre, con sus referencias.
+function moveAside(ctx, rt, kind, item) {
+  const board = ctx.board;
+  const prefix = kind === 'card' ? 'T' : 'E';
+  let n = Math.max(board.next[prefix], rt.state.next[prefix]);
+  while (board[`${kind}s`].some((x) => x.id === `${prefix}-${n}`) || rt.state.objects.has(J.objectKey(kind, `${prefix}-${n}`))) n++;
+  const id = `${prefix}-${n}`;
+  board.next[prefix] = n + 1;
+  ctx.set(kind, item.id, null);
+  ctx.set(kind, id, { ...item, id });
+  for (const card of board.cards) {
+    const refs = kind === 'card'
+      ? { parent: card.parent === item.id ? id : card.parent, dependsOn: card.dependsOn.map((d) => (d === item.id ? id : d)) }
+      : { epic: card.epic === item.id ? id : card.epic };
+    if (Object.entries(refs).some(([k, v]) => !same(card[k], v))) ctx.set('card', card.id, { ...card, ...refs });
+  }
+}
+
+// Lleva al tablero local una tarjeta o épica del tablero compartido: igual, nueva, cambiada o borrada (lápida).
+function applyItem(ctx, rt, object, value) {
+  const list = ctx.board[`${object.kind}s`];
+  const local = list.find((x) => x.id === object.id);
+  if (value === null) {
+    if (local && inScope(rt, object.kind, local)) ctx.set(object.kind, object.id, null);
+    return false;
+  }
+  if (local && !inScope(rt, object.kind, local)) moveAside(ctx, rt, object.kind, local);
+  const current = list.find((x) => x.id === object.id);
+  const meta = object.kind === 'card' ? { version: current?.version ?? 0, updatedAt: object.at, updatedBy: object.by } : {};
+  const next = { ...(current ?? {}), ...value, ...meta };
+  if (current && same(withoutMeta(current), withoutMeta(next))) return false;
+  ctx.set(object.kind, object.id, next);
+  return true;
+}
+
+// Deja el tablero local como el compartido en lo que se comparte, en una sola escritura ajena (no vuelve al diario).
+function apply(ctx, rt) {
+  const { board: shared, objects } = J.materialize(rt.state);
+  const board = ctx.board;
+  const authors = [];
+  if (!rt.epic && shared.title !== undefined && !same(boardPart(shared), boardPart(board))) {
+    ctx.set('board', null, { title: shared.title, mode: board.mode, archiveAfterH: shared.archiveAfterH ?? board.archiveAfterH });
+  }
+  for (const kind of ['columns', 'catalogs']) if (shared[kind] && !same(shared[kind], board[kind])) ctx.set(kind, null, shared[kind]);
+  const extensions = shared.extensions && { ...shared.extensions, share: board.extensions.share };
+  if (extensions && !same(extensions, board.extensions)) ctx.set('extensions', null, extensions);
+  const items = { card: new Map(shared.cards.map((c) => [c.id, c])), epic: new Map(shared.epics.map((e) => [e.id, e])) };
+  for (const object of [...objects.values()].sort((a, b) => (a.kind === 'epic' ? -1 : 0) - (b.kind === 'epic' ? -1 : 0))) {
+    if (object.kind.startsWith('ext:')) {
+      const value = object.deleted ? null : shared.ext[object.kind.slice(4)];
+      if (!same(value, board.ext[object.kind.slice(4)])) ctx.set(object.kind, null, value);
+      continue;
+    }
+    if (!items[object.kind]) continue;
+    const value = object.deleted ? null : items[object.kind].get(object.id);
+    // Sin valor: aún no ha llegado su creación.
+    if (value === undefined || !applyItem(ctx, rt, object, value)) continue;
+    authors.push(object.by);
+    if (object.kind === 'card' && object.by !== ctx.user.id && rt.applied) rt.recent.set(object.id, { by: object.by, at: ctx.now().getTime() });
+  }
+  for (const prefix of ['T', 'E']) board.next[prefix] = Math.max(board.next[prefix], shared.next[prefix]);
+  Object.assign(board.people, shared.people);
+  ctx.commit({ via: 'share', foreign: true, by: authors.at(-1) ?? ctx.user.id });
+  // Lo que llega al unirse o al arrancar no se resalta: solo los cambios que llegan después.
+  rt.applied = true;
+}
+
+function writePresence(ctx, rt) {
+  if (!rt.online) return;
+  const now = ctx.now().getTime();
+  const editing = rt.mine.until > now;
+  ctx.writeJson(path.join(shareDir(rt), `presence-${rt.node}.json`), {
+    node: rt.node, by: ctx.user.id, name: ctx.user.name, color: ctx.user.color,
+    card: editing ? rt.mine.card : '', field: editing ? rt.mine.field : '',
+    at: new Date(now).toISOString(), until: new Date(now + PRESENCE_S * 1000).toISOString(),
+  });
+  rt.wrote = now;
+  rt.presenceDue = false;
+}
+
+// Escribe la presencia si ha cambiado o toca renovarla, y han pasado al menos PRESENCE_MIN_S desde la anterior.
+function flushPresence(ctx, rt) {
+  const now = ctx.now().getTime();
+  const due = rt.presenceDue || now - rt.wrote >= HEARTBEAT_S * 1000;
+  if (due && now - rt.wrote >= PRESENCE_MIN_S * 1000) writePresence(ctx, rt);
+}
+
+// La presencia de los demás que no ha caducado: si alguien cierra el portátil, desaparece sola.
+function readPresence(rt, now) {
+  const dir = shareDir(rt);
+  if (!rt.online || !fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir)
+    .filter((f) => /^presence-.+\.json$/.test(f) && f !== `presence-${rt.node}.json`)
+    .flatMap((f) => {
+      try {
+        const p = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+        return Date.parse(p.until) > now ? [{ by: p.by, name: p.name, color: p.color, card: p.card ?? '', field: p.field ?? '', at: p.at }] : [];
+      } catch {
+        return [];
+      }
+    })
+    .sort((a, b) => String(a.by).localeCompare(String(b.by)));
+}
+
+function syncPresence(ctx, rt) {
+  const now = ctx.now().getTime();
+  flushPresence(ctx, rt);
+  for (const [id, mark] of rt.recent) if (now - mark.at > RECENT_S * 1000) rt.recent.delete(id);
+  const others = readPresence(rt, now);
+  if (same(others, rt.presence)) return;
+  rt.presence = others;
+  ctx.notify();
+}
+
+// Cada pocos segundos: lee lo nuevo de los diarios, copia el propio si falta algo y, si llegó algo, reproduce y aplica.
+function syncBoard(ctx) {
+  const rt = runtimeOf(ctx);
+  if (!rt) return;
+  const fresh = readJournals(rt);
+  mirror(ctx, rt);
+  if (fresh || rt.fresh) {
+    rt.state = J.replay([...rt.entries.values()]);
+    rt.fresh = false;
+    apply(ctx, rt);
+  }
+  syncPresence(ctx, rt);
+}
+
+function checkFolder(ctx, value) {
+  const folder = String(value ?? '').trim();
+  if (!path.isAbsolute(folder)) throw ctx.error('folder must be an absolute path');
+  if (!fs.existsSync(folder) || !fs.statSync(folder).isDirectory()) throw ctx.error(`folder not found: ${folder}`);
+  if (isVersionable(folder)) throw ctx.error('the folder is inside a git repository that does not ignore it: choose another one');
+  return path.resolve(folder);
+}
+
+// Guarda la configuración local (carpeta, id y épica) y el modo; no va al diario ni se deshace.
+function setShare(ctx, settings, title = ctx.board.title) {
+  ctx.set('extensions', null, { ...ctx.board.extensions, share: settings });
+  ctx.set('board', null, { title, mode: settings.id ? 'shared' : 'private', archiveAfterH: ctx.board.archiveAfterH });
+  ctx.commit({ via: 'share' });
+}
+
+function sharedRuntime(ctx) {
+  const rt = runtimeOf(ctx);
+  if (!rt) throw ctx.error('this board is not shared', 409);
+  return rt;
+}
+
+module.exports = {
+  onChange(changes, ctx) {
+    const mode = ctx.board.extensions.share?.id ? 'shared' : 'private';
+    if (ctx.board.mode === mode || !changes.some((c) => c.kind === 'board' || c.kind === 'extensions')) return;
+    ctx.touch('board');
+    ctx.board.mode = mode;
+  },
+  onCommit(entry, ctx) {
+    const rt = runtimeOf(ctx);
+    if (!rt || entry.via === 'share') return;
+    const hlc = J.tick(rt.state.clock, ctx.now().getTime(), rt.node);
+    const ops = entry.changes.flatMap((change) => opsOf(rt, change, hlc));
+    // Lo que escribe el servidor solo (una tarea, el autoarchivado) va como automático: no gana a un cambio que no vio.
+    if (ops.length) record(ctx, rt, hlc, ops, entry.via ? { auto: true } : {});
+  },
+  view(ctx) {
+    const rt = runtimeOf(ctx);
+    if (!rt) return { shared: false };
+    const now = ctx.now().getTime();
+    return {
+      shared: true, id: rt.id, folder: rt.folder, epic: rt.epic, node: rt.node, online: rt.online, entries: rt.entries.size, presence: rt.presence,
+      recent: Object.fromEntries([...rt.recent].map(([id, mark]) => [id, { by: mark.by, seconds: Math.max(0, RECENT_S - Math.round((now - mark.at) / 1000)) }])),
+    };
+  },
+  routes: {
+    // Tableros compartidos que hay en una carpeta, para unirse a uno.
+    'GET folder': (ctx) => {
+      const folder = checkFolder(ctx, ctx.query.path);
+      const boards = fs.readdirSync(folder).filter((name) => fs.existsSync(path.join(folder, name, 'share.json'))).flatMap((name) => {
+        try {
+          const { id, title, epic = '', epicTitle = '', by, name: person, createdAt } = JSON.parse(fs.readFileSync(path.join(folder, name, 'share.json'), 'utf8'));
+          return id === name ? [{ id, title, epic, epicTitle, by, name: person, createdAt }] : [];
+        } catch {
+          return [];
+        }
+      });
+      return { boards };
+    },
+    // Privado → compartido: el tablero entero o una épica; su estado se vuelca al diario.
+    'POST start': (ctx) => {
+      if (runtimeOf(ctx)) throw ctx.error('this board is already shared', 409);
+      const folder = checkFolder(ctx, ctx.body.folder);
+      const epic = String(ctx.body.epic ?? '');
+      const epicTitle = epic ? ctx.board.epics.find((e) => e.id === epic)?.title : '';
+      if (epicTitle === undefined) throw ctx.error(`epic not found: ${epic}`);
+      const id = crypto.randomUUID();
+      ctx.writeJson(path.join(folder, id, 'share.json'), { format: J.FORMAT, id, title: ctx.board.title, epic, epicTitle, by: ctx.user.id, name: ctx.user.name, createdAt: ctx.now().toISOString() });
+      setShare(ctx, { folder, id, epic });
+      const rt = runtimeOf(ctx);
+      const hlc = J.tick(rt.state.clock, ctx.now().getTime(), rt.node);
+      record(ctx, rt, hlc, snapshotOps(ctx, rt, hlc), { snapshot: true });
+      rt.applied = true;
+      writePresence(ctx, rt);
+      return { share: ctx.board.extensions.share };
+    },
+    // Unirse desde un tablero vacío a uno compartido de la carpeta.
+    'POST join': (ctx) => {
+      if (runtimeOf(ctx)) throw ctx.error('this board is already shared', 409);
+      if (ctx.board.cards.length || ctx.board.epics.length) throw ctx.error('join from an empty board: this one has cards or epics', 409);
+      const folder = checkFolder(ctx, ctx.body.folder);
+      const id = String(ctx.body.id ?? '');
+      const file = path.join(folder, id, 'share.json');
+      if (!ID.test(id) || !fs.existsSync(file)) throw ctx.error(`shared board not found: ${id}`, 404);
+      const info = JSON.parse(fs.readFileSync(file, 'utf8'));
+      setShare(ctx, { folder, id, epic: info.epic ?? '' }, info.title || ctx.board.title);
+      syncBoard(ctx);
+      return { share: ctx.board.extensions.share };
+    },
+    // Compartido → privado: el tablero se queda como está y deja de sincronizarse; el diario propio sigue en la carpeta para los demás.
+    'POST stop': (ctx) => {
+      const rt = sharedRuntime(ctx);
+      if (rt.online) fs.rmSync(path.join(shareDir(rt), `presence-${rt.node}.json`), { force: true });
+      setShare(ctx, {});
+      runtimes.delete(ctx.board);
+      return { share: {} };
+    },
+    // Resuelve la marca de conflicto de un campo de una tarjeta con el valor elegido (uno de los que chocaron o, en un texto,
+    // el fusionado a mano; sin value, el que ya tiene). deleted quita el aviso de una tarjeta recuperada tras borrarse. Es
+    // una entrada más del diario y la marca desaparece en todos los equipos.
+    'POST resolve': (ctx) => {
+      const rt = sharedRuntime(ctx);
+      const card = ctx.board.cards.find((c) => c.id === String(ctx.body.card ?? ''));
+      if (!card) throw ctx.error(`card not found: ${ctx.body.card}`, 404);
+      const field = String(ctx.body.field ?? '');
+      const mark = card.conflicts?.[field];
+      if (!mark) throw ctx.error(`no conflict on ${field} of ${card.id}`, 409);
+      const value = 'value' in ctx.body ? ctx.body.value : card[field];
+      const freeText = typeof card[field] === 'string' && typeof value === 'string' && !CHOICES.includes(field);
+      const chosen = freeText || mark.values?.some((v) => same(v.value, value));
+      if (field !== 'deleted' && !chosen) throw ctx.error('value must be one of the values in conflict (or, for a text, the merged text)');
+      const hlc = J.tick(rt.state.clock, ctx.now().getTime(), rt.node);
+      const op = field === 'deleted' ? { op: 'resolve', kind: 'card', id: card.id, field } : { op: 'set', kind: 'card', id: card.id, field, value, resolve: true };
+      record(ctx, rt, hlc, [stamp(rt, op, hlc)]);
+      apply(ctx, rt);
+      return { card: ctx.board.cards.find((c) => c.id === card.id) };
+    },
+    // Qué tarjeta y campo se están editando (vacío: ninguno); la página lo renueva mientras el detalle sigue abierto.
+    'POST presence': (ctx) => {
+      const rt = sharedRuntime(ctx);
+      rt.mine = { card: String(ctx.body.card ?? ''), field: String(ctx.body.field ?? ''), until: ctx.now().getTime() + PRESENCE_S * 1000 };
+      rt.presenceDue = true;
+      flushPresence(ctx, rt);
+      return { ok: true };
+    },
+  },
+  tools: [{
+    name: 'resolve_conflict',
+    description: 'Shared boards only. Clear the conflict mark on a field of a card (card.conflicts: two people changed it at once) with the value the user chose: one of conflicts[field].values, or for a text field the text merged by hand; without value it keeps the current one. field "deleted" dismisses the warning of a card brought back after someone deleted it. Never resolve a conflict unless the user asked for it.',
+    route: 'POST resolve',
+    inputSchema: {
+      type: 'object',
+      properties: { card: { type: 'string', description: 'Card id (T-n).' }, field: { type: 'string', description: 'A field in card.conflicts, or "deleted".' }, value: { description: 'The chosen value.' } },
+      required: ['card', 'field'],
+    },
+  }],
+  tasks: [{ seconds: 2, atStart: true, run: syncBoard }],
+};

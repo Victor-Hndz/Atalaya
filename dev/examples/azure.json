@@ -1,0 +1,13 @@
+{
+  "user": "demo@example.com",
+  "prs": [
+    { "number": 101, "title": "Feat: carrito entre sesiones", "repo": "Shop.Web", "roles": ["creator"], "draft": false },
+    { "number": 102, "title": "Fix: redondeo de precios", "repo": "Shop.Api", "roles": ["reviewer"], "draft": false },
+    { "number": 103, "title": "Docs: guía de instalación", "repo": "Shop.Docs", "roles": ["creator", "reviewer"], "draft": true }
+  ],
+  "workItems": [
+    { "id": 201, "type": "Bug", "title": "El código postal acepta letras", "state": "Active" },
+    { "id": 202, "type": "User Story", "title": "Guardar el carrito entre sesiones", "state": "New" },
+    { "id": 203, "type": "Task", "title": "Revisar los textos de la portada", "state": "Active" }
+  ]
+}

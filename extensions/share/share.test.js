@@ -1,0 +1,307 @@
+'use strict';
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createServer } = require('../../core/server.js');
+
+// Dos personas, cada una con su servidor y su carpeta de datos, y una carpeta compartida como la de OneDrive.
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-share-'));
+const folder = path.join(root, 'shared');
+const people = {};
+let clock = Date.now();
+
+async function start(id, name, host) {
+  const dir = path.join(root, id);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ user: { id, name, color: id === 'ana' ? '#cc3333' : '#2f9e44' } }));
+  const server = createServer(dir, { timers: false, now: () => new Date(clock), services: { hostname: host } });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  people[id] = { dir, server, base: `http://127.0.0.1:${server.address().port}` };
+  return people[id];
+}
+
+async function api(who, method, url, body) {
+  const res = await fetch(`${people[who].base}${url}`, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: res.status, body: await res.json() };
+}
+
+const sync = async (...who) => {
+  for (const w of who) await people[w].server.runTasks('share');
+};
+const read = async (who, id) => (await api(who, 'GET', `/api/boards/${id}`)).body;
+const strip = ({ version, updatedAt, updatedBy, ...card }) => card;
+const sameCards = (a, b) => assert.deepEqual(a.cards.map(strip).sort((x, y) => x.id.localeCompare(y.id)), b.cards.map(strip).sort((x, y) => x.id.localeCompare(y.id)));
+
+async function newBoard(who, title) {
+  const { board } = (await api(who, 'POST', '/api/boards', { title })).body;
+  await api(who, 'PUT', `/api/boards/${board.id}/extensions`, { share: {} });
+  return board.id;
+}
+
+let anaBoard;
+let luisBoard;
+
+before(async () => {
+  fs.mkdirSync(folder);
+  await start('ana', 'Ana', 'pc1');
+  await start('luis', 'Luis', 'pc2');
+  anaBoard = await newBoard('ana', 'Equipo');
+  await api('ana', 'POST', `/api/boards/${anaBoard}/epics`, { title: 'Pedidos', groups: [{ code: 'A', title: 'Alta' }] });
+  await api('ana', 'POST', `/api/boards/${anaBoard}/cards`, { title: 'Primera', epic: 'E-1', tags: ['web'] });
+  await api('ana', 'POST', `/api/boards/${anaBoard}/cards`, { title: 'Segunda' });
+  luisBoard = await newBoard('luis', 'Vacío');
+});
+
+after(() => {
+  for (const p of Object.values(people)) p.server.close();
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('sharing a private board dumps its state to the shared folder and marks it shared', async () => {
+  assert.equal((await api('ana', 'POST', `/api/boards/${anaBoard}/ext/share/start`, { folder: 'relative/path' })).status, 400);
+  assert.equal((await api('ana', 'POST', `/api/boards/${anaBoard}/ext/share/start`, { folder: path.join(root, 'missing') })).status, 400);
+  const res = await api('ana', 'POST', `/api/boards/${anaBoard}/ext/share/start`, { folder });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  const { id } = res.body.share;
+  const files = fs.readdirSync(path.join(folder, id)).sort();
+  assert.deepEqual(files, ['journal-ana-pc1.jsonl', 'presence-ana-pc1.json', 'share.json']);
+  const [snapshot] = fs.readFileSync(path.join(folder, id, 'journal-ana-pc1.jsonl'), 'utf8').split('\n').filter(Boolean).map(JSON.parse);
+  assert.equal(snapshot.by, 'ana');
+  assert.ok(snapshot.ops.some((op) => op.kind === 'card' && op.id === 'T-2' && op.field === 'title' && op.value === 'Segunda'));
+  assert.ok(!snapshot.ops.some((op) => op.kind === 'board' && op.field === 'mode'), 'the mode is local');
+  assert.ok(!snapshot.ops.some((op) => op.kind === 'extensions' && op.field === 'share'), 'the share settings are local');
+  const { board, views } = await read('ana', anaBoard);
+  assert.equal(board.mode, 'shared');
+  assert.equal(views.share.id, id);
+  assert.equal((await api('ana', 'POST', `/api/boards/${anaBoard}/ext/share/start`, { folder })).status, 409);
+});
+
+test('another person finds the shared boards of a folder and joins one from an empty board', async () => {
+  const { boards } = (await api('luis', 'GET', `/api/boards/${luisBoard}/ext/share/folder?path=${encodeURIComponent(folder)}`)).body;
+  assert.deepEqual(boards.map((b) => [b.title, b.epic, b.by]), [['Equipo', '', 'ana']]);
+  const full = await newBoard('luis', 'Lleno');
+  await api('luis', 'POST', `/api/boards/${full}/cards`, { title: 'Mía' });
+  assert.equal((await api('luis', 'POST', `/api/boards/${full}/ext/share/join`, { folder, id: boards[0].id })).status, 409);
+  const res = await api('luis', 'POST', `/api/boards/${luisBoard}/ext/share/join`, { folder, id: boards[0].id });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  const luis = (await read('luis', luisBoard)).board;
+  const ana = (await read('ana', anaBoard)).board;
+  assert.equal(luis.title, 'Equipo');
+  assert.equal(luis.mode, 'shared');
+  assert.deepEqual(luis.columns, ana.columns);
+  assert.deepEqual(luis.epics, ana.epics);
+  sameCards(luis, ana);
+  assert.equal(luis.people.ana.name, 'Ana');
+  assert.deepEqual((await read('luis', luisBoard)).views.share.recent, {}, 'what arrives on joining is not marked as recent');
+});
+
+test('changes travel both ways with their author, and the local copy keeps its own versions', async () => {
+  const created = (await api('ana', 'POST', `/api/boards/${anaBoard}/cards`, { title: 'Tercera', epic: 'E-1' })).body.card;
+  await sync('luis');
+  const seen = (await read('luis', luisBoard)).board.cards.find((c) => c.id === created.id);
+  assert.equal(seen.title, 'Tercera');
+  clock += 1000;
+  const edited = await api('luis', 'PATCH', `/api/boards/${luisBoard}/cards/${created.id}`, { title: 'Tercera (Luis)', tags: ['api'], version: seen.version });
+  assert.equal(edited.status, 200);
+  await sync('ana');
+  const { board, views } = await read('ana', anaBoard);
+  const card = board.cards.find((c) => c.id === created.id);
+  assert.deepEqual([card.title, card.tags, card.updatedBy, card.version], ['Tercera (Luis)', ['api'], 'luis', created.version + 1]);
+  assert.equal(views.share.recent[created.id].by, 'luis', 'changes from others are marked for a while');
+  const [entry] = (await api('ana', 'GET', `/api/boards/${anaBoard}/history?limit=1`)).body.entries;
+  assert.deepEqual([entry.via, entry.by, entry.foreign], ['share', 'luis', true]);
+  assert.equal((await api('ana', 'PATCH', `/api/boards/${anaBoard}/cards/${created.id}`, { title: 'x', version: created.version })).status, 409, 'an editor with the old version gets 409 as usual');
+});
+
+test('editing the same field at the same time ends with the same board everywhere: the last change by clock wins', async () => {
+  const ana = (await read('ana', anaBoard)).board;
+  const t1 = ana.cards.find((c) => c.id === 'T-1');
+  const luisT1 = (await read('luis', luisBoard)).board.cards.find((c) => c.id === 'T-1');
+  clock += 1000;
+  await api('luis', 'PATCH', `/api/boards/${luisBoard}/cards/T-1`, { title: 'Luis gana', tags: [...luisT1.tags, 'luis'], version: luisT1.version });
+  await api('ana', 'PATCH', `/api/boards/${anaBoard}/cards/T-1`, { title: 'Ana pierde', tags: [...t1.tags, 'ana'], priority: 'high', version: t1.version });
+  const a = (await api('ana', 'POST', `/api/boards/${anaBoard}/cards`, { title: 'Nueva de Ana' })).body.card;
+  const l = (await api('luis', 'POST', `/api/boards/${luisBoard}/cards`, { title: 'Nueva de Luis' })).body.card;
+  assert.equal(a.id, l.id, 'both took the same free id');
+  await sync('ana', 'luis', 'ana');
+  const [anaNow, luisNow] = [(await read('ana', anaBoard)).board, (await read('luis', luisBoard)).board];
+  sameCards(anaNow, luisNow);
+  const merged = anaNow.cards.find((c) => c.id === 'T-1');
+  assert.equal(merged.title, 'Luis gana', 'same time: the node id breaks the tie (luis-pc2 > ana-pc1)');
+  assert.equal(merged.priority, 'high', 'other fields of the other change are kept');
+  assert.deepEqual(merged.tags, ['web', 'ana', 'luis'], 'adds from both sides are kept, in clock order');
+  assert.deepEqual(anaNow.cards.filter((c) => c.title.startsWith('Nueva de')).map((c) => c.title).sort(), ['Nueva de Ana', 'Nueva de Luis'], 'both new cards are kept');
+  assert.equal(new Set(anaNow.cards.map((c) => c.id)).size, anaNow.cards.length);
+});
+
+const cardOf = async (who, board, id) => (await read(who, board)).board.cards.find((c) => c.id === id);
+const lastEntry = (id) => fs.readFileSync(path.join(folder, id, 'journal-ana-pc1.jsonl'), 'utf8').trim().split('\n').map(JSON.parse).at(-1);
+
+test('a real clash is marked on both sides with both values, the rest merges, and resolving it clears the mark everywhere', async () => {
+  const created = (await api('ana', 'POST', `/api/boards/${anaBoard}/cards`, { title: 'Choque', description: 'uno\ndos\ntres' })).body.card;
+  await sync('luis');
+  const seen = await cardOf('luis', luisBoard, created.id);
+  clock += 1000;
+  await api('ana', 'PATCH', `/api/boards/${anaBoard}/cards/${created.id}`, { priority: 'high', description: 'UNO\ndos\ntres', version: created.version });
+  await api('luis', 'PATCH', `/api/boards/${luisBoard}/cards/${created.id}`, { priority: 'low', description: 'uno\ndos\nTRES', version: seen.version });
+  await sync('ana', 'luis');
+  const [ana, luis] = [await cardOf('ana', anaBoard, created.id), await cardOf('luis', luisBoard, created.id)];
+  assert.deepEqual(strip(ana), strip(luis));
+  assert.equal(ana.description, 'UNO\ndos\nTRES', 'different lines of a long text merge');
+  assert.equal(ana.priority, 'low');
+  assert.deepEqual(Object.keys(ana.conflicts), ['priority']);
+  assert.deepEqual(ana.conflicts.priority.values.map((v) => [v.by, v.value]), [['ana', 'high'], ['luis', 'low']]);
+
+  assert.equal((await api('luis', 'POST', `/api/boards/${luisBoard}/ext/share/resolve`, { card: created.id, field: 'title' })).status, 409, 'no conflict there');
+  assert.equal((await api('luis', 'POST', `/api/boards/${luisBoard}/ext/share/resolve`, { card: created.id, field: 'priority', value: 'medium' })).status, 400, 'only one of the values');
+  const res = await api('luis', 'POST', `/api/boards/${luisBoard}/ext/share/resolve`, { card: created.id, field: 'priority', value: 'high' });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.deepEqual([res.body.card.priority, res.body.card.conflicts], ['high', {}]);
+  await sync('ana');
+  const solved = await cardOf('ana', anaBoard, created.id);
+  assert.deepEqual([solved.priority, solved.conflicts, solved.updatedBy], ['high', {}, 'luis']);
+  const write = await api('ana', 'PATCH', `/api/boards/${anaBoard}/cards/${created.id}`, { conflicts: {}, title: 'Choque resuelto', version: solved.version });
+  assert.equal(write.status, 200);
+  assert.ok(!lastEntry((await read('ana', anaBoard)).views.share.id).ops.some((op) => op.field === 'conflicts'), 'the mark is never written by a client nor journaled');
+});
+
+test('deleting a card while another edits it brings it back with a warning, which can be dismissed', async () => {
+  const created = (await api('ana', 'POST', `/api/boards/${anaBoard}/cards`, { title: 'Borrada' })).body.card;
+  await sync('luis');
+  const seen = await cardOf('luis', luisBoard, created.id);
+  clock += 1000;
+  await api('ana', 'DELETE', `/api/boards/${anaBoard}/cards/${created.id}`, { version: created.version });
+  clock += 1000;
+  await api('luis', 'PATCH', `/api/boards/${luisBoard}/cards/${created.id}`, { title: 'Borrada pero editada', version: seen.version });
+  await sync('ana', 'luis');
+  const back = await cardOf('ana', anaBoard, created.id);
+  assert.equal(back.title, 'Borrada pero editada');
+  assert.equal(back.conflicts.deleted.by, 'ana');
+  assert.deepEqual((await cardOf('luis', luisBoard, created.id)).conflicts, back.conflicts);
+  assert.equal((await api('ana', 'POST', `/api/boards/${anaBoard}/ext/share/resolve`, { card: created.id, field: 'deleted' })).status, 200);
+  await sync('luis');
+  assert.deepEqual((await cardOf('luis', luisBoard, created.id)).conflicts, {});
+});
+
+test('the arrival in done travels with the change: restoring a done loose card gives the same doneAt everywhere', async () => {
+  await api('ana', 'PATCH', `/api/boards/${anaBoard}`, { archiveAfterH: 0 });
+  const created = (await api('ana', 'POST', `/api/boards/${anaBoard}/cards`, { title: 'Suelta hecha', column: 'done' })).body.card;
+  assert.equal(created.archived, true);
+  await sync('luis');
+  clock += 60000;
+  await api('ana', 'PATCH', `/api/boards/${anaBoard}/cards/${created.id}`, { archived: false, version: created.version });
+  clock += 5000;
+  await sync('luis');
+  const [ana, luis] = [await cardOf('ana', anaBoard, created.id), await cardOf('luis', luisBoard, created.id)];
+  assert.equal(luis.archived, false);
+  assert.equal(luis.doneAt, ana.doneAt);
+  await api('ana', 'PATCH', `/api/boards/${anaBoard}`, { archiveAfterH: 24 });
+});
+
+test('the auto-archive sweep goes to the journal as automatic: it never wins over a change it did not see', async () => {
+  await api('ana', 'PATCH', `/api/boards/${anaBoard}`, { archiveAfterH: 1 });
+  const created = (await api('ana', 'POST', `/api/boards/${anaBoard}/cards`, { title: 'Para el barrido', column: 'done' })).body.card;
+  clock += 2 * 36e5;
+  await people.ana.server.runTasks();
+  const entry = lastEntry((await read('ana', anaBoard)).views.share.id);
+  assert.equal(entry.auto, true);
+  assert.ok(entry.ops.some((op) => op.id === created.id && op.field === 'archived' && op.value === true));
+  await sync('luis');
+  assert.equal((await cardOf('luis', luisBoard, created.id)).archived, true);
+  await api('ana', 'PATCH', `/api/boards/${anaBoard}`, { archiveAfterH: 24 });
+});
+
+test('presence says who is editing which card and field, and expires on its own', async () => {
+  await api('ana', 'POST', `/api/boards/${anaBoard}/ext/share/presence`, { card: 'T-1', field: 'title' });
+  clock += 3000;
+  await sync('ana', 'luis');
+  const { presence } = (await read('luis', luisBoard)).views.share;
+  assert.deepEqual(presence.map((p) => [p.by, p.name, p.color, p.card, p.field]), [['ana', 'Ana', '#cc3333', 'T-1', 'title']]);
+  assert.deepEqual((await read('ana', anaBoard)).views.share.presence.filter((p) => p.by === 'ana'), [], 'not oneself');
+  clock += 5 * 60000;
+  await sync('luis');
+  assert.deepEqual((await read('luis', luisBoard)).views.share.presence, []);
+});
+
+test('the own journal is rebuilt in the shared folder if it goes missing, and a half-written line of another is tolerated', async () => {
+  const { id } = (await read('ana', anaBoard)).views.share;
+  const own = path.join(folder, id, 'journal-ana-pc1.jsonl');
+  const lines = fs.readFileSync(own, 'utf8');
+  fs.rmSync(own);
+  await sync('ana');
+  assert.equal(fs.readFileSync(own, 'utf8'), lines);
+  fs.appendFileSync(path.join(folder, id, 'journal-luis-pc2.jsonl'), '{"v":1,"hlc":"2099');
+  await api('luis', 'PATCH', `/api/boards/${luisBoard}`, { title: 'Equipo (renombrado)' });
+  await sync('ana');
+  assert.equal((await read('ana', anaBoard)).board.title, 'Equipo (renombrado)');
+});
+
+test('a server that restarts keeps sharing from where it was', async () => {
+  people.ana.server.close();
+  await start('ana', 'Ana', 'pc1');
+  await sync('ana');
+  const { card } = (await api('ana', 'POST', `/api/boards/${anaBoard}/cards`, { title: 'Tras reiniciar' })).body;
+  await sync('luis');
+  assert.equal((await read('luis', luisBoard)).board.cards.find((c) => c.id === card.id)?.title, 'Tras reiniciar');
+});
+
+test('turning a shared board private keeps a local copy as it was and stops syncing; the others go on', async () => {
+  const res = await api('luis', 'POST', `/api/boards/${luisBoard}/ext/share/stop`, {});
+  assert.equal(res.status, 200);
+  const before = (await read('luis', luisBoard)).board;
+  assert.equal(before.mode, 'private');
+  await api('ana', 'POST', `/api/boards/${anaBoard}/cards`, { title: 'Luis ya no la ve' });
+  await api('luis', 'POST', `/api/boards/${luisBoard}/cards`, { title: 'Solo de Luis' });
+  await sync('luis', 'ana');
+  const luis = (await read('luis', luisBoard)).board;
+  assert.equal(luis.cards.some((c) => c.title === 'Luis ya no la ve'), false);
+  assert.equal((await read('ana', anaBoard)).board.cards.some((c) => c.title === 'Solo de Luis'), false);
+  assert.equal((await read('ana', anaBoard)).board.mode, 'shared');
+});
+
+test('an epic is shared alone: its cards travel, the rest of the board stays private, and a clashing private id moves aside', async () => {
+  const board = await newBoard('ana', 'Mixto');
+  await api('ana', 'POST', `/api/boards/${board}/epics`, { title: 'Compartida' });
+  await api('ana', 'POST', `/api/boards/${board}/epics`, { title: 'Privada' });
+  await api('ana', 'POST', `/api/boards/${board}/cards`, { title: 'En la compartida', epic: 'E-1' });
+  await api('ana', 'POST', `/api/boards/${board}/cards`, { title: 'En la privada', epic: 'E-2' });
+  const { share } = (await api('ana', 'POST', `/api/boards/${board}/ext/share/start`, { folder, epic: 'E-1' })).body;
+  assert.equal(share.epic, 'E-1');
+  const joined = await newBoard('luis', 'Para la épica');
+  assert.equal((await api('luis', 'POST', `/api/boards/${joined}/ext/share/join`, { folder, id: share.id })).status, 200);
+  const luis = (await read('luis', joined)).board;
+  assert.deepEqual(luis.epics.map((e) => e.title), ['Compartida']);
+  assert.deepEqual(luis.cards.map((c) => c.title), ['En la compartida']);
+  assert.equal(luis.title, 'Mixto');
+
+  const fromLuis = (await api('luis', 'POST', `/api/boards/${joined}/cards`, { title: 'De Luis en la épica', epic: 'E-1' })).body.card;
+  const privateOne = (await api('ana', 'POST', `/api/boards/${board}/cards`, { title: 'Privada nueva', epic: 'E-2' })).body.card;
+  assert.equal(fromLuis.id, privateOne.id, 'same id at the same time');
+  await api('ana', 'PATCH', `/api/boards/${board}/cards/T-2`, { title: 'Privada cambiada' });
+  await sync('ana', 'luis');
+  const ana = (await read('ana', board)).board;
+  assert.equal(ana.cards.find((c) => c.id === fromLuis.id).title, 'De Luis en la épica');
+  assert.ok(ana.cards.some((c) => c.title === 'Privada nueva' && c.id !== fromLuis.id && c.epic === 'E-2'), 'the private card got another id');
+  assert.deepEqual((await read('luis', joined)).board.cards.map((c) => c.title).sort(), ['De Luis en la épica', 'En la compartida']);
+
+  await api('ana', 'PATCH', `/api/boards/${board}/cards/T-1`, { epic: 'E-2' });
+  await sync('luis');
+  assert.deepEqual((await read('luis', joined)).board.cards.map((c) => c.title), ['De Luis en la épica'], 'a card moved out of the epic leaves the share');
+});
+
+const windows = { skip: process.platform !== 'win32' && 'only Windows locks a file that another process has open' };
+
+test('a shared journal held by another program (OneDrive) does not refuse the write; the line arrives when it is released', windows, async () => {
+  const { spawn } = require('node:child_process');
+  const { id } = (await read('ana', anaBoard)).views.share;
+  const own = path.join(folder, id, 'journal-ana-pc1.jsonl');
+  const holder = spawn('powershell', ['-NoProfile', '-Command', `$f=[System.IO.File]::Open('${own}','Open','Read','Read'); [Console]::Out.WriteLine('held'); [Console]::Out.Flush(); Start-Sleep -Milliseconds 1500; $f.Close()`]);
+  await new Promise((ok) => holder.stdout.once('data', ok));
+  const res = await api('ana', 'POST', `/api/boards/${anaBoard}/cards`, { title: 'Con el diario retenido' });
+  assert.equal(res.status, 201);
+  await new Promise((ok) => holder.on('exit', ok));
+  for (let i = 0; i < 50 && !fs.readFileSync(own, 'utf8').includes('Con el diario retenido'); i++) await new Promise((ok) => setTimeout(ok, 100));
+  assert.match(fs.readFileSync(own, 'utf8'), /Con el diario retenido/);
+});

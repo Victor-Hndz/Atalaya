@@ -1,0 +1,158 @@
+# Extensions and packages
+
+Everything specific to a tool, a team or a company is an extension or a package. The core never names one.
+
+## Extension
+
+A folder named like the extension, in `extensions/` of this repo or in `<package>/extensions/`:
+
+| File | Required | What |
+|---|---|---|
+| `extension.json` | yes | What it is and what it adds |
+| `server.js` | no | Server hooks (`require`d once at start) |
+| `page.js` | no | Page hooks; the only file ever served (`GET /ext/<name>/page.js`); the page loads it only on boards that enable the extension |
+
+Anything else in the folder (tests, docs, `server.js`, `extension.json`) is never served.
+
+### extension.json
+
+```json
+{
+  "name": "hours",
+  "version": "1.0.0",
+  "description": "…",
+  "roles": ["doing"],
+  "requires": ["git"],
+  "fields": {
+    "card": {"adjustH": {"type": "number", "signed": true, "hidden": true}, "steps": {"type": "json", "readOnly": true, "default": []}},
+    "epic": {"project": {"type": "text"}}
+  },
+  "labels": {"es": {"adjustH": "Ajuste (h)"}, "en": {"adjustH": "Adjustment (h)"}}
+}
+```
+
+- `name` must be the folder name and unique across the repo and all packages.
+- `roles`: column roles the board must have to enable it. Extensions find columns **by role, never by name or id** (`ctx.column('doing')`).
+- `requires`: other extensions that must be enabled on the same board.
+- `fields`: card and epic fields it adds, stored flat on the card or epic. A field name may not clash with the core or another extension (the server refuses to start). Types and defaults: `text` `''`, `list` `[]`, `number` `0`, `object` `{}`, `json` `null`. Options:
+  - `default`: another default value.
+  - `inherit`: a new subtask takes it from its parent when not given.
+  - `readOnly`: clients cannot write it (it is dropped from input, Markdown and the page form); only the extension's server code sets it.
+  - `signed`: a number that may be negative (otherwise ≥ 0).
+  - `hidden`: the page does not show it in the generic form (the extension shows it its own way).
+- `labels`: field names for the page, per language.
+
+Fields of an extension the board does not have are ignored on write. Enabling it fills its fields with the defaults.
+
+### server.js
+
+Exports an object; every member is optional:
+
+```js
+module.exports = {
+  validateCard(card, input, ctx) {},   // after the core checks, before saving; throw ctx.error(msg, status) to refuse
+  validateEpic(epic, input, ctx) {},
+  onChange(changes, ctx) {},           // inside every board write (not undo, not foreign), may touch and change more; if it throws, the write is refused
+  onCommit(entry, ctx) {},             // after every saved write (its history entry), outside the write; errors are only logged
+  view(ctx) { return {}; },            // computed on GET /api/boards/:id → views[name]
+  routes: { 'GET summary': (ctx) => ({}), 'DELETE prs/:key': (ctx) => [200, {}] },
+  tools: [{ name: 'hours_summary', description: '…', route: 'GET summary', inputSchema: {type: 'object', properties: {}} }],
+  tasks: [{ minutes: 10, atStart: true, run: async (ctx) => {} }],   // or seconds: 2
+  api: {},                             // shared with other extensions (ctx.use(name)) and with tests
+};
+```
+
+`ctx`, the same for every hook:
+
+| Member | What |
+|---|---|
+| `board`, `name`, `user`, `config` | The board, the extension name, the current user, its settings on this board |
+| `data()` | Its board data, `board.ext[name]` (created empty) |
+| `touch(kind, id)`, `commit(extra?)` | Write like the core: `touch` before changing (`card`, `epic`, `ext:<name>`…), `commit` once after |
+| `set(kind, id, value)` | Replace a whole object (`card`, `epic`, `columns`, `catalogs`…; `null` deletes it), touching it first |
+| `commit({foreign: true, by})` | A change made by someone else (synchronization): `onChange` does not run, undo skips it, the cards keep their `updatedAt`/`updatedBy` and only get a new local `version`; `by` is the author in the history |
+| `dir`, `writeJson(file, value)`, `appendLine(file, line)` | The extension's own folder `<data>/ext/<name>` (not created for you) and the core's lock-safe writes, also for files outside it |
+| `notify()` | Tell the open pages the board changed (SSE) without a write |
+| `column(role)`, `rank(columnId)`, `move(card, columnId)` | Columns by role, their position, move a card to the end of a column |
+| `createCard(fields)` | Create a card with the core checks (call `commit` after) |
+| `use(name)` | `api` of another extension |
+| `error(message, status = 400)` | Error to throw |
+| `now()`, `services` | Clock and injected services (tests pass fakes, e.g. `services.az`) |
+| `params`, `query`, `body` | In routes |
+| `before`, `via` | In validators (the card before the change, `null` when new) and in `onChange` (`via` of the write) |
+
+Rules:
+
+- **Routes** are mounted at `/api/boards/:id/ext/<name>/<path>` and only answer on boards that enable the extension. A handler returns the body, or `[status, body]`. Its writes are the user's: undoable.
+- **Tasks** run every `minutes` or `seconds` (and once at start with `atStart`) for each board that enables the extension. Their writes are marked `via: <name>` and undo skips them. Tests pass `timers: false` to `createServer` and call `server.runTasks(name)`.
+- If a route or a task throws, what it touched goes back to how it was.
+- **Tools** become MCP tools: the MCP adds the required `board` argument, fills `:params` of the route from the arguments, and sends the rest as the query (GET) or the body.
+- No dependencies, no build. External systems are read only unless the user's own tool decides otherwise; never store credentials.
+
+### page.js
+
+Plain script, loaded only for the extensions active on the current board:
+
+```js
+Atalaya.register('git', {
+  badges: (card, ctx) => [card.branch && { text: `⎇ ${card.branch}`, title: 'branch' }].filter(Boolean),
+  header: (ctx) => [/* nodes next to the board selector */],
+  detail: (card, ctx) => ({ node, read: () => ({ /* fields to save */ }) }),
+  filters: (ctx) => [{ id: 'branch', label: 'Branch: all', options: [['main', 'main']], match: (card, value) => card.branch === value }],
+  keys: { r: (ctx) => {} },            // single-key shortcuts (not while typing)
+  highlight: (card, ctx) => ({ color: '#2e7d32', seconds: 120, title: 'changed by Luis' }),   // or null
+});
+```
+
+- `badges` returns strings, `{text, title, className, tone, quiet}` (`tone`: `info|ok|warn|accent|bad`; `quiet: true` shows it only in the card detail, not on the card face), `{bar, over, label, title}` (a progress bar under the card; `bar` from 0 to 1) or nodes.
+- `header` returns nodes for the top bar (buttons that open views).
+- `detail` adds a part to the card dialog; `read()` returns the fields to send when saving (only changed ones are sent).
+- `filters` adds selects to the filter bar (`label` is the "all" option, `options` are `[value, text]`); `keys` adds shortcuts.
+- `highlight` draws a coloured frame around the card that fades out in `seconds`.
+- `ctx`: `board`, `view` (its `views[name]`), `data` (`board.ext[name]`), `config`, `me`, `lang`, `el(tag, class, text)`, `api(method, url, body)`, `url(rest)` (its routes on this board), `run(promise)` (shows errors), `toast(text)`, `ask({title, text, input, choices, danger})`, `button(text, onClick, className)`, `copy(text, toastText)`, `avatar(personId)`, `openCard(id)`, `openView(title, ...nodes)` (a dialog), `closeView()`, `refresh()`.
+- The page already edits text, list and number fields that are not `readOnly` or `hidden`, with their `labels`; a text field with `"multiline": true` gets a textarea.
+- CSS classes ready for views: `panel`, `panels`, `subline`, `row`, `stack`, `spacer`, `muted`, `chip` (with `tone-*`), `list` (`.sub` for a second line), `figures`, `segmented`, `ol.steps`, `details.box`, `file-pick`, `total`, and buttons `primary`, `ghost`, `danger`, `link`, `a.button`. No external fonts, icons or CSS.
+- Texts in Spanish and English inside the file.
+
+## Package
+
+A folder with `atalaya-package.json`, loaded from `~/.atalaya/config.json` (`{"packages": ["/path/to/package"]}`), with its own extensions in `<package>/extensions/`:
+
+```json
+{
+  "name": "acme",
+  "title": "ACME",
+  "version": "1.0.0",
+  "description": "…",
+  "extensions": {"hours": {}, "azure-prs": {"organization": "https://dev.azure.com/acme", "production": "prod"}},
+  "board": {
+    "columns": [{"id": "todo", "name": "To do", "role": "todo"}, {"id": "doing", "name": "Doing", "role": "doing"}, {"id": "done", "name": "Done", "role": "done"}],
+    "catalogs": {"types": ["story"], "sizes": [{"id": "S", "hours": 2}], "validations": ["Reviewed"]},
+    "ext": {"hours": {"workday": {}}}
+  }
+}
+```
+
+`POST /api/boards {title, package}` creates a board from it: its columns, catalogs and extension data, with its extensions enabled. After that the board is independent: changing the package does not change existing boards. Extensions are chosen per board (`PUT /api/boards/:id/extensions`, or the board dialog on the page).
+
+## Extensions in this repo
+
+| Extension | Needs | What |
+|---|---|---|
+| `git` | | Card `project`, `branch` (inherited by subtasks), `commit`, `files`; epic `project` |
+| `hours` | role `doing` | Clock while a card is in `doing`, within the workday (days with start, end and break, special workdays, vacations, holidays), manual adjustment (`spentH`), card `steps`, summary per period, today and week in the header |
+| `share` | | Shares a whole board or one epic through a shared folder (OneDrive, network drive): one journal per person and computer, merge by field type, conflict marks on cards (card field `conflicts`, route `resolve`, MCP tool `resolve_conflict`), presence, changes of others highlighted. See [sharing.md](sharing.md) |
+| `azure-prs` | `git`, roles `in-review`, `merged`, `done` | Azure DevOps pull requests and work items read with the user's `az` (only `list`, `show`, `query` and `rest` GET): link by project + repo + number, pieces and deployments by tag pattern, pushed commits, cards moved only forward, automatic block with marker `[PR-n]`, read every 10 minutes. "Search Azure": my active PRs (creator or reviewer) and my open work items per configured project, to link them to cards or create a card from a work item |
+
+Settings of `azure-prs`: `organization`, `projects` (where "Search Azure" looks; without them there is no search), `user` (Azure user for the search; default: the account of `az account show`), `doneStates` (work item states that are not open, default `Closed`, `Done`, `Removed`), `typeMap` (work item type → card type, e.g. `{"Bug": "fix"}`; without an entry, a card type with the same name, case ignored, or none), `tagPattern` (regex with groups `env`, `piece`, `version`; default `^refs/tags/(?<env>[a-z]+)-(?<piece>.+)-(?<version>[^-]+)$`), `tagContains` (default `-{piece}-`), `pieceExclude` (default `\.Tests?$`), `production` (env that means done, default `prod`). The user, projects and states may not contain `"`, `'` or `%`.
+
+Keys of `azure-prs`:
+
+- A PR is `PR-<number>` and a work item `WI-<id>`: Azure numbers both per organization, so one board talks to one organization. The board keeps the project and repo of each PR (`ext['azure-prs'].prs`) and the project, type, title, state and URL of each work item (`ext['azure-prs'].workItems`, a snapshot taken when it is linked). Linking the same number from another project or repo is refused with 409, so two PRs never mix.
+- Card fields `prs` and `workItems` hold keys; a key must be linked on the board first.
+- Routes: `GET search` (read only, nothing is saved; each PR has `linked` and `cards`, each work item `cards`), `POST link {card, pr: {number, project, repo} | workItem: {id, project, title, type, state}}`, `POST work-items/card {workItem, column?, epic?, group?}` (409 if a card already has it), plus `GET prs`, `POST prs`, `DELETE prs/:key`, `POST sync`.
+- MCP tools: `azure_prs_list`, `azure_prs_link`, `azure_prs_unlink`, `azure_prs_sync`, `azure_search`, `azure_link`, `azure_work_item_card`.
+
+## Tests
+
+Each extension has its `*.test.js` next to it; run everything with `node --test "**/*.test.js"` from the repo root. A package runs its own tests with `node --test` in its folder, starting the core from this repo. External tools are never called in tests: pass recorded responses through `services`.

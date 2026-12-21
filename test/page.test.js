@@ -1,0 +1,135 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const logic = require('../core/page/logic.js');
+const { createServer } = require('../core/server.js');
+
+const T = { priority: 'Prioridad', high: 'Alta', medium: 'Media', low: 'Baja', epic: 'Épica', blocked_: 'Bloqueada', none: '—', owners: 'Propietarios', parent: 'Subtarea de', dependsOn: 'Depende de', subtasks_: 'Subtareas', tags: 'Etiquetas', validations: 'Validaciones', copyFooter: 'Mueve {0} en «{1}».', hCreated: 'creó {0} «{1}»', hDeleted: 'borró {0} «{1}»', hMoved: 'de «{0}» a «{1}»', hReordered: 'reordenó {0}', yes: 'sí', no: 'no' };
+const t = (key, ...args) => (T[key] ?? key).replace(/\{(\d)\}/g, (_, i) => args[i] ?? '');
+const card = (fields) => ({ id: 'T-1', title: 'Uno', description: '', column: 'todo', epic: '', group: '', parent: '', priority: 'medium', tags: [], dependsOn: [], type: '', size: '', estimateH: 0, validations: [], blocked: '', owners: [], ...fields });
+const board = {
+  title: 'Demo',
+  columns: [{ id: 'todo', name: 'Pendiente' }, { id: 'doing', name: 'En curso', role: 'doing' }, { id: 'done', name: 'Hecho', role: 'done' }],
+  epics: [{ id: 'E-1', title: 'Alta', color: '#7c3aed', groups: [{ code: 'FORM', title: 'Formulario' }, { code: 'MAIL', title: 'Correo' }] }, { id: 'E-2', title: 'Rediseño', color: '', groups: [] }],
+  cards: [],
+};
+const ctx = { isDone: (c) => c.column === 'done', openDeps: (c) => c.dependsOn.filter((id) => id !== 'T-9') };
+
+test('the ink on a person colour is dark on light colours and white on dark ones', () => {
+  assert.equal(logic.inkFor('#ffd400'), '#1d1d1f');
+  assert.equal(logic.inkFor('#1d4ed8'), '#ffffff');
+  assert.equal(logic.inkFor('nonsense'), '#ffffff');
+});
+
+test('the filters combine text (also extension fields), type, priority, tag, owner, blocked, done and extension filters', () => {
+  const c = card({ title: 'Formulario', branch: 'feature/alta', type: 'error', priority: 'high', tags: ['web'], owners: ['eva'], blocked: '' });
+  assert.ok(logic.cardMatches(c, { text: 'FEATURE/ALTA' }, ctx));
+  assert.ok(!logic.cardMatches(c, { text: 'otra' }, ctx));
+  assert.ok(logic.cardMatches(c, { type: 'error', priority: 'high', tag: 'web', owner: 'eva' }, ctx));
+  assert.ok(!logic.cardMatches(c, { owner: '-' }, ctx));
+  assert.ok(logic.cardMatches(card(), { owner: '-' }, ctx));
+  assert.ok(!logic.cardMatches(c, { blocked: true }, ctx));
+  assert.ok(logic.cardMatches(card({ blocked: 'esperando' }), { blocked: true }, ctx));
+  assert.ok(!logic.cardMatches(card({ dependsOn: ['T-2'] }), { blocked: true }, ctx), 'an open dependency is not a block');
+  assert.ok(!logic.cardMatches(card({ column: 'done' }), { hideDone: true }, ctx));
+  const extFilters = [{ id: 'branch', match: (x, v) => x.branch === v }];
+  assert.ok(logic.cardMatches(c, { ext: { branch: 'feature/alta' } }, { ...ctx, extFilters }));
+  assert.ok(!logic.cardMatches(c, { ext: { branch: 'main' } }, { ...ctx, extFilters }));
+});
+
+test('columns fill the width with a minimum and empty ones become a narrow strip, or hide', () => {
+  const counts = { todo: 2, doing: 0, done: 1 };
+  const all = logic.columnTracks(board.columns, counts, false);
+  assert.equal(all.template, 'minmax(232px, 1fr) 46px minmax(232px, 1fr)');
+  assert.deepEqual(all.shown.map((x) => x.narrow), [false, true, false]);
+  assert.deepEqual(logic.columnTracks(board.columns, counts, true).shown.map((x) => x.column.id), ['todo', 'done']);
+});
+
+test('an epic view has one lane per group, empty ones included, and a lane for cards without group', () => {
+  const cards = [card({ id: 'T-1', epic: 'E-1', group: 'FORM' }), card({ id: 'T-2', epic: 'E-1' })];
+  const result = logic.lanes(cards, board.epics, 'group', 'E-1', { noGroup: 'Sin grupo', noEpic: 'Sin épica' });
+  assert.deepEqual(result.map((l) => [l.key, l.cards.map((c) => c.id)]), [['E-1:FORM', ['T-1']], ['E-1:MAIL', []], ['E-1:', ['T-2']]]);
+  const byEpic = logic.lanes([...cards, card({ id: 'T-3' })], board.epics, 'epic', '', { noGroup: 'Sin grupo', noEpic: 'Sin épica' });
+  assert.deepEqual(byEpic.map((l) => l.title), ['Alta', 'Sin épica']);
+  assert.equal(logic.lanes(cards, board.epics, '', '', {}).length, 1);
+});
+
+test('loose cards can be grouped by their first tag or by their main owner', () => {
+  const cards = [card({ id: 'T-1', tags: ['web', 'api'], owners: ['eva', 'luis'] }), card({ id: 'T-2', tags: ['api'] }), card({ id: 'T-3' })];
+  const labels = { noTag: 'Sin etiqueta', noOwner: 'Sin propietario' };
+  assert.deepEqual(logic.lanes(cards, [], 'tag', '', labels).map((l) => [l.key, l.title, l.cards.map((c) => c.id)]), [['#api', 'api', ['T-2']], ['#web', 'web', ['T-1']], ['#', 'Sin etiqueta', ['T-3']]]);
+  assert.deepEqual(logic.lanes(cards, [], 'owner', '', { ...labels, person: (id) => id.toUpperCase() }).map((l) => [l.key, l.title, l.cards.map((c) => c.id)]), [['@eva', 'EVA', ['T-1']], ['@', 'Sin propietario', ['T-2', 'T-3']]]);
+});
+
+test('what a view shows: all, an epic, the loose cards; archived cards and cards of archived epics only with show archived', () => {
+  const epics = [{ id: 'E-1', archived: false }, { id: 'E-2', archived: true }];
+  const vctx = { epics, showArchived: false };
+  const cards = [card({ id: 'T-1', epic: 'E-1' }), card({ id: 'T-2', epic: 'E-2' }), card({ id: 'T-3' }), card({ id: 'T-4', archived: true }), card({ id: 'T-5', epic: 'E-1', archived: true })];
+  const shown = (view, more = {}) => cards.filter((c) => logic.inView(c, view, { ...vctx, ...more })).map((c) => c.id);
+  assert.deepEqual(shown(''), ['T-1', 'T-3']);
+  assert.deepEqual(shown('', { showArchived: true }), ['T-1', 'T-2', 'T-3', 'T-4', 'T-5']);
+  assert.deepEqual(shown('E-1'), ['T-1']);
+  assert.deepEqual(shown('E-2'), ['T-2'], 'the view of an archived epic shows its cards');
+  assert.deepEqual(shown(logic.LOOSE), ['T-3']);
+  assert.deepEqual(shown(logic.LOOSE, { showArchived: true }), ['T-3', 'T-4']);
+});
+
+test('the summary counts done, blocked (only cards with a reason) and estimated hours', () => {
+  const cards = [card({ column: 'done', estimateH: 2 }), card({ blocked: 'PR', estimateH: 1.5 }), card({ dependsOn: ['T-2'] })];
+  assert.deepEqual(logic.summary(cards, ctx), { done: 1, total: 3, blocked: 1, estimate: 3.5 });
+});
+
+test('the archive lists archived epics and archived cards by tab, with search', () => {
+  const b = {
+    epics: [{ id: 'E-1', title: 'Alta', archived: true, completed: true }, { id: 'E-2', title: 'Viva', archived: false }],
+    cards: [card({ id: 'T-1', title: 'Suelta vieja', archived: true }), card({ id: 'T-2', title: 'De épica', epic: 'E-2', archived: true }), card({ id: 'T-3', title: 'De la archivada', epic: 'E-1' }), card({ id: 'T-4', title: 'Viva' })],
+  };
+  const ids = (tab, text) => logic.archiveList(b, tab, text).map((x) => `${x.kind} ${x.item.id}`);
+  assert.deepEqual(ids('epics'), ['epic E-1']);
+  assert.deepEqual(ids('loose'), ['card T-1']);
+  assert.deepEqual(ids('all'), ['epic E-1', 'card T-1', 'card T-2']);
+  assert.deepEqual(ids('all', 'VIEJA'), ['card T-1']);
+  assert.deepEqual(ids('all', 'e-1'), ['epic E-1']);
+});
+
+test('the short copy has the basics and the badges; the full copy is a self-contained prompt', () => {
+  const b = { ...board, cards: [card({ id: 'T-2', title: 'Dos', column: 'done' }), card({ id: 'T-3', title: 'Hija', parent: 'T-1' })] };
+  const c = card({ epic: 'E-1', group: 'FORM', priority: 'high', dependsOn: ['T-2'], owners: ['eva'], description: 'Detalle', validations: [{ name: 'Probado', ok: true }] });
+  const short = logic.shortText(c, { board: b, t, badges: () => ['⎇ feature/alta'] });
+  assert.equal(short, 'T-1 · Uno\nPendiente · prioridad alta · Épica «Alta» › FORM Formulario · ⎇ feature/alta');
+  const full = logic.fullText(c, { board: b, t, person: () => ({ name: 'Eva' }), fields: () => [['Rama', 'feature/alta']] });
+  for (const part of ['Propietarios: Eva', 'Depende de: T-2 (Hecho)', 'Subtareas: T-3 Hija (Pendiente)', 'Rama: feature/alta', 'Detalle', '[x] Probado', 'Mueve T-1 en «Demo».']) assert.ok(full.includes(part), part);
+});
+
+test('a card that just reached a done column is detected once', () => {
+  const done = new Set(['done']);
+  const previous = new Map([['T-1', 'doing'], ['T-2', 'done']]);
+  assert.deepEqual([...logic.newlyDone(previous, [card({ id: 'T-1', column: 'done' }), card({ id: 'T-2', column: 'done' }), card({ id: 'T-3', column: 'done' })], done)], ['T-1']);
+});
+
+test('the history is readable: column names, translated values and person names', () => {
+  const hctx = { t, board, person: (id) => ({ name: id === 'eva' ? 'Eva' : id }), label: (k) => ({ priority: 'Prioridad', owners: 'Propietarios' })[k] ?? k, skip: (k) => k === 'steps' };
+  const before = card({ id: 'T-1', column: 'doing', priority: 'low', owners: [], version: 1, steps: [] });
+  assert.equal(logic.describeChange({ kind: 'card', id: 'T-1', before, after: { ...before, column: 'done', priority: 'high', owners: ['eva'], version: 2, steps: [{}] } }, hctx),
+    'T-1 · de «En curso» a «Hecho» · Prioridad: Baja → Alta · Propietarios: — → Eva');
+  assert.equal(logic.describeChange({ kind: 'card', id: 'T-1', before, after: { ...before, order: 3 } }, hctx), 'reordenó T-1');
+  assert.equal(logic.describeChange({ kind: 'card', id: 'T-1', before: null, after: before }, hctx), 'creó T-1 «Uno»');
+});
+
+test('the page logic is served for the page', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-test-'));
+  const server = createServer(dataDir, { timers: false });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  try {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/logic.js`);
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-type'), /javascript/);
+    assert.match(await res.text(), /AtalayaLogic/);
+  } finally {
+    server.close();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});

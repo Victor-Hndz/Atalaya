@@ -1,0 +1,118 @@
+# Sharing a board (extension `share`)
+
+Several people keep the same board, or one epic of it, in step through a folder they all can write: a OneDrive or SharePoint folder, a network drive. There is no server in between: each Atalaya stays the only writer of its own files, and of **one** journal in the shared folder.
+
+## Files
+
+In the shared folder, one subfolder per shared board (`<folder>/<shareId>/`):
+
+| File | Written by | What |
+|---|---|---|
+| `share.json` | whoever started it | `{format, id, title, epic, epicTitle, by, name, createdAt}`; used to list what can be joined |
+| `journal-<node>.jsonl` | only that node | Its changes, one JSON entry per line, append only |
+| `presence-<node>.json` | only that node | Who is connected and what they are editing |
+
+`<node>` is `<user id>-<computer name>`, cleaned to `[a-z0-9-]`: one person on two computers is two nodes.
+
+Each server keeps its own journal at `<data>/ext/share/<shareId>/journal-<node>.jsonl` and copies the new bytes to the shared folder. If the copy in the folder disappears or shrinks (OneDrive restore, someone deleted it), it is written again from the local one. The board file `boards/<id>.json` is only a cache: the shared state is what the journals say.
+
+On the board, `board.extensions.share` holds the local settings `{folder, id, epic}`; they are never shared.
+
+## Entry
+
+```json
+{"v": 1, "hlc": "2026-12-21T10:00:00.000Z/0000/ana-pc1", "by": "ana", "person": {"name": "Ana", "color": "#c0392b"},
+ "next": {"T": 4, "E": 2}, "snapshot": true,
+ "ops": [{"op": "set", "kind": "card", "id": "T-3", "field": "title", "value": "…", "born": "<hlc> T-3", "base": "<hlc>"}]}
+```
+
+- `hlc`: hybrid logical clock as sortable text, `ISO time / counter (4 digits) / node`. It is never lower than any clock the node has seen, so it orders entries even with skewed computer clocks; the node breaks ties. Unique per entry.
+- `by`, `person`: the author and how to show them. `next`: the author's next free ids. `snapshot`: the entry that dumps the state when a board or epic becomes shared. `auto`: the server wrote it on its own (a task, the auto-archive sweep: any local write with `via`).
+- Operations, one per field:
+
+| `op` | Fields | Meaning |
+|---|---|---|
+| `set` | `kind, id, field, value?` | Put a value; no `value` removes the field |
+| `add`, `remove` | `kind, id, field, value` | Add to or remove from a list. Plain lists compare by value; keyed lists by key (`validations`→`name`, `groups`→`code`, `columns`→`id`, `sizes`→`id`) |
+| `reorder` | `kind, id, field, value` | New order of a list, as keys |
+| `delete` | `kind, id` | Tombstone |
+| `resolve` | `kind, id, field` | Clears a conflict mark without a value (used for `deleted`) |
+
+`kind` is `card`, `epic`, `columns`, `catalogs`, `extensions` or `ext:<name>`. Local fields (`id`, `version`, `updatedAt`, `updatedBy`, `conflicts`) and the settings `mode` and `share` never go to the journal.
+
+- `born` (cards and epics): `"<hlc of the entry that created it> <id at birth>"`. It names the object even if its id changes.
+- `base` (`set` and `reorder`): the clock of the value the author was looking at. A `set` whose `base` is not the field's current clock was made without seeing the current value: it is concurrent (see the merge rules below). An op without `base` on a field that has a value counts as concurrent.
+- `refs` (card `parent`, `dependsOn` and `epic`): `{id: born}` of the cards or epics the value points to, as the author knew them. If one of them later gets another id (two created the same `T-n`), the link follows the one its author meant.
+- `resolve: true` (on a `set`): the author chose this value to resolve the field's conflict mark.
+
+Reading tolerates a half-written last line in someone else's journal (OneDrive may sync a file mid-write): the line is read again when it is complete. Broken lines in the middle are skipped. OneDrive conflict copies (`journal-x-PC.jsonl`) are read too; repeated entries count once (same `hlc`).
+
+## Rebuilding the board
+
+`journal.js` replays every entry of every journal in `hlc` order:
+
+1. Entries are unique by `hlc`; order is the text order of `hlc`. Same entries in any order → same board and same marks (tested with every permutation).
+2. A `set` on top of the value its author saw (`base` = current clock) just applies. A concurrent `set` merges by field type:
+
+   | Field | Rule |
+   |---|---|
+   | Text (`title`, `description`, `multiline` fields of extensions… any string) | Three-way merge by lines against the value at `base`. Changes to different lines merge; lines both add at the same place are all kept (the earlier first). Both changing the same lines is a **conflict**. A one-line text changed to two different values is therefore a conflict too (`column`, `priority`, `type`, `size`…) |
+   | Number, boolean (`estimateH`, `archived`…) | Same value: nothing. Different: **conflict** |
+   | Lists (`tags`, `dependsOn`, `owners`, `validations`) | `add`/`remove` of single items, applied in order: two different adds never clash. `reorder` (e.g. the main owner) and lists sent whole: last wins |
+   | `order` | Last wins, never a conflict. Two cards left at the same position in a column are sorted by the user id of who placed them, then by card id (nudged by 1e-9 so every server draws them alike) |
+   | `doneAt`, objects and JSON values, everything that is not a card | Last wins, no mark |
+   | Ops of an `auto` entry | A concurrent one is **dropped** (it was worked out from a value that is gone); on top of the current value it applies |
+
+   On a conflict the later value is applied and the card gets `conflicts[field] = {values: [{by, at, value}]}`: the competing values with their latest author, nothing is lost. A later `set` that saw the current value leaves the mark; a `set` with `resolve: true` clears it, unless it is itself concurrent with a different value (then the mark stays).
+3. `add`/`remove` apply in order.
+4. Two new cards (or epics) with the same id and different `born`: the one born later gets the next free id. Later operations find it by `born`, and links by `refs`.
+5. A tombstone hides the object. A later edit brings it back with `conflicts.deleted = {by, at}` (who deleted it, when): a warning to keep it (`resolve`) or delete it again. An edit earlier by clock than the delete stays deleted.
+6. Cards without `title` or `column` are left out. Broken references are repaired: unknown column → first column; unknown epic, group, parent, dependency, type or size → empty; a parent loop is cut at the lowest id.
+
+## Conflicts
+
+`conflicts` is a card field of the extension (`readOnly`, `hidden`): clients never write it and it never goes to the journal, the replay computes it on every server. The page shows `⚠ Conflict` with a dot in the colour of each person on the card, and in the card dialog, per field, "yours / theirs" with each value and, for a free text, "merge by hand". `POST …/ext/share/resolve {card, field, value?}` resolves it: `value` must be one of the values in conflict, or any text for a text field that is not a closed choice (`column`, `epic`, `group`, `parent`, `priority`, `type`, `size`); without `value` it keeps the current one; `field: "deleted"` dismisses the warning of a card brought back. It is one more journal entry, written as a share write (no undo), and the mark goes away on every computer. The MCP tool is `resolve_conflict`; agents resolve only when the user asks.
+
+## Derived values
+
+`doneAt` and the archived flag are written by the author's server in the same write as the move (`syncCards` in the core) and travel in the journal. A foreign write that already brings a new `doneAt` keeps it (restoring a done card does not set a new local time). The auto-archive sweep of loose cards runs on every server; its write is `auto`, so it never beats a restore it did not see, and two servers archiving the same card at once only leave two identical lines. `completed` of an epic is recomputed by each server from the same cards and gives the same result.
+
+The result is applied to the local board as a **foreign** write (`via: "share"`, author `by`): no undo, the history keeps the author, the cards keep the author's `updatedAt`/`updatedBy` and get a new local `version` (a client with an old version gets 409, as always).
+
+The server reads the shared folder every 2 seconds and appends each local write (`onCommit`) to its journal.
+
+## Whole board or one epic
+
+- **Private → shared** (`POST …/ext/share/start {folder, epic?}`): the folder must be absolute, exist and not be inside a versioned folder. Writes `share.json` and a snapshot entry with the current state. With `epic`, only that epic, its cards, the columns and catalogs are shared; a card that leaves the epic leaves the shared board (and one that enters it is added). If a local card or epic clashes with a shared id, the local one moves to the next free id.
+- **Join** (`GET …/ext/share/folder?path=` lists, `POST …/ext/share/join {folder, id}`): only from an empty board (no cards, no epics).
+- **Shared → private** (`POST …/ext/share/stop`): the board keeps a local copy and stops syncing; the presence file is deleted. The others keep going.
+- `mode` follows the extension: `shared` while sharing, `private` otherwise.
+
+## Presence
+
+`presence-<node>.json`: `{node, by, name, color, card, field, at, until}`. The page sends `POST …/ext/share/presence {card, field}` when a card dialog opens and on focus changes, and every 20 s while it stays open. The file is written at most every 3 s and renewed every 20 s; it expires 60 s after the last renewal. Expired files and the node itself are left out.
+
+`views.share`: `{shared, id, folder, epic, node, online, entries, presence, recent}`. `recent` lists cards changed by others in the last 120 s (`{by, seconds}`); what arrives when joining or starting is not marked. The page shows connected people in the header, `✎ Name` on cards being edited, a warning in a card dialog someone else edits, and a frame in the author's colour on cards changed by others.
+
+## Writes on Windows
+
+OneDrive, antivirus and indexers hold files open for a moment (seen above 1.3 s). The core's `writeJson` and `appendLine` retry for about 300 ms and then keep the write queued and retry in the background, so a request never fails because a file is held; pending lines keep their order and a pending board is recovered from its temp file on start. The shared folder uses the same writes.
+
+## Measured OneDrive delay (one computer, December 2026)
+
+`node dev/onedrive-latency.js` (see the file header) writes beats into a test subfolder of OneDrive and reads Explorer's sync state.
+
+| Beat every | OneDrive notices (median) | Written → synced, median / p90 / max | Locks |
+|---|---|---|---|
+| 4 s | 108 ms | 2.1 / 2.4 / 3.3 s | 0 |
+| 3 s | 132 ms | 2.0 / 5.3 / 5.3 s | 0 |
+| 2 s | 143 ms | 3.5 / 3.9 / 6.0 s | 0 |
+| 1 s | — | never settles | 0 |
+
+Rewriting a file every second keeps OneDrive busy forever; hence presence is written at most every 3 s. Between two computers the delay is upload + download: run the script on both at the same time with the same `--run` (`node dev/onedrive-latency.js --run test1 --seconds 300`); each echoes the other's beats and measures the round trip with one clock.
+
+## Limits
+
+- One share per board (a whole board or one epic).
+- Only cards get conflict marks; epics, columns and catalogs merge texts by lines and otherwise the last writer wins.
+- A delete that comes after an edit it did not see wins (the edit stays in the journal).

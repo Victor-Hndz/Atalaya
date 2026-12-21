@@ -1,0 +1,16 @@
+{
+  "name": "sample",
+  "title": "Sample package",
+  "version": "1.0.0",
+  "description": "Test package: seeds a board and brings the sample extension.",
+  "extensions": { "sample": { "prefix": "S" } },
+  "board": {
+    "columns": [
+      { "id": "new", "name": "New", "role": "todo" },
+      { "id": "work", "name": "Work", "role": "doing", "color": "#3366cc" },
+      { "id": "end", "name": "End", "role": "done" }
+    ],
+    "catalogs": { "types": ["story", "bug"], "sizes": [{ "id": "XS", "hours": 1 }], "validations": ["Checked"] },
+    "ext": { "sample": { "counter": 5 } }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "hours",
+  "version": "1.0.0",
+  "description": "Clock in the doing column inside the workday (time slots with a break, special workdays, vacations, holidays), manual adjustment and a summary per period.",
+  "roles": ["doing"],
+  "fields": {
+    "card": {
+      "adjustH": { "type": "number", "signed": true, "hidden": true },
+      "steps": { "type": "json", "default": [], "readOnly": true }
+    }
+  },
+  "labels": {
+    "es": { "adjustH": "Ajuste (h)" },
+    "en": { "adjustH": "Adjustment (h)" }
+  }
+}
