@@ -275,6 +275,22 @@ const TOOLS = [
     run: async ({ board, ...fields }) => (board ? api('PATCH', `/api/boards/${enc(board)}`, fields) : api('POST', '/api/boards', fields)),
   },
   {
+    name: 'enable_extension',
+    description: 'Turn on an installed extension on a board, or change its settings, only when the user asks for it. If it needs columns with a role or another extension, the error says which. Its card fields and tools are listed after this. Installing one and turning one off are done by the user on the page.',
+    inputSchema: schema({
+      board: BOARD, extension: { type: 'string' },
+      settings: { type: 'object', description: 'Settings to change; the others stay. Leave it out if the extension needs none.' },
+    }, ['board', 'extension']),
+    // ponytail: se lee y se escribe seguido; las extensiones no llevan versión, así que otro cambio en ese mismo instante se perdería.
+    run: async ({ board, extension, settings = {} }) => {
+      const { extensions } = await api('GET', '/api/extensions');
+      // Las exclusivas (compartir) guardan ahí la carpeta de destino: a dónde sale un tablero lo decide la persona.
+      if (Object.keys(settings).length && extensions.find((e) => e.name === extension)?.exclusive) throw new Error(`the settings of ${extension} are changed by the user on the page`);
+      const active = (await api('GET', `/api/boards/${enc(board)}`)).board.extensions;
+      return api('PUT', `/api/boards/${enc(board)}/extensions`, { ...active, [extension]: { ...active[extension], ...settings } });
+    },
+  },
+  {
     name: 'history',
     readOnly: true,
     description: 'Last writes of a board or of one card, newest first: who, when, and the fields that changed with their value before and after.',
@@ -353,21 +369,33 @@ function extensionTools(ext) {
   });
 }
 
-function allTools(extensions) {
-  const core = TOOLS.map((tool) => (EXTENDED[tool.name] ? {
-    ...tool, inputSchema: { ...tool.inputSchema, properties: { ...tool.inputSchema.properties, ...extensionFields(extensions, EXTENDED[tool.name]) } },
-  } : tool));
-  return [...core, ...extensions.flatMap(extensionTools)];
+// used: las extensiones de las que se dan campos y herramientas; para activar se ofrecen todas las instaladas.
+function allTools(extensions, used = extensions) {
+  const extra = (name) => {
+    if (EXTENDED[name]) return extensionFields(used, EXTENDED[name]);
+    if (name !== 'enable_extension' || !extensions.length) return {};
+    return { extension: { type: 'string', enum: extensions.map((e) => e.name), description: extensions.map((e) => `${e.name}: ${e.description}`).join('\n') } };
+  };
+  const core = TOOLS.map((tool) => ({ ...tool, inputSchema: { ...tool.inputSchema, properties: { ...tool.inputSchema.properties, ...extra(tool.name) } } }));
+  return [...core, ...used.flatMap(extensionTools)];
 }
 
-// Si el cliente leyó las herramientas con Atalaya parada, le faltan las de las extensiones: cuando vuelve a responder se le
-// avisa para que las lea otra vez.
-let listedOffline = false;
+// Se listan solo los campos y las herramientas de las extensiones que usa algún tablero: las demás confunden y gastan contexto.
+// Si las que se usan ya no son las que leyó el cliente (o las leyó con Atalaya parada), se le avisa para que las lea otra vez.
+const inUse = (extensions) => extensions.filter((e) => e.active !== false);
+const namesOf = (extensions) => inUse(extensions).map((e) => e.name).join();
+let listed = null;
+
+function checkListed(extensions) {
+  if (listed === null || listed === namesOf(extensions)) return;
+  listed = namesOf(extensions);
+  send({ method: 'notifications/tools/list_changed' });
+}
 
 async function listTools() {
   const { extensions } = await api('GET', '/api/extensions').catch(() => ({ extensions: null }));
-  listedOffline = !extensions;
-  return allTools(extensions ?? []).map(({ name, description, inputSchema, readOnly }) => ({ name, description, inputSchema, ...(readOnly && { annotations: { readOnlyHint: true } }) }));
+  listed = extensions ? namesOf(extensions) : 'offline';
+  return allTools(extensions ?? [], inUse(extensions ?? [])).map(({ name, description, inputSchema, readOnly }) => ({ name, description, inputSchema, ...(readOnly && { annotations: { readOnlyHint: true } }) }));
 }
 
 async function callTool({ name, arguments: args = {} } = {}) {
@@ -378,8 +406,7 @@ async function callTool({ name, arguments: args = {} } = {}) {
   } catch (e) {
     return { content: text(e.message), isError: true };
   }
-  if (listedOffline) send({ method: 'notifications/tools/list_changed' });
-  listedOffline = false;
+  checkListed(extensions);
   const tool = allTools(extensions).find((t) => t.name === name);
   if (!tool) throw Object.assign(new Error(`unknown tool: ${name}`), { code: -32602 });
   const { properties, required, additionalProperties } = tool.inputSchema;
@@ -389,7 +416,9 @@ async function callTool({ name, arguments: args = {} } = {}) {
   const unknown = additionalProperties === false ? Object.keys(args).filter((k) => !(k in properties)) : [];
   if (unknown.length) return { content: text(`unknown argument: ${unknown.join(', ')}. ${name} takes: ${Object.keys(properties).join(', ')}`), isError: true };
   try {
-    return { content: text(await tool.run(args)) };
+    const result = await tool.run(args);
+    if (name === 'enable_extension') checkListed((await api('GET', '/api/extensions')).extensions);
+    return { content: text(result) };
   } catch (e) {
     const kind = ['card', 'epic'].find((k) => e[k]);
     return { content: text(kind ? `${e.message}\nCurrent ${kind}:\n${JSON.stringify(e[kind])}` : e.message), isError: true };

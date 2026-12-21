@@ -1,7 +1,7 @@
 {
   "name": "azure-prs",
   "version": "1.1.0",
-  "description": "Pull requests and work items of Azure DevOps, read only with az: status, policies, votes, pieces and deployments by tag. Moves the linked cards forward by role and blocks them while the PR has a problem. Searches my active PRs and my open work items in the configured projects to link them or create cards.",
+  "description": "Pull requests and work items of Azure DevOps, read only with az: status, policies, votes, pieces and deployments by tag. Moves the linked cards forward by role and blocks them while the PR has a problem. Searches my active PRs and my open work items in the configured projects to link them or create cards. Settings: {organization: 'https://dev.azure.com/name', projects: ['Name']}.",
   "about": {
     "es": { "title": "Azure DevOps", "text": "Enlaza tarjetas con pull requests y work items de Azure DevOps, enseña cómo van y mueve las tarjetas cuando avanzan. Solo lee. Necesita la herramienta «az» con la sesión iniciada." },
     "en": { "title": "Azure DevOps", "text": "Links cards with pull requests and work items of Azure DevOps, shows how they are going and moves the cards as they progress. Read only. Needs the 'az' tool, signed in." }

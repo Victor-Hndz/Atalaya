@@ -1208,6 +1208,7 @@ function createServer(dataDir, options = {}) {
         extensions: [...registry.values()].map(({ name, package: pkg, manifest, server, pageFile, origin = null }) => ({
           name, package: pkg, version: manifest.version ?? '', description: manifest.description ?? '', about: manifest.about ?? {},
           roles: manifest.roles ?? [], requires: manifest.requires ?? [], fields: manifest.fields ?? {}, labels: manifest.labels ?? {}, page: Boolean(pageFile), origin,
+          exclusive: manifest.exclusive === true, active: [...boards.values()].some((b) => name in b.extensions),
           tools: (server.tools ?? []).map(({ name: tool, description, route, inputSchema }) => ({ name: tool, description, route, inputSchema })),
         })),
       };

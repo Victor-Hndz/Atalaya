@@ -14,6 +14,7 @@ let base;
 let mcp;
 let boardId;
 const pending = new Map();
+const notices = [];
 let nextId = 1;
 
 // az grabado para la búsqueda en Azure: nunca se llama al real.
@@ -44,6 +45,7 @@ before(async () => {
   mcp = spawn(process.execPath, [path.join(__dirname, '..', 'mcp', 'atalaya-mcp.js')], { env: { ...process.env, ATALAYA_URL: base } });
   readline.createInterface({ input: mcp.stdout }).on('line', (line) => {
     const msg = JSON.parse(line);
+    if (msg.id === undefined) notices.push(msg.method);
     pending.get(msg.id)?.(msg);
   });
   boardId = (await (await fetch(`${base}/api/boards`)).json()).boards[0].id;
@@ -183,7 +185,29 @@ test('Markdown import previews first and applies only with apply', async () => {
   assert.match((await call('export_markdown', { board: boardId })).data.content, /Importada por el MCP/);
 });
 
-test('the tools of the extensions are listed with the board and call their routes', async () => {
+test('an extension is enabled from the MCP: only then its fields and tools are listed, and the client is told', async () => {
+  const listed = async () => (await rpc('tools/list')).result.tools;
+  const before = await listed();
+  assert.ok(!before.some((t) => t.name === 'hours_summary'), 'no board uses it');
+  assert.equal(before.find((t) => t.name === 'update_card').inputSchema.properties.branch, undefined);
+  const { extension } = before.find((t) => t.name === 'enable_extension').inputSchema.properties;
+  assert.ok(extension.enum.includes('github') && /github: .*owner\/name/.test(extension.description), 'the installed ones are offered');
+
+  const enable = (args) => call('enable_extension', { board: boardId, ...args });
+  assert.match((await enable({ extension: 'azure-prs' })).text, /needs columns with roles|needs the extensions/);
+  assert.match((await enable({ extension: 'nope' })).text, /extension not found: nope/);
+  assert.match((await enable({ extension: 'share', settings: { folder: 'C:/elsewhere', id: 'x' } })).text, /changed by the user/);
+  const told = notices.length;
+  assert.deepEqual((await enable({ extension: 'github', settings: { repo: 'ana/web' } })).data.extensions, { github: { repo: 'ana/web' } });
+  assert.deepEqual((await enable({ extension: 'git' })).data.extensions, { github: { repo: 'ana/web' }, git: {} }, 'the others stay');
+  assert.deepEqual((await enable({ extension: 'github', settings: { other: 1 } })).data.extensions.github, { repo: 'ana/web', other: 1 }, 'the other settings stay');
+  assert.equal(notices.slice(told).filter((m) => m === 'notifications/tools/list_changed').length, 2, 'once per change of the list');
+  assert.equal((await listed()).find((t) => t.name === 'update_card').inputSchema.properties.branch.type, 'string');
+});
+
+test('the tools of the extensions are listed when a board uses them and call their routes', async () => {
+  for (const role of ['in-review', 'merged']) await call('save_column', { board: boardId, name: role, role });
+  for (const extension of ['hours', 'git', 'github', 'azure-prs']) await call('enable_extension', { board: boardId, extension });
   const { tools } = (await rpc('tools/list')).result;
   const summary = tools.find((t) => t.name === 'hours_summary');
   assert.ok(summary, 'hours_summary');
@@ -253,6 +277,8 @@ test('started before Atalaya, the client is told to read the tools again once it
     await new Promise((ok) => late.listen(port, '127.0.0.1', ok));
     for (const id of [3, 4]) await send(id, 'tools/call', { name: 'list_boards', arguments: {} });
     assert.equal(messages.filter((m) => m.method === 'notifications/tools/list_changed').length, 1);
+    const { boards } = JSON.parse((await send(6, 'tools/call', { name: 'list_boards', arguments: {} })).content[0].text);
+    await send(7, 'tools/call', { name: 'enable_extension', arguments: { board: boards[0].id, extension: 'hours' } });
     assert.ok((await send(5, 'tools/list')).tools.some((t) => t.name === 'hours_summary'));
   } finally {
     other.kill();
