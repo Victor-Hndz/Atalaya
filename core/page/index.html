@@ -345,10 +345,15 @@ dialog.drawer form { height: 100%; grid-template-columns: minmax(0, 1fr); grid-t
 .figures b { font-size: 20px; font-variant-numeric: tabular-nums; }
 .figures small { color: var(--muted); }
 .ext-list { display: grid; gap: 6px; }
+fieldset.ext-list { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.ext-list > legend { padding: 0 0 6px; color: var(--muted); font-size: 12px; }
 .ext-list label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; align-items: start; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-size: 13.5px; cursor: pointer; }
 .ext-list label input { margin-top: 3px; }
 .ext-list b small { font-weight: 400; margin-left: 4px; }
-.ext-list > label > small { grid-column: 2; color: var(--muted); font-size: 12px; }
+.ext-list > label.wide { display: grid; grid-template-columns: minmax(0, 1fr); padding: 0; border: 0; cursor: auto; }
+.ext-list > label.wide[hidden] { display: none; }
+.ext-list > label:not(.wide) > small { overflow-wrap: anywhere; }
+.ext-list > label:not(.wide) > small { grid-column: 2; color: var(--muted); font-size: 12px; }
 .panels { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); }
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); display: grid; gap: 8px; align-content: start; min-width: 0; animation: enter .35s var(--curve) both; }
 .panel h3 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
@@ -1320,6 +1325,8 @@ function extContext(name) {
     url: (rest = '') => boardUrl(`/ext/${encodeURIComponent(name)}/${rest}`),
     errorText: fromServer,
     openGuide: () => run(openGuide(`ext.${name}`)),
+    showBoard: (id) => { prefs.board = id; savePrefs(); return refresh(); },
+    homepage: $('codeLink').getAttribute('href') ?? '',
     openView,
     closeView: () => $('viewDialog').close(),
   };
@@ -2597,7 +2604,7 @@ function langPicker() {
 }
 
 function refresh() {
-  load().catch((e) => { $('columns').replaceChildren(el('div', 'empty', `${t('error')}: ${e.message}`)); });
+  return load().catch((e) => { $('columns').replaceChildren(el('div', 'empty', `${t('error')}: ${e.message}`)); });
 }
 
 function setView(id) {

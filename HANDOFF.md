@@ -58,6 +58,6 @@ It stays at 2.1.0 while it settles, whatever is added. Once the owner says that 
 - A board that stops sharing keeps the conflict marks of its cards, and they can only be resolved while sharing.
 - The MCP cannot enable extensions or create a board from a package: that is done on the page.
 - Cards of archived epics are hidden unless "show archived" is on.
-- Only one share per board (the whole board or one epic), and a board can only join a share when it is empty.
+- Only one share per board (the whole board or one epic), and a board can only join a share when it is empty (the page makes a new one). Google Drive on Windows is a drive letter and is not detected: its path is typed.
 - Work items are a copy taken when linked; they are not read again.
 - Several timings are constants, not settings: PR reading every 10 min, auto-archive sweep every 10 min, presence every 3 s with a 60 s expiry.

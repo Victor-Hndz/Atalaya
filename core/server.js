@@ -1086,6 +1086,8 @@ function createServer(dataDir, options = {}) {
       setState(board, kind, id, value);
     },
     use: (name) => registry.get(name)?.server.api,
+    // Los demás tableros, solo para mirar sus ajustes.
+    others: () => [...boards.values()].filter((b) => b !== board).map(({ id, title, extensions }) => ({ id, title, config: structuredClone(extensions[ext.name] ?? {}) })),
     dir: path.join(dataDir, 'ext', ext.name),
     writeJson,
     appendLine,
