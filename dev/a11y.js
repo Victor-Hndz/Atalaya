@@ -143,7 +143,8 @@ function focused() {
 }
 
 // Cada pantalla: cómo se llega a ella desde el tablero de ejemplo. Entre una y otra se recarga la página.
-const EXTENSIONS = "await api('PUT', boardUrl('/extensions'), { git: {}, hours: {}, share: {} }); await load(); await w(200);";
+// Todas las pantallas piden las mismas: las pestañas comparten el tablero, y una que pidiera otras se las quitaría a las demás.
+const EXTENSIONS = "await api('PUT', boardUrl('/extensions'), { git: {}, github: {}, hours: {}, share: {} }); await load(); await w(200);";
 const SCREENS = {
   tablero: '',
   'una línea por tarjeta': 'prefs.compact = true; render();',
@@ -188,8 +189,8 @@ const SCREENS = {
   'extensiones, jornada': `${EXTENSIONS} document.querySelector('#extHeader button.chip, #extHeader .chip')?.click();`,
   'extensiones, compartir': `${EXTENSIONS} [...document.querySelectorAll('#extHeader button')].at(-1).click(); while (!document.querySelector('#viewBody details')) await w(50);`,
   'extensiones, compartido': `${EXTENSIONS} views.share = { shared: true, online: true, folder: 'C:/OneDrive/Atalaya - Web', epic: '', node: 'ana-pc', entries: 3, recent: {}, presence: [] }; render(); [...document.querySelectorAll('#extHeader button')].at(-1).click();`,
-  'extensiones, GitHub': `await api('PUT', boardUrl('/extensions'), { github: {} }); await load(); board.cards[0].pulls = ['#7']; views.github = { repo: 'acme/web', url: 'https://github.com/acme/web', base: 'main', at: '2026-12-21T10:00:00Z', error: '', runs: [{ name: 'CI', state: 'ok', url: '#' }, { name: 'Lint', state: 'bad', url: '#' }], prs: [{ key: '#7', title: 'Alta de clientes', state: 'OPEN', conflicts: true, review: 'APPROVED', url: '#', branch: 'alta', base: 'main', checks: { ok: 1, pending: 0, failed: [{ name: 'test', url: '#' }] } }, { key: '#6', title: 'Pie', state: 'MERGED', url: '#', branch: 'pie', base: 'main', checks: { ok: 1, pending: 0, failed: [] } }] }; render(); document.querySelector('#extHeader button').click();`,
-  'extensiones, guía de GitHub': `await api('PUT', boardUrl('/extensions'), { github: {} }); await load(); await openGuide('ext.github');`,
+  'extensiones, GitHub': `${EXTENSIONS} board.cards[0].pulls = ['#7']; views.github = { repo: 'acme/web', url: 'https://github.com/acme/web', base: 'main', at: '2026-12-21T10:00:00Z', error: '', runs: [{ name: 'CI', state: 'ok', url: '#' }, { name: 'Lint', state: 'bad', url: '#' }], prs: [{ key: '#7', title: 'Alta de clientes', state: 'OPEN', conflicts: true, review: 'APPROVED', url: '#', branch: 'alta', base: 'main', checks: { ok: 1, pending: 0, failed: [{ name: 'test', url: '#' }] } }, { key: '#6', title: 'Pie', state: 'MERGED', url: '#', branch: 'pie', base: 'main', checks: { ok: 1, pending: 0, failed: [] } }] }; render(); document.querySelector('#extHeader button').click();`,
+  'extensiones, guía de GitHub': `${EXTENSIONS} await openGuide('ext.github');`,
   'extensiones, guía': `${EXTENSIONS} await openGuide('ext.share');`,
 };
 const SIZES = [{ width: 1440, height: 900 }, { width: 1100, height: 800 }, { width: 375, height: 812 }, { width: 320, height: 640 }, { width: 320, height: 256 }];
@@ -231,7 +232,7 @@ async function main() {
     const screens = Object.entries(web ? pages : SCREENS).filter(([name]) => name.includes(only));
     const found = new Map();
     let checks = 0;
-    const late = setTimeout(() => { console.error(`Más de ${LIMIT_MS / 1000} s: ${checks} pantallas hechas.`); browser.kill(); demo.kill(); process.exit(2); }, LIMIT_MS);
+    const late = setTimeout(() => { console.error(`Más de ${LIMIT_MS / 1000} s: ${checks} pantallas hechas.`); browser.kill(); demo.kill(); process.exit(2); }, LIMIT_MS).unref();
     await Promise.all(runs.map(async ({ size, theme }) => {
       const page = await openTab(debug);
       await page.send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: 1, mobile: size.width === 375 });
