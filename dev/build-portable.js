@@ -62,13 +62,20 @@ Your data is not here but in the .atalaya folder of your user.
 To remove it: in "Guide and help" remove the shortcut and the start with Windows, close it and delete this folder.
 `;
 
+// Windows no deja borrar un programa en marcha: se prueba primero con node.exe para no dejar la carpeta a medias.
+try {
+  fs.rmSync(path.join(folder, 'runtime', 'node.exe'), { force: true });
+} catch {
+  console.error(`Atalaya está en marcha desde ${folder}: ciérrala con «Cerrar Atalaya» y vuelve a probar.`);
+  process.exit(1);
+}
 fs.rmSync(folder, { recursive: true, force: true });
 fs.rmSync(zip, { force: true });
 fs.mkdirSync(path.join(folder, 'runtime'), { recursive: true });
 for (const dir of ['app', 'core', 'extensions', 'mcp', path.join('docs', 'ia')]) {
   fs.cpSync(path.join(root, dir), path.join(folder, dir), { recursive: true, filter: (file) => !file.endsWith('.test.js') });
 }
-fs.copyFileSync(path.join(root, 'package.json'), path.join(folder, 'package.json'));
+for (const file of ['package.json', 'LICENSE']) fs.copyFileSync(path.join(root, file), path.join(folder, file));
 fs.copyFileSync(process.execPath, path.join(folder, 'runtime', 'node.exe'));
 fs.copyFileSync(license, path.join(folder, 'runtime', 'LICENSE'));
 fs.writeFileSync(path.join(folder, 'Atalaya.cmd'), START.replace(/\n/g, '\r\n'));

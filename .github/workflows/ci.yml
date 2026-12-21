@@ -32,3 +32,6 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+      # Que la carpeta portátil se pueda crear se sabe aquí, no al publicar.
+      - if: runner.os == 'Windows'
+        run: npm run portable

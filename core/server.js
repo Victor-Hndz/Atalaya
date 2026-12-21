@@ -13,7 +13,7 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
-const { version: VERSION } = require('../package.json');
+const { version: VERSION, homepage: HOMEPAGE } = require('../package.json');
 const { createConnector } = require('../app/connect.js');
 const { createDesktop } = require('../app/desktop.js');
 
@@ -21,7 +21,7 @@ const DEFAULT_PORT = 6431;
 const DEFAULT_DATA = path.join(os.homedir(), '.atalaya');
 const PAGE = path.join(__dirname, 'page', 'index.html');
 // Lo único que se sirve de core/page además de la página.
-const SCRIPTS = ['/logic.js', '/guide.js'];
+const SCRIPTS = ['/logic.js', '/icons.js', '/guide.js'];
 const EXTENSIONS = path.join(__dirname, '..', 'extensions');
 const MODES = ['private', 'shared'];
 const PRIORITIES = ['high', 'medium', 'low'];
@@ -41,11 +41,14 @@ const SWEEP_MINUTES = 10;
 // Tipos de los campos que declaran las extensiones en extension.json, con su valor por defecto.
 const FIELD_TYPES = { text: '', list: [], number: 0, object: {}, json: null };
 const EPIC_DEFAULTS = { title: '', color: '', description: '', groups: [], completed: false, archived: false };
-const DEFAULT_CATALOGS = {
-  types: ['tarea', 'error', 'mejora'],
-  sizes: [{ id: 'S', hours: 2 }, { id: 'M', hours: 8 }, { id: 'L', hours: 24 }],
-  validations: ['Probado', 'Revisado'],
+// Con qué nace un tablero, en el idioma de la página que lo crea o, si no se sabe, en el del sistema.
+const START_TEXTS = {
+  es: { title: 'Mi tablero', imported: 'Importado', todo: 'Pendiente', doing: 'En curso', done: 'Hecho', types: ['tarea', 'error', 'mejora'], validations: ['Probado', 'Revisado'] },
+  en: { title: 'My board', imported: 'Imported', todo: 'To do', doing: 'Doing', done: 'Done', types: ['task', 'bug', 'improvement'], validations: ['Tested', 'Reviewed'] },
 };
+const SYSTEM_LANG = Intl.DateTimeFormat().resolvedOptions().locale.startsWith('es') ? 'es' : 'en';
+const startTexts = (lang) => (Object.hasOwn(START_TEXTS, lang ?? '') ? START_TEXTS[lang] : START_TEXTS[SYSTEM_LANG]);
+const startCatalogs = ({ types, validations }) => ({ types: [...types], sizes: [{ id: 'S', hours: 2 }, { id: 'M', hours: 8 }, { id: 'L', hours: 24 }], validations: [...validations] });
 // Lo que cambia en cada escritura y no cuenta para saber si una tarjeta es la misma.
 const META = ['version', 'updatedAt', 'updatedBy'];
 
@@ -58,10 +61,11 @@ function idNumber(id) {
   return Number(String(id ?? '').split('-')[1]) || 0;
 }
 
-function newBoard(title = 'Mi tablero') {
+function newBoard(title, lang) {
+  const texts = startTexts(lang);
   return {
     id: crypto.randomUUID(),
-    title,
+    title: title ?? texts.title,
     mode: 'private',
     archiveAfterH: ARCHIVE_AFTER_H,
     package: '',
@@ -69,11 +73,11 @@ function newBoard(title = 'Mi tablero') {
     ext: {},
     next: { T: 1, E: 1 },
     columns: [
-      { id: 'todo', name: 'Pendiente', role: 'todo', color: '' },
-      { id: 'doing', name: 'En curso', role: 'doing', color: '' },
-      { id: 'done', name: 'Hecho', role: 'done', color: '' },
+      { id: 'todo', name: texts.todo, role: 'todo', color: '' },
+      { id: 'doing', name: texts.doing, role: 'doing', color: '' },
+      { id: 'done', name: texts.done, role: 'done', color: '' },
     ],
-    catalogs: structuredClone(DEFAULT_CATALOGS),
+    catalogs: startCatalogs(texts),
     people: {},
     epics: [],
     cards: [],
@@ -85,7 +89,7 @@ function upgrade(board) {
   const nextId = (list) => Math.max(0, ...list.map((x) => idNumber(x.id))) + 1;
   board.epics ??= [];
   board.next ??= { T: nextId(board.cards), E: nextId(board.epics) };
-  board.catalogs ??= structuredClone(DEFAULT_CATALOGS);
+  board.catalogs ??= startCatalogs(startTexts());
   board.people ??= {};
   board.package ??= '';
   board.extensions ??= {};
@@ -1164,7 +1168,7 @@ function createServer(dataDir, options = {}) {
       try {
         ext.server.onCommit(entry, context(board, ext, []));
       } catch (e) {
-        console.error(`Atalaya: onCommit of ${ext.name} failed on ${board.title}:`, e);
+        console.error('Atalaya: onCommit of %s failed on %s:', ext.name, board.title, e);
       }
     }
     return entry;
@@ -1235,7 +1239,7 @@ function createServer(dataDir, options = {}) {
     if (route === 'POST boards' && body.content !== undefined) {
       const model = parseImport(body.content);
       const board = { ...newBoard(), columns: [], catalogs: { types: [], sizes: [], validations: [] } };
-      board.title = String(body.title ?? model.title ?? '').trim() || 'Importado';
+      board.title = String(body.title ?? model.title ?? '').trim() || startTexts(body.lang).imported;
       if (MODES.includes(model.mode)) board.mode = model.mode;
       if (Number.isFinite(model.archiveAfterH) && model.archiveAfterH >= 0) board.archiveAfterH = model.archiveAfterH;
       // De un JSON el tablero nuevo trae su paquete y sus extensiones, menos las que no existen aquí y las exclusivas (exclusive
@@ -1261,7 +1265,7 @@ function createServer(dataDir, options = {}) {
     }
     // Con package, el tablero nace con lo que siembra el paquete: columnas con rol, catálogos, extensiones y sus datos.
     if (route === 'POST boards') {
-      const board = newBoard(String(body.title ?? '').trim());
+      const board = newBoard(String(body.title ?? '').trim(), body.lang);
       if (!board.title) throw httpError('title is required');
       if (body.mode !== undefined && !MODES.includes(body.mode)) throw httpError(`mode must be one of ${MODES.join(', ')}`);
       board.mode = body.mode ?? 'private';
@@ -1529,7 +1533,7 @@ function createServer(dataDir, options = {}) {
     const url = `http://127.0.0.1:${server.address().port}`;
     const setup = async () => ({ dataDir, shortcuts: await desktop.list().catch(() => null), ai: connector.list(url) });
     const route = `${req.method} ${[what, id && ':'].filter(Boolean).join('/')}`;
-    if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, dataDir, canStop: Boolean(options.onStop) });
+    if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, homepage: HOMEPAGE, dataDir, canStop: Boolean(options.onStop) });
     if (route === 'GET setup') return reply(res, 200, await setup());
     const body = req.method === 'GET' ? {} : await readJson(req);
     if (route === 'PUT shortcuts/:') {
@@ -1587,7 +1591,7 @@ function createServer(dataDir, options = {}) {
       const [status, result] = write(`${req.method} ${route}`, ids, body);
       return reply(res, status, result);
     } catch (e) {
-      if (!e.status) console.error(`Atalaya: ${req.method} ${req.url}:`, e);
+      if (!e.status) console.error('Atalaya: %s %s:', req.method, req.url, e);
       return reply(res, e.status ?? 500, { error: e.message, ...e.extra });
     }
   });

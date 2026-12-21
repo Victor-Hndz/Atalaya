@@ -1,0 +1,31 @@
+# Security
+
+[Español](#español)
+
+**Do not open a public issue for a security problem.** Report it privately with [Report a vulnerability](https://github.com/Victor-Hndz/atalaya/security/advisories/new), in English or Spanish. Say what you did, what happened and which version you use (it is at the bottom of the page).
+
+Only the latest version gets security fixes.
+
+What Atalaya promises, so breaking any of it is a security problem:
+
+- It listens only on `127.0.0.1` and refuses requests with another `Host`.
+- Another web page open in your browser cannot read or change your boards.
+- It sends nothing to the internet. The Azure DevOps extension, if you enable it, reads with your own `az` session.
+- It changes the settings of an AI app only when you press the button, and only its own entry.
+
+Out of scope: whoever can already run programs as your user on your computer, and who you give access to a shared folder.
+
+## Español
+
+**No abras una incidencia pública para un problema de seguridad.** Avisa en privado con [Report a vulnerability](https://github.com/Victor-Hndz/atalaya/security/advisories/new), en español o en inglés. Cuenta qué hiciste, qué pasó y qué versión usas (sale al pie de la página).
+
+Solo la última versión recibe arreglos de seguridad.
+
+Lo que Atalaya promete, así que romperlo es un problema de seguridad:
+
+- Solo escucha en `127.0.0.1` y rechaza las peticiones con otro `Host`.
+- Otra página web abierta en tu navegador no puede leer ni cambiar tus tableros.
+- No manda nada a internet. La extensión de Azure DevOps, si la activas, lee con tu propia sesión de `az`.
+- Solo cambia la configuración de una IA cuando pulsas el botón, y solo su propia entrada.
+
+Queda fuera quien ya puede ejecutar programas con tu usuario en tu equipo, y a quién das acceso a una carpeta compartida.

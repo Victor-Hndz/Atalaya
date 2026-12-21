@@ -1,0 +1,12 @@
+<!-- In English or Spanish / En inglés o en español -->
+
+## What changes and why / Qué cambia y por qué
+
+
+
+## How it was tested / Cómo se ha probado
+
+- [ ] `npm test` passes / pasa
+- [ ] Tried with `npm run demo`, if the page changes / Probado con `npm run demo`, si cambia la página
+- [ ] Page texts in English and Spanish / Textos de la página en inglés y español
+- [ ] `docs/ia/` updated, if the API, the data or the formats change / Actualizado, si cambian la API, los datos o los formatos

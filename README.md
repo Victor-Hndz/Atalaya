@@ -1,36 +1,74 @@
+<div align="center">
+
 # Atalaya
 
-Tablero Kanban y gestor de tareas que corre en tu equipo: un servidor Node sin dependencias, una página HTML y un servidor MCP para que los agentes de IA usen el mismo tablero que tú.
+**A Kanban board that lives on your computer and that your AI can use too.**
 
-Solo escucha en `127.0.0.1` y guarda los datos en `~/.atalaya/`, fuera de este repo.
+[![CI](https://github.com/Victor-Hndz/atalaya/actions/workflows/ci.yml/badge.svg)](https://github.com/Victor-Hndz/atalaya/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Victor-Hndz/atalaya)](https://github.com/Victor-Hndz/atalaya/releases/latest)
 
-## Usarla sin instalar nada (Windows)
+**English** · [Español](README.es.md)
 
-`npm run portable` crea `dist/Atalaya-<versión>-win-x64.zip`: una carpeta con todo dentro, Node incluido. No hacen falta permisos de administrador.
+![An Atalaya board with four columns and the cards grouped by epic](docs/img/board.en.png)
 
-1. Extrae el zip donde quieras y haz doble clic en `Atalaya`. Se abre en el navegador.
-2. La bienvenida te pide tu nombre, explica las extensiones, crea el acceso directo con icono en el escritorio, conecta tu IA (Claude, Gemini, GitHub Copilot, Cursor…) y ofrece un tour por la aplicación. Se vuelve a abrir en «Guía y ayuda».
-3. Para actualizar, cierra Atalaya desde el menú y cambia la carpeta por la nueva. Los datos están aparte, en `~/.atalaya/`.
+</div>
 
-## Uso desde el repo
+- **Local.** It only listens on `127.0.0.1`, needs no account and sends nothing to the internet. Your data is in `~/.atalaya/`.
+- **Nothing to install.** On Windows, unzip it and double-click. No administrator rights.
+- **Made for AI too.** An MCP server gives Claude, Gemini, GitHub Copilot, Cursor and others the same board you see, and everything they do is in the history.
+- **Undo without fear.** Every change is kept with its author, and `Ctrl+Z` undoes yours.
+- **Shared without a server.** Several people on the same board through a folder you all have, such as OneDrive.
+- **In English and Spanish**, with light and dark mode.
 
-Hace falta Node 22 o posterior. No hay `npm install` ni compilación.
+## Get started on Windows
 
-| Orden | Qué hace |
+1. Download `Atalaya-…-win-x64.zip` from the [latest release](https://github.com/Victor-Hndz/atalaya/releases/latest).
+2. Extract the whole zip wherever you like and double-click `Atalaya`. It opens in your browser.
+3. The welcome helps you with the rest: your name, a desktop shortcut, the extensions, your AI and a guided tour.
+
+The zip is not signed, so Windows may ask the first time: choose "More info" and "Run anyway".
+
+To update, close Atalaya from its menu and replace the folder with the new one. Your data is not in it.
+
+## Run it from the repo
+
+You need Node 22 or later, on Windows, macOS or Linux. There is no `npm install` and no build.
+
+| Command | What it does |
 |---|---|
-| `npm start` | Arranca Atalaya con tus tableros, si no lo estaba, y la abre en el navegador (http://127.0.0.1:6431). Sigue en marcha hasta que pulses «Cerrar Atalaya» |
-| `npm run server` | El servidor en esta consola, hasta Ctrl+C |
-| `npm run demo` | Demo con datos de ejemplo, en http://127.0.0.1:6439. Se borra al cerrar con Ctrl+C |
-| `npm run portable` | Crea la carpeta portátil y su zip en `dist/` |
-| `npm test` | Todos los tests (núcleo y extensiones) |
+| `npm start` | Starts Atalaya in the background, if it was not running, and opens it at http://127.0.0.1:6431 |
+| `npm run server` | The server in this console, until Ctrl+C |
+| `npm run demo` | A demo with sample data at http://127.0.0.1:6439. It is deleted on Ctrl+C |
+| `npm run portable` | Builds the Windows folder and its zip in `dist/` |
+| `npm test` | All the tests |
 
-Para pasar opciones, llama a Node directamente: `node core/server.js --port 7000`, `node dev/demo.js --dos-usuarios`.
+To pass options, call Node directly: `node core/server.js --port 7000`, `node dev/demo.js --lang es`.
 
-## Desarrollo
+## Connect your AI
 
-Un cambio, una rama y una PR a `main`. La CI pasa los tests en Linux (Node 22) y Windows (Node 24).
+In Atalaya, open **Guide and help → Connect an AI** and press the button of yours. To do it by hand, or with another app that accepts local MCP servers, see [mcp-setup.md](docs/ia/mcp-setup.md).
 
-- [AGENTS.md](AGENTS.md): reglas que no se pueden romper y mapa del código.
-- [HANDOFF.md](HANDOFF.md): estado del proyecto y lo que falta.
-- [docs/ia/making-changes.md](docs/ia/making-changes.md): cómo hacer un cambio, paso a paso.
-- [docs/ia/mcp-setup.md](docs/ia/mcp-setup.md): conectar el servidor MCP a Claude, Gemini, GitHub Copilot, Cursor u otra IA.
+Browser chats (Microsoft Copilot, Gemini, ChatGPT) cannot reach a program on your computer. For them there is a copy and paste route in the same place, and you see the changes before applying them.
+
+## Extensions
+
+They are chosen per board, in **Guide and help → Extensions**.
+
+| Extension | What it adds |
+|---|---|
+| Share boards | Several people on the same board through a shared folder, with conflict marks |
+| Hours | Time per card within your workday, with vacations and summaries |
+| Git | Project, branch, commits and files of each card |
+| Azure DevOps | Pull requests and work items linked to cards. Read only |
+
+You can [write your own](docs/ia/extensions.md) without touching the core.
+
+## Contributing
+
+Bugs, ideas and pull requests are welcome, in English or Spanish. Start with [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, see [SECURITY.md](SECURITY.md).
+
+The code is explained in [AGENTS.md](AGENTS.md) (rules and map) and [docs/ia/](docs/ia/).
+
+## License
+
+[MIT](LICENSE). The Windows folder also carries Node.js, with its own license in `runtime/LICENSE`.

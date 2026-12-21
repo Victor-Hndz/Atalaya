@@ -15,8 +15,8 @@ Node 22 or later (the test command uses glob patterns; built and tested with Nod
 ## Start
 
 ```
-node --test "**/*.test.js"                      # 188 tests, all green
-node dev/demo.js                                # demo on http://127.0.0.1:6439, data in $TEMP, deleted on Ctrl+C
+node --test "**/*.test.js"                      # 190 tests, all green
+node dev/demo.js [--lang es|en]                 # demo on http://127.0.0.1:6439, data in $TEMP, deleted on Ctrl+C
 node dev/demo.js --dos-usuarios                 # two users sharing a board (6439 and 6440)
 node dev/demo.js --azure-falso                  # "Search Azure" with recorded answers, never calls Azure
 node app/launch.js [--no-open] [--port 6431] [--data <folder>]   # real use: starts it hidden if needed and opens the browser; data in ~/.atalaya
@@ -35,8 +35,9 @@ Everything planned is built and tested:
 3. **MCP:** hand-written JSON-RPC over stdio, 18 core tools plus the tools and card fields of the extensions; short answers by default (`full` for everything); usage rules in `initialize` and in the `atalaya://guide` resource.
 4. **Extensions contract** (fields, roles, server hooks, routes, periodic tasks, MCP tools, page hooks) and **packages** (seed columns, catalogs and extension settings).
 5. **Generic extensions:** `git` (project, branch, commit, files), `hours` (clock inside a workday with vacations and holidays, summaries), `azure-prs` (read-only pull requests and work items with `az`, automatic forward moves and blocks, "Search Azure"), `share` (sharing through a folder such as OneDrive: one journal per user and computer, hybrid logical clock, merge by field type, conflict marks resolved by the user, presence).
-6. **Page:** own dialogs, drag and keyboard reorder, filters, lanes, compact view, light and dark theme, mobile menu, Spanish and English texts. The user's preferences are kept by the server, so they survive restarts, another port or another browser.
+6. **Page:** own dialogs, drag and keyboard reorder, filters, a View menu (lanes, one line per card, hide done and empty columns), light and dark theme, a side menu that can be hidden (`M`), a footer with the connection status and the keyboard shortcuts (`?`), Spanish and English texts. The user's preferences are kept by the server, so they survive restarts, another port or another browser.
 7. **App for anyone (Windows):** a portable folder with Node inside, no installation and no administrator rights; desktop shortcut and start with Windows; a welcome that explains the extensions, a tab per extension that has a guide (`share`), a 12-step tour, connection with AI apps in one click and a copy and paste route for browser chats.
+8. **Repo:** README, contributing, security and conduct guides and forms in English and Spanish; MIT license; CI on Linux and Windows; pushing a `v<version>` tag publishes the release with the Windows zip (`.github/workflows/release.yml`).
 
 ## Known gaps and decisions worth revisiting
 

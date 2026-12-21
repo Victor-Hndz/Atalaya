@@ -87,6 +87,13 @@ test('columns fill the width with a minimum and empty ones become a narrow strip
   assert.equal(all.template, 'minmax(232px, 1fr) 46px minmax(232px, 1fr)');
   assert.deepEqual(all.shown.map((x) => x.narrow), [false, true, false]);
   assert.deepEqual(logic.columnTracks(board.columns, counts, true).shown.map((x) => x.column.id), ['todo', 'done']);
+  const blank = logic.columnTracks(board.columns, {}, false);
+  assert.ok(blank.shown.every((x) => !x.narrow) && !blank.template.includes('46px'), 'an empty board shows its columns in full');
+});
+
+test('the page offers to clear the filters only when there is one', () => {
+  for (const none of [undefined, {}, { text: '', blocked: false, ext: { 'git.branch': '' } }]) assert.equal(logic.hasFilters(none), false);
+  for (const some of [{ text: 'a' }, { hideDone: true }, { ext: { 'git.branch': 'main' } }]) assert.equal(logic.hasFilters(some), true);
 });
 
 test('an epic view has one lane per group, empty ones included, and a lane for cards without group', () => {

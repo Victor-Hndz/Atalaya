@@ -1,0 +1,74 @@
+<div align="center">
+
+# Atalaya
+
+**Un tablero Kanban que vive en tu equipo y que tu IA también puede usar.**
+
+[![CI](https://github.com/Victor-Hndz/atalaya/actions/workflows/ci.yml/badge.svg)](https://github.com/Victor-Hndz/atalaya/actions/workflows/ci.yml)
+[![Versión](https://img.shields.io/github/v/release/Victor-Hndz/atalaya?label=versi%C3%B3n)](https://github.com/Victor-Hndz/atalaya/releases/latest)
+
+[English](README.md) · **Español**
+
+![Un tablero de Atalaya con cuatro columnas y las tarjetas agrupadas por épica](docs/img/board.es.png)
+
+</div>
+
+- **Local.** Solo escucha en `127.0.0.1`, no pide cuenta y no manda nada a internet. Tus datos están en `~/.atalaya/`.
+- **Sin instalar nada.** En Windows, extrae el zip y haz doble clic. No hacen falta permisos de administrador.
+- **Hecho también para la IA.** Un servidor MCP da a Claude, Gemini, GitHub Copilot, Cursor y otras el mismo tablero que ves tú, y todo lo que hacen queda en el historial.
+- **Deshacer sin miedo.** Cada cambio se guarda con su autor, y `Ctrl+Z` deshace los tuyos.
+- **Compartido sin servidor.** Varias personas en el mismo tablero por una carpeta que todas tengáis, como una de OneDrive.
+- **En español e inglés**, con modo claro y oscuro.
+
+## Empezar en Windows
+
+1. Descarga `Atalaya-…-win-x64.zip` de la [última versión](https://github.com/Victor-Hndz/atalaya/releases/latest).
+2. Extrae el zip entero donde quieras y haz doble clic en `Atalaya`. Se abre en tu navegador.
+3. La bienvenida te ayuda con lo demás: tu nombre, un acceso directo en el escritorio, las extensiones, tu IA y un tour guiado.
+
+El zip no va firmado, así que Windows puede preguntar la primera vez: elige «Más información» y «Ejecutar de todas formas».
+
+Para actualizar, cierra Atalaya desde su menú y cambia la carpeta por la nueva. Tus datos no están en ella.
+
+## Usarla desde el repo
+
+Hace falta Node 22 o posterior, en Windows, macOS o Linux. No hay `npm install` ni compilación.
+
+| Orden | Qué hace |
+|---|---|
+| `npm start` | Arranca Atalaya en segundo plano, si no lo estaba, y la abre en http://127.0.0.1:6431 |
+| `npm run server` | El servidor en esta consola, hasta Ctrl+C |
+| `npm run demo` | Una demo con datos de ejemplo en http://127.0.0.1:6439. Se borra con Ctrl+C |
+| `npm run portable` | Crea la carpeta para Windows y su zip en `dist/` |
+| `npm test` | Todos los tests |
+
+Para pasar opciones, llama a Node directamente: `node core/server.js --port 7000`, `node dev/demo.js --lang en`.
+
+## Conectar tu IA
+
+En Atalaya, abre **Guía y ayuda → Conectar una IA** y pulsa el botón de la tuya. Para hacerlo a mano, o con otra aplicación que admita servidores MCP locales, mira [mcp-setup.md](docs/ia/mcp-setup.md) (en inglés).
+
+Los chats del navegador (Microsoft Copilot, Gemini, ChatGPT) no llegan a un programa de tu equipo. Para ellos hay una vía de copiar y pegar en el mismo sitio, y ves los cambios antes de aplicarlos.
+
+## Extensiones
+
+Se eligen por tablero, en **Guía y ayuda → Extensiones**.
+
+| Extensión | Qué añade |
+|---|---|
+| Compartir tableros | Varias personas en el mismo tablero por una carpeta compartida, con avisos de conflicto |
+| Horas | Tiempo de cada tarjeta dentro de tu jornada, con vacaciones y resúmenes |
+| Git | Proyecto, rama, commits y ficheros de cada tarjeta |
+| Azure DevOps | Pull requests y work items enlazados a las tarjetas. Solo lee |
+
+Puedes [escribir la tuya](docs/ia/extensions.md) sin tocar el núcleo.
+
+## Colaborar
+
+Los fallos, las ideas y las pull requests son bienvenidos, en español o en inglés. Empieza por [CONTRIBUTING.md](CONTRIBUTING.md#español). Para avisar de un problema de seguridad, mira [SECURITY.md](SECURITY.md#español).
+
+El código se explica en [AGENTS.md](AGENTS.md) (reglas y mapa) y en [docs/ia/](docs/ia/), en inglés.
+
+## Licencia
+
+[MIT](LICENSE). La carpeta para Windows lleva también Node.js, con su propia licencia en `runtime/LICENSE`.

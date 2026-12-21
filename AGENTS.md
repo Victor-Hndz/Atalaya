@@ -20,7 +20,7 @@ Atalaya is a local Kanban board and task manager: a small Node server with no de
 node --test "**/*.test.js"
 ```
 
-All green before handing back (the glob also runs the tests of `extensions/`; plain `node --test` would run fixture scripts). Try the page with `node dev/demo.js` (port 6439, example data in `$TEMP/atalaya-demo-<port>`, emptied on start and deleted with Ctrl+C; `--package <folder>` adds a board from a package; `--dos-usuarios` starts two servers, Ana on 6439 and Luis on 6440, sharing a board through a temporary folder; `--azure-falso` answers `az` with the recorded `dev/examples/azure.json` and adds a "Demo Azure" board to try "Search Azure"), never against the user's real boards. `node dev/onedrive-latency.js` measures how long OneDrive takes to sync (see its header).
+All green before handing back (the glob also runs the tests of `extensions/`; plain `node --test` would run fixture scripts). Try the page with `node dev/demo.js` (port 6439, example data in `$TEMP/atalaya-demo-<port>`, emptied on start and deleted with Ctrl+C; `--lang es` or `--lang en`, by default the language of the system; `--package <folder>` adds a board from a package; `--dos-usuarios` starts two servers, Ana on 6439 and Luis on 6440, sharing a board through a temporary folder; `--azure-falso` answers `az` with the recorded `dev/examples/azure.json` and adds a "Demo Azure" board to try "Search Azure"), never against the user's real boards. `node dev/onedrive-latency.js` measures how long OneDrive takes to sync (see its header).
 
 ## More
 
@@ -41,6 +41,7 @@ All green before handing back (the glob also runs the tests of `extensions/`; pl
 | `core/server.js` | HTTP server, storage, history, import and export |
 | `core/page/index.html` | The page |
 | `core/page/guide.js` | Welcome and help (guide tabs, extensions, shortcut, AI connection) and the guided tour, served at `/guide.js` |
+| `core/page/icons.js` | Icons, languages and their flags, served at `/icons.js` |
 | `core/page/logic.js` | Pure page logic (filters, columns, lanes, Loose and Archive views, header summary, copy texts, history lines), served at `/logic.js`; tests in `test/page.test.js` |
 | `app/` | Atalaya as an app on the computer: `launch.js` (start if needed and open the browser), `desktop.js` (Windows shortcuts), `connect.js` + `ai-clients.json` (add the MCP server to the settings of each AI), icon |
 | `mcp/atalaya-mcp.js` | MCP server (stdio), a client of the HTTP API; adds the tools of the extensions |
@@ -48,3 +49,6 @@ All green before handing back (the glob also runs the tests of `extensions/`; pl
 | `dev/` | Demo (`demo.js`), the portable folder for Windows (`build-portable.js`) and the OneDrive measuring script |
 | `test/` | `node:test` suites |
 | `docs/ia/` | Docs for AI agents |
+| `docs/img/` | Screenshots of the README, taken from the demo in each language |
+| `README.md`, `README.es.md` | For people, in English and Spanish: change both |
+| `.github/` | CI, the release on each `v*` tag, issue and pull request forms |

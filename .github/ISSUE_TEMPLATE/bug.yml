@@ -1,0 +1,39 @@
+name: Bug / Fallo
+description: Something does not work as it should / Algo no funciona como debería
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens? / ¿Qué pasa?
+      description: And what did you expect? Do not paste private data from your boards. / ¿Y qué esperabas? No pegues datos privados de tus tableros.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to repeat it / Cómo repetirlo
+      placeholder: |
+        1. …
+        2. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version / Versión
+      description: At the bottom of the page / Al pie de la página
+      placeholder: Atalaya 1.1.0
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System and browser / Sistema y navegador
+      placeholder: Windows 11, Edge
+  - type: textarea
+    id: log
+    attributes:
+      label: Error message or log / Mensaje de error o registro
+      description: The server writes to `~/.atalaya/atalaya.log` / El servidor escribe en `~/.atalaya/atalaya.log`
+      render: text

@@ -36,7 +36,7 @@ before(async () => {
   server = createServer(dataDir);
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${server.address().port}`;
-  boardId = (await api('POST', '/api/boards', { title: 'Ida y vuelta', mode: 'shared' })).body.board.id;
+  boardId = (await api('POST', '/api/boards', { title: 'Ida y vuelta', mode: 'shared', lang: 'es' })).body.board.id;
   const b = `/api/boards/${boardId}`;
   await api('POST', `${b}/columns`, { name: 'En revisión', role: 'review', color: '#d98a1c', index: 2 });
   await api('PUT', `${b}/catalogs`, { types: ['feature', 'bug'], sizes: [{ id: 'S', hours: 2 }, { id: 'XL', hours: 40 }], validations: ['Tests', 'Docs'] });
