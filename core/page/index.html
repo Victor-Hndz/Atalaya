@@ -305,12 +305,19 @@ dialog.drawer form { height: 100%; grid-template-columns: minmax(0, 1fr); grid-t
 .person button:hover { color: var(--text); }
 .meta-line { font-size: 12px; color: var(--muted); margin: 0; }
 .swatches { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.swatches button { width: 26px; height: 26px; border-radius: 50%; padding: 0; background: var(--sw); border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--border); }
+.swatches button { width: 26px; height: 26px; border-radius: 50%; padding: 0; background: var(--sw); border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--field); }
 .swatches button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--text); }
-.swatches button[aria-pressed=true]::after { content: "✓"; color: #fff; font: 700 12px/20px system-ui; text-shadow: 0 0 2px #000; }
-.swatches input[type=color] { width: 30px; height: 30px; border-radius: 50%; padding: 0; border: 1px solid var(--border); overflow: hidden; }
-.swatches input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
-.swatches input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.swatches button[aria-pressed=true]::after { content: "✓"; font: 700 12px/20px system-ui; }
+.swatches .other-color { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 2px 12px 2px 3px; border: 1px solid var(--field); border-radius: 99px; color: var(--text); font-size: 13px; cursor: pointer; }
+.swatches .other-color:hover { border-color: var(--text); }
+.swatches .other-color.on { box-shadow: 0 0 0 1px var(--text); border-color: var(--text); }
+.swatches .other-color input { width: 26px; height: 26px; border-radius: 50%; padding: 0; border: 0; background: transparent; }
+.swatches input::-webkit-color-swatch-wrapper { padding: 0; }
+.swatches input::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.swatches input::-moz-color-swatch { border: 0; border-radius: 50%; }
+/* Mientras no se elige uno propio, los colores del arco iris dicen que ahí están todos. */
+.swatches .other-color:not(.on) input::-webkit-color-swatch { background-image: conic-gradient(#e11, #ee1, #1c3, #1cc, #22e, #e1e, #e11); }
+.swatches .other-color:not(.on) input::-moz-color-swatch { background-image: conic-gradient(#e11, #ee1, #1c3, #1cc, #22e, #e1e, #e11); }
 #askDialog { width: min(440px, calc(100vw - 24px)); }
 #askDialog h2 .warn { color: var(--c5); }
 #askText { margin: 0; color: var(--muted); white-space: pre-line; }
@@ -888,7 +895,8 @@ const TEXTS = {
     cardMenu: 'Mover y más', moveTo: 'Mover {0} a', moveUp: 'Subir', moveDown: 'Bajar', movedTo: '{0} movida a «{1}»', movedIn: '{0}: puesto {1} de {2}', skip: 'Ir al tablero', newTab: 'Se abre en otra pestaña',
     filters: 'Filtros', filterCount: '{0} de {1} tarjetas', help: 'Ayuda', reportBug: 'Avisar de un fallo', roleFormat: 'Minúsculas, números y guiones, empezando por una letra: doing, in-review',
     singleKeys: 'Usar los atajos de una sola tecla', singleKeysHelp: 'Quítalos si usas dictado por voz o se activan sin querer. Los demás siguen funcionando.',
-    swatchNames: ['azul', 'turquesa', 'verde', 'lima', 'mostaza', 'naranja', 'rojo', 'rosa', 'morado', 'gris'], otherColor: 'Otro color',
+    swatchNames: ['azul', 'turquesa', 'verde', 'lima', 'mostaza', 'naranja', 'rojo', 'rosa', 'morado', 'gris',
+      'celeste', 'aguamarina', 'menta', 'marrón', 'amarillo', 'melocotón', 'coral', 'chicle', 'lavanda', 'grafito'], otherColor: 'Otro color…',
     owners: 'Propietarios', mainOwner: 'principal', makeMain: 'Hacer principal', removeOwner: 'Quitar', add: 'Añadir', addOwner: 'Añadir propietario', addOwnerHint: 'id o nombre',
     showArchived: 'Ver archivadas', archived: 'Archivada', archivedTag: 'archivada', completed: 'Completada', notCompleted: 'Sin completar',
     epicCompleted: '{0}: todas sus tareas están hechas; completada y archivada', epicReopened: '{0} vuelve a estar abierta: tiene tareas pendientes',
@@ -951,7 +959,8 @@ const TEXTS = {
     cardMenu: 'Move and more', moveTo: 'Move {0} to', moveUp: 'Move up', moveDown: 'Move down', movedTo: '{0} moved to "{1}"', movedIn: '{0}: place {1} of {2}', skip: 'Skip to the board', newTab: 'Opens in a new tab',
     filters: 'Filters', filterCount: '{0} of {1} cards', help: 'Help', reportBug: 'Report a bug', roleFormat: 'Lower case, numbers and hyphens, starting with a letter: doing, in-review',
     singleKeys: 'Use the single-key shortcuts', singleKeysHelp: 'Turn them off if you use voice dictation or they fire by accident. The others keep working.',
-    swatchNames: ['blue', 'turquoise', 'green', 'lime', 'mustard', 'orange', 'red', 'pink', 'purple', 'grey'], otherColor: 'Another colour',
+    swatchNames: ['blue', 'turquoise', 'green', 'lime', 'mustard', 'orange', 'red', 'pink', 'purple', 'grey',
+      'sky blue', 'aquamarine', 'mint', 'brown', 'yellow', 'peach', 'coral', 'bubblegum', 'lavender', 'graphite'], otherColor: 'Another colour…',
     owners: 'Owners', mainOwner: 'main', makeMain: 'Make main', removeOwner: 'Remove', add: 'Add', addOwner: 'Add owner', addOwnerHint: 'id or name',
     showArchived: 'Show archived', archived: 'Archived', archivedTag: 'archived', completed: 'Completed', notCompleted: 'Not completed',
     epicCompleted: '{0}: all its tasks are done; completed and archived', epicReopened: '{0} is open again: it has pending tasks',
@@ -992,7 +1001,6 @@ const TEXTS = {
 };
 for (const [code, texts] of Object.entries(GUIDE_TEXTS)) Object.assign(TEXTS[code], texts);
 const L = window.AtalayaLogic;
-const SWATCHES = ['#1d4ed8', '#0891b2', '#047857', '#65a30d', '#ca8a04', '#c2410c', '#b91c1c', '#be185d', '#7c3aed', '#64748b'];
 const $ = (id) => document.getElementById(id);
 // Preferencias: las guarda el servidor (prefs.json), así son las mismas en cualquier navegador y puerto. En localStorage queda una
 // copia para pintar el tema sin esperar; las claves sueltas (lang, board, showArchived) son de versiones anteriores.
@@ -1283,18 +1291,23 @@ function onSave(formId, save) {
 }
 
 function swatches(container, input, value) {
-  const custom = Object.assign(el('input'), { type: 'color', value: value || SWATCHES[0] });
-  custom.setAttribute('aria-label', t('otherColor'));
+  const custom = Object.assign(el('input'), { type: 'color', value: value || L.SWATCHES[0] });
+  const other = el('label', 'other-color');
+  other.append(custom, el('span', '', t('otherColor')));
   input.value = custom.value;
-  const mark = () => { for (const b of container.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.color === input.value)); };
-  container.replaceChildren(...SWATCHES.map((color, i) => {
+  const mark = () => {
+    for (const b of container.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.color === input.value));
+    other.classList.toggle('on', !L.SWATCHES.includes(input.value));
+  };
+  container.replaceChildren(...L.SWATCHES.map((color, i) => {
     const b = button('', () => { input.value = color; custom.value = color; mark(); });
     b.dataset.color = color;
     b.style.setProperty('--sw', color);
+    b.style.color = L.inkFor(color);
     b.title = TEXTS[lang].swatchNames[i];
     b.setAttribute('aria-label', b.title);
     return b;
-  }), custom);
+  }), other);
   custom.addEventListener('input', () => { input.value = custom.value; mark(); });
   mark();
 }
@@ -2417,7 +2430,7 @@ function openEpics(id = '') {
   form.title.value = epic?.title ?? '';
   const colorInput = form.querySelector('input[name=color]') ?? Object.assign(el('input'), { type: 'hidden', name: 'color' });
   form.append(colorInput);
-  swatches($('epicSwatches'), colorInput, epic?.color || SWATCHES[board.epics.length % SWATCHES.length]);
+  swatches($('epicSwatches'), colorInput, epic?.color || L.SWATCHES[board.epics.length % L.SWATCHES.length]);
   form.description.value = epic?.description ?? '';
   form.groups.value = (epic?.groups ?? []).map((g) => `${g.code} ${g.title}`.trim()).join('\n');
   form.archived.checked = epic?.archived ?? false;
@@ -2473,7 +2486,7 @@ async function saveToEpic() {
   }
   const { epic, change } = form.target.value
     ? await api('PATCH', boardUrl(`/epics/${encodeURIComponent(form.target.value)}`), { cards })
-    : await api('POST', boardUrl('/epics'), { title: form.title.value, color: SWATCHES[board.epics.length % SWATCHES.length], cards });
+    : await api('POST', boardUrl('/epics'), { title: form.title.value, color: L.SWATCHES[board.epics.length % L.SWATCHES.length], cards });
   toast(t('toEpicDone', cards.length, epic.title), change);
 }
 

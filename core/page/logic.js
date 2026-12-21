@@ -1,12 +1,18 @@
 'use strict';
 // Lógica pura de la página (sin DOM), para poder probarla con node:test. La página la carga como /logic.js.
 (() => {
-  // Texto oscuro o blanco según la luminancia del color de fondo (#rrggbb).
+  // Los colores que se ofrecen, con sus nombres en swatchNames de los textos. Una épica nueva toma el siguiente.
+  const SWATCHES = [
+    '#1d4ed8', '#0891b2', '#047857', '#65a30d', '#ca8a04', '#c2410c', '#b91c1c', '#be185d', '#7c3aed', '#64748b',
+    '#38bdf8', '#2dd4bf', '#4ade80', '#78350f', '#facc15', '#fb923c', '#f87171', '#f472b6', '#a78bfa', '#1f2937',
+  ];
+
+  // Texto negro o blanco, el que más se lea sobre ese color de fondo (#rrggbb): el contraste nunca baja de 4,5.
   function inkFor(hex) {
     const m = /^#?([0-9a-f]{6})$/i.exec(String(hex ?? ''));
     if (!m) return '#ffffff';
     const [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#1d1d1f' : '#ffffff';
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000000' : '#ffffff';
   }
 
   // Todo el texto de la tarjeta, también el de los campos de las extensiones, para la búsqueda.
@@ -249,7 +255,7 @@
     return { side, ring, bubble: { left: clamp(x, bubble.width, view.width), top: clamp(y, bubble.height, view.height) } };
   }
 
-  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, inkFor, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, describeChange, missingFor, unfence, placeBubble };
+  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, SWATCHES, inkFor, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, describeChange, missingFor, unfence, placeBubble };
   if (typeof module === 'object') module.exports = api;
   else globalThis.AtalayaLogic = api;
 })();

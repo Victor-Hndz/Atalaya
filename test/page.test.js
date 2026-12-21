@@ -53,6 +53,18 @@ test('the tour bubble goes next to its target and never leaves the window', () =
   }
 });
 
+test('every colour offered has its name in both languages, and its text is readable', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'core', 'page', 'index.html'), 'utf8');
+  const names = [...page.matchAll(/swatchNames: (\[[^\]]+\])/g)].map(([, list]) => new Function(`return ${list}`)());
+  assert.equal(names.length, 2);
+  for (const list of [logic.SWATCHES, ...names]) assert.equal(new Set(list).size, logic.SWATCHES.length);
+  const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  for (const color of [...logic.SWATCHES, '#777777', '#767676', '#d00000', '#008a00']) {
+    const [dark, clear] = [light(color), light(logic.inkFor(color))].sort((a, b) => a - b);
+    assert.ok((clear + 0.05) / (dark + 0.05) >= 4.5, `${color} with ${logic.inkFor(color)}`);
+  }
+});
+
 test('the guide has the same texts in Spanish and English', () => {
   const { GUIDE_TEXTS, TOUR } = new Function(`${fs.readFileSync(path.join(__dirname, '..', 'core', 'page', 'guide.js'), 'utf8')}; return { GUIDE_TEXTS, TOUR };`)();
   assert.deepEqual(Object.keys(GUIDE_TEXTS.es), Object.keys(GUIDE_TEXTS.en));
@@ -60,7 +72,7 @@ test('the guide has the same texts in Spanish and English', () => {
 });
 
 test('the ink on a person colour is dark on light colours and white on dark ones', () => {
-  assert.equal(logic.inkFor('#ffd400'), '#1d1d1f');
+  assert.equal(logic.inkFor('#ffd400'), '#000000');
   assert.equal(logic.inkFor('#1d4ed8'), '#ffffff');
   assert.equal(logic.inkFor('nonsense'), '#ffffff');
 });
