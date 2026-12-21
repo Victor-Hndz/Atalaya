@@ -191,7 +191,41 @@
     return t('hChanged', t(`${kind}_`));
   }
 
-  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, inkFor, cardMatches, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, describeChange };
+  // Lo que le falta a un tablero para poder activar una extensión: roles de columna y otras extensiones.
+  function missingFor(extension, board) {
+    return {
+      roles: (extension.roles ?? []).filter((role) => !board.columns.some((c) => c.role === role)),
+      requires: (extension.requires ?? []).filter((name) => !(name in (board.extensions ?? {}))),
+    };
+  }
+
+  // La respuesta de un chat suele traer el Markdown dentro de un bloque de código, con texto alrededor: se queda el bloque.
+  function unfence(text) {
+    const block = /^(`{3,})[^\n`]*\n([\s\S]*?)\n\1[ \t]*$/m.exec(String(text).replace(/\r\n/g, '\n'));
+    return block && /^(---|#)/.test(block[2].trimStart()) ? `${block[2].trim()}\n` : text;
+  }
+
+  // Tour: el marco alrededor del elemento y el globo a su lado (debajo, encima, a la derecha o a la izquierda, lo primero que quepa;
+  // si es tan grande que no cabe en ninguno, dentro), siempre dentro de la ventana.
+  function placeBubble(target, bubble, view, gap = 12, pad = 6, edge = 8) {
+    const clamp = (value, size, limit) => Math.max(edge, Math.min(value, limit - size - edge));
+    const left = Math.min(Math.max(2, target.left - pad), view.width - 2);
+    const top = Math.min(Math.max(2, target.top - pad), view.height - 2);
+    const right = Math.max(left, Math.min(target.right + pad, view.width - 2));
+    const bottom = Math.max(top, Math.min(target.bottom + pad, view.height - 2));
+    const ring = { left, top, width: right - left, height: bottom - top };
+    const places = [
+      ['below', bottom + gap + bubble.height + edge <= view.height, left, bottom + gap],
+      ['above', top - gap - bubble.height >= edge, left, top - gap - bubble.height],
+      ['right', right + gap + bubble.width + edge <= view.width, right + gap, top],
+      ['left', left - gap - bubble.width >= edge, left - gap - bubble.width, top],
+      ['inside', true, left + (ring.width - bubble.width) / 2, top + (ring.height - bubble.height) / 2],
+    ];
+    const [side, , x, y] = places.find(([, fits]) => fits);
+    return { side, ring, bubble: { left: clamp(x, bubble.width, view.width), top: clamp(y, bubble.height, view.height) } };
+  }
+
+  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, inkFor, cardMatches, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, describeChange, missingFor, unfence, placeBubble };
   if (typeof module === 'object') module.exports = api;
   else globalThis.AtalayaLogic = api;
 })();

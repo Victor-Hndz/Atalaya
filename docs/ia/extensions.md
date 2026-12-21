@@ -21,6 +21,7 @@ Anything else in the folder (tests, docs, `server.js`, `extension.json`) is neve
   "name": "hours",
   "version": "1.0.0",
   "description": "…",
+  "about": {"es": {"title": "Horas", "text": "…"}, "en": {"title": "Hours", "text": "…"}},
   "roles": ["doing"],
   "requires": ["git"],
   "fields": {
@@ -32,6 +33,7 @@ Anything else in the folder (tests, docs, `server.js`, `extension.json`) is neve
 ```
 
 - `name` must be the folder name and unique across the repo and all packages.
+- `description` is for agents; `about` is what a person reads in the welcome and in the board settings: what it gives, one or two sentences without jargon. Without it the page shows `name` and `description`.
 - `roles`: column roles the board must have to enable it. Extensions find columns **by role, never by name or id** (`ctx.column('doing')`).
 - `requires`: other extensions that must be enabled on the same board.
 - `exclusive`: `true` if its settings can only be on one board (`share`: two boards with the same share would write to the same journal). A new board from a JSON copy starts without the extension and `private`.
@@ -104,6 +106,7 @@ Atalaya.register('git', {
   filters: (ctx) => [{ id: 'branch', label: 'Branch: all', options: [['main', 'main']], match: (card, value) => card.branch === value }],
   keys: { r: (ctx) => {} },            // single-key shortcuts (not while typing)
   highlight: (card, ctx) => ({ color: '#2e7d32', seconds: 120, title: 'changed by Luis' }),   // or null
+  guide: (ctx) => ({ title: 'Share boards', nodes: [/* how to use it */] }),
 });
 ```
 
@@ -112,6 +115,7 @@ Atalaya.register('git', {
 - `detail` adds a part to the card dialog; `read()` returns the fields to send when saving (only changed ones are sent).
 - `filters` adds selects to the filter bar (`label` is the "all" option, `options` are `[value, text]`); `keys` adds shortcuts.
 - `highlight` draws a coloured frame around the card that fades out in `seconds`.
+- `guide` adds a tab to "Guide and help" while the extension is active; it opens by itself when the user enables it in the board settings.
 - `ctx`: `board`, `view` (its `views[name]`), `data` (`board.ext[name]`), `config`, `me`, `lang`, `el(tag, class, text)`, `api(method, url, body)`, `url(rest)` (its routes on this board), `run(promise)` (shows errors), `toast(text)`, `ask({title, text, input, choices, danger})`, `button(text, onClick, className)`, `copy(text, toastText)`, `avatar(personId)`, `openCard(id)`, `openView(title, ...nodes)` (a dialog), `closeView()`, `refresh()`.
 - The page already edits text, list and number fields that are not `readOnly` or `hidden`, with their `labels`; a text field with `"multiline": true` gets a textarea.
 - CSS classes ready for views: `panel`, `panels`, `subline`, `row`, `stack`, `spacer`, `muted`, `chip` (with `tone-*`), `list` (`.sub` for a second line), `figures`, `segmented`, `ol.steps`, `details.box`, `file-pick`, `total`, and buttons `primary`, `ghost`, `danger`, `link`, `a.button`. No external fonts, icons or CSS.

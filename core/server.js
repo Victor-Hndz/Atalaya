@@ -13,10 +13,15 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
+const { version: VERSION } = require('../package.json');
+const { createConnector } = require('../app/connect.js');
+const { createDesktop } = require('../app/desktop.js');
 
 const DEFAULT_PORT = 6431;
 const DEFAULT_DATA = path.join(os.homedir(), '.atalaya');
 const PAGE = path.join(__dirname, 'page', 'index.html');
+// Lo único que se sirve de core/page además de la página.
+const SCRIPTS = ['/logic.js', '/guide.js'];
 const EXTENSIONS = path.join(__dirname, '..', 'extensions');
 const MODES = ['private', 'shared'];
 const PRIORITIES = ['high', 'medium', 'low'];
@@ -204,7 +209,8 @@ function retryWaiting(budget = 0) {
 function writeJson(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}-${++tmpCount}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`);
+  // flush: el contenido está en el disco antes de sustituir al fichero, para que un corte de luz no lo deje vacío.
+  fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, { flush: true });
   const older = waitingSaves.get(file);
   waitingSaves.set(file, tmp);
   if (older) fs.rm(older, { force: true }, () => {});
@@ -269,8 +275,17 @@ function readHistory(dataDir, id) {
 }
 
 function loadConfig(dataDir) {
-  const file = path.join(dataDir, 'config.json');
-  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+  return (fs.existsSync(dataDir) && recoverJson(path.join(dataDir, 'config.json'))) || {};
+}
+
+// Preferencias de la página: tema, idioma, filtros, vistas, tablero abierto… Si el fichero está roto se empieza sin ellas.
+function loadPrefs(dataDir) {
+  try {
+    return (fs.existsSync(dataDir) && recoverJson(path.join(dataDir, 'prefs.json'))) || {};
+  } catch (e) {
+    console.error(`Atalaya: prefs.json could not be read, starting without preferences: ${e.message}`);
+    return {};
+  }
 }
 
 // El id es el usuario del sistema salvo que config.json diga otro; nombre y color se editan desde la página.
@@ -986,6 +1001,10 @@ function createServer(dataDir, options = {}) {
   };
   const boards = new Map(loadBoards(dataDir).map((b) => [b.id, fillDefaults(upgrade(b))]));
   let user = loadUser(dataDir);
+  let prefs = loadPrefs(dataDir);
+  // home y folders: otras carpetas del usuario, para los tests.
+  const connector = createConnector({ home: options.home });
+  const desktop = createDesktop({ folders: options.folders });
   if (!boards.size) {
     const board = newBoard();
     saveBoard(dataDir, board);
@@ -1154,6 +1173,7 @@ function createServer(dataDir, options = {}) {
   const read = (route, ids, url) => {
     switch (route) {
       case 'me': return { user };
+      case 'prefs': return { prefs };
       case 'boards': return { boards: [...boards.values()].map(({ id, title, mode }) => ({ id, title, mode })) };
       case 'boards/:': {
         const board = getBoard(ids[0]);
@@ -1162,8 +1182,8 @@ function createServer(dataDir, options = {}) {
       }
       case 'extensions': return {
         extensions: [...registry.values()].map(({ name, package: pkg, manifest, server, pageFile }) => ({
-          name, package: pkg, version: manifest.version ?? '', description: manifest.description ?? '',
-          roles: manifest.roles ?? [], fields: manifest.fields ?? {}, labels: manifest.labels ?? {}, page: Boolean(pageFile),
+          name, package: pkg, version: manifest.version ?? '', description: manifest.description ?? '', about: manifest.about ?? {},
+          roles: manifest.roles ?? [], requires: manifest.requires ?? [], fields: manifest.fields ?? {}, labels: manifest.labels ?? {}, page: Boolean(pageFile),
           tools: (server.tools ?? []).map(({ name: tool, description, route, inputSchema }) => ({ name: tool, description, route, inputSchema })),
         })),
       };
@@ -1203,6 +1223,13 @@ function createServer(dataDir, options = {}) {
       const file = path.join(dataDir, 'config.json');
       writeJson(file, { ...(fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}), user });
       return [200, { user }];
+    }
+    // Se mezclan por clave: dos pestañas que cambian cosas distintas no se pisan. Lo que significa cada una es cosa de la página.
+    if (route === 'PATCH prefs') {
+      if (!body.prefs || typeof body.prefs !== 'object' || Array.isArray(body.prefs)) throw httpError('prefs must be an object');
+      prefs = { ...prefs, ...body.prefs };
+      writeJson(path.join(dataDir, 'prefs.json'), prefs);
+      return [200, { prefs }];
     }
     // Con content, el tablero nuevo sale de una exportación: sin apply solo dice qué crearía.
     if (route === 'POST boards' && body.content !== undefined) {
@@ -1497,6 +1524,29 @@ function createServer(dataDir, options = {}) {
     for (const t of timers) t.unref();
   }
 
+  // La aplicación en este equipo: quién contesta (para el lanzador), accesos directos, conexión con las IA y cierre.
+  const appRoute = async (req, res, [what, id]) => {
+    const url = `http://127.0.0.1:${server.address().port}`;
+    const setup = async () => ({ dataDir, shortcuts: await desktop.list().catch(() => null), ai: connector.list(url) });
+    const route = `${req.method} ${[what, id && ':'].filter(Boolean).join('/')}`;
+    if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, dataDir, canStop: Boolean(options.onStop) });
+    if (route === 'GET setup') return reply(res, 200, await setup());
+    const body = req.method === 'GET' ? {} : await readJson(req);
+    if (route === 'PUT shortcuts/:') {
+      await desktop.set(id, body.on === true);
+      return reply(res, 200, await setup());
+    }
+    if (route === 'PUT ai/:') {
+      connector.set(id, body.on === true, url);
+      return reply(res, 200, await setup());
+    }
+    if (route === 'POST stop' && options.onStop) {
+      res.on('finish', options.onStop);
+      return reply(res, 200, { stopped: true });
+    }
+    throw httpError('route not found', 404);
+  };
+
   const server = http.createServer(async (req, res) => {
     try {
       // Sin cabeceras CORS, solo con Host local y escrituras en JSON: otra web no puede leer ni escribir los tableros.
@@ -1506,9 +1556,9 @@ function createServer(dataDir, options = {}) {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
         return res.end(fs.readFileSync(PAGE));
       }
-      if (req.method === 'GET' && url.pathname === '/logic.js') {
+      if (req.method === 'GET' && SCRIPTS.includes(url.pathname)) {
         res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' });
-        return res.end(fs.readFileSync(path.join(__dirname, 'page', 'logic.js')));
+        return res.end(fs.readFileSync(path.join(__dirname, 'page', url.pathname)));
       }
       if (req.method === 'GET' && url.pathname === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
@@ -1529,6 +1579,7 @@ function createServer(dataDir, options = {}) {
         const [status, result] = await extensionRoute(req, url, [parts[1], ...parts.slice(3)]);
         return reply(res, status, result);
       }
+      if (parts[0] === 'app') return await appRoute(req, res, parts.slice(1));
       const route = parts.map((p, i) => (i % 2 ? ':' : p)).join('/');
       const ids = parts.filter((_, i) => i % 2);
       if (req.method === 'GET') return reply(res, 200, read(route, ids, url));
@@ -1570,18 +1621,17 @@ if (require.main === module) {
       console.error(`Atalaya no arranca: ya está en marcha con los datos de ${dataDir}. Usa la que está abierta o ciérrala antes.`);
       process.exit(1);
     }
-    const server = createServer(dataDir);
+    const stop = () => {
+      server.close();
+      process.exit(0);
+    };
+    const server = createServer(dataDir, { onStop: stop });
     server.once('error', (e) => {
       console.error(`Atalaya no arranca: ${e.code === 'EADDRINUSE' ? `el puerto ${port} está ocupado; elige otro con --port` : e.message}`);
       process.exit(1);
     });
     server.listen(port, '127.0.0.1', () => console.log(`Atalaya: http://127.0.0.1:${server.address().port}/ - ${dataDir}`));
     // Al cerrar se escribe lo que esperaba a que otro programa soltara un fichero.
-    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
-      process.once(signal, () => {
-        server.close();
-        process.exit(0);
-      });
-    }
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, stop);
   });
 }

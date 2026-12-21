@@ -11,6 +11,11 @@
       scope: 'Qué se comparte', whole: 'El tablero entero', epic: 'Solo la épica {0}', start: 'Compartir', started: 'Tablero compartido',
       join: 'Unirse a uno de la carpeta', joinHelp: 'Para unirte, usa un tablero vacío (sin tarjetas ni épicas): se llena con el compartido.',
       search: 'Buscar', none: 'No hay tableros compartidos en esa carpeta.', joinOne: 'Unirme', joined: 'Unido al tablero compartido',
+      guideTitle: 'Compartir tableros', guideLead: 'Varias personas usan el mismo tablero, cada una desde su Atalaya. No hace falta ningún servidor: basta una carpeta que todas tengáis sincronizada, como una de OneDrive, SharePoint o la red.',
+      guideFirst: 'Si el tablero es tuyo', guideFirstSteps: ['Crea una carpeta en OneDrive (o donde trabajéis) y compártela con tu equipo con permiso para editar.', 'En el Explorador de archivos, entra en ella, haz clic en la barra de direcciones y copia la ruta.', 'Pulsa «Compartir este tablero», pega la ruta y elige si compartes el tablero entero o solo una épica.'],
+      guideOthers: 'Si te han invitado', guideOthersSteps: ['Comprueba que la carpeta compartida se sincroniza en tu equipo y copia su ruta, igual que arriba.', 'Crea un tablero nuevo, sin tarjetas, y activa en él esta extensión.', 'Pulsa «Unirme a un tablero», pega la ruta y usa «Unirse a uno de la carpeta».'],
+      guideAfter: 'Después', guideAfterFacts: ['Los cambios llegan cuando la carpeta se sincroniza.', 'Arriba ves quién está conectado y, en cada tarjeta, quién la edita.', 'Si dos personas cambian lo mismo a la vez no se pierde nada: la tarjeta se marca con ⚠ y eliges con qué quedarte.', 'Sin conexión puedes seguir trabajando: se junta todo al volver.'],
+      guideShare: 'Compartir este tablero', guideJoin: 'Unirme a un tablero', guideStatus: 'Ver cómo está compartido',
       by: 'de {0}', onlyEpic: 'épica {0}', where: 'Carpeta: {0}', what: 'Se comparte: {0}', node: 'Este equipo: {0} · {1} entradas en los diarios',
       people: 'Conectados ahora', nobody: 'Nadie más conectado.', editing: 'editando {0}', editingField: 'editando {0} ({1})', online: 'conectado',
       stop: 'Dejar de compartir', stopConfirm: 'Este tablero se queda como está ahora y deja de sincronizarse. Los demás siguen con el compartido. ¿Seguir?', stopped: 'El tablero ya no se comparte',
@@ -33,6 +38,11 @@
       scope: 'What is shared', whole: 'The whole board', epic: 'Only the epic {0}', start: 'Share', started: 'Board shared',
       join: 'Join one in the folder', joinHelp: 'To join, use an empty board (no cards or epics): it fills with the shared one.',
       search: 'Search', none: 'No shared boards in that folder.', joinOne: 'Join', joined: 'Joined the shared board',
+      guideTitle: 'Share boards', guideLead: 'Several people use the same board, each from their own Atalaya. No server is needed: a folder you all have in sync is enough, such as one in OneDrive, SharePoint or the network.',
+      guideFirst: 'If the board is yours', guideFirstSteps: ['Create a folder in OneDrive (or wherever you work) and share it with your team with permission to edit.', 'In File Explorer, open it, click the address bar and copy the path.', 'Press "Share this board", paste the path and choose whether to share the whole board or only an epic.'],
+      guideOthers: 'If you were invited', guideOthersSteps: ['Check that the shared folder syncs on your computer and copy its path, as above.', 'Create a new board, with no cards, and enable this extension on it.', 'Press "Join a board", paste the path and use "Join one in the folder".'],
+      guideAfter: 'Afterwards', guideAfterFacts: ['Changes arrive when the folder syncs.', 'At the top you see who is connected and, on each card, who is editing it.', 'If two people change the same thing at once nothing is lost: the card is marked with ⚠ and you choose what to keep.', 'You can go on working offline: everything is merged when you are back.'],
+      guideShare: 'Share this board', guideJoin: 'Join a board', guideStatus: 'See how it is shared',
       by: 'by {0}', onlyEpic: 'epic {0}', where: 'Folder: {0}', what: 'Shared: {0}', node: 'This computer: {0} · {1} journal entries',
       people: 'Connected now', nobody: 'Nobody else connected.', editing: 'editing {0}', editingField: 'editing {0} ({1})', online: 'connected',
       stop: 'Stop sharing', stopConfirm: 'This board stays as it is now and stops syncing. The others go on with the shared one. Go on?', stopped: 'The board is no longer shared',
@@ -96,7 +106,7 @@
     return list;
   }
 
-  function openShare(ctx) {
+  function openShare(ctx, joining = false) {
     const folder = ctx.el('input');
     folder.placeholder = 'C:\\Users\\…\\OneDrive\\…';
     const scope = ctx.el('select');
@@ -109,11 +119,36 @@
     const found = ctx.el('div', 'stack');
     const search = ctx.button(tx(ctx, 'search'), () => ctx.run(ctx.api('GET', ctx.url(`folder?path=${encodeURIComponent(folder.value)}`)).then(({ boards }) => found.replaceChildren(joinList(ctx, folder.value, boards)))));
     const join = ctx.el('details', 'box');
+    join.open = joining;
     join.append(ctx.el('summary', '', tx(ctx, 'join')), ctx.el('p', 'muted', tx(ctx, 'joinHelp')), search, found);
     const panel = ctx.el('div', 'panel');
     panel.append(field(ctx, tx(ctx, 'folder'), folder, tx(ctx, 'folderHelp')), field(ctx, tx(ctx, 'scope'), scope), ctx.el('div', 'row'), join);
     panel.querySelector('.row').append(ctx.el('span', 'spacer'), start);
     ctx.openView(tx(ctx, 'shareHint'), panel);
+  }
+
+  // Pestaña de la guía de la página: aparece al activar la extensión.
+  function guide(ctx) {
+    const texts = TEXTS[ctx.lang] ?? TEXTS.en;
+    const list = (tag, className, items) => {
+      const node = ctx.el(tag, className);
+      node.append(...items.map((text) => ctx.el('li', '', text)));
+      return node;
+    };
+    const section = (title, content, action) => {
+      const node = ctx.el('section', 'panel');
+      const row = ctx.el('div', 'row');
+      if (action) row.append(action);
+      node.append(ctx.el('h3', '', title), content, row);
+      return node;
+    };
+    const { shared } = ctx.view;
+    const columns = ctx.el('div', 'panels');
+    columns.append(
+      section(texts.guideFirst, list('ol', 'steps', texts.guideFirstSteps), shared ? ctx.button(texts.guideStatus, () => openStatus(ctx)) : ctx.button(texts.guideShare, () => openShare(ctx), 'primary')),
+      section(texts.guideOthers, list('ol', 'steps', texts.guideOthersSteps), shared ? null : ctx.button(texts.guideJoin, () => openShare(ctx, true))),
+    );
+    return { title: texts.guideTitle, nodes: [ctx.el('p', '', texts.guideLead), columns, ctx.el('h4', 'muted', texts.guideAfter), list('ul', 'facts', texts.guideAfterFacts)] };
   }
 
   function presenceLine(ctx, p) {
@@ -247,6 +282,7 @@
   }
 
   Atalaya.register('share', {
+    guide,
     header: (ctx) => {
       if (!ctx.view.shared) {
         const share = ctx.button(tx(ctx, 'share'), () => openShare(ctx), 'ghost');

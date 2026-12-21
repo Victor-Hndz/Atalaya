@@ -10,7 +10,8 @@ Atalaya is a local Kanban board and task manager: a small Node server with no de
 - **Local only.** `127.0.0.1`, local `Host` header only, no CORS headers, writes only with `content-type: application/json`.
 - **Private data** in `~/.atalaya/`, never inside a git repo that does not ignore it.
 - **Shared boards replay the same everywhere.** `extensions/share/journal.js` must give the same board and the same conflict marks for the same journal entries in any order; every merge rule has its test. Conflicts are resolved only when the user asks.
-- **Generic core.** No company names, URLs, workflows or team fields in `core/` or `mcp/`.
+- **Generic core.** No company names, URLs, workflows or team fields in `core/` or `mcp/`. The AI apps Atalaya can connect to are data, in `app/ai-clients.json`.
+- **The user's computer is theirs.** Shortcuts and the settings of an AI app change only when the user presses the button, and only Atalaya's own entry. Tests pass `home` and `folders` to `createServer`, never the real ones.
 - **Code and docs for agents in English; page texts in `TEXTS`** (Spanish and English). These docs are never served by HTTP.
 
 ## Test
@@ -39,9 +40,11 @@ All green before handing back (the glob also runs the tests of `extensions/`; pl
 |---|---|
 | `core/server.js` | HTTP server, storage, history, import and export |
 | `core/page/index.html` | The page |
+| `core/page/guide.js` | Welcome and help (guide tabs, extensions, shortcut, AI connection) and the guided tour, served at `/guide.js` |
 | `core/page/logic.js` | Pure page logic (filters, columns, lanes, Loose and Archive views, header summary, copy texts, history lines), served at `/logic.js`; tests in `test/page.test.js` |
+| `app/` | Atalaya as an app on the computer: `launch.js` (start if needed and open the browser), `desktop.js` (Windows shortcuts), `connect.js` + `ai-clients.json` (add the MCP server to the settings of each AI), icon |
 | `mcp/atalaya-mcp.js` | MCP server (stdio), a client of the HTTP API; adds the tools of the extensions |
 | `extensions/` | Generic extensions (`git`, `hours`, `azure-prs` with "Search Azure", `share`), each with its tests |
-| `dev/` | Demo (`demo.js`) and the OneDrive measuring script |
+| `dev/` | Demo (`demo.js`), the portable folder for Windows (`build-portable.js`) and the OneDrive measuring script |
 | `test/` | `node:test` suites |
 | `docs/ia/` | Docs for AI agents |

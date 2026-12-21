@@ -1,0 +1,22 @@
+{
+  "clients": [
+    { "id": "claude-code", "name": "Claude Code", "files": ["~/.claude.json"], "detect": "~/.claude.json", "entry": { "type": "stdio" } },
+    {
+      "id": "claude-desktop", "name": "Claude Desktop",
+      "files": {
+        "win32": [
+          "%LOCALAPPDATA%/Claude-Data/claude_*/claude_desktop_config.json",
+          "%LOCALAPPDATA%/Packages/Claude_*/LocalCache/Roaming/Claude/claude_desktop_config.json",
+          "%APPDATA%/Claude/claude_desktop_config.json"
+        ],
+        "darwin": ["~/Library/Application Support/Claude/claude_desktop_config.json"],
+        "linux": ["~/.config/Claude/claude_desktop_config.json"]
+      }
+    },
+    { "id": "gemini", "name": "Gemini (Antigravity)", "files": ["~/.gemini/config/mcp_config.json"] },
+    { "id": "gemini-cli", "name": "Gemini CLI", "files": ["~/.gemini/settings.json"], "detect": "~/.gemini/settings.json" },
+    { "id": "copilot", "name": "GitHub Copilot (VS Code, CLI)", "files": ["~/.copilot/mcp-config.json"], "entry": { "type": "stdio", "tools": ["*"] } },
+    { "id": "cursor", "name": "Cursor", "files": ["~/.cursor/mcp.json"] }
+  ],
+  "chats": ["Microsoft Copilot", "Gemini", "ChatGPT"]
+}

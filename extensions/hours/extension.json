@@ -2,6 +2,10 @@
   "name": "hours",
   "version": "1.0.0",
   "description": "Clock in the doing column inside the workday (time slots with a break, special workdays, vacations, holidays), manual adjustment and a summary per period.",
+  "about": {
+    "es": { "title": "Horas", "text": "Cuenta sola el tiempo de cada tarjeta mientras está en curso, dentro de tu jornada y con tus vacaciones y festivos. Da resúmenes por periodo." },
+    "en": { "title": "Hours", "text": "Counts the time of each card on its own while it is in progress, within your workday and with your vacations and holidays. Gives summaries per period." }
+  },
   "roles": ["doing"],
   "fields": {
     "card": {

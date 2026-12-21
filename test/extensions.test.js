@@ -42,6 +42,8 @@ after(() => {
 
 test('extensions come from the repo and from the packages in config.json, without their code', async () => {
   const { extensions } = (await api('GET', '/api/extensions')).body;
+  const azure = extensions.find((e) => e.name === 'azure-prs');
+  assert.deepEqual([azure.requires, azure.about.es.title], [['git'], 'Azure DevOps'], 'what the page needs to explain an extension');
   const names = extensions.map((e) => e.name);
   for (const name of ['hours', 'git', 'azure-prs', 'sample']) assert.ok(names.includes(name), name);
   const sample = extensions.find((e) => e.name === 'sample');

@@ -115,6 +115,8 @@ const servers = users.map((user, i) => {
   fs.mkdirSync(dataDir, { recursive: true });
   if (i === 0) for (const board of examples) saveBoard(dataDir, board);
   fs.writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify({ user, packages: pkg ? [pkg] : [] }));
+  // Sin la bienvenida, para ir directo al tablero; sigue en «Guía y ayuda».
+  fs.writeFileSync(path.join(dataDir, 'prefs.json'), '{"welcomed": true}');
   return { user, dataDir, base: `http://127.0.0.1:${port + i}`, server: createServer(dataDir, fakeAzure ? { services: { az: fakeAz } } : {}) };
 });
 if (two) fs.mkdirSync(shared);

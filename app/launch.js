@@ -1,0 +1,96 @@
+#!/usr/bin/env node
+'use strict';
+// Abre Atalaya con un doble clic: si no está en marcha la arranca sin ventana, y abre la página en el navegador.
+//
+//   node app/launch.js [--no-open] [--port 6431] [--data ~/.atalaya]
+//
+// Si el puerto lo usa otro programa prueba los siguientes. Si hay una Atalaya más antigua en marcha con los mismos datos, la
+// cierra y sigue con esta: así se actualiza cambiando la carpeta. Lo que escribe el servidor queda en <datos>/atalaya.log.
+
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+const { version } = require('../package.json');
+
+const SERVER = path.join(__dirname, '..', 'core', 'server.js');
+const PORTS = 5;
+const START_MS = 20000;
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const newer = (a, b) => String(a).localeCompare(String(b), 'en', { numeric: true }) > 0;
+
+// Qué hay en un puerto: nada (free), Atalaya (con su versión y sus datos) u otro programa.
+async function probe(port) {
+  const url = `http://127.0.0.1:${port}/`;
+  try {
+    const info = await (await fetch(`${url}api/app`, { signal: AbortSignal.timeout(3000) })).json();
+    return info.name === 'atalaya' ? { ...info, port, url } : { port, url };
+  } catch (e) {
+    return { port, url, free: e.cause?.code === 'ECONNREFUSED' };
+  }
+}
+
+function openInBrowser(target) {
+  const [command, ...args] = { win32: ['explorer.exe'], darwin: ['open'] }[process.platform] ?? ['xdg-open'];
+  spawn(command, [...args, target], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
+}
+
+async function start(port, dataDir) {
+  fs.mkdirSync(dataDir, { recursive: true });
+  const logFile = path.join(dataDir, 'atalaya.log');
+  const log = fs.openSync(logFile, 'w');
+  const child = spawn(process.execPath, [SERVER, '--port', String(port), '--data', dataDir], { detached: true, windowsHide: true, stdio: ['ignore', log, log] });
+  fs.closeSync(log);
+  let ended = false;
+  child.once('error', () => { ended = true; });
+  child.once('exit', () => { ended = true; });
+  child.unref();
+  for (const limit = Date.now() + START_MS; Date.now() < limit && !ended; await wait(60)) {
+    const found = await probe(port);
+    if (found.name && !ended) return found;
+  }
+  throw new Error(fs.readFileSync(logFile, 'utf8').trim() || 'El servidor no ha contestado a tiempo. / The server did not answer in time.');
+}
+
+async function launch({ port = 6431, dataDir = path.join(os.homedir(), '.atalaya'), open = openInBrowser } = {}) {
+  const data = path.resolve(dataDir);
+  let ports = await Promise.all(Array.from({ length: PORTS }, (_, i) => probe(port + i)));
+  let running = ports.find((p) => p.name && path.relative(p.dataDir, data) === '');
+  if (running?.canStop && newer(version, running.version)) {
+    await fetch(`${running.url}api/app/stop`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    for (let i = 0; i < 100 && !(await probe(running.port)).free; i++) await wait(100);
+    ports = [await probe(running.port), ...ports];
+    running = null;
+  }
+  if (!running) {
+    const free = ports.find((p) => p.free);
+    if (!free) throw new Error(`Los puertos ${port} a ${port + PORTS - 1} están ocupados. / Ports ${port} to ${port + PORTS - 1} are in use.`);
+    running = await start(free.port, data);
+  }
+  open(running.url);
+  return running;
+}
+
+// Sin ventana, un fallo no se vería: se enseña en el navegador.
+function showError(message, open) {
+  const escaped = message.replace(/[&<]/g, (c) => ({ '&': '&amp;', '<': '&lt;' })[c]);
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-error-')), 'atalaya.html');
+  fs.writeFileSync(file, `<!DOCTYPE html><meta charset="utf-8"><title>Atalaya</title><body style="font:16px system-ui;max-width:640px;margin:60px auto;padding:0 16px">
+<h1>Atalaya no ha podido abrirse</h1><p>Atalaya could not start.</p><pre style="white-space:pre-wrap;background:#eee;color:#111;padding:14px;border-radius:10px">${escaped}</pre></body>\n`);
+  open(file);
+  return file;
+}
+
+module.exports = { launch, showError };
+
+if (require.main === module) {
+  const args = process.argv.slice(2);
+  const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+  launch({ port: Number(option('--port') ?? 6431), dataDir: option('--data'), open: args.includes('--no-open') ? () => {} : openInBrowser })
+    .then(({ url }) => { console.log(`Atalaya: ${url}`); })
+    .catch((e) => {
+      console.error(e.message);
+      showError(e.message, openInBrowser);
+      process.exitCode = 1;
+    });
+}
