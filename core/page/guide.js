@@ -9,7 +9,7 @@ const GUIDE_TEXTS = {
     gFact1: 'Cada proyecto puede tener su tablero. Dentro, las tareas grandes se agrupan en épicas.',
     gFact2: 'Todo se queda en este equipo: Atalaya no manda nada a internet.',
     gFact3: 'Cada cambio queda en el historial y se puede deshacer con Ctrl+Z.',
-    gAbout: 'Sobre ti', gAboutHelp: 'Se guarda solo. Puedes cambiarlo cuando quieras en tu nombre, abajo a la izquierda.', gLang: 'Idioma', gTheme: 'Aspecto', gThemeAuto: 'Como el sistema', gThemeLight: 'Claro', gThemeDark: 'Oscuro',
+    gAbout: 'Sobre ti', gAboutHelp: 'Se guarda solo. Puedes cambiarlo cuando quieras en tu nombre, abajo a la izquierda.', gTheme: 'Aspecto', gThemeAuto: 'Como el sistema', gThemeLight: 'Claro', gThemeDark: 'Oscuro',
     gExtLead: 'Atalaya viene sencilla. Las extensiones le añaden funciones: activa solo las que necesites. Van por tablero y se pueden quitar cuando quieras.',
     gExtBoard: 'Tablero: {0}', gExtHow: 'Cómo se usa →', gExtNeeds: 'Antes hace falta: {0}', gNeedExt: 'activar «{0}»', gNeedRole: 'una columna con el rol «{0}»',
     gExtOff: 'Quitarla', gExtOffTitle: '¿Quitar «{0}» de este tablero?', gExtOffText: 'Se pierde su configuración en este tablero. Las tarjetas no se borran.',
@@ -28,17 +28,17 @@ const GUIDE_TEXTS = {
     gPrompt: 'Este es mi tablero de tareas en el formato Markdown de Atalaya. Ayúdame con lo que te pida al final. Si hay que cambiar o crear algo, responde con un único bloque de código en ese mismo formato, solo con lo nuevo o cambiado: conserva la cabecera, las secciones y los identificadores (T-1, E-1) de lo que ya existe, y deja sin identificador las tarjetas nuevas («- [ ] Título»). No inventes columnas, tipos ni tallas.',
     gLoading: 'Mirando qué hay en este equipo…',
     tourEnd: 'Salir del tour', tourDone: 'Terminar', tourCount: '{0} de {1}',
-    tour_board: ['Tus tableros', 'Aquí cambias de tablero. Ten uno por proyecto, o uno solo para todo. «Nuevo tablero», más abajo, crea otro.'],
+    tour_board: ['Tus tableros', 'Aquí cambias de tablero. Ten uno por proyecto, o uno solo para todo. «Nuevo tablero», más abajo, crea otro. El botón de al lado, o la tecla M, oculta este menú.'],
     tour_columns: ['Las columnas', 'Cada columna es una fase: pendiente, en curso, hecho. Arrastra una tarjeta a otra columna cuando avance. Con doble clic en el nombre de una columna lo cambias, y con «+» añades otra.'],
     tour_newCard: ['Crear una tarjeta', 'Una tarjeta es una tarea. Créala con este botón o con la tecla N. También puedes pasar el ratón por una columna y pulsar «＋ Añadir».'],
     tour_card: ['Dentro de una tarjeta', 'Basta con el título. Lo demás es opcional: prioridad, talla, propietarios, de qué otras tarjetas depende o por qué está bloqueada. Haz clic en cualquier tarjeta para abrirla.'],
     tour_epics: ['Las épicas', 'Una épica reúne las tarjetas de un objetivo grande y enseña cuánto llevas. Cuando todas están hechas, se completa y se archiva sola.'],
     tour_fixed: ['Sueltas y Archivo', '«Sueltas» son las tarjetas sin épica. En «Archivo» está lo terminado: nada se pierde y puedes restaurarlo.'],
-    tour_filters: ['Buscar y filtrar', 'Busca con la tecla / y filtra por tipo, prioridad, etiqueta o persona. También eliges cómo se agrupan las tarjetas y si las ves compactas (tecla C).'],
+    tour_filters: ['Buscar y filtrar', 'Busca con la tecla / y filtra por tipo, prioridad, etiqueta o persona. En «Vista» eliges cómo se agrupan las tarjetas y qué se oculta.'],
     tour_ext: ['Botones de las extensiones', 'Las extensiones que actives ponen aquí sus botones, por ejemplo para compartir el tablero o ver las horas.'],
     tour_undo: ['Deshacer sin miedo', 'Este botón, o Ctrl+Z, deshace tu último cambio. En «Historial» ves quién cambió qué y cuándo.'],
     tour_settings: ['Ajustes del tablero', 'Cambia el nombre, activa extensiones, importa o exporta. En «Catálogos» defines tus tipos de tarea y tus tallas.'],
-    tour_me: ['Tu nombre y tu color', 'Así apareces en las tarjetas. El modo claro u oscuro está arriba, junto al logotipo.'],
+    tour_me: ['Tu nombre y tu color', 'Así apareces en las tarjetas. Al lado cambias entre el modo claro y el oscuro, y debajo el idioma.'],
     tour_guide: ['La guía, siempre a mano', 'Aquí vuelves a la bienvenida, al tour y a conectar tu IA. Eso es todo: crea tu primera tarjeta.'],
   },
   en: {
@@ -47,7 +47,7 @@ const GUIDE_TEXTS = {
     gFact1: 'Each project can have its own board. Inside, big goals are grouped in epics.',
     gFact2: 'Everything stays on this computer: Atalaya sends nothing to the internet.',
     gFact3: 'Every change is kept in the history and can be undone with Ctrl+Z.',
-    gAbout: 'About you', gAboutHelp: 'It is saved as you go. Change it any time from your name, at the bottom left.', gLang: 'Language', gTheme: 'Look', gThemeAuto: 'Same as the system', gThemeLight: 'Light', gThemeDark: 'Dark',
+    gAbout: 'About you', gAboutHelp: 'It is saved as you go. Change it any time from your name, at the bottom left.', gTheme: 'Look', gThemeAuto: 'Same as the system', gThemeLight: 'Light', gThemeDark: 'Dark',
     gExtLead: 'Atalaya starts simple. Extensions add features to it: enable only the ones you need. They are chosen per board and you can remove them at any time.',
     gExtBoard: 'Board: {0}', gExtHow: 'How to use it →', gExtNeeds: 'First you need: {0}', gNeedExt: 'to enable "{0}"', gNeedRole: 'a column with the role "{0}"',
     gExtOff: 'Remove it', gExtOffTitle: 'Remove "{0}" from this board?', gExtOffText: 'Its settings on this board are lost. No card is deleted.',
@@ -66,17 +66,17 @@ const GUIDE_TEXTS = {
     gPrompt: 'This is my task board in the Atalaya Markdown format. Help me with what I ask at the end. If something has to be changed or created, answer with a single code block in that same format, only with what is new or changed: keep the front matter, the sections and the ids (T-1, E-1) of what already exists, and leave new cards without an id ("- [ ] Title"). Do not make up columns, types or sizes.',
     gLoading: 'Checking what is on this computer…',
     tourEnd: 'Leave the tour', tourDone: 'Finish', tourCount: '{0} of {1}',
-    tour_board: ['Your boards', 'Switch boards here. Have one per project, or a single one for everything. "New board", further down, creates another.'],
+    tour_board: ['Your boards', 'Switch boards here. Have one per project, or a single one for everything. "New board", further down, creates another. The button next to it, or the M key, hides this menu.'],
     tour_columns: ['The columns', 'Each column is a stage: to do, doing, done. Drag a card to another column as it progresses. Double-click the name of a column to change it, and use "+" to add one.'],
     tour_newCard: ['Create a card', 'A card is a task. Create it with this button or the N key. You can also hover over a column and press "＋ Add".'],
     tour_card: ['Inside a card', 'A title is enough. The rest is optional: priority, size, owners, which other cards it depends on or why it is blocked. Click any card to open it.'],
     tour_epics: ['Epics', 'An epic groups the cards of a big goal and shows how far you are. When all of them are done, it is completed and archived on its own.'],
     tour_fixed: ['Loose and Archive', '"Loose" are the cards without an epic. "Archive" has what is finished: nothing is lost and you can restore it.'],
-    tour_filters: ['Search and filter', 'Search with the / key and filter by type, priority, tag or person. You also choose how cards are grouped and whether they are compact (C key).'],
+    tour_filters: ['Search and filter', 'Search with the / key and filter by type, priority, tag or person. In "View" you choose how cards are grouped and what is hidden.'],
     tour_ext: ['Extension buttons', 'The extensions you enable put their buttons here, for example to share the board or see the hours.'],
     tour_undo: ['Undo without fear', 'This button, or Ctrl+Z, undoes your last change. "History" shows who changed what and when.'],
     tour_settings: ['Board settings', 'Change the name, enable extensions, import or export. In "Catalogs" you define your task types and sizes.'],
-    tour_me: ['Your name and colour', 'This is how you appear on the cards. Light or dark mode is at the top, next to the logo.'],
+    tour_me: ['Your name and colour', 'This is how you appear on the cards. Next to it you switch between light and dark mode, and below it the language.'],
     tour_guide: ['The guide, always at hand', 'Come back here for the welcome, the tour and to connect your AI. That is all: create your first card.'],
   },
 };
@@ -166,9 +166,6 @@ function guideWelcome() {
   const colors = el('div', 'swatches');
   swatches(colors, color, me.color);
   for (const event of ['click', 'change']) colors.addEventListener(event, () => { if (color.value !== me.color) saveMe({ color: color.value }); });
-  const language = el('select');
-  options(language, [...$('lang').options].map((o) => [o.value, o.text]), lang);
-  language.addEventListener('change', () => { setLang(language.value); renderGuide(); });
   const theme = el('div', 'segmented');
   const paintTheme = () => theme.replaceChildren(...[['', 'gThemeAuto'], ['light', 'gThemeLight'], ['dark', 'gThemeDark']].map(([value, key]) => {
     const b = button(t(key), () => { prefs.theme = value; savePrefs(); applyTheme(); paintTheme(); });
@@ -183,9 +180,15 @@ function guideWelcome() {
   };
   const about = el('section', 'panel');
   const fields = el('div', 'fields');
-  fields.append(field(t('name'), name), field(t('gLang'), language), field(t('color'), colors, 'div'), field(t('gTheme'), theme, 'div'));
+  fields.append(field(t('name'), name), field(t('language'), langPicker(), 'div'), field(t('color'), colors, 'div'), field(t('gTheme'), theme, 'div'));
   about.append(el('h3', '', t('gAbout')), fields, paragraph(t('gAboutHelp'), 'muted'));
   return [paragraph(t('gLead'), 'big'), facts, about];
+}
+
+// Lo que le falta a un tablero para poder activar una extensión, dicho para una persona; vacío si no falta nada.
+function extensionNeeds(x, target = board) {
+  const { requires, roles } = L.missingFor(x, target);
+  return [...requires.map((name) => t('gNeedExt', aboutExtension(catalog[name] ?? { name }).title)), ...roles.map((role) => t('gNeedRole', role))].join(' · ');
 }
 
 async function toggleExtension(x, on) {
@@ -203,19 +206,18 @@ async function toggleExtension(x, on) {
 function guideExtensions() {
   const list = el('ul', 'list');
   // Primero las activas y las que ya se pueden activar.
-  const later = (x) => { const { roles, requires } = L.missingFor(x, board); return !(x.name in board.extensions) && roles.length + requires.length > 0; };
+  const later = (x) => !(x.name in board.extensions) && extensionNeeds(x) !== '';
   list.append(...Object.values(catalog).sort((a, b) => later(a) - later(b)).map((x) => {
     const { title, text } = aboutExtension(x);
     const active = x.name in board.extensions;
-    const missing = L.missingFor(x, board);
-    const needs = [...missing.requires.map((name) => t('gNeedExt', aboutExtension(catalog[name] ?? { name }).title)), ...missing.roles.map((role) => t('gNeedRole', role))];
+    const needs = active ? '' : extensionNeeds(x);
     const item = el('li');
-    const box = Object.assign(el('input'), { type: 'checkbox', checked: active, disabled: !active && needs.length > 0, id: `gx-${x.name}` });
+    const box = Object.assign(el('input'), { type: 'checkbox', checked: active, disabled: needs !== '', id: `gx-${x.name}` });
     box.addEventListener('change', () => run(toggleExtension(x, box.checked)).finally(renderGuide));
     const name = Object.assign(el('label', '', title), { htmlFor: box.id });
     const how = active && hooks[x.name]?.guide ? button(t('gExtHow'), () => showGuideTab(`ext.${x.name}`), 'link') : el('span');
     item.append(box, name, how, el('span', 'sub', text));
-    if (!active && needs.length) item.append(el('span', 'sub', t('gExtNeeds', needs.join(' · '))));
+    if (needs) item.append(el('span', 'sub', t('gExtNeeds', needs)));
     return item;
   }));
   return [paragraph(t('gExtLead')), el('span', 'chip', t('gExtBoard', board.title)), list];
@@ -307,7 +309,8 @@ async function tourGo(at) {
     if (step.card) await openCard(null);
     else closeTourCard();
   }
-  $('side').classList.toggle('open', Boolean(step.side) && matchMedia('(max-width: 900px)').matches);
+  $('side').classList.toggle('open', Boolean(step.side) && narrowScreen.matches);
+  applySide(Boolean(step.side));
   const [title, text] = TEXTS[lang][`tour_${step.id}`];
   $('tourTitle').textContent = title;
   $('tourText').textContent = text;
@@ -353,4 +356,5 @@ function endTour() {
   if (tour.steps[tour.at].card && $('cardDialog').open) closeTourCard();
   tour = null;
   closeSide();
+  applySide();
 }

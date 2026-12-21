@@ -1,7 +1,9 @@
 {
   "name": "atalaya",
-  "version": "1.0.0",
-  "description": "Tablero Kanban local: servidor Node sin dependencias, una página y un servidor MCP",
+  "version": "1.1.0",
+  "description": "Local Kanban board: a Node server without dependencies, one page and an MCP server for AI agents",
+  "homepage": "https://github.com/Victor-Hndz/atalaya",
+  "license": "MIT",
   "private": true,
   "type": "commonjs",
   "engines": { "node": ">=22" },

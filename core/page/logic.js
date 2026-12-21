@@ -61,12 +61,20 @@
       && (ctx.extFilters ?? []).every((x) => !f.ext?.[x.id] || x.match(card, f.ext[x.id]));
   }
 
-  // Columnas que se pintan y su ancho: llenan el ancho con un mínimo de 232 px; las vacías quedan en una tira de 46 px.
+  // Si hay algún filtro puesto, para ofrecer quitarlos.
+  function hasFilters(filters) {
+    const { ext = {}, ...own } = filters ?? {};
+    return [...Object.values(own), ...Object.values(ext)].some(Boolean);
+  }
+
+  // Columnas que se pintan y su ancho: llenan el ancho con un mínimo de 232 px; las vacías quedan en una tira de 46 px, salvo que
+  // lo estén todas.
   function columnTracks(columns, counts, hideEmpty) {
+    const blank = !columns.some((c) => counts[c.id]);
     const shown = columns.filter((c) => !hideEmpty || counts[c.id]);
     return {
-      shown: shown.map((column) => ({ column, narrow: !counts[column.id] })),
-      template: shown.map((c) => (counts[c.id] ? 'minmax(232px, 1fr)' : '46px')).join(' ') || '1fr',
+      shown: shown.map((column) => ({ column, narrow: !blank && !counts[column.id] })),
+      template: shown.map((c) => (blank || counts[c.id] ? 'minmax(232px, 1fr)' : '46px')).join(' ') || '1fr',
     };
   }
 
@@ -225,7 +233,7 @@
     return { side, ring, bubble: { left: clamp(x, bubble.width, view.width), top: clamp(y, bubble.height, view.height) } };
   }
 
-  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, inkFor, cardMatches, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, describeChange, missingFor, unfence, placeBubble };
+  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, inkFor, cardMatches, hasFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, describeChange, missingFor, unfence, placeBubble };
   if (typeof module === 'object') module.exports = api;
   else globalThis.AtalayaLogic = api;
 })();

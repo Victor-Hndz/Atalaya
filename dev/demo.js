@@ -4,7 +4,9 @@
 // arrancar y se borra al cerrar con Ctrl+C. Si la pestaña del terminal se cierra con la X, Windows no avisa al proceso y la
 // carpeta queda hasta la siguiente demo en ese puerto. Nunca toca ~/.atalaya.
 //
-//   node dev/demo.js [--port 6439] [--keep] [--package <carpeta>] [--dos-usuarios] [--azure-falso]
+//   node dev/demo.js [--port 6439] [--lang es|en] [--keep] [--package <carpeta>] [--dos-usuarios] [--azure-falso]
+//
+// --lang elige el idioma de los datos de ejemplo y de la página; sin él, el del sistema.
 //
 // --azure-falso cambia az por respuestas grabadas (dev/examples/azure.json): nunca llama a Azure. Crea un tablero
 // "Demo Azure" con azure-prs y dos proyectos de ejemplo, y con --package vale para los proyectos del paquete. Cada
@@ -27,12 +29,14 @@ const root = path.join(os.tmpdir(), `atalaya-demo-${port}`);
 const shared = path.join(root, 'shared');
 fs.rmSync(root, { recursive: true, force: true });
 fs.mkdirSync(root);
-const examples = JSON.parse(fs.readFileSync(path.join(__dirname, 'examples', 'demo.json'), 'utf8'));
+const systemLang = Intl.DateTimeFormat().resolvedOptions().locale.startsWith('es') ? 'es' : 'en';
+const lang = args.includes('--lang') ? args[args.indexOf('--lang') + 1] : systemLang;
+const examples = JSON.parse(fs.readFileSync(path.join(__dirname, 'examples', lang === 'es' ? 'demo.json' : 'demo.en.json'), 'utf8'));
 const pkg = args.includes('--package') ? path.resolve(args[args.indexOf('--package') + 1]) : '';
 // Usuarios de ejemplo: la demo no enseña el usuario real del sistema.
 const users = two
   ? [{ id: 'ana', name: 'Ana', color: '#cc3333' }, { id: 'luis', name: 'Luis', color: '#2f9e44' }]
-  : [{ id: 'demo', name: 'Demo Usuaria', color: '#2f6fde' }];
+  : [{ id: 'demo', name: lang === 'es' ? 'Demo Usuaria' : 'Demo User', color: '#2f6fde' }];
 const fakeAzure = args.includes('--azure-falso') ? JSON.parse(fs.readFileSync(path.join(__dirname, 'examples', 'azure.json'), 'utf8')) : null;
 const fakeProjects = [];
 
@@ -116,7 +120,7 @@ const servers = users.map((user, i) => {
   if (i === 0) for (const board of examples) saveBoard(dataDir, board);
   fs.writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify({ user, packages: pkg ? [pkg] : [] }));
   // Sin la bienvenida, para ir directo al tablero; sigue en «Guía y ayuda».
-  fs.writeFileSync(path.join(dataDir, 'prefs.json'), '{"welcomed": true}');
+  fs.writeFileSync(path.join(dataDir, 'prefs.json'), JSON.stringify({ welcomed: true, lang }));
   return { user, dataDir, base: `http://127.0.0.1:${port + i}`, server: createServer(dataDir, fakeAzure ? { services: { az: fakeAz } } : {}) };
 });
 if (two) fs.mkdirSync(shared);

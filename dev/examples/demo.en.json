@@ -1,0 +1,61 @@
+[
+  {
+    "id": "demo-web",
+    "title": "Sample website",
+    "mode": "private",
+    "next": { "T": 12, "E": 4 },
+    "columns": [
+      { "id": "todo", "name": "To do", "role": "todo", "color": "#8a94a6" },
+      { "id": "doing", "name": "Doing", "role": "doing", "color": "#2f6fde" },
+      { "id": "review", "name": "In review", "role": "review", "color": "#d98a1c" },
+      { "id": "done", "name": "Done", "role": "done", "color": "#2e9d5b" }
+    ],
+    "catalogs": {
+      "types": ["task", "bug", "improvement"],
+      "sizes": [{ "id": "S", "hours": 2 }, { "id": "M", "hours": 8 }, { "id": "L", "hours": 24 }],
+      "validations": ["Tested", "Reviewed", "Tested on mobile"]
+    },
+    "people": {
+      "demo": { "name": "Demo User", "color": "#2f6fde" },
+      "luis": { "name": "Luis Sample", "color": "#c2410c" },
+      "eva": { "name": "Eva Example", "color": "#15803d" }
+    },
+    "epics": [
+      { "id": "E-1", "title": "Customer sign-up", "color": "#7c3aed", "description": "Everything a customer needs to sign up.", "groups": [{ "code": "FORM", "title": "Form" }, { "code": "MAIL", "title": "Welcome email" }], "completed": false, "archived": false },
+      { "id": "E-2", "title": "Redesign", "color": "#0891b2", "description": "", "groups": [], "completed": false, "archived": false },
+      { "id": "E-3", "title": "Beta launch", "color": "#be185d", "description": "Finished: it was completed and archived on its own.", "groups": [], "completed": true, "archived": true }
+    ],
+    "cards": [
+      { "id": "T-1", "title": "Contact page", "column": "todo", "order": 1, "priority": "low", "type": "task", "size": "S", "estimateH": 2, "tags": ["web"], "creator": "demo", "owners": ["demo"], "version": 1 },
+      { "id": "T-2", "title": "Sign-up form", "column": "todo", "order": 2, "priority": "high", "type": "task", "size": "M", "estimateH": 8, "epic": "E-1", "group": "FORM", "dependsOn": ["T-6"], "creator": "demo", "owners": ["luis", "demo", "eva"], "version": 1,
+        "description": "Fields: name, email and password.\n\nThe send button is enabled when everything is valid.",
+        "validations": [{ "name": "Tested", "ok": false }, { "name": "Reviewed", "ok": false }] },
+      { "id": "T-3", "title": "Main menu", "column": "doing", "order": 1, "type": "improvement", "size": "M", "estimateH": 8, "epic": "E-2", "tags": ["web", "mobile"], "creator": "luis", "owners": ["demo", "luis"], "version": 1,
+        "validations": [{ "name": "Tested", "ok": true }, { "name": "Reviewed", "ok": false }, { "name": "Tested on mobile", "ok": false }] },
+      { "id": "T-4", "title": "Page footer", "column": "review", "order": 1, "type": "task", "size": "S", "estimateH": 2, "epic": "E-2", "creator": "demo", "owners": ["demo"], "version": 1 },
+      { "id": "T-5", "title": "Logo", "column": "done", "order": 1, "type": "improvement", "creator": "luis", "owners": ["luis"], "version": 1 },
+      { "id": "T-6", "title": "Validate the email address", "column": "doing", "order": 2, "priority": "high", "type": "bug", "size": "S", "estimateH": 3, "epic": "E-1", "group": "FORM", "creator": "demo", "owners": ["demo"], "version": 1 },
+      { "id": "T-7", "title": "Text of the welcome email", "column": "todo", "order": 3, "type": "task", "epic": "E-1", "group": "MAIL", "parent": "T-8", "creator": "demo", "owners": ["luis"], "version": 1 },
+      { "id": "T-8", "title": "Send the welcome email", "column": "todo", "order": 4, "type": "task", "size": "L", "estimateH": 24, "epic": "E-1", "group": "MAIL", "creator": "demo", "owners": ["demo"], "version": 1 },
+      { "id": "T-9", "title": "Invite the testers", "column": "done", "order": 2, "type": "task", "epic": "E-3", "creator": "demo", "owners": ["eva"], "version": 1 },
+      { "id": "T-10", "title": "Collect feedback", "column": "done", "order": 3, "type": "task", "epic": "E-3", "creator": "eva", "owners": ["eva", "demo"], "version": 1 },
+      { "id": "T-11", "title": "Review the legal texts", "column": "review", "order": 2, "type": "task", "size": "S", "estimateH": 2, "creator": "luis", "owners": [], "version": 1 }
+    ]
+  },
+  {
+    "id": "demo-move",
+    "title": "House move (shared)",
+    "mode": "shared",
+    "columns": [
+      { "id": "todo", "name": "To do", "role": "todo" },
+      { "id": "doing", "name": "Doing", "role": "doing" },
+      { "id": "done", "name": "Done", "role": "done" }
+    ],
+    "epics": [],
+    "cards": [
+      { "id": "T-1", "title": "Ask for quotes", "column": "done", "order": 1, "owner": "demo" },
+      { "id": "T-2", "title": "Pack the kitchen", "column": "doing", "order": 1 },
+      { "id": "T-3", "title": "Change the address at the bank", "column": "todo", "order": 1 }
+    ]
+  }
+]

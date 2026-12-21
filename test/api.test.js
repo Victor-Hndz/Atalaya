@@ -124,6 +124,19 @@ test('boards are created, renamed, marked shared and deleted into the deleted fo
   assert.ok(fs.existsSync(path.join(dataDir, 'deleted', `${id}.json`)));
 });
 
+test('a new board starts with its columns and catalogs in the language of the page, or of the system', async () => {
+  const start = async (lang) => {
+    const { board: b } = (await api('POST', '/api/boards', { title: 'x', lang })).body;
+    await api('DELETE', `/api/boards/${b.id}`);
+    return [b.columns.map((c) => c.name).join(' '), b.columns.map((c) => c.role).join(' '), b.catalogs.types[0], b.catalogs.validations[0]];
+  };
+  const es = ['Pendiente En curso Hecho', 'todo doing done', 'tarea', 'Probado'];
+  const en = ['To do Doing Done', 'todo doing done', 'task', 'Tested'];
+  assert.deepEqual([await start('es'), await start('en')], [es, en]);
+  const system = Intl.DateTimeFormat().resolvedOptions().locale.startsWith('es') ? es : en;
+  for (const unknown of [undefined, 'xx', '__proto__', 7]) assert.deepEqual(await start(unknown), system);
+});
+
 test('a board saved before phase 1 is completed and keeps numbering after its cards', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-old-'));
   fs.mkdirSync(path.join(dir, 'boards'));

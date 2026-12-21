@@ -64,14 +64,14 @@ Board:
 | `PATCH /api/me` | `{name?, color?}` | `{user}` (the id cannot change) |
 | `GET /api/prefs` | | `{prefs}` |
 | `PATCH /api/prefs` | `{prefs: {key: value, …}}` | `{prefs}`, merged by key |
-| `GET /api/app` | | `{name: 'atalaya', version, dataDir, canStop}`: how the launcher recognises a running Atalaya |
+| `GET /api/app` | | `{name: 'atalaya', version, homepage, dataDir, canStop}`: how the launcher recognises a running Atalaya, and what the footer shows |
 | `GET /api/app/setup` | | `{dataDir, shortcuts: {desktop, startup}, ai: {clients, chats, config}}`. A shortcut is `here`, `other` (it opens another folder) or `none`; `shortcuts` is `null` outside Windows. A client is `{id, name, file, detected, state}` with state `connected`, `other` (another folder or port), `none` or `unreadable` |
 | `PUT /api/app/shortcuts/:kind` | `{on}` | The same as `setup`. `kind`: `desktop` or `startup` |
 | `PUT /api/app/ai/:id` | `{on}` | The same as `setup`. Adds or removes only the `atalaya` entry of that AI and keeps the previous file as `<file>.before-atalaya`; 409 if the file is not plain JSON |
 | `POST /api/app/stop` | `{}` | `{stopped: true}` and the server ends; 404 when `canStop` is false (tests, demo) |
 | `GET /api/boards` | | `{boards: [{id, title, mode}]}` |
-| `POST /api/boards` | `{title, mode?, package?}` | 201 `{board}`; with `package`, seeded from it |
-| `POST /api/boards` | `{content, apply?, title?}` | New board from an export: `{plan}`, or 201 `{board, plan}` with `apply: true` |
+| `POST /api/boards` | `{title, mode?, package?, lang?}` | 201 `{board}`; with `package`, seeded from it. `lang` (`es` or `en`, by default the language of the system) is the one of the starting columns and catalogs |
+| `POST /api/boards` | `{content, apply?, title?, lang?}` | New board from an export: `{plan}`, or 201 `{board, plan}` with `apply: true` |
 | `GET /api/boards/:id` | | `{board, views}`; `views[extension]` is what each active extension computes for the page |
 | `PUT /api/boards/:id/extensions` | `{name: settings, …}` | `{extensions}`; 400 if an extension misses a column role or a required extension |
 | `METHOD /api/boards/:id/ext/:name/…` | per extension | Routes of an active extension ([extensions.md](extensions.md)) |
