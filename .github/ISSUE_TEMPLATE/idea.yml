@@ -1,0 +1,15 @@
+name: Idea
+description: An improvement or something new / Una mejora o algo nuevo
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you need to do? / ¿Qué necesitas hacer?
+      description: The problem, before the solution / El problema, antes que la solución
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How would you like it? / ¿Cómo te gustaría?
