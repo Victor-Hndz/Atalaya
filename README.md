@@ -20,7 +20,7 @@
 
 </div>
 
-- **Local.** It only listens on `127.0.0.1`, needs no account and sends nothing to the internet. Your data is in `~/.atalaya/`.
+- **Local.** It only listens on `127.0.0.1`, needs no account and does not go out to the internet unless you turn it on. Your data is in `~/.atalaya/` ([privacy](https://victor-hndz.github.io/atalaya/en/privacy.html)).
 - **Nothing to install.** On Windows, unzip it and double-click. No administrator rights.
 - **Made for AI too.** An MCP server gives Claude, Gemini, GitHub Copilot, Cursor and others the same board you see, and everything they do is in the history.
 - **Undo without fear.** Every change is kept with its author, and `Ctrl+Z` undoes yours.
@@ -88,7 +88,7 @@ You can [write your own](docs/ia/extensions.md) without touching the core.
 
 Atalaya aims at level AA of [WCAG 2.2](https://www.w3.org/TR/WCAG22/). Everything can be done with the keyboard, with a finger and without dragging, at 400 % zoom, and with the high contrast themes of Windows. An automatic check goes through every screen on each change.
 
-It is a self-assessment, not a certificate, and it has not been tried with a real screen reader yet. [What is checked and its limits](docs/ia/accessibility.md). If something gets in your way, [tell us](https://github.com/Victor-Hndz/atalaya/issues/new/choose): it counts as a bug.
+It is a self-assessment, not a certificate. It has been tried with Windows Narrator, not with other screen readers. [What it meets and its limits](https://victor-hndz.github.io/atalaya/en/accessibility.html). If something gets in your way, [tell us](https://github.com/Victor-Hndz/atalaya/issues/new/choose): it counts as a bug.
 
 ## Contributing
 

@@ -1,0 +1,30 @@
+<!-- Accessibility of Atalaya | What Atalaya meets in accessibility, how it was tested, the limits we know of and how to report a problem. -->
+<h1>Accessibility</h1>
+<p class="lead">We want anyone to be able to use Atalaya. If something gets in your way, we treat it as a bug.</p>
+<h2 id="state">What it meets</h2>
+<p>Atalaya and this website follow level AA of <a href="https://www.w3.org/TR/WCAG22/">WCAG 2.2</a>, in Spanish and English, light and dark. We know of no criterion of that level that is not met, other than what is said under <a href="#limits">the limits</a>.</p>
+<p>It is a self-assessment: nobody from outside has certified it.</p>
+<ul>
+<li>Everything can be done with the keyboard, with a finger and without dragging.</li>
+<li>The focus is always visible and goes back to its place when a dialog closes.</li>
+<li>The page adapts to narrow screens and to 400 % zoom.</li>
+<li>Nothing is told by colour alone, and it respects the high contrast themes of Windows and the setting to reduce motion.</li>
+<li>Single-key shortcuts can be turned off in <strong>Keyboard shortcuts</strong>.</li>
+</ul>
+<h2 id="tested">How it was tested</h2>
+<ul>
+<li><strong>On every change</strong>, a program goes through the screens and dialogs in several sizes and themes. It measures the contrast, the names of the controls, the size of the buttons and the way through with the Tab key.</li>
+<li><strong>By hand</strong>, with keyboard, mouse and an emulated touch screen.</li>
+<li><strong>With Windows Narrator</strong>, creating a card and moving it.</li>
+</ul>
+<h2 id="limits">Limits we know of</h2>
+<ul>
+<li>It is checked in Edge and Chrome; we have not checked it in Firefox or Safari.</li>
+<li>It has not been tried with other screen readers, such as NVDA, JAWS or VoiceOver, nor by people who depend on one.</li>
+<li>The colours you pick for columns and epics may have little contrast as a dot or a bar. What they tell is always written next to them.</li>
+<li>Notices go away on their own after a few seconds. What they say is also in the history, except errors.</li>
+<li>An extension made by someone else may not meet the same.</li>
+</ul>
+<h2 id="report">Report a problem</h2>
+<p><a href="{{repo}}/issues/new/choose">Tell us on GitHub</a>, in English or Spanish: what you wanted to do, what happened, and with which browser and assistive technology. It needs a GitHub account, and what you write is public.</p>
+<p class="muted">Statement of 21 December 2026, about version 2.1.0. The technical detail is in <a href="{{repo}}/blob/main/docs/ia/accessibility.md">the documentation</a>.</p>
