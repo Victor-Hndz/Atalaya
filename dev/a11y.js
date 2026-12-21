@@ -194,15 +194,19 @@ const SCREENS = {
 };
 const SIZES = [{ width: 1440, height: 900 }, { width: 1100, height: 800 }, { width: 375, height: 812 }, { width: 320, height: 640 }, { width: 320, height: 256 }];
 
-// La web pública, servida desde una carpeta temporal.
+// La web pública, servida desde la memoria: solo se contesta con los ficheros que ha creado, nunca con una ruta que llegue de fuera.
 function serveWeb(folder) {
   const { build } = require('../web/build.js');
   build(folder);
+  const files = new Map(fs.readdirSync(folder, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => {
+    const file = path.join(f.parentPath, f.name);
+    return [`/${path.relative(folder, file).split(path.sep).join('/')}`, fs.readFileSync(file)];
+  }));
   const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
   const server = http.createServer((req, res) => {
-    const file = path.join(folder, req.url.endsWith('/') ? `${req.url}index.html` : req.url);
-    if (!fs.existsSync(file)) return res.writeHead(404).end();
-    res.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' }).end(fs.readFileSync(file));
+    const name = req.url.endsWith('/') ? `${req.url}index.html` : req.url;
+    if (!files.has(name)) return res.writeHead(404).end();
+    res.writeHead(200, { 'content-type': types[path.extname(name)] ?? 'application/octet-stream' }).end(files.get(name));
   }).listen(port, '127.0.0.1');
   return { kill: () => { server.close(); server.closeAllConnections(); } };
 }
@@ -212,11 +216,13 @@ async function main() {
   if (!program) throw new Error('No encuentro Edge ni Chrome.');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-a11y-'));
   const demo = web ? serveWeb(path.join(profile, 'web')) : spawn(process.execPath, [path.join(__dirname, 'demo.js'), '--port', String(port), '--lang', lang], { stdio: 'ignore' });
-  const browser = spawn(program, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
+  const browser = spawn(program, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let said = '';
+  browser.stderr.on('data', (text) => { said = `${said}${text}`.slice(-2000); });
   try {
     const url = `http://127.0.0.1:${port}/`;
     const portFile = path.join(profile, 'DevToolsActivePort');
-    for (let i = 0; !fs.existsSync(portFile); i++) { if (i > 150) throw new Error('El navegador no arranca.'); await wait(100); }
+    for (let i = 0; !fs.existsSync(portFile); i++) { if (i > 300 || browser.exitCode !== null) throw new Error(`El navegador no arranca. ${said}`); await wait(100); }
     for (let i = 0; !web && !(await fetch(`${url}api/boards/demo-web`).catch(() => null))?.ok; i++) { if (i > 100) throw new Error('La demo no arranca.'); await wait(100); }
     const debug = `http://127.0.0.1:${fs.readFileSync(portFile, 'utf8').split('\n')[0]}`;
     // Cada tamaño y tema va en su pestaña, a la vez. Las que cambian el tablero usan todas los mismos datos y piden lo mismo.
