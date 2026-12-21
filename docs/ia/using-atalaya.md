@@ -5,8 +5,8 @@ Atalaya is the user's local Kanban board. This guide is for an agent that reads 
 ## Rules
 
 1. **Only through the tools or the API.** Never edit the files in `~/.atalaya/`: the server is their only writer, and every write must go to the history.
-2. **Read before you write.** Get the card (`get_card` or `search_cards`) and keep its `version`.
-3. **Every card write carries its version** (`update_card`, `move_card`, `delete_card`). A 409 means someone else (the user in the page, another agent) changed the card since you read it. The error has the current card: compare, decide if your change still makes sense, and retry with the new version. If it is not obvious, ask the user.
+2. **Read before you write.** Get the card (`get_card` or `search_cards`) or the epic (`get_board`) and keep its `version`.
+3. **Every card and epic write carries its version** (`update_card`, `move_card`, `delete_card`, `save_epic` of an existing one, `delete_epic`). A 409 means someone else (the user in the page, another agent) changed it since you read it. The error has the current one: compare, decide if your change still makes sense, and retry with the new version. If it is not obvious, ask the user.
 4. **Columns by role, not by name.** Roles (`todo`, `doing`, `done`, `review`…) are stable; names are the user's and can be renamed or translated. The column with role `done` closes cards and epics.
 5. **Many changes at once: Markdown import.** Write the cards in the [Markdown format](markdown-format.md) and call `import_markdown` without `apply`: it returns the plan (`create`, `change`, `ignore` with reasons). Show it to the user, then call again with `apply: true`. The whole import is one history entry, so one `undo` reverts it.
 6. **Do not delete** cards, columns, epics or boards unless the user asked for it. An import never deletes.
@@ -19,7 +19,7 @@ Atalaya is the user's local Kanban board. This guide is for an agent that reads 
 
 - A **board** has columns (`{id, name, role, color}`), catalogs (card `types`, `sizes` with hours, default `validations`), people, epics and cards.
 - An **epic** (`E-n`) has `groups` (`{code, title}`). `completed` is computed by the server: when all its cards are in the `done`-role column it becomes completed and archived. `archived` can also be set by hand. Cards of archived epics are hidden in the page unless "show archived" is on.
-- A **card** (`T-n`) has `title`, `description`, `column`, `order` (fractional, use `move_card` instead of writing it), `epic`, `group`, `parent` (subtask), `priority` (`high`, `medium`, `low`), `tags`, `dependsOn`, `type`, `size`, `estimateH`, `validations` (`[{name, ok}]`), `creator`, `owners` (the first is the main owner), `archived` and `version`.
+- A **card** (`T-n`) has `title`, `description`, `column`, `order` (fractional, use `move_card` instead of writing it), `epic`, `group`, `parent` (subtask), `priority` (`high`, `medium`, `low`), `tags`, `dependsOn`, `type`, `size`, `estimateH`, `validations` (`[{name, ok}]`), `creator`, `owners` (the first is the main owner), `blocked` (why it is blocked, empty if it is not), `archived` and `version`. The extensions of the board add theirs (for example `project`, `branch`, `commit` and `files` of `git`, `prs` and `workItems` of `azure-prs`): they are arguments of `create_card` and `update_card` like the others, and only saved on boards that have the extension enabled.
 - A card with no epic is **loose** (the page's "Loose" view). A loose card in the `done` column is archived on its own after the board's `archiveAfterH` hours (default 24). Archived cards and epics are in the page's "Archive", where they can be restored (`archived: false`).
 - Lists (`tags`, `owners`, `dependsOn`, `validations`, `groups`) are replaced whole: read, change, send the full list.
 
@@ -30,14 +30,20 @@ Atalaya is the user's local Kanban board. This guide is for an agent that reads 
 | "What am I doing?" | `search_cards {owner: "me"}`, group by column |
 | "Add a task for X" | `create_card {title}`; with epic, size or tags if the user said them |
 | "Start T-7" | `get_board` → column with role `doing` → `move_card {column, version}` |
+| "T-7 is waiting for X" | `update_card {blocked: "waiting for X", version}`; `blocked: ""` to unblock |
+| "What is blocked?" | `search_cards {blocked: true}` |
+| "I committed T-7" (extension `git`) | `update_card {branch, commit, files, version}` |
 | "Put T-7 first" | `move_card {position: 0, version}` |
 | "Plan this feature" | Write an epic with groups and cards in Markdown → `import_markdown` preview → user OK → `apply: true` |
 | "What loose tasks do I have?" | `search_cards {epic: "", owner: "me"}` (archived ones are left out unless `archived: true`) |
 | "Make an epic of these" | `save_epic {title, cards: ["T-4", "T-9"]}` |
+| "Add these to E-2" | `get_board` → version of E-2 → `save_epic {epic: "E-2", version, cards: ["T-4", "T-9"]}` |
 | "What changed today?" | `history {limit}` |
 | "Undo that" | `undo` |
 | "What do I have in Azure?" | `azure_search` → show PRs and work items per project and which cards have them → link or create only what the user picks |
 
 ## Tools
+
+`get_board` gives the columns, catalogs, people and epics with how many cards they have, not the cards; `history` gives only the fields that changed. Both take `full: true` for everything, which can be very long: ask for it only when you need it. An argument a tool does not know is an error, not ignored.
 
 `list_boards`, `get_board`, `get_card`, `search_cards`, `create_card`, `update_card`, `move_card`, `delete_card`, `save_column`, `delete_column`, `save_epic`, `delete_epic`, `set_catalogs`, `save_board`, `history`, `undo`, `export_markdown`, `import_markdown`, plus the tools of the extensions enabled on the board (for example `azure_search`, `azure_link`, `azure_work_item_card`, `resolve_conflict`). Each one describes its arguments in its `inputSchema`. Errors come back as a result with `isError` and the API message (`409: …`, `404: …`, `400: …`).

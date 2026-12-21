@@ -15,7 +15,7 @@ Node 22 or later (the test command uses glob patterns; built and tested with Nod
 ## Start
 
 ```
-node --test "**/*.test.js"                      # 162 tests, all green at handoff
+node --test "**/*.test.js"                      # 173 tests, all green
 node dev/demo.js                                # demo on http://127.0.0.1:6439, data in $TEMP, deleted on Ctrl+C
 node dev/demo.js --dos-usuarios                 # two users sharing a board (6439 and 6440)
 node dev/demo.js --azure-falso                  # "Search Azure" with recorded answers, never calls Azure
@@ -28,9 +28,9 @@ The MCP server (`mcp/atalaya-mcp.js`) talks to a running server; setup for Claud
 
 Everything planned is built and tested:
 
-1. **Core:** several boards (private or shared), columns as data with stable roles, fractional order, creator and several owners, card versions with 409 on stale writes, history per board with undo, epics with groups that complete and archive themselves, loose cards with auto-archive and an Archive view, catalogs (types, sizes, validations), dependencies and blocked cards.
+1. **Core:** several boards (private or shared), columns as data with stable roles, fractional order, creator and several owners, card and epic versions with 409 on stale writes, one server per data folder, history per board with undo, epics with groups that complete and archive themselves, loose cards with auto-archive and an Archive view, catalogs (types, sizes, validations), dependencies and blocked cards.
 2. **Import and export:** exact JSON copy and a Markdown format for humans and AIs ([docs/ia/markdown-format.md](docs/ia/markdown-format.md)), with a preview plan before applying; round trip tested.
-3. **MCP:** hand-written JSON-RPC over stdio, 18 core tools plus the tools of the active extensions; usage rules in `initialize` and in the `atalaya://guide` resource.
+3. **MCP:** hand-written JSON-RPC over stdio, 18 core tools plus the tools and card fields of the extensions; short answers by default (`full` for everything); usage rules in `initialize` and in the `atalaya://guide` resource.
 4. **Extensions contract** (fields, roles, server hooks, routes, periodic tasks, MCP tools, page hooks) and **packages** (seed columns, catalogs and extension settings).
 5. **Generic extensions:** `git` (project, branch, commit, files), `hours` (clock inside a workday with vacations and holidays, summaries), `azure-prs` (read-only pull requests and work items with `az`, automatic forward moves and blocks, "Search Azure"), `share` (sharing through a folder such as OneDrive: one journal per user and computer, hybrid logical clock, merge by field type, conflict marks resolved by the user, presence).
 6. **Page:** own dialogs, drag and keyboard reorder, filters, lanes, compact view, light and dark theme, mobile menu, Spanish and English texts.
@@ -38,6 +38,9 @@ Everything planned is built and tested:
 ## Known gaps and decisions worth revisiting
 
 - Not tested against the real services: `az boards query` with actual results (only recorded answers) and OneDrive delay between two computers (`dev/onedrive-latency.js` measures it; one computer gave a median of about 2 s).
+- Columns and catalogs have no `version`: two people changing them at once, the last one wins.
+- A board that stops sharing keeps the conflict marks of its cards, and they can only be resolved while sharing.
+- The MCP cannot enable extensions or create a board from a package: that is done on the page.
 - Cards of archived epics are hidden unless "show archived" is on.
 - Only one share per board (the whole board or one epic), and a board can only join a share when it is empty.
 - Work items are a copy taken when linked; they are not read again.

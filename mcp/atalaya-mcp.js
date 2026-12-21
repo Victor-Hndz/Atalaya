@@ -10,14 +10,14 @@ const path = require('node:path');
 const readline = require('node:readline');
 
 const BASE = (process.env.ATALAYA_URL || 'http://127.0.0.1:6431').replace(/\/+$/, '');
-const VERSION = '0.6.0';
+const VERSION = '0.7.0';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const DOCS = path.join(__dirname, '..', 'docs', 'ia');
 
 const INSTRUCTIONS = [
   'Atalaya is the user\'s local Kanban board. Work only through these tools; never edit its files.',
-  '- Start with list_boards, then search_cards or get_board. Ids: boards are UUIDs, cards T-n, epics E-n, columns short ids.',
-  '- Every change to a card (update_card, move_card, delete_card) needs the card\'s current version. If it fails with 409, someone changed the card: read the current card in the error, check that your change still makes sense and retry with its version. Never retry blindly.',
+  '- Start with list_boards, then get_board (columns, catalogs and epics, without the cards) and search_cards. Ids: boards are UUIDs, cards T-n, epics E-n, columns short ids.',
+  '- Every change to a card (update_card, move_card, delete_card) or to an epic (save_epic, delete_epic) needs its current version. If it fails with 409, someone changed it: read the current one in the error, check that your change still makes sense and retry with its version. Never retry blindly.',
   '- Columns are found by role (todo, doing, done…), not by name: names are the user\'s and can change.',
   '- A card without epic is a loose card (search_cards with epic: ""). Loose cards in done are archived by the server after the board\'s archiveAfterH hours; archived cards are left out of search_cards unless asked.',
   '- To create or change many things at once, write Markdown (resource atalaya://markdown-format) and call import_markdown: first without apply to show the plan to the user, then with apply: true.',
@@ -50,9 +50,11 @@ const CARD_FIELDS = {
   size: id('Size id from the board catalog, or "". Sets estimateH if it is not given.'),
   estimateH: { type: 'number', minimum: 0, description: 'Estimate in hours.' },
   validations: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, ok: { type: 'boolean' } }, required: ['name'] }, description: 'Checklist. Replaces the whole list.' },
+  blocked: id('Why the card is blocked, in the user\'s words, or "" to unblock it.'),
   archived: { type: 'boolean', description: 'Archived cards are hidden from the board. A loose card (no epic) is archived by the server when it has been in the done-role column for the board\'s archiveAfterH hours.' },
 };
-const VERSION_FIELD = { type: 'integer', description: 'The card version you read. A different current version gives a 409 error with the current card.' };
+const VERSION_FIELD = { type: 'integer', description: 'The version you read. If it is not the current one, it fails with 409 and the current card or epic.' };
+const FULL = (description) => ({ type: 'boolean', description });
 
 const enc = encodeURIComponent;
 const schema = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
@@ -66,7 +68,7 @@ async function api(method, url, body) {
     throw new Error(`Atalaya is not reachable at ${BASE} (${e.cause?.code ?? e.message}). Ask the user to start it: node core/server.js`);
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(`${res.status}: ${data.error ?? res.statusText}`), { card: data.card });
+  if (!res.ok) throw Object.assign(new Error(`${res.status}: ${data.error ?? res.statusText}`), { card: data.card, epic: data.epic });
   return data;
 }
 
@@ -78,27 +80,57 @@ async function getCard(board, cardId) {
   return card;
 }
 
+// El tablero sin lo que más ocupa: las tarjetas (hay search_cards), los datos de las extensiones y las épicas archivadas.
+function boardSummary({ cards, ext, next, epics, columns, ...board }) {
+  const done = new Set(columns.filter((c) => c.role === 'done').map((c) => c.id));
+  const own = (epic) => cards.filter((c) => c.epic === epic.id);
+  return {
+    ...board,
+    columns: columns.map((col) => ({ ...col, cardCount: cards.filter((c) => c.column === col.id && !c.archived).length })),
+    epics: epics.filter((e) => !e.archived).map((e) => ({ ...e, cardCount: own(e).length, doneCount: own(e).filter((c) => done.has(c.column)).length })),
+    archivedEpics: epics.filter((e) => e.archived).map(({ id: epicId, title, version }) => ({ id: epicId, title, version })),
+  };
+}
+
+// Un cambio del historial sin repetir la tarjeta entera: solo los campos que cambian. De los datos de una extensión, sus nombres.
+function briefChange({ kind, id: itemId, before, after }) {
+  const { title } = after ?? before ?? {};
+  const change = { kind, ...(itemId && { id: itemId }), ...(title && { title }) };
+  if (!before || !after) return { ...change, [before ? 'deleted' : 'created']: true };
+  if (Array.isArray(after)) return { ...change, before, after };
+  const fields = Object.keys({ ...before, ...after }).filter((k) => !['version', 'updatedAt', 'updatedBy'].includes(k) && JSON.stringify(before[k]) !== JSON.stringify(after[k]));
+  return { ...change, changed: kind.startsWith('ext:') ? fields : Object.fromEntries(fields.map((k) => [k, { before: before[k], after: after[k] }])) };
+}
+
+// readOnly: el cliente puede llamarla sin pedir permiso (annotations.readOnlyHint).
 const TOOLS = [
   {
     name: 'list_boards',
+    readOnly: true,
     description: 'List the boards (id, title, mode) and the current user.',
     inputSchema: schema({}),
     run: async () => ({ ...(await api('GET', '/api/boards')), ...(await api('GET', '/api/me')) }),
   },
   {
     name: 'get_board',
-    description: 'The whole board: columns (with roles), catalogs, people, epics with groups and all cards.',
-    inputSchema: schema({ board: BOARD }, ['board']),
-    run: async ({ board }) => ({ board: await getBoard(board) }),
+    readOnly: true,
+    description: 'What the board is like: columns (with roles and number of cards), catalogs, people, active extensions, and epics with their groups, version and progress. The cards are in search_cards.',
+    inputSchema: schema({ board: BOARD, full: FULL('The exact board, with every card, the archived epics and the data of the extensions. It can be very long: only if you need all of it.') }, ['board']),
+    run: async ({ board: boardId, full }) => {
+      const board = await getBoard(boardId);
+      return { board: full ? board : boardSummary(board) };
+    },
   },
   {
     name: 'get_card',
+    readOnly: true,
     description: 'One card with all its fields and its version.',
     inputSchema: schema({ board: BOARD, card: id('Card id (T-n).') }, ['board', 'card']),
     run: async ({ board, card }) => ({ card: await getCard(board, card) }),
   },
   {
     name: 'search_cards',
+    readOnly: true,
     description: 'Find cards, sorted by column and position. All filters are optional and combined. Archived cards (by themselves or through their epic) are left out unless includeArchived or archived.',
     inputSchema: schema({
       board: BOARD,
@@ -107,10 +139,11 @@ const TOOLS = [
       epic: id('Epic id, or "" for the loose cards (no epic).'),
       owner: id('User id, or "me".'),
       tag: id('Tag.'),
+      blocked: { type: 'boolean', description: 'true: only blocked cards; false: only the others.' },
       archived: { type: 'boolean', description: 'true: only archived cards; false: only the others (the default).' },
       includeArchived: { type: 'boolean', description: 'Archived and not archived cards.' },
     }, ['board']),
-    run: async ({ board: boardId, text, column, epic, owner, tag, archived, includeArchived }) => {
+    run: async ({ board: boardId, text, column, epic, owner, tag, blocked, archived, includeArchived }) => {
       const board = await getBoard(boardId);
       const me = owner === 'me' ? (await api('GET', '/api/me')).user.id : owner;
       const archivedEpics = new Set(board.epics.filter((e) => e.archived).map((e) => e.id));
@@ -119,10 +152,11 @@ const TOOLS = [
       const cards = board.cards
         .filter((c) => (!needle || `${c.id} ${c.title} ${c.description}`.toLowerCase().includes(needle))
           && (!column || c.column === column) && (epic === undefined || c.epic === epic) && (!me || c.owners.includes(me))
-          && (!tag || c.tags.includes(tag)) && (includeArchived || (c.archived || archivedEpics.has(c.epic)) === (archived === true)))
+          && (!tag || c.tags.includes(tag)) && (blocked === undefined || Boolean(c.blocked) === blocked) && (includeArchived || (c.archived || archivedEpics.has(c.epic)) === (archived === true)))
         .sort((a, b) => columns.indexOf(a.column) - columns.indexOf(b.column) || a.order - b.order)
-        .map(({ id: cardId, title, column: col, epic: e, group, parent, priority, owners, tags, archived: a, version, conflicts }) => ({
+        .map(({ id: cardId, title, column: col, epic: e, group, parent, priority, owners, tags, blocked: reason, archived: a, version, conflicts }) => ({
           id: cardId, title, column: col, epic: e, group, parent, priority, owners, tags, archived: a, version,
+          ...(reason && { blocked: reason }),
           ...(Object.keys(conflicts ?? {}).length && { conflicts: Object.keys(conflicts) }),
         }));
       return { cards };
@@ -196,6 +230,7 @@ const TOOLS = [
     inputSchema: schema({
       board: BOARD,
       epic: id('Epic id to change. Leave it out to create one.'),
+      version: { ...VERSION_FIELD, description: `Required to change an epic. ${VERSION_FIELD.description}` },
       title: id('Title. Required to create.'),
       description: id('Long text.'),
       color: id('#rrggbb or "".'),
@@ -203,15 +238,17 @@ const TOOLS = [
       groups: { type: 'array', items: { type: 'object', properties: { code: { type: 'string' }, title: { type: 'string' } }, required: ['code'] }, description: 'Groups of the epic. Replaces the whole list.' },
       cards: list('Ids of cards to move into this epic (without group), in the same write; for loose cards that grew into an epic.'),
     }, ['board']),
-    run: async ({ board, epic, ...fields }) => (epic
-      ? api('PATCH', `/api/boards/${enc(board)}/epics/${enc(epic)}`, fields)
-      : api('POST', `/api/boards/${enc(board)}/epics`, fields)),
+    run: async ({ board, epic, ...fields }) => {
+      if (!epic) return api('POST', `/api/boards/${enc(board)}/epics`, fields);
+      if (fields.version === undefined) throw new Error('missing argument: version (of the epic, from get_board)');
+      return api('PATCH', `/api/boards/${enc(board)}/epics/${enc(epic)}`, fields);
+    },
   },
   {
     name: 'delete_epic',
     description: 'Delete an epic without cards. Only when the user asked for it.',
-    inputSchema: schema({ board: BOARD, epic: id('Epic id.') }, ['board', 'epic']),
-    run: async ({ board, epic }) => api('DELETE', `/api/boards/${enc(board)}/epics/${enc(epic)}`, {}),
+    inputSchema: schema({ board: BOARD, epic: id('Epic id.'), version: VERSION_FIELD }, ['board', 'epic', 'version']),
+    run: async ({ board, epic, version }) => api('DELETE', `/api/boards/${enc(board)}/epics/${enc(epic)}`, { version }),
   },
   {
     name: 'set_catalogs',
@@ -235,9 +272,16 @@ const TOOLS = [
   },
   {
     name: 'history',
-    description: 'Last writes of a board or of one card, newest first: who, when, and the state before and after.',
-    inputSchema: schema({ board: BOARD, card: id('Only the writes of this card.'), limit: { type: 'integer', minimum: 1, description: 'Default 20.' } }, ['board']),
-    run: async ({ board, card, limit = 20 }) => api('GET', `/api/boards/${enc(board)}/history?limit=${enc(limit)}${card ? `&card=${enc(card)}` : ''}`),
+    readOnly: true,
+    description: 'Last writes of a board or of one card, newest first: who, when, and the fields that changed with their value before and after.',
+    inputSchema: schema({
+      board: BOARD, card: id('Only the writes of this card.'), limit: { type: 'integer', minimum: 1, description: 'Default 20.' },
+      full: FULL('The whole state before and after of everything each write touched. Long: only if the changed fields are not enough.'),
+    }, ['board']),
+    run: async ({ board, card, limit = 20, full }) => {
+      const { entries } = await api('GET', `/api/boards/${enc(board)}/history?limit=${enc(limit)}${card ? `&card=${enc(card)}` : ''}`);
+      return { entries: full ? entries : entries.map((entry) => ({ ...entry, changes: entry.changes.map(briefChange) })) };
+    },
   },
   {
     name: 'undo',
@@ -247,6 +291,7 @@ const TOOLS = [
   },
   {
     name: 'export_markdown',
+    readOnly: true,
     description: 'Export a board, one epic or one card with its subtasks as Markdown (format atalaya/1), or the exact board as JSON.',
     inputSchema: schema({ board: BOARD, epic: id('Only this epic.'), card: id('Only this card and its subtasks.'), format: { type: 'string', enum: ['md', 'json'], description: 'Default md.' } }, ['board']),
     run: async ({ board, epic, card, format = 'md' }) => api('GET', `/api/boards/${enc(board)}/export?format=${enc(format)}${epic ? `&epic=${enc(epic)}` : ''}${card ? `&card=${enc(card)}` : ''}`),
@@ -264,20 +309,28 @@ const TOOLS = [
   },
 ];
 
-// Herramientas de las extensiones: las declara cada una (GET /api/extensions) y cada una llama a una ruta suya del tablero.
-// Los :parámetros de la ruta salen de los argumentos; el resto va en la query (GET) o en el cuerpo.
-async function extensionTools() {
-  let extensions;
-  try {
-    ({ extensions } = await api('GET', '/api/extensions'));
-  } catch {
-    return [];
-  }
-  return extensions.flatMap((ext) => ext.tools.map((tool) => {
+// Campos que las extensiones añaden a las tarjetas y las épicas, para las herramientas que las escriben. Los readOnly solo los
+// escribe la extensión.
+const FIELD_TYPES = { text: { type: 'string' }, list: { type: 'array', items: { type: 'string' } }, number: { type: 'number' }, object: { type: 'object' }, json: {} };
+const EXTENDED = { create_card: 'card', update_card: 'card', save_epic: 'epic' };
+
+function extensionFields(extensions, kind) {
+  return Object.fromEntries(extensions.flatMap((ext) => Object.entries(ext.fields[kind] ?? {}).filter(([, spec]) => !spec.readOnly).map(([name, spec]) => [name, {
+    ...FIELD_TYPES[spec.type],
+    ...(spec.type === 'number' && !spec.signed && { minimum: 0 }),
+    description: `${ext.labels.en?.[name] ?? name}.${spec.type === 'list' ? ' Replaces the whole list.' : ''} Extension ${ext.name}: only saved on boards that have it enabled.`,
+  }])));
+}
+
+// Herramientas de una extensión (GET /api/extensions): cada una llama a una ruta suya del tablero. Los :parámetros de la ruta
+// salen de los argumentos; el resto va en la query (GET) o en el cuerpo.
+function extensionTools(ext) {
+  return ext.tools.map((tool) => {
     const [method, pattern = ''] = tool.route.split(' ');
     const own = tool.inputSchema ?? {};
     return {
       name: tool.name,
+      readOnly: method === 'GET',
       description: `${tool.description} Extension ${ext.name}: only on boards that have it enabled.`,
       inputSchema: { ...own, type: 'object', properties: { board: BOARD, ...own.properties }, required: ['board', ...(own.required ?? [])] },
       run: async ({ board, ...args }) => {
@@ -293,19 +346,49 @@ async function extensionTools() {
         return api('GET', query ? `${url}?${query}` : url);
       },
     };
-  }));
+  });
+}
+
+function allTools(extensions) {
+  const core = TOOLS.map((tool) => (EXTENDED[tool.name] ? {
+    ...tool, inputSchema: { ...tool.inputSchema, properties: { ...tool.inputSchema.properties, ...extensionFields(extensions, EXTENDED[tool.name]) } },
+  } : tool));
+  return [...core, ...extensions.flatMap(extensionTools)];
+}
+
+// Si el cliente leyó las herramientas con Atalaya parada, le faltan las de las extensiones: cuando vuelve a responder se le
+// avisa para que las lea otra vez.
+let listedOffline = false;
+
+async function listTools() {
+  const { extensions } = await api('GET', '/api/extensions').catch(() => ({ extensions: null }));
+  listedOffline = !extensions;
+  return allTools(extensions ?? []).map(({ name, description, inputSchema, readOnly }) => ({ name, description, inputSchema, ...(readOnly && { annotations: { readOnlyHint: true } }) }));
 }
 
 async function callTool({ name, arguments: args = {} } = {}) {
-  const tool = TOOLS.find((t) => t.name === name) ?? (await extensionTools()).find((t) => t.name === name);
+  const text = (value) => [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) }];
+  let extensions;
+  try {
+    ({ extensions } = await api('GET', '/api/extensions'));
+  } catch (e) {
+    return { content: text(e.message), isError: true };
+  }
+  if (listedOffline) send({ method: 'notifications/tools/list_changed' });
+  listedOffline = false;
+  const tool = allTools(extensions).find((t) => t.name === name);
   if (!tool) throw Object.assign(new Error(`unknown tool: ${name}`), { code: -32602 });
-  const text = (value) => [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }];
-  const missing = tool.inputSchema.required.filter((k) => args[k] === undefined || args[k] === null || args[k] === '');
+  const { properties, required, additionalProperties } = tool.inputSchema;
+  const missing = required.filter((k) => args[k] === undefined || args[k] === null || args[k] === '');
   if (missing.length) return { content: text(`missing argument: ${missing.join(', ')}`), isError: true };
+  // La API ignora lo que no conoce: aquí se dice, para que una errata no se pierda en silencio.
+  const unknown = additionalProperties === false ? Object.keys(args).filter((k) => !(k in properties)) : [];
+  if (unknown.length) return { content: text(`unknown argument: ${unknown.join(', ')}. ${name} takes: ${Object.keys(properties).join(', ')}`), isError: true };
   try {
     return { content: text(await tool.run(args)) };
   } catch (e) {
-    return { content: text(e.card ? `${e.message}\nCurrent card:\n${JSON.stringify(e.card, null, 2)}` : e.message), isError: true };
+    const kind = ['card', 'epic'].find((k) => e[k]);
+    return { content: text(kind ? `${e.message}\nCurrent ${kind}:\n${JSON.stringify(e[kind])}` : e.message), isError: true };
   }
 }
 
@@ -319,12 +402,12 @@ async function handle(method, params) {
   switch (method) {
     case 'initialize': return {
       protocolVersion: PROTOCOLS.includes(params?.protocolVersion) ? params.protocolVersion : PROTOCOLS[0],
-      capabilities: { tools: {}, resources: {} },
+      capabilities: { tools: { listChanged: true }, resources: {} },
       serverInfo: { name: 'atalaya', title: 'Atalaya', version: VERSION },
       instructions: INSTRUCTIONS,
     };
     case 'ping': return {};
-    case 'tools/list': return { tools: [...TOOLS, ...(await extensionTools())].map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) };
+    case 'tools/list': return { tools: await listTools() };
     case 'tools/call': return callTool(params);
     case 'resources/list': return { resources: RESOURCES.map(({ uri, name, title }) => ({ uri, name, title, mimeType: 'text/markdown' })) };
     case 'resources/read': return readResource(params);

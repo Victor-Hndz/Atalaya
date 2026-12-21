@@ -104,7 +104,7 @@ test('loose cards are found with epic "", archived ones only on request, and the
   assert.deepEqual(await titles({ epic: '' }), ['Suelta del MCP']);
   assert.deepEqual(await titles({ epic: '', archived: true }), ['Suelta archivada del MCP']);
   assert.deepEqual((await titles({ includeArchived: true })).sort(), ['De épica del MCP', 'Suelta archivada del MCP', 'Suelta del MCP']);
-  await call('save_epic', { board: boardId, epic: epic.id, cards: [loose.id] });
+  await call('save_epic', { board: boardId, epic: epic.id, version: epic.version, cards: [loose.id] });
   assert.deepEqual(await titles({ epic: epic.id }), ['Suelta del MCP', 'De épica del MCP']);
 });
 
@@ -114,9 +114,63 @@ test('an old version comes back as an error with the current version', async () 
   const stale = await call('update_card', { board: boardId, card: card.id, version: card.version, title: 'pisado' });
   assert.ok(stale.isError);
   assert.match(stale.text, /409/);
-  assert.match(stale.text, /"version": 2/);
+  assert.match(stale.text, /"version":2/);
   assert.ok((await call('delete_card', { board: boardId, card: card.id, version: card.version })).isError);
   assert.ok(!(await call('delete_card', { board: boardId, card: card.id, version: 2 })).isError);
+});
+
+test('an epic is changed and deleted with its version, like a card', async () => {
+  const { epic } = (await call('save_epic', { board: boardId, title: 'Con versión' })).data;
+  assert.match((await call('save_epic', { board: boardId, epic: epic.id, title: 'Sin versión' })).text, /version/);
+  const second = (await call('save_epic', { board: boardId, epic: epic.id, version: epic.version, description: 'dos' })).data.epic;
+  const stale = await call('save_epic', { board: boardId, epic: epic.id, version: epic.version, description: 'pisada' });
+  assert.ok(stale.isError);
+  assert.match(stale.text, /^409[^]*Current epic:[^]*"description":"dos"/);
+  assert.match((await call('delete_epic', { board: boardId, epic: epic.id, version: epic.version })).text, /^409/);
+  assert.equal((await call('delete_epic', { board: boardId, epic: epic.id, version: second.version })).isError, false);
+});
+
+test('a card is blocked with a reason, found by it and unblocked', async () => {
+  const { card } = (await call('create_card', { board: boardId, title: 'Espera a alguien' })).data;
+  const blocked = (await call('update_card', { board: boardId, card: card.id, version: card.version, blocked: 'falta el acceso' })).data.card;
+  const found = (await call('search_cards', { board: boardId, blocked: true })).data.cards;
+  assert.deepEqual(found.map((c) => [c.id, c.blocked]), [[card.id, 'falta el acceso']]);
+  await call('update_card', { board: boardId, card: card.id, version: blocked.version, blocked: '' });
+  assert.deepEqual((await call('search_cards', { board: boardId, blocked: true })).data.cards, []);
+  assert.ok((await call('search_cards', { board: boardId, blocked: false })).data.cards.every((c) => !('blocked' in c)));
+});
+
+test('an argument the tool does not know is refused instead of being lost', async () => {
+  const wrong = await call('create_card', { board: boardId, title: 'Con errata', owner: 'luis' });
+  assert.ok(wrong.isError);
+  assert.match(wrong.text, /unknown argument: owner/);
+  assert.deepEqual((await call('search_cards', { board: boardId, text: 'Con errata' })).data.cards, []);
+});
+
+test('get_board is a summary without cards or extension data; full gives the exact board', async () => {
+  const { epic } = (await call('save_epic', { board: boardId, title: 'Contada' })).data;
+  await call('create_card', { board: boardId, title: 'una', epic: epic.id });
+  await call('create_card', { board: boardId, title: 'dos', epic: epic.id, column: 'done' });
+  const parked = (await call('save_epic', { board: boardId, title: 'Aparcada', archived: true })).data.epic;
+  const { board } = (await call('get_board', { board: boardId })).data;
+  for (const field of ['cards', 'ext', 'next']) assert.ok(!(field in board), field);
+  assert.ok(board.columns.every((c) => 'role' in c && Number.isInteger(c.cardCount)));
+  const summary = board.epics.find((e) => e.id === epic.id);
+  assert.deepEqual([summary.cardCount, summary.doneCount, summary.version], [2, 1, 1]);
+  assert.ok(!board.epics.some((e) => e.id === parked.id));
+  assert.deepEqual(board.archivedEpics.find((e) => e.id === parked.id), { id: parked.id, title: 'Aparcada', version: parked.version });
+  const exact = (await (await fetch(`${base}/api/boards/${boardId}`)).json()).board;
+  assert.deepEqual((await call('get_board', { board: boardId, full: true })).data.board, exact);
+});
+
+test('history says only what changed in each write; full gives the whole states', async () => {
+  const { card } = (await call('create_card', { board: boardId, title: 'Con historia', description: 'larga' })).data;
+  await call('update_card', { board: boardId, card: card.id, version: card.version, priority: 'high' });
+  const [edit, creation] = (await call('history', { board: boardId, card: card.id })).data.entries;
+  assert.deepEqual(edit.changes, [{ kind: 'card', id: card.id, title: 'Con historia', changed: { priority: { before: 'medium', after: 'high' } } }]);
+  assert.deepEqual(creation.changes, [{ kind: 'card', id: card.id, title: 'Con historia', created: true }]);
+  assert.deepEqual([edit.by, typeof edit.at], ['ana', 'string']);
+  assert.equal((await call('history', { board: boardId, card: card.id, full: true })).data.entries[0].changes[0].after.description, 'larga');
 });
 
 test('Markdown import previews first and applies only with apply', async () => {
@@ -135,6 +189,8 @@ test('the tools of the extensions are listed with the board and call their route
   assert.ok(summary, 'hours_summary');
   assert.deepEqual(summary.inputSchema.required, ['board']);
   assert.ok(tools.find((t) => t.name === 'azure_prs_unlink').inputSchema.required.includes('key'));
+  const readOnly = tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name).sort();
+  assert.deepEqual(readOnly, ['azure_prs_list', 'azure_search', 'export_markdown', 'get_board', 'get_card', 'history', 'hours_summary', 'list_boards', 'search_cards']);
   await fetch(`${base}/api/boards/${boardId}/extensions`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hours: {} }) });
   const workday = (await call('hours_set_workday', { board: boardId, holidays: [{ date: '2026-12-25', reason: 'Navidad' }] })).data.workday;
   assert.deepEqual(workday.holidays, [{ date: '2026-12-25', reason: 'Navidad' }]);
@@ -163,6 +219,46 @@ test('Azure from the MCP: search read only, link to a card and create a card fro
   assert.ok(again.isError);
   assert.match(again.text, new RegExp(`409.*${created.id}`));
   assert.deepEqual((await call('azure_search', { board })).data.projects[0].workItems[0].cards, [created.id]);
+
+  // Los campos de las extensiones se ven y se escriben como los del núcleo; los que solo escribe la extensión no se ofrecen.
+  const fields = tools.find((t) => t.name === 'update_card').inputSchema.properties;
+  assert.deepEqual([fields.branch.type, fields.files.type, fields.prs.type, fields.adjustH.minimum, fields.steps, fields.conflicts], ['string', 'array', 'array', undefined, undefined, undefined]);
+  assert.match(fields.branch.description, /git/);
+  assert.equal(tools.find((t) => t.name === 'save_epic').inputSchema.properties.pr.type, 'string');
+  const coded = (await call('update_card', { board, card: created.id, version: created.version, branch: 'feature/x', commit: 'abc1234', files: ['a.js'], prs: ['PR-40'] })).data.card;
+  assert.deepEqual([coded.branch, coded.commit, coded.files, coded.prs], ['feature/x', 'abc1234', ['a.js'], ['PR-40']]);
+  assert.equal((await call('save_epic', { board, title: 'Con PR', pr: 'PR-40' })).data.epic.pr, 'PR-40');
+});
+
+test('started before Atalaya, the client is told to read the tools again once it answers', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-mcp-late-'));
+  const probe = createServer(dir, { timers: false });
+  await new Promise((ok) => probe.listen(0, '127.0.0.1', ok));
+  const { port } = probe.address();
+  await new Promise((ok) => probe.close(ok));
+  const other = spawn(process.execPath, [path.join(__dirname, '..', 'mcp', 'atalaya-mcp.js')], { env: { ...process.env, ATALAYA_URL: `http://127.0.0.1:${port}` } });
+  const messages = [];
+  const waiting = [];
+  readline.createInterface({ input: other.stdout }).on('line', (line) => { messages.push(JSON.parse(line)); waiting.shift()?.(); });
+  const send = async (id, method, params) => {
+    other.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+    while (!messages.some((m) => m.id === id)) await new Promise((ok) => waiting.push(ok));
+    return messages.find((m) => m.id === id).result;
+  };
+  let late;
+  try {
+    assert.equal((await send(1, 'initialize', {})).capabilities.tools.listChanged, true);
+    assert.ok(!(await send(2, 'tools/list')).tools.some((t) => t.name === 'hours_summary'));
+    late = createServer(dir, { timers: false });
+    await new Promise((ok) => late.listen(port, '127.0.0.1', ok));
+    for (const id of [3, 4]) await send(id, 'tools/call', { name: 'list_boards', arguments: {} });
+    assert.equal(messages.filter((m) => m.method === 'notifications/tools/list_changed').length, 1);
+    assert.ok((await send(5, 'tools/list')).tools.some((t) => t.name === 'hours_summary'));
+  } finally {
+    other.kill();
+    late?.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('resources: the usage guide and the Markdown format', async () => {
@@ -179,10 +275,10 @@ test('an unreachable Atalaya is an error result, not a crash', async () => {
   const other = spawn(process.execPath, [path.join(__dirname, '..', 'mcp', 'atalaya-mcp.js')], { env: { ...process.env, ATALAYA_URL: 'http://127.0.0.1:1' } });
   const line = await new Promise((ok) => {
     readline.createInterface({ input: other.stdout }).once('line', ok);
-    other.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_boards', arguments: {} } })}\n`);
+    other.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'azure_prs_list', arguments: { board: 'x' } } })}\n`);
   });
   other.kill();
   const { result } = JSON.parse(line);
   assert.equal(result.isError, true);
-  assert.match(result.content[0].text, /Atalaya/);
+  assert.match(result.content[0].text, /Atalaya is not reachable/, 'also for the tools of the extensions, which are not known without the server');
 });

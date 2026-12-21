@@ -1,6 +1,6 @@
 # Connecting the MCP server
 
-`mcp/atalaya-mcp.js` is an MCP server over stdio (JSON-RPC 2.0, one message per line), with no SDK and no dependencies. It calls the HTTP API, so **Atalaya must be running** (`node core/server.js`). It never writes files.
+`mcp/atalaya-mcp.js` is an MCP server over stdio (JSON-RPC 2.0, one message per line), with no SDK and no dependencies. It calls the HTTP API, so **Atalaya must be running** (`node core/server.js`). It never writes files. If the client starts before Atalaya, it only sees the core tools: after the first call that gets an answer, the server tells it to read the list again (`notifications/tools/list_changed`); a client that ignores this needs a restart of the MCP server.
 
 - Tools: see [using-atalaya.md](using-atalaya.md). Resources: `atalaya://guide` and `atalaya://markdown-format`. The usage rules also come in the `instructions` of `initialize`.
 - Environment: `ATALAYA_URL` (default `http://127.0.0.1:6431`). Point it to another port to use a test server, for example the demo: `http://127.0.0.1:6439`.
