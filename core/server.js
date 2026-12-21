@@ -134,7 +134,8 @@ function syncCards(board, changes, at, sweep = false) {
   }
 }
 
-// Una épica con tarjetas, todas en la columna con rol done, se completa y se archiva; si una vuelve atrás deja de estar completada pero sigue archivada.
+// Una épica con tarjetas, todas en la columna con rol done, se completa y se archiva; si vuelve a tener algo pendiente, se reabre y
+// sale del archivo: si no, lo pendiente quedaría oculto. Archivar a mano una épica sin completar no cambia aquí.
 function syncEpics(board, changes) {
   const done = new Set(board.columns.filter((c) => c.role === 'done').map((c) => c.id));
   for (const epic of board.epics) {
@@ -143,7 +144,7 @@ function syncEpics(board, changes) {
     if (completed === epic.completed) continue;
     touch(board, changes, 'epic', epic.id);
     epic.completed = completed;
-    if (completed) epic.archived = true;
+    epic.archived = completed;
   }
 }
 

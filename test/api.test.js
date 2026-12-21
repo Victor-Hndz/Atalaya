@@ -180,7 +180,7 @@ test('a card has several owners, the first is the main one', async () => {
   assert.deepEqual((await api('PATCH', `/api/boards/${boardId}/cards/${c.id}`, { owners: [] })).body.card.owners, []);
 });
 
-test('an epic is completed and archived when all its cards are done, and reopened but kept archived when one goes back', async () => {
+test('an epic is completed and archived when all its cards are done, and reopened and out of the archive when something is pending again', async () => {
   const epic = (await api('POST', `/api/boards/${boardId}/epics`, { title: 'Se cierra' })).body.epic;
   assert.deepEqual([epic.completed, epic.archived], [false, false]);
   const a = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'a', epic: epic.id, column: 'todo' })).body.card;
@@ -193,9 +193,11 @@ test('an epic is completed and archived when all its cards are done, and reopene
   const [last] = (await api('GET', `/api/boards/${boardId}/history?limit=1`)).body.entries;
   assert.deepEqual(last.changes.find((c) => c.kind === 'epic').after.completed, true);
   await api('PATCH', `/api/boards/${boardId}/cards/${a.id}`, { column: 'doing' });
-  assert.deepEqual([(await epicNow()).completed, (await epicNow()).archived], [false, true]);
-  await api('PATCH', `/api/boards/${boardId}/epics/${epic.id}`, { archived: false });
-  assert.equal((await epicNow()).archived, false);
+  assert.deepEqual([(await epicNow()).completed, (await epicNow()).archived], [false, false]);
+  await api('PATCH', `/api/boards/${boardId}/cards/${a.id}`, { column: 'done' });
+  assert.equal((await epicNow()).archived, true);
+  await api('POST', `/api/boards/${boardId}/cards`, { title: 'c', epic: epic.id, column: 'todo' });
+  assert.deepEqual([(await epicNow()).completed, (await epicNow()).archived], [false, false], 'a new card does not stay hidden');
 });
 
 test('an epic can be archived by hand without being completed', async () => {
