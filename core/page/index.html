@@ -647,7 +647,7 @@ const TEXTS = {
     chooseFile: 'Elegir fichero…', importText: 'O pega el contenido',
     importTarget: 'Destino', importMerge: 'Fusionar en este tablero', importNew: 'Tablero nuevo', preview: 'Ver cambios', apply: 'Aplicar',
     plan_create: 'Crea', plan_change: 'Cambia', plan_ignore: 'Ignora', unchanged: 'sin cambios', imported: 'Importado: {0} nuevos, {1} cambiados',
-    card_: 'tarjeta', column_: 'columna', epic_: 'épica', ext_: 'extensión', accept: 'Aceptar', yes: 'sí', no: 'no', answer: 'Respuesta',
+    card_: 'tarjeta', column_: 'columna', epic_: 'épica', ext_: 'extensión', extension_: 'extensión', 'stays only on the original board': 'se queda solo en el tablero original', 'extension not installed': 'extensión no instalada aquí', accept: 'Aceptar', yes: 'sí', no: 'no', answer: 'Respuesta',
     conflictTitle: 'Conflicto de edición', keepMine: 'Guardar lo mío', seeTheirs: 'Ver lo nuevo',
     blockedField: 'Bloqueada (motivo)', blockedHint: 'vacío si no lo está', blocked_: 'Bloqueada',
     extensions: 'Extensiones', advanced: 'Configuración de las extensiones (JSON)', extensionsHelp: 'Activas y su configuración: {"nombre": {…}}', none_: 'ninguna',
@@ -703,7 +703,7 @@ const TEXTS = {
     chooseFile: 'Choose a file…', importText: 'Or paste the content',
     importTarget: 'Target', importMerge: 'Merge into this board', importNew: 'New board', preview: 'Show changes', apply: 'Apply',
     plan_create: 'Creates', plan_change: 'Changes', plan_ignore: 'Ignores', unchanged: 'unchanged', imported: 'Imported: {0} new, {1} changed',
-    card_: 'card', column_: 'column', epic_: 'epic', ext_: 'extension', accept: 'OK', yes: 'yes', no: 'no', answer: 'Answer',
+    card_: 'card', column_: 'column', epic_: 'epic', ext_: 'extension', extension_: 'extension', accept: 'OK', yes: 'yes', no: 'no', answer: 'Answer',
     conflictTitle: 'Edit conflict', keepMine: 'Save mine', seeTheirs: 'See theirs',
     blockedField: 'Blocked (reason)', blockedHint: 'empty if it is not', blocked_: 'Blocked',
     extensions: 'Extensions', advanced: 'Extension settings (JSON)', extensionsHelp: 'Enabled ones and their settings: {"name": {…}}', none_: 'none',
@@ -741,6 +741,7 @@ let board = null;
 let me = null;
 let editing = null;
 let editingColumn = null;
+let editingEpic = null;
 let editingOwners = [];
 let editingDetail = [];
 let showArchived = localStorage.getItem('atalaya.showArchived') === '1';
@@ -1281,7 +1282,7 @@ function archiveRow({ kind, item }) {
     dot.style.background = item.color || 'var(--muted)';
     const own = board.cards.filter((c) => c.epic === item.id);
     sub.textContent = [t('cardsCount', own.length), item.completed ? `✓ ${t('completed')}` : t('notCompleted')].join(' · ');
-    actions.append(button(t('see'), () => setView(item.id), 'ghost'), button(t('restore'), () => run(api('PATCH', boardUrl(`/epics/${encodeURIComponent(item.id)}`), { archived: false }))));
+    actions.append(button(t('see'), () => setView(item.id), 'ghost'), button(t('restore'), () => run(api('PATCH', boardUrl(`/epics/${encodeURIComponent(item.id)}`), { archived: false, version: item.version }))));
   } else {
     const epic = epicOf(item.epic);
     if (epic?.color) dot.style.background = epic.color;
@@ -1793,7 +1794,25 @@ function readCardForm() {
   };
 }
 
-// Solo se envían los campos cambiados. Si otro guardó antes, se reintenta sola cuando no tocó los mismos campos.
+// Guarda lo cambiado de una tarjeta o épica con la versión que se abrió. Si otro guardó antes, se reintenta sola cuando no tocó
+// los mismos campos; si los tocó, se pregunta. Devuelve null si se prefiere ver lo nuevo (lo enseña showTheirs).
+async function patchVersioned(kind, original, patch, showTheirs) {
+  const url = boardUrl(`/${kind}s/${encodeURIComponent(original.id)}`);
+  try {
+    return await api('PATCH', url, { ...patch, version: original.version });
+  } catch (e) {
+    const current = e.data?.[kind];
+    if (e.status !== 409 || !current) throw e;
+    const clashes = L.clashingFields(patch, original, current);
+    if (clashes.length && !(await ask({ title: t('conflictTitle'), text: t('conflict', clashes.map(fieldLabel).join(', ')), ok: t('keepMine'), cancel: t('seeTheirs') }))) {
+      board[`${kind}s`] = board[`${kind}s`].map((x) => (x.id === current.id ? current : x));
+      showTheirs(current);
+      return null;
+    }
+    return api('PATCH', url, { ...patch, version: current.version });
+  }
+}
+
 // Devuelve false para dejar el diálogo abierto con la versión nueva.
 async function saveCard() {
   const values = readCardForm();
@@ -1802,25 +1821,14 @@ async function saveCard() {
     warn(await api('POST', boardUrl('/cards'), { ...fields, owners: values.owners }));
     return;
   }
-  const original = editing;
-  const base = { ...original, validations: cardValidations(original) };
-  const patch = Object.fromEntries(Object.entries(values).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(base[k])));
+  const patch = L.changedFields(values, { ...editing, validations: cardValidations(editing) });
   if (!Object.keys(patch).length) return;
-  const url = boardUrl(`/cards/${encodeURIComponent(original.id)}`);
-  try {
-    warn(await api('PATCH', url, { ...patch, version: original.version }));
-  } catch (e) {
-    if (e.status !== 409 || !e.data.card) throw e;
-    const current = e.data.card;
-    const clashes = Object.keys(patch).filter((k) => JSON.stringify(current[k]) !== JSON.stringify(original[k]));
-    if (clashes.length && !(await ask({ title: t('conflictTitle'), text: t('conflict', clashes.map(fieldLabel).join(', ')), ok: t('keepMine'), cancel: t('seeTheirs') }))) {
-      board.cards = board.cards.map((c) => (c.id === current.id ? current : c));
-      snapshots.delete($('cardDialog'));
-      openCard(current.id);
-      return false;
-    }
-    warn(await api('PATCH', url, { ...patch, version: current.version }));
-  }
+  const saved = await patchVersioned('card', editing, patch, (current) => {
+    snapshots.delete($('cardDialog'));
+    openCard(current.id);
+  });
+  if (!saved) return false;
+  warn(saved);
 }
 
 // ---------- Tablero, épicas, catálogos, usuario ----------
@@ -1869,6 +1877,7 @@ function openEpics(id = '') {
   const form = $('epicForm');
   options(form.id, [['', `＋ ${t('newEpic')}`], ...board.epics.map((e) => [e.id, epicLabel(e)])], id);
   const epic = epicOf(id);
+  editingEpic = epic ? structuredClone(epic) : null;
   $('epicHeading').textContent = epic ? `${t('epic')} ${epic.id}` : t('newEpic');
   form.title.value = epic?.title ?? '';
   const colorInput = form.querySelector('input[name=color]') ?? Object.assign(el('input'), { type: 'hidden', name: 'color' });
@@ -1889,13 +1898,15 @@ async function saveEpic() {
     const [code, ...title] = line.split(/\s+/);
     return { code, title: title.join(' ') };
   });
-  const body = { title: form.title.value, color: form.color.value, description: form.description.value, groups, archived: form.archived.checked };
-  const { epic } = form.id.value
-    ? await api('PATCH', boardUrl(`/epics/${encodeURIComponent(form.id.value)}`), body)
-    : await api('POST', boardUrl('/epics'), body);
+  const values = { title: form.title.value.trim(), color: form.color.value, description: form.description.value.trim(), groups, archived: form.archived.checked };
+  const saved = editingEpic
+    ? await patchVersioned('epic', editingEpic, L.changedFields(values, editingEpic), (current) => openEpics(current.id))
+    : await api('POST', boardUrl('/epics'), values);
+  if (!saved) return false;
+  const { epic } = saved;
   // El aviso del servidor puede llegar después: el tablero se pinta ya con la épica guardada.
   board.epics = [...board.epics.filter((e) => e.id !== epic.id), epic].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
-  if (!form.id.value) setView(epic.id);
+  if (!editingEpic) setView(epic.id);
 }
 
 // Pasar sueltas a una épica: nueva con estas o una existente, en una sola escritura (cards en la épica).
@@ -2022,9 +2033,9 @@ function importRequest(apply) {
 
 function renderPlan(plan) {
   const line = (x) => {
-    const what = [t(`${x.kind}_`), x.id, x.title].filter(Boolean).join(' ');
+    const what = [t(`${x.kind}_`), x.id, x.title === x.id ? '' : x.title].filter(Boolean).join(' ');
     if (x.fields) return `${what}: ${x.fields.map(fieldLabel).join(', ')}`;
-    return x.reason ? `${what} — ${x.reason === 'unchanged' ? t('unchanged') : x.reason}` : what;
+    return x.reason ? `${what} — ${t(x.reason)}` : what;
   };
   $('importPlan').replaceChildren(...['create', 'change', 'ignore'].map((key) => {
     const box = el('details');
@@ -2180,7 +2191,7 @@ $('epicForm').id.addEventListener('change', () => openEpics($('epicForm').id.val
 $('deleteEpicBtn').addEventListener('click', async () => {
   const id = $('epicForm').id.value;
   if (!(await ask({ title: t('delete'), text: `${epicLabel(epicOf(id))}?`, ok: t('delete'), danger: true }))) return;
-  run(api('DELETE', boardUrl(`/epics/${encodeURIComponent(id)}`)).then(() => {
+  run(api('DELETE', boardUrl(`/epics/${encodeURIComponent(id)}`), { version: editingEpic.version }).then(() => {
     board.epics = board.epics.filter((e) => e.id !== id);
     if (currentView() === id) setView('');
     openEpics('');

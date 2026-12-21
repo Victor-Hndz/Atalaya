@@ -8,6 +8,7 @@
 
 const fs = require('node:fs');
 const http = require('node:http');
+const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -86,7 +87,7 @@ function upgrade(board) {
   board.ext ??= {};
   board.archiveAfterH ??= ARCHIVE_AFTER_H;
   board.columns = board.columns.map((c) => ({ role: '', color: '', ...c }));
-  board.epics = board.epics.map((e) => ({ ...structuredClone(EPIC_DEFAULTS), ...e }));
+  board.epics = board.epics.map((e) => ({ ...structuredClone(EPIC_DEFAULTS), version: 1, ...e }));
   // Una tarjeta hecha de antes toma como llegada a done su última edición.
   const done = doneColumns(board);
   board.cards = board.cards.map(({ owner, ...c }) => ({
@@ -363,6 +364,32 @@ function isVersionable(dir) {
   return spawnSync('git', ['check-ignore', '-q', dir], { cwd: dir }).status === 1;
 }
 
+// Un solo servidor por carpeta de datos: dos se pisarían los tableros. El cerrojo es una tubería con nombre (en Linux y macOS, un
+// socket en la propia carpeta), que el sistema suelta al morir el proceso: una caída no deja la carpeta bloqueada. Devuelve si
+// la carpeta estaba libre.
+// ponytail: no ve a un servidor de otro equipo sobre la misma carpeta de red; haría falta un fichero que se renueve.
+function lockData(dataDir) {
+  const windows = process.platform === 'win32';
+  const dir = fs.realpathSync.native(dataDir);
+  const address = windows ? `\\\\.\\pipe\\atalaya-${crypto.createHash('sha256').update(dir).digest('hex')}` : path.join(dir, 'server.sock');
+  const attempt = (last) => new Promise((ok) => {
+    const lock = net.createServer((socket) => socket.destroy()).unref();
+    lock.once('listening', () => ok(true));
+    lock.once('error', (e) => {
+      if (e.code !== 'EADDRINUSE') {
+        console.error(`Atalaya: no se puede comprobar si ${dataDir} ya está en uso: ${e.message}`);
+        return ok(true);
+      }
+      if (windows || last) return ok(false);
+      // Un socket que nadie atiende quedó de una caída: se quita y se vuelve a probar.
+      const probe = net.connect(address, () => { probe.destroy(); ok(false); });
+      probe.once('error', () => { fs.rmSync(address, { force: true }); ok(attempt(true)); });
+    });
+    lock.listen(address);
+  });
+  return attempt(false);
+}
+
 function toList(value) {
   const list = Array.isArray(value) ? value : String(value ?? '').split(',');
   return [...new Set(list.map((x) => String(x).trim()).filter(Boolean))];
@@ -466,6 +493,11 @@ function cleanCatalogs(data) {
     if (new Set(clean.sizes.map((s) => s.id)).size !== clean.sizes.length) throw httpError('repeated size ids');
   }
   return clean;
+}
+
+// Quien escribe manda la versión que leyó: si ya hay otra, 409 con la tarjeta o épica actual. Sin versión se acepta.
+function checkVersion(kind, item, version) {
+  if (version !== undefined && version !== item.version) throw httpError(`${item.id} changed since version ${version}`, 409, { [kind]: item });
 }
 
 // Tarjetas que se pasan a una épica al crearla o editarla (cards: [ids]), p. ej. sueltas que han crecido.
@@ -1070,7 +1102,7 @@ function createServer(dataDir, options = {}) {
   const validateCard = validateWith('validateCard');
   const validateEpic = validateWith('validateEpic');
 
-  // Cierra una escritura: sube la versión de las tarjetas cambiadas, guarda, apunta en el historial y avisa a las páginas.
+  // Cierra una escritura: sube la versión de las tarjetas y épicas cambiadas, guarda, apunta en el historial y avisa a las páginas.
   // Antes, onChange de cada extensión activa puede completar lo cambiado, salvo al deshacer y al importar una copia JSON (hooks
   // false), que ya traen lo que completaron las extensiones.
   // Una escritura ajena (foreign: la trae una extensión de otro sitio, p. ej. otro equipo) tampoco pasa por onChange, y sus
@@ -1091,6 +1123,7 @@ function createServer(dataDir, options = {}) {
       const current = stateOf(board, change.kind, change.id);
       if (sameState(change.before, current)) continue;
       const version = (change.before?.version ?? current?.version ?? 0) + 1;
+      if (change.kind === 'epic' && current) current.version = version;
       if (change.kind === 'card' && current) Object.assign(current, extra.foreign ? { version } : { version, updatedAt: at, updatedBy: user.id });
       done.push({ ...change, after: structuredClone(current) });
     }
@@ -1178,13 +1211,18 @@ function createServer(dataDir, options = {}) {
       board.title = String(body.title ?? model.title ?? '').trim() || 'Importado';
       if (MODES.includes(model.mode)) board.mode = model.mode;
       if (Number.isFinite(model.archiveAfterH) && model.archiveAfterH >= 0) board.archiveAfterH = model.archiveAfterH;
-      // De un JSON el tablero nuevo trae su paquete y sus extensiones; las que no existen aquí se ignoran.
-      const missing = Object.keys(model.extensions ?? {}).filter((name) => !registry.has(name));
-      board.extensions = Object.fromEntries(Object.entries(model.extensions ?? {}).filter(([name]) => registry.has(name)));
+      // De un JSON el tablero nuevo trae su paquete y sus extensiones, menos las que no existen aquí y las exclusivas (exclusive
+      // en extension.json): su configuración es solo del tablero original. Con la de share, la copia escribiría en la carpeta
+      // compartida y devolvería a todos los valores viejos.
+      const exclusive = (name) => registry.get(name)?.manifest.exclusive === true;
+      const names = Object.keys(model.extensions ?? {});
+      const left = names.filter((name) => !registry.has(name) || exclusive(name));
+      board.extensions = Object.fromEntries(names.filter((name) => !left.includes(name)).map((name) => [name, model.extensions[name]]));
+      if (left.some(exclusive)) board.mode = 'private';
       board.package = packages.has(model.package) ? model.package : '';
       const specs = { card: specsOf(board, 'card'), epic: specsOf(board, 'epic') };
       const { next, plan } = mergeImport(board, model, user.id, specs);
-      plan.ignore.push(...missing.map((name) => ({ kind: 'extension', id: name, title: name, reason: 'extension not installed' })));
+      plan.ignore.push(...left.map((name) => ({ kind: 'extension', id: name, title: name, reason: exclusive(name) ? 'stays only on the original board' : 'extension not installed' })));
       if (!next.columns.length) throw httpError('the import has no columns');
       board.extensions = checkExtensions(next, board.extensions);
       if (body.apply !== true) return [200, { plan }];
@@ -1312,6 +1350,7 @@ function createServer(dataDir, options = {}) {
       }
       case 'PATCH boards/:/epics/:': {
         const epic = find(board, 'epic', ids[1]);
+        checkVersion('epic', epic, body.version);
         const clean = cleanEpic(body, specsOf(board, 'epic'));
         const used = clean.groups && board.cards.find((c) => c.epic === epic.id && c.group && !clean.groups.some((g) => g.code === c.group));
         if (used) throw httpError(`group ${used.group} is used by ${used.id}`, 409);
@@ -1325,7 +1364,7 @@ function createServer(dataDir, options = {}) {
         return [200, { epic }];
       }
       case 'DELETE boards/:/epics/:': {
-        find(board, 'epic', ids[1]);
+        checkVersion('epic', find(board, 'epic', ids[1]), body.version);
         const own = board.cards.filter((c) => c.epic === ids[1]);
         if (own.length) throw httpError(`epic ${ids[1]} has ${own.length} cards: move them first`, 409);
         touch(board, changes, 'epic', ids[1]);
@@ -1341,9 +1380,7 @@ function createServer(dataDir, options = {}) {
       }
       case 'PATCH boards/:/cards/:': {
         const card = find(board, 'card', ids[1]);
-        if (body.version !== undefined && body.version !== card.version) {
-          throw httpError(`${card.id} changed since version ${body.version}`, 409, { card });
-        }
+        checkVersion('card', card, body.version);
         const clean = cleanCard(body, specsOf(board, 'card'));
         if (clean.size && clean.estimateH === undefined && clean.size !== card.size) clean.estimateH = board.catalogs.sizes.find((s) => s.id === clean.size)?.hours ?? 0;
         const moved = clean.column !== undefined && clean.column !== card.column;
@@ -1359,7 +1396,7 @@ function createServer(dataDir, options = {}) {
       }
       case 'DELETE boards/:/cards/:': {
         const card = find(board, 'card', ids[1]);
-        if (body.version !== undefined && body.version !== card.version) throw httpError(`${card.id} changed since version ${body.version}`, 409, { card });
+        checkVersion('card', card, body.version);
         const children = board.cards.filter((c) => c.parent === ids[1]);
         if (children.length) throw httpError(`${ids[1]} has subtasks: ${children.map((c) => c.id).join(', ')}`, 409);
         touch(board, changes, 'card', ids[1]);
@@ -1528,5 +1565,23 @@ if (require.main === module) {
     console.error(`Atalaya no arranca: ${dataDir} está dentro de un repo git y no está ignorado.`);
     process.exit(1);
   }
-  createServer(dataDir).listen(port, '127.0.0.1', () => console.log(`Atalaya: http://127.0.0.1:${port}/ - ${dataDir}`));
+  lockData(dataDir).then((free) => {
+    if (!free) {
+      console.error(`Atalaya no arranca: ya está en marcha con los datos de ${dataDir}. Usa la que está abierta o ciérrala antes.`);
+      process.exit(1);
+    }
+    const server = createServer(dataDir);
+    server.once('error', (e) => {
+      console.error(`Atalaya no arranca: ${e.code === 'EADDRINUSE' ? `el puerto ${port} está ocupado; elige otro con --port` : e.message}`);
+      process.exit(1);
+    });
+    server.listen(port, '127.0.0.1', () => console.log(`Atalaya: http://127.0.0.1:${server.address().port}/ - ${dataDir}`));
+    // Al cerrar se escribe lo que esperaba a que otro programa soltara un fichero.
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+      process.once(signal, () => {
+        server.close();
+        process.exit(0);
+      });
+    }
+  });
 }

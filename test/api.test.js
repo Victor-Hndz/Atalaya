@@ -147,6 +147,26 @@ test('an epic can be archived by hand without being completed', async () => {
   assert.equal((await api('PATCH', `/api/boards/${boardId}/epics/${epic.id}`, { completed: true })).body.epic.completed, false);
 });
 
+test('an epic has a version: a write with an old one is refused with the current epic', async () => {
+  const url = `/api/boards/${boardId}/epics`;
+  const { epic } = (await api('POST', url, { title: 'Con versión', description: 'una' })).body;
+  assert.equal(epic.version, 1);
+  const second = (await api('PATCH', `${url}/${epic.id}`, { version: 1, description: 'dos' })).body.epic;
+  assert.equal(second.version, 2);
+  const stale = await api('PATCH', `${url}/${epic.id}`, { version: 1, description: 'pisada' });
+  assert.equal(stale.status, 409);
+  assert.deepEqual([stale.body.epic.version, stale.body.epic.description], [2, 'dos']);
+  assert.equal((await api('DELETE', `${url}/${epic.id}`, { version: 1 })).status, 409);
+  assert.equal((await api('PATCH', `${url}/${epic.id}`, { version: 2, description: 'dos' })).body.epic.version, 2, 'nothing changed');
+  // Lo que cambia el servidor (completar y archivar) también sube la versión: quien la tenía abierta no la desarchiva sin querer.
+  await api('POST', `/api/boards/${boardId}/cards`, { title: 'única', epic: epic.id, column: 'done' });
+  assert.equal((await api('PATCH', `${url}/${epic.id}`, { version: 2, archived: false })).status, 409);
+  assert.equal((await api('POST', `/api/boards/${boardId}/undo`)).status, 200);
+  assert.equal((await api('PATCH', `${url}/${epic.id}`, { title: 'Sin versión se acepta' })).status, 200);
+  const now = (await board()).epics.find((e) => e.id === epic.id);
+  assert.equal((await api('DELETE', `${url}/${epic.id}`, { version: now.version })).status, 200);
+});
+
 test('the last board cannot be deleted', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-last-'));
   const other = createServer(dir);

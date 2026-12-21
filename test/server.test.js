@@ -188,3 +188,63 @@ test('started from the command line, the extensions get the exports of the core'
     fs.rmSync(data, { recursive: true, force: true });
   }
 });
+
+// El servidor como lo arranca el usuario. Lo que se escribe en su stdin hace de Ctrl+C: en Windows no se puede mandar SIGINT a otro proceso.
+const CTRL_C = 'data:text/javascript,process.stdin.once("data",()=>process.emit("SIGINT")).unref()';
+
+async function startMain(data) {
+  const { spawn } = require('node:child_process');
+  const child = spawn(process.execPath, ['--import', CTRL_C, path.join(__dirname, '..', 'core', 'server.js'), '--port', '0', '--data', data]);
+  const run = { child, stderr: '', url: '', exited: new Promise((ok) => child.on('exit', ok)) };
+  child.stderr.on('data', (chunk) => { run.stderr += chunk; });
+  // El puerto 0 elige uno libre y el mensaje de arranque dice cuál.
+  await Promise.race([run.exited, new Promise((ok) => child.stdout.on('data', (chunk) => {
+    run.url = /http:\/\/127\.0\.0\.1:\d+/.exec(String(chunk))?.[0] ?? run.url;
+    if (run.url) ok();
+  }))]);
+  return run;
+}
+
+test('a second server on the same data folder does not start, and a crash does not leave the folder locked', async () => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-lock-'));
+  const first = await startMain(data);
+  try {
+    const second = await startMain(data);
+    second.child.kill();
+    assert.equal(second.url, '', 'it does not listen');
+    assert.equal(await second.exited, 1);
+    assert.match(second.stderr, /ya está en marcha/);
+    assert.equal((await fetch(`${first.url}/api/boards`)).status, 200, 'the first one goes on');
+    first.child.kill('SIGKILL');
+    await first.exited;
+    const third = await startMain(data);
+    assert.notEqual(third.url, '', third.stderr);
+    third.child.kill('SIGKILL');
+    await third.exited;
+  } finally {
+    first.child.kill('SIGKILL');
+    await first.exited;
+    fs.rmSync(data, { recursive: true, force: true });
+  }
+});
+
+test('Ctrl+C writes what was waiting for a held file before leaving', async () => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-stop-'));
+  const run = await startMain(data);
+  try {
+    const { boards: [{ id }] } = await (await fetch(`${run.url}/api/boards`)).json();
+    const rename = (title) => fetch(`${run.url}/api/boards/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title }) });
+    await rename('Antes');
+    const history = path.join(data, 'boards', `${id}.history.jsonl`);
+    const held = process.platform === 'win32' ? await holdFile(history, 2000) : null;
+    assert.equal((await rename('Al cerrar')).status, 200);
+    run.child.stdin.write('x');
+    assert.equal(await run.exited, 0);
+    await held?.released;
+    assert.match(fs.readFileSync(history, 'utf8'), /Al cerrar/);
+  } finally {
+    run.child.kill('SIGKILL');
+    await run.exited;
+    fs.rmSync(data, { recursive: true, force: true });
+  }
+});
