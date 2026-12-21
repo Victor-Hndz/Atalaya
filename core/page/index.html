@@ -223,7 +223,13 @@ main { display: flex; flex-direction: column; min-width: 0; height: 100vh; }
 /* --c: initial, para que sus etiquetas sin tono no tomen el color de la columna. */
 .card { --c: initial; position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px 10px 14px; box-shadow: var(--shadow); cursor: grab; display: grid; gap: 6px; min-width: 0; transition: transform .18s var(--curve), box-shadow .18s, opacity .18s, border-color .18s; }
 .card::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 4px; border-radius: 0 4px 4px 0; background: var(--epic, var(--border)); }
-.card:hover { transform: translateY(-2px); box-shadow: var(--shadow-high); }
+.card::before { transition: width .18s var(--curve); }
+@media (hover: hover) {
+  .card:hover { transform: translateY(-2px); box-shadow: var(--shadow-high); border-color: color-mix(in srgb, var(--epic, var(--muted)) 45%, var(--border)); }
+  .card:hover::before { width: 6px; }
+}
+/* Al pulsarla se hunde, salvo si lo pulsado es uno de sus botones. */
+.card:active:not(:has(button:active)) { transform: scale(.985); box-shadow: var(--shadow); transition-duration: .06s; }
 .card:has(.title:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
 .card .title:focus-visible { outline: none; }
 .card.dragging { opacity: .45; transform: rotate(1.5deg) scale(.98); }
@@ -283,6 +289,12 @@ label.check { display: inline-flex; flex-direction: row; gap: 8px; align-items: 
 .section > h3 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 dialog.drawer { margin: 0 0 0 auto; height: 100vh; max-height: 100vh; max-width: 100vw; width: min(680px, 100vw); border-radius: 18px 0 0 18px; border-right: 0; }
 dialog.drawer[open] { animation: slide .3s var(--curve); }
+/* La ficha crece desde su tarjeta (openFrom), en vez de entrar por el lado. Mientras dura se puede seguir usando la página. */
+dialog.drawer.grown, dialog.drawer.grown::backdrop { animation: none; }
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; }
+::view-transition-group(card) { animation-duration: .28s; animation-timing-function: var(--curve); border-radius: 14px 0 0 14px; overflow: clip; background: var(--surface); box-shadow: var(--shadow-high); }
+::view-transition-old(card), ::view-transition-new(card) { width: 100%; height: 100%; object-fit: none; object-position: top left; animation-duration: .18s; }
 dialog.drawer form { height: 100%; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; padding: 0; gap: 0; }
 .drawer-top { display: flex; align-items: center; gap: 8px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
 .drawer-top select { flex: 0 1 auto; min-width: 0; max-width: 50%; }
@@ -1201,6 +1213,26 @@ function openDialog(dialog, focus) {
   }
   markClean(dialog);
   (focus ?? dialog.querySelector('[autofocus], input:not([type=hidden]):not([type=checkbox]), select, textarea, button.primary'))?.focus({ preventScroll: true });
+}
+
+// Abre la ficha haciéndola crecer desde su tarjeta. Si no está a la vista, si se quiere menos movimiento o si el navegador no
+// sabe (View Transitions), se abre con la animación de siempre.
+async function openFrom(node, dialog, open) {
+  const box = node?.getBoundingClientRect();
+  const seen = box && box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth;
+  const grow = Boolean(seen && !stack.length && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  dialog.classList.toggle('grown', grow);
+  if (!grow) return open();
+  node.style.viewTransitionName = 'card';
+  const moving = document.startViewTransition(() => {
+    node.style.viewTransitionName = '';
+    dialog.style.viewTransitionName = 'card';
+    open();
+  });
+  // Si otra la corta, o la página no se ve, la ficha se abre igual: solo falta el movimiento.
+  moving.ready.catch(() => {});
+  moving.finished.catch(() => {}).then(() => { dialog.style.viewTransitionName = ''; });
+  await moving.updateCallbackDone;
 }
 
 // Cerrar con Cancelar, Escape o un clic fuera: si hay cambios sin guardar, se pregunta antes.
@@ -2185,8 +2217,12 @@ async function openCard(id, base = {}) {
   $('cardHours').textContent = hours?.label ?? '';
   $('cardMeta').textContent = card ? t('metaLine', person(card.creator).name, when(card.createdAt), card.updatedBy ? person(card.updatedBy).name : t('none'), when(card.updatedAt), card.version) : '';
   for (const node of [$('deleteCardBtn'), $('cardHistoryBtn'), $('exportCardBtn'), $('copyFullBtn'), $('cardMeta')]) node.hidden = !card;
-  openDialog(dialog, form.title);
-  dialog.querySelector('.drawer-body').scrollTop = 0;
+  // En varios carriles a la vez (por etiqueta o por persona), crece la que se ha pulsado.
+  const from = card && ([...document.querySelectorAll('.card:is(:hover, :focus-within)')].find((x) => x.dataset.id === card.id) ?? cardNode(card.id));
+  await openFrom(from, dialog, () => {
+    openDialog(dialog, form.title);
+    dialog.querySelector('.drawer-body').scrollTop = 0;
+  });
 }
 
 const requestCloseCard = () => requestClose($('cardDialog')).then((closed) => closed);

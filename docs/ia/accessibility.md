@@ -34,7 +34,7 @@ Checked by hand, with keyboard and mouse. Keep it when you change the page:
 - **No information by colour alone (1.4.1)**: priority has a symbol, the epic is written in its lane and in the card, and swatches have names.
 - **Chosen colours stay readable.** As text, their lightness is limited with `--ink-min` and `--ink-max`.
 - **Muted, not transparent.** To dim something use `--muted`; `opacity` lowers the contrast below the minimum. Borders of fields use `--field`.
-- `prefers-reduced-motion` removes the animations and `forced-colors` (Windows contrast themes) marks what is chosen with an outline.
+- `prefers-reduced-motion` removes the animations, also the card that grows into its detail (`openFrom`: a View Transition; without support, or with the card out of sight, the detail opens as any other dialog), and `forced-colors` (Windows contrast themes) marks what is chosen with an outline.
 
 ## Known limits
 
