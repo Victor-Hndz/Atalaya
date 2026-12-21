@@ -1,10 +1,27 @@
 # Connecting the MCP server
 
-`mcp/atalaya-mcp.js` is an MCP server over stdio (JSON-RPC 2.0, one message per line), with no SDK and no dependencies. It calls the HTTP API, so **Atalaya must be running** (`node core/server.js`). It never writes files. If the client starts before Atalaya, it only sees the core tools: after the first call that gets an answer, the server tells it to read the list again (`notifications/tools/list_changed`); a client that ignores this needs a restart of the MCP server.
+`mcp/atalaya-mcp.js` is an MCP server over stdio (JSON-RPC 2.0, one message per line), with no SDK and no dependencies. It calls the HTTP API, so **Atalaya must be running** (its shortcut, `npm start` or `node core/server.js`). It never writes files. If the client starts before Atalaya, it only sees the core tools: after the first call that gets an answer, the server tells it to read the list again (`notifications/tools/list_changed`); a client that ignores this needs a restart of the MCP server.
 
 - Tools: see [using-atalaya.md](using-atalaya.md). Resources: `atalaya://guide` and `atalaya://markdown-format`. The usage rules also come in the `instructions` of `initialize`.
 - Environment: `ATALAYA_URL` (default `http://127.0.0.1:6431`). Point it to another port to use a test server, for example the demo: `http://127.0.0.1:6439`.
 - Replace `/path/to/Atalaya` below with the folder of this repo. On Windows use forward slashes (`C:/Users/me/source/repos/Atalaya/...`) or escaped backslashes in JSON.
+
+## From the page (the easy way)
+
+"Guide and help" → "Connect an AI" lists the AI apps found on the computer and adds or removes the entry with one button. It uses the Node and the folder Atalaya runs with, touches nothing else in the file and keeps the previous one as `<file>.before-atalaya`. Restart the AI app after it. The list is data, `app/ai-clients.json`: to support another app, add its settings file there.
+
+| App | Settings file it writes |
+|---|---|
+| Claude Code | `~/.claude.json` |
+| Claude Desktop | `claude_desktop_config.json` (see below) |
+| Gemini (Antigravity) | `~/.gemini/config/mcp_config.json` |
+| Gemini CLI (company licences) | `~/.gemini/settings.json` |
+| GitHub Copilot (VS Code and CLI) | `~/.copilot/mcp-config.json` |
+| Cursor | `~/.cursor/mcp.json` |
+
+The browser chats (**Microsoft Copilot**, Gemini, ChatGPT) and Copilot Studio only accept remote MCP servers, and Atalaya is local only. For them the same tab has a copy and paste route: "Copy the board" copies it as Markdown with instructions, and the answer of the chat goes into Import, which shows the changes before applying them.
+
+The rest of this page is how to do it by hand.
 
 ## Claude Code
 
@@ -32,7 +49,7 @@ Check with `claude mcp list`, or `/mcp` inside a session.
 
 ## Claude Desktop
 
-Settings → Developer → Edit Config opens `claude_desktop_config.json` (Windows: `%APPDATA%\Claude\`, macOS: `~/Library/Application Support/Claude/`). Add:
+Settings → Developer → Edit Config opens `claude_desktop_config.json` (Windows: `%LOCALAPPDATA%\Claude-Data\claude_<id>\` in current versions, `%APPDATA%\Claude\` in older ones; macOS: `~/Library/Application Support/Claude/`). Add:
 
 ```json
 {
@@ -66,6 +83,10 @@ Restart Claude Desktop.
 ```
 
 Start it from the file (Start link) or "MCP: List Servers", then use Copilot Chat in Agent mode.
+
+## Gemini (Antigravity) and Gemini CLI
+
+Antigravity: `~/.gemini/config/mcp_config.json`. Gemini CLI: `~/.gemini/settings.json`. The same `mcpServers` entry as Claude Desktop in both.
 
 ## Cursor
 

@@ -2,6 +2,10 @@
   "name": "git",
   "version": "1.0.0",
   "description": "Project, branch, commits and files of a card. A subtask takes the project and branch of its parent.",
+  "about": {
+    "es": { "title": "Git", "text": "Apunta en cada tarjeta el proyecto, la rama, los commits y los ficheros. Útil si programas." },
+    "en": { "title": "Git", "text": "Notes the project, branch, commits and files on each card. Useful if you write code." }
+  },
   "fields": {
     "card": {
       "project": { "type": "text", "inherit": true },

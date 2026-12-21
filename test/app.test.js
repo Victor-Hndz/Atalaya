@@ -1,0 +1,169 @@
+'use strict';
+// La aplicación en el equipo: lanzador, cierre, accesos directos de Windows y conexión con las IA. Todo en carpetas temporales:
+// ni el escritorio ni la configuración de las IA de quien pasa los tests.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
+const { createServer } = require('../core/server.js');
+const { launch, showError } = require('../app/launch.js');
+
+const MCP = path.join(__dirname, '..', 'mcp', 'atalaya-mcp.js');
+let root;
+let home;
+let folders;
+let server;
+let base;
+const json = { 'content-type': 'application/json' };
+const api = async (method, url, body) => {
+  const res = await fetch(`${base}/api/app${url}`, { method, headers: json, body: body && JSON.stringify(body) });
+  return { status: res.status, body: await res.json() };
+};
+const ai = (body, id) => body.ai.clients.find((c) => c.id === id);
+const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+
+before(async () => {
+  root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-app-ñ ')));
+  home = path.join(root, 'home');
+  folders = { desktop: path.join(root, 'Escritorio'), startup: path.join(root, 'Inicio') };
+  for (const dir of [home, folders.desktop, folders.startup]) fs.mkdirSync(dir);
+  server = createServer(path.join(root, 'data'), { home, folders, timers: false });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+
+after(() => {
+  server.close();
+  fs.rmSync(root, { recursive: true, force: true, maxRetries: 10 });
+});
+
+test('connecting an AI adds only its entry, keeps a copy of the file and can be undone', async () => {
+  const file = path.join(home, '.claude.json');
+  const original = { theme: 'dark', mcpServers: { other: { command: 'x' } }, projects: { a: 1 } };
+  fs.writeFileSync(file, `\uFEFF${JSON.stringify(original)}`);
+  assert.deepEqual([ai((await api('GET', '/setup')).body, 'claude-code').state, ai((await api('GET', '/setup')).body, 'claude-code').detected], ['none', true]);
+
+  const connected = await api('PUT', '/ai/claude-code', { on: true });
+  assert.equal(ai(connected.body, 'claude-code').state, 'connected');
+  const entry = { type: 'stdio', command: process.execPath, args: [MCP], env: { ATALAYA_URL: base } };
+  assert.deepEqual(read(file), { ...original, mcpServers: { ...original.mcpServers, atalaya: entry } });
+  assert.deepEqual(JSON.parse(fs.readFileSync(`${file}.before-atalaya`, 'utf8').slice(1)), original);
+
+  fs.writeFileSync(file, JSON.stringify({ ...original, mcpServers: { atalaya: { ...entry, args: ['/old/mcp/atalaya-mcp.js'] } } }));
+  assert.equal(ai((await api('GET', '/setup')).body, 'claude-code').state, 'other', 'an entry of another folder is not taken as connected');
+
+  const removed = await api('PUT', '/ai/claude-code', { on: false });
+  assert.equal(ai(removed.body, 'claude-code').state, 'none');
+  assert.deepEqual(read(file), { ...original, mcpServers: {} });
+  assert.deepEqual(fs.readdirSync(home).sort(), ['.claude.json', '.claude.json.before-atalaya'], 'no temp files left');
+});
+
+test('an AI that is not installed yet can be prepared, each one in its own file', async () => {
+  const setup = (await api('GET', '/setup')).body;
+  assert.equal(ai(setup, 'gemini').detected, false);
+  for (const id of ['gemini', 'gemini-cli', 'copilot', 'cursor', 'claude-desktop']) assert.equal(ai((await api('PUT', `/ai/${id}`, { on: true })).body, id).state, 'connected', id);
+  assert.deepEqual(read(path.join(home, '.gemini', 'config', 'mcp_config.json')).mcpServers.atalaya.args, [MCP]);
+  assert.deepEqual(read(path.join(home, '.gemini', 'settings.json')).mcpServers.atalaya.args, [MCP]);
+  assert.deepEqual(read(path.join(home, '.copilot', 'mcp-config.json')).mcpServers.atalaya.tools, ['*']);
+  assert.deepEqual(setup.ai.config.mcpServers.atalaya, { command: process.execPath, args: [MCP], env: { ATALAYA_URL: base } }, 'the text to paste in any other AI');
+  assert.ok(setup.ai.chats.length);
+  assert.equal((await api('PUT', '/ai/unknown', { on: true })).status, 404);
+});
+
+test('a config file that is not plain JSON is left as it was', async () => {
+  const file = path.join(home, '.cursor', 'mcp.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, '{ // mine\n "mcpServers": {} }');
+  assert.equal(ai((await api('GET', '/setup')).body, 'cursor').state, 'unreadable');
+  assert.equal((await api('PUT', '/ai/cursor', { on: true })).status, 409);
+  assert.equal(fs.readFileSync(file, 'utf8'), '{ // mine\n "mcpServers": {} }');
+});
+
+test('Claude Desktop on Windows: the file the installed version reads wins over the older places', { skip: process.platform !== 'win32' }, async () => {
+  const local = path.join(home, 'AppData', 'Local');
+  const current = path.join(local, 'Claude-Data', 'claude_abc', 'claude_desktop_config.json');
+  const old = path.join(local, 'Packages', 'Claude_abc', 'LocalCache', 'Roaming', 'Claude');
+  fs.mkdirSync(old, { recursive: true });
+  fs.mkdirSync(path.dirname(current), { recursive: true });
+  fs.writeFileSync(current, '{"preferences":{"a":1}}');
+  assert.equal(ai((await api('GET', '/setup')).body, 'claude-desktop').file, current);
+  await api('PUT', '/ai/claude-desktop', { on: true });
+  assert.deepEqual([read(current).preferences, read(current).mcpServers.atalaya.args], [{ a: 1 }, [MCP]]);
+  assert.deepEqual(fs.readdirSync(old), []);
+});
+
+test('the shortcuts open this folder with the icon and can be removed', { skip: process.platform !== 'win32' }, async () => {
+  assert.deepEqual((await api('GET', '/setup')).body.shortcuts, { desktop: 'none', startup: 'none' });
+  const [first, second] = await Promise.all([api('PUT', '/shortcuts/desktop', { on: true }), api('PUT', '/shortcuts/startup', { on: true })]);
+  assert.deepEqual([first.status, second.status], [200, 200], JSON.stringify([first.body, second.body]));
+  assert.deepEqual((await api('GET', '/setup')).body.shortcuts, { desktop: 'here', startup: 'here' });
+  const [desktop, startup] = Object.values(folders).map((dir) => fs.readFileSync(path.join(dir, 'Atalaya.lnk')));
+  const has = (buffer, text) => buffer.includes(Buffer.from(text, 'utf16le'));
+  assert.ok(has(desktop, 'atalaya.ico') && !has(desktop, '--no-open') && has(startup, '--no-open'));
+  await api('PUT', '/shortcuts/desktop', { on: false });
+  assert.deepEqual((await api('GET', '/setup')).body.shortcuts, { desktop: 'none', startup: 'here' });
+  assert.equal((await api('PUT', '/shortcuts/other', { on: true })).status, 404);
+});
+
+test('a server started by hand in another program (tests, demo) cannot be stopped from the page', async () => {
+  assert.equal((await api('GET', '')).body.canStop, false);
+  assert.equal((await api('POST', '/stop', {})).status, 404);
+});
+
+test('the launcher starts Atalaya once, skips a port in use, opens the page and the page can close it', async () => {
+  const other = http.createServer((req, res) => res.end('hello'));
+  await new Promise((ok) => other.listen(0, '127.0.0.1', ok));
+  const { port } = other.address();
+  const dataDir = path.join(root, 'launched');
+  const opened = [];
+  const open = (url) => opened.push(url);
+  let running;
+  try {
+    running = await launch({ port, dataDir, open });
+    assert.ok(running.port > port && running.port < port + 5, 'the next free port');
+    const again = await launch({ port, dataDir, open });
+    assert.deepEqual([again.port, opened], [running.port, [running.url, running.url]]);
+    assert.match(await (await fetch(running.url)).text(), /<title>Atalaya<\/title>/);
+  } finally {
+    other.close();
+    if (running) assert.equal((await fetch(`${running.url}api/app/stop`, { method: 'POST', headers: json, body: '{}' })).status, 200);
+  }
+  for (let i = 0; i < 50 && await fetch(running.url).then(() => true, () => false); i++) await new Promise((ok) => setTimeout(ok, 50));
+  await assert.rejects(fetch(running.url), 'closed');
+});
+
+test('a new version takes the place of an older one that is running, with the same data and port; the older one just opens the new one', async () => {
+  const repo = path.join(__dirname, '..');
+  const old = path.join(root, 'old');
+  for (const dir of ['app', 'core', 'extensions']) fs.cpSync(path.join(repo, dir), path.join(old, dir), { recursive: true });
+  fs.writeFileSync(path.join(old, 'package.json'), '{"version": "0.9.0"}');
+  const older = require(path.join(old, 'app', 'launch.js'));
+  const options = { port: 20000 + Math.floor(Math.random() * 20000), dataDir: path.join(root, 'updated'), open: () => {} };
+  let running = await older.launch(options);
+  try {
+    assert.equal(running.version, '0.9.0');
+    const boards = async () => (await (await fetch(`${running.url}api/boards`)).json()).boards.map((b) => b.id);
+    const before = await boards();
+    const { port } = running;
+    running = await launch(options);
+    assert.deepEqual([running.version, running.port, await boards()], [read(path.join(repo, 'package.json')).version, port, before]);
+    running = await older.launch(options);
+    assert.notEqual(running.version, '0.9.0', 'never goes back to the older one');
+  } finally {
+    await fetch(`${running.url}api/app/stop`, { method: 'POST', headers: json, body: '{}' });
+    for (let i = 0; i < 50 && await fetch(running.url).then(() => true, () => false); i++) await new Promise((ok) => setTimeout(ok, 50));
+  }
+});
+
+test('when it cannot start, the launcher says why in a page', async () => {
+  const dataDir = path.join(root, 'broken');
+  fs.mkdirSync(dataDir);
+  fs.writeFileSync(path.join(dataDir, 'config.json'), '{"packages": ["/does/not/exist <x>"]}');
+  const error = await launch({ port: 20000 + Math.floor(Math.random() * 20000), dataDir, open: () => assert.fail('nothing to open') }).then(() => null, (e) => e);
+  assert.match(error.message, /does/);
+  const file = showError(`${error.message} <b>`, () => {});
+  assert.match(fs.readFileSync(file, 'utf8'), /&lt;b>/);
+  fs.rmSync(path.dirname(file), { recursive: true });
+});

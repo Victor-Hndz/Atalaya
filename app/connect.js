@@ -1,0 +1,103 @@
+'use strict';
+// Conecta Atalaya con las IA de este equipo: escribe su servidor MCP en el fichero de configuración de cada una.
+// Qué IA hay y dónde guarda cada una su configuración está en ai-clients.json: añadir otra es añadir una línea allí.
+
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { clients: CLIENTS, chats } = require('./ai-clients.json');
+
+const SERVER = path.join(__dirname, '..', 'mcp', 'atalaya-mcp.js');
+const NAME = 'atalaya';
+
+const fail = (message, status) => Object.assign(new Error(message), { status });
+const samePath = (a, b) => path.relative(path.resolve(String(a ?? '')), path.resolve(b)) === '';
+
+// Rutas de un patrón: ~ y %VARIABLE% al principio, y * dentro del nombre de una carpeta (solo las que existen).
+function expand(pattern, home) {
+  const roots = home
+    ? { APPDATA: path.join(home, 'AppData', 'Roaming'), LOCALAPPDATA: path.join(home, 'AppData', 'Local') }
+    : process.env;
+  const [first, ...rest] = pattern.split('/');
+  const root = first === '~' ? home ?? os.homedir() : roots[first.slice(1, -1)];
+  if (!root) return [];
+  return rest.reduce((dirs, name) => dirs.flatMap((dir) => {
+    if (!name.includes('*')) return [path.join(dir, name)];
+    const [start, end] = name.split('*');
+    if (!fs.existsSync(dir)) return [];
+    return fs.readdirSync(dir).filter((x) => x.toLowerCase().startsWith(start.toLowerCase()) && x.endsWith(end)).sort().map((x) => path.join(dir, x));
+  }), [root]);
+}
+
+// El fichero que usa la IA: el primero que existe; si no hay ninguno, el primero cuya carpeta existe, o el último.
+function configFile(client, home) {
+  const patterns = Array.isArray(client.files) ? client.files : client.files[process.platform] ?? [];
+  const files = patterns.flatMap((p) => expand(p, home));
+  return files.find((f) => fs.existsSync(f)) ?? files.find((f) => fs.existsSync(path.dirname(f))) ?? files.at(-1);
+}
+
+function readConfig(file) {
+  const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '') : '';
+  let config;
+  try {
+    config = text.trim() ? JSON.parse(text) : {};
+  } catch { /* se avisa abajo */ }
+  if (!config || typeof config !== 'object' || Array.isArray(config)) throw fail(`${file} is not plain JSON: add Atalaya to it by hand`, 409);
+  return config;
+}
+
+function createConnector({ home } = {}) {
+  const entryFor = (url) => ({ command: process.execPath, args: [SERVER], env: { ATALAYA_URL: url } });
+  const find = (id) => {
+    const client = CLIENTS.find((c) => c.id === id);
+    const file = client && configFile(client, home);
+    if (!file) throw fail(`AI client not found: ${id}`, 404);
+    return { client, file };
+  };
+  // connected: apunta a esta carpeta y a este puerto; other: hay una entrada, pero de otra carpeta o de otro puerto.
+  const stateOf = (file, url) => {
+    let entry;
+    try {
+      entry = readConfig(file).mcpServers?.[NAME];
+    } catch {
+      return 'unreadable';
+    }
+    if (!entry) return 'none';
+    return samePath(entry.args?.at?.(-1), SERVER) && entry.env?.ATALAYA_URL === url ? 'connected' : 'other';
+  };
+
+  return {
+    list(url) {
+      const clients = CLIENTS.flatMap((client) => {
+        const file = configFile(client, home);
+        if (!file) return [];
+        const detected = fs.existsSync(client.detect ? expand(client.detect, home)[0] : path.dirname(file));
+        return [{ id: client.id, name: client.name, file, detected, state: stateOf(file, url) }];
+      });
+      return { clients, chats, config: { mcpServers: { [NAME]: entryFor(url) } } };
+    },
+    // Solo toca la entrada de Atalaya; antes del primer cambio deja una copia al lado (<fichero>.before-atalaya).
+    // ponytail: se lee y se escribe seguido, sin bloqueo; si la IA guarda su fichero en ese mismo instante gana el último.
+    set(id, on, url) {
+      const { client, file: link } = find(id);
+      const file = fs.existsSync(link) ? fs.realpathSync(link) : link;
+      const config = readConfig(file);
+      const { [NAME]: previous, ...others } = config.mcpServers ?? {};
+      if (!on && !previous) return;
+      config.mcpServers = on ? { ...others, [NAME]: { ...client.entry, ...entryFor(url) } } : others;
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      const existed = fs.existsSync(file);
+      if (existed && !fs.existsSync(`${file}.before-atalaya`)) fs.copyFileSync(file, `${file}.before-atalaya`);
+      const tmp = `${file}.atalaya-${process.pid}.tmp`;
+      try {
+        fs.writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`, { mode: existed ? fs.statSync(file).mode : 0o600, flush: true });
+        fs.renameSync(tmp, file);
+      } catch (e) {
+        fs.rmSync(tmp, { force: true });
+        throw fail(`${file} could not be written (${e.code ?? e.message}): close the application and try again`, 409);
+      }
+    },
+  };
+}
+
+module.exports = { createConnector };

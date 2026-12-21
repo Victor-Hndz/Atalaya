@@ -18,6 +18,47 @@ const board = {
 };
 const ctx = { isDone: (c) => c.column === 'done', openDeps: (c) => c.dependsOn.filter((id) => id !== 'T-9') };
 
+test('what a board lacks to enable an extension: column roles and other extensions', () => {
+  const extension = { roles: ['doing', 'merged'], requires: ['git'] };
+  assert.deepEqual(logic.missingFor(extension, board), { roles: ['merged'], requires: ['git'] });
+  assert.deepEqual(logic.missingFor(extension, { ...board, extensions: { git: {} } }), { roles: ['merged'], requires: [] });
+  assert.deepEqual(logic.missingFor({}, board), { roles: [], requires: [] });
+});
+
+test('the answer of a chat is imported without its code fence; other text stays as it is', () => {
+  const md = '---\nformat: atalaya/1\n---\n\n# Demo\n';
+  assert.equal(logic.unfence(`Claro, aquí lo tienes:\r\n\r\n\`\`\`markdown\r\n${md.trim().replace(/\n/g, '\r\n')}\r\n\`\`\`\r\n¿Algo más?`), md);
+  assert.equal(logic.unfence(md), md);
+  const inside = `${md}\n- [ ] T-1 Uno\n\n  \`\`\`\n  # code\n  \`\`\`\n`;
+  assert.equal(logic.unfence(inside), inside, 'a code block in a description is not the answer');
+  assert.equal(logic.unfence('{"title": "x"}'), '{"title": "x"}');
+});
+
+test('the tour bubble goes next to its target and never leaves the window', () => {
+  const view = { width: 1000, height: 700 };
+  const bubble = { width: 340, height: 180 };
+  const rect = (left, top, width, height) => ({ left, top, right: left + width, bottom: top + height });
+  const place = (target, v = view) => logic.placeBubble(target, bubble, v);
+  assert.equal(place(rect(300, 20, 100, 30)).side, 'below');
+  assert.equal(place(rect(20, 640, 200, 30)).side, 'above');
+  assert.equal(place(rect(0, 100, 260, 500)).side, 'right');
+  assert.equal(place(rect(600, 0, 400, 700)).side, 'left');
+  assert.equal(place(rect(0, 0, 1000, 700)).side, 'inside');
+  for (const v of [view, { width: 375, height: 667 }]) {
+    for (const target of [rect(-50, -20, 80, 40), rect(-300, 100, 100, 40), rect(v.width - 40, v.height - 30, 200, 60), rect(0, 0, v.width, v.height), rect(10, 300, 20, 20)]) {
+      const { bubble: at, ring } = place(target, v);
+      assert.ok(at.left >= 8 && at.top >= 8 && at.left + bubble.width <= v.width && at.top + bubble.height <= v.height, JSON.stringify([v, target, at]));
+      assert.ok(ring.width >= 0 && ring.height >= 0 && ring.left >= 0 && ring.top >= 0 && ring.left + ring.width <= v.width && ring.top + ring.height <= v.height, JSON.stringify([v, target, ring]));
+    }
+  }
+});
+
+test('the guide has the same texts in Spanish and English', () => {
+  const { GUIDE_TEXTS, TOUR } = new Function(`${fs.readFileSync(path.join(__dirname, '..', 'core', 'page', 'guide.js'), 'utf8')}; return { GUIDE_TEXTS, TOUR };`)();
+  assert.deepEqual(Object.keys(GUIDE_TEXTS.es), Object.keys(GUIDE_TEXTS.en));
+  for (const { id } of TOUR) for (const lang of ['es', 'en']) assert.equal(GUIDE_TEXTS[lang][`tour_${id}`]?.length, 2, `${lang} ${id}`);
+});
+
 test('the ink on a person colour is dark on light colours and white on dark ones', () => {
   assert.equal(logic.inkFor('#ffd400'), '#1d1d1f');
   assert.equal(logic.inkFor('#1d4ed8'), '#ffffff');

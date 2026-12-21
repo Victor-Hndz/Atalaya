@@ -12,6 +12,9 @@
 .vscode/
 .idea/
 
+# carpeta portátil (npm run portable)
+dist/
+
 # varios
 node_modules/
 *.log

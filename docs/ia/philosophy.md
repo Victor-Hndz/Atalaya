@@ -27,6 +27,7 @@ Atalaya is a Kanban board that one person runs on their own machine, and that pe
 | Page never uses `prompt`/`confirm`; uses `ask()` | `core/page/index.html` (automated browsers can drive it) |
 | Page texts in `TEXTS`, Spanish and English | `core/page/index.html` |
 | What the user chooses on the page (a new preference too) goes in `prefs` + `savePrefs()`, never only in the browser | `core/page/index.html`; `test/api.test.js` |
+| Atalaya starts with a double click, without installing anything or being administrator: no dependency, no build, nothing that needs elevation | `app/launch.js`, `dev/build-portable.js`; `test/app.test.js` |
 | Page logic that decides something (filters, lanes, columns, copy texts, history lines) lives in `core/page/logic.js`, with a test | `test/page.test.js` |
 | Page dialogs are its own `<dialog>`s: Enter accepts, Escape or a click outside cancels (asking if there are unsaved changes), focus returns to where it was | Browser check |
 | Docs for agents (`AGENTS.md`, `docs/`) are never served | `test/server.test.js` |

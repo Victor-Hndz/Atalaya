@@ -1,0 +1,356 @@
+'use strict';
+// Guía de la página: bienvenida, extensiones, este equipo y conexión con las IA, más la pestaña que aporte cada extensión activa
+// (gancho guide de su page.js), y el tour guiado. Se carga antes que el código de index.html, del que usa sus funciones ($, el,
+// button, t, api…); aquí solo hay textos y funciones.
+const GUIDE_TEXTS = {
+  es: {
+    guide: 'Guía y ayuda', gWelcome: 'Bienvenida', gComputer: 'En tu equipo', gAi: 'Conectar una IA', gNext: 'Siguiente', gBack: 'Atrás', gStart: 'Empezar a usarla', gTour: 'Hacer el tour',
+    gLead: 'Atalaya es tu tablero de tareas. Apunta lo que tienes que hacer en tarjetas y muévelas de columna según avances.',
+    gFact1: 'Cada proyecto puede tener su tablero. Dentro, las tareas grandes se agrupan en épicas.',
+    gFact2: 'Todo se queda en este equipo: Atalaya no manda nada a internet.',
+    gFact3: 'Cada cambio queda en el historial y se puede deshacer con Ctrl+Z.',
+    gAbout: 'Sobre ti', gAboutHelp: 'Se guarda solo. Puedes cambiarlo cuando quieras en tu nombre, abajo a la izquierda.', gLang: 'Idioma', gTheme: 'Aspecto', gThemeAuto: 'Como el sistema', gThemeLight: 'Claro', gThemeDark: 'Oscuro',
+    gExtLead: 'Atalaya viene sencilla. Las extensiones le añaden funciones: activa solo las que necesites. Van por tablero y se pueden quitar cuando quieras.',
+    gExtBoard: 'Tablero: {0}', gExtHow: 'Cómo se usa →', gExtNeeds: 'Antes hace falta: {0}', gNeedExt: 'activar «{0}»', gNeedRole: 'una columna con el rol «{0}»',
+    gExtOff: 'Quitarla', gExtOffTitle: '¿Quitar «{0}» de este tablero?', gExtOffText: 'Se pierde su configuración en este tablero. Las tarjetas no se borran.',
+    gComputerLead: 'Para abrir Atalaya con un doble clic, sin instalar nada y sin permisos de administrador.',
+    gDesktop: 'Acceso directo en el escritorio', gDesktopHelp: 'Un icono de Atalaya. Al hacer doble clic se pone en marcha, si no lo estaba, y se abre en el navegador.', gCreate: 'Crear acceso directo', gCreated: 'Acceso directo creado',
+    gStartup: 'Abrir al encender el equipo', gStartupHelp: 'Atalaya arranca sola con Windows, sin abrir ninguna ventana. Así tu IA la encuentra siempre en marcha.', gActivate: 'Activar', gActivated: 'Activado',
+    gRemove: 'Quitar', gOther: 'Abre otra copia de Atalaya', gUseThis: 'Usar esta', gMove: 'Si mueves la carpeta de Atalaya a otro sitio, ábrela desde allí, vuelve aquí y pulsa «Usar esta».',
+    gData: 'Tus datos', gDataHelp: 'Están en {0}, aparte de la carpeta de Atalaya: puedes cambiarla por una versión nueva sin perder nada.', gCopyPath: 'Copiar la ruta', gCopied: 'Copiado',
+    closeApp: 'Cerrar Atalaya', closeAppHelp: 'Atalaya sigue en marcha aunque cierres el navegador. Con esto se apaga del todo.', closeAppText: 'Se apaga en este equipo. Tus datos están guardados. Para volver a abrirla, haz doble clic en su acceso directo.', closedTitle: 'Atalaya está cerrada', closedText: 'Tus datos están guardados. Ya puedes cerrar esta pestaña. Si vuelves a abrir Atalaya, esta página sigue donde estaba.',
+    gAiLead: 'Conecta tu IA y podrás pedirle cosas como «¿qué tengo pendiente?» o «crea una tarjeta para revisar el informe». Verá y cambiará tus tableros, y todo lo que haga quedará en el historial.',
+    gAiHere: 'En este equipo', gConnect: 'Conectar', gPrepare: 'Dejar preparada', gDisconnect: 'Desconectar', gConnected: 'Conectada', gNotSeen: 'No la veo en este equipo', gUnreadable: 'Su configuración hay que cambiarla a mano',
+    gConnectedToast: 'Listo. Cierra {0} y vuelve a abrirla para que vea Atalaya.', gDisconnectedToast: '{0} ya no usa Atalaya.',
+    gAnyAi: 'Otra IA con MCP', gAnyAiHelp: 'Cualquier programa que admita servidores MCP locales vale. Pega esto en su configuración:', gCopyConfig: 'Copiar la configuración',
+    gChats: 'Un chat en el navegador ({0}…)', gChatsHelp: 'Estos chats no pueden conectarse a un programa de tu equipo, pero puedes trabajar con ellos copiando y pegando: copia el tablero, pégalo en el chat, pide lo que quieras y trae aquí su respuesta. Verás los cambios antes de aplicarlos. Al pegarlo, el contenido del tablero sale de tu equipo hacia ese servicio.',
+    gCopyBoard: '1. Copiar el tablero', gPasteAnswer: '2. Pegar la respuesta', gCopiedBoard: 'Tablero copiado: pégalo en el chat y escribe debajo lo que quieres',
+    gPrompt: 'Este es mi tablero de tareas en el formato Markdown de Atalaya. Ayúdame con lo que te pida al final. Si hay que cambiar o crear algo, responde con un único bloque de código en ese mismo formato, solo con lo nuevo o cambiado: conserva la cabecera, las secciones y los identificadores (T-1, E-1) de lo que ya existe, y deja sin identificador las tarjetas nuevas («- [ ] Título»). No inventes columnas, tipos ni tallas.',
+    gLoading: 'Mirando qué hay en este equipo…',
+    tourEnd: 'Salir del tour', tourDone: 'Terminar', tourCount: '{0} de {1}',
+    tour_board: ['Tus tableros', 'Aquí cambias de tablero. Ten uno por proyecto, o uno solo para todo. «Nuevo tablero», más abajo, crea otro.'],
+    tour_columns: ['Las columnas', 'Cada columna es una fase: pendiente, en curso, hecho. Arrastra una tarjeta a otra columna cuando avance. Con doble clic en el nombre de una columna lo cambias, y con «+» añades otra.'],
+    tour_newCard: ['Crear una tarjeta', 'Una tarjeta es una tarea. Créala con este botón o con la tecla N. También puedes pasar el ratón por una columna y pulsar «＋ Añadir».'],
+    tour_card: ['Dentro de una tarjeta', 'Basta con el título. Lo demás es opcional: prioridad, talla, propietarios, de qué otras tarjetas depende o por qué está bloqueada. Haz clic en cualquier tarjeta para abrirla.'],
+    tour_epics: ['Las épicas', 'Una épica reúne las tarjetas de un objetivo grande y enseña cuánto llevas. Cuando todas están hechas, se completa y se archiva sola.'],
+    tour_fixed: ['Sueltas y Archivo', '«Sueltas» son las tarjetas sin épica. En «Archivo» está lo terminado: nada se pierde y puedes restaurarlo.'],
+    tour_filters: ['Buscar y filtrar', 'Busca con la tecla / y filtra por tipo, prioridad, etiqueta o persona. También eliges cómo se agrupan las tarjetas y si las ves compactas (tecla C).'],
+    tour_ext: ['Botones de las extensiones', 'Las extensiones que actives ponen aquí sus botones, por ejemplo para compartir el tablero o ver las horas.'],
+    tour_undo: ['Deshacer sin miedo', 'Este botón, o Ctrl+Z, deshace tu último cambio. En «Historial» ves quién cambió qué y cuándo.'],
+    tour_settings: ['Ajustes del tablero', 'Cambia el nombre, activa extensiones, importa o exporta. En «Catálogos» defines tus tipos de tarea y tus tallas.'],
+    tour_me: ['Tu nombre y tu color', 'Así apareces en las tarjetas. El modo claro u oscuro está arriba, junto al logotipo.'],
+    tour_guide: ['La guía, siempre a mano', 'Aquí vuelves a la bienvenida, al tour y a conectar tu IA. Eso es todo: crea tu primera tarjeta.'],
+  },
+  en: {
+    guide: 'Guide and help', gWelcome: 'Welcome', gComputer: 'On your computer', gAi: 'Connect an AI', gNext: 'Next', gBack: 'Back', gStart: 'Start using it', gTour: 'Take the tour',
+    gLead: 'Atalaya is your task board. Write what you have to do on cards and move them from column to column as you progress.',
+    gFact1: 'Each project can have its own board. Inside, big goals are grouped in epics.',
+    gFact2: 'Everything stays on this computer: Atalaya sends nothing to the internet.',
+    gFact3: 'Every change is kept in the history and can be undone with Ctrl+Z.',
+    gAbout: 'About you', gAboutHelp: 'It is saved as you go. Change it any time from your name, at the bottom left.', gLang: 'Language', gTheme: 'Look', gThemeAuto: 'Same as the system', gThemeLight: 'Light', gThemeDark: 'Dark',
+    gExtLead: 'Atalaya starts simple. Extensions add features to it: enable only the ones you need. They are chosen per board and you can remove them at any time.',
+    gExtBoard: 'Board: {0}', gExtHow: 'How to use it →', gExtNeeds: 'First you need: {0}', gNeedExt: 'to enable "{0}"', gNeedRole: 'a column with the role "{0}"',
+    gExtOff: 'Remove it', gExtOffTitle: 'Remove "{0}" from this board?', gExtOffText: 'Its settings on this board are lost. No card is deleted.',
+    gComputerLead: 'To open Atalaya with a double click, with nothing to install and no administrator rights.',
+    gDesktop: 'Desktop shortcut', gDesktopHelp: 'An Atalaya icon. A double click starts it, if it was not running, and opens it in the browser.', gCreate: 'Create shortcut', gCreated: 'Shortcut created',
+    gStartup: 'Open when the computer starts', gStartupHelp: 'Atalaya starts with Windows, with no window. That way your AI always finds it running.', gActivate: 'Enable', gActivated: 'Enabled',
+    gRemove: 'Remove', gOther: 'Opens another copy of Atalaya', gUseThis: 'Use this one', gMove: 'If you move the Atalaya folder somewhere else, open it from there, come back here and press "Use this one".',
+    gData: 'Your data', gDataHelp: 'It is in {0}, apart from the Atalaya folder: you can replace that folder with a new version and lose nothing.', gCopyPath: 'Copy the path', gCopied: 'Copied',
+    closeApp: 'Close Atalaya', closeAppHelp: 'Atalaya keeps running even if you close the browser. This turns it off completely.', closeAppText: 'It is turned off on this computer. Your data is saved. To open it again, double-click its shortcut.', closedTitle: 'Atalaya is closed', closedText: 'Your data is saved. You can close this tab now. If you open Atalaya again, this page goes on where it was.',
+    gAiLead: 'Connect your AI and ask it things like "what do I have pending?" or "create a card to review the report". It will see and change your boards, and everything it does is kept in the history.',
+    gAiHere: 'On this computer', gConnect: 'Connect', gPrepare: 'Get it ready', gDisconnect: 'Disconnect', gConnected: 'Connected', gNotSeen: 'Not found on this computer', gUnreadable: 'Its settings have to be changed by hand',
+    gConnectedToast: 'Done. Close {0} and open it again so that it sees Atalaya.', gDisconnectedToast: '{0} no longer uses Atalaya.',
+    gAnyAi: 'Another AI with MCP', gAnyAiHelp: 'Any program that accepts local MCP servers will do. Paste this in its settings:', gCopyConfig: 'Copy the settings',
+    gChats: 'A chat in the browser ({0}…)', gChatsHelp: 'These chats cannot connect to a program on your computer, but you can work with them by copy and paste: copy the board, paste it in the chat, ask for what you want and bring the answer here. You see the changes before applying them. When you paste it, the content of the board leaves your computer for that service.',
+    gCopyBoard: '1. Copy the board', gPasteAnswer: '2. Paste the answer', gCopiedBoard: 'Board copied: paste it in the chat and write below what you want',
+    gPrompt: 'This is my task board in the Atalaya Markdown format. Help me with what I ask at the end. If something has to be changed or created, answer with a single code block in that same format, only with what is new or changed: keep the front matter, the sections and the ids (T-1, E-1) of what already exists, and leave new cards without an id ("- [ ] Title"). Do not make up columns, types or sizes.',
+    gLoading: 'Checking what is on this computer…',
+    tourEnd: 'Leave the tour', tourDone: 'Finish', tourCount: '{0} of {1}',
+    tour_board: ['Your boards', 'Switch boards here. Have one per project, or a single one for everything. "New board", further down, creates another.'],
+    tour_columns: ['The columns', 'Each column is a stage: to do, doing, done. Drag a card to another column as it progresses. Double-click the name of a column to change it, and use "+" to add one.'],
+    tour_newCard: ['Create a card', 'A card is a task. Create it with this button or the N key. You can also hover over a column and press "＋ Add".'],
+    tour_card: ['Inside a card', 'A title is enough. The rest is optional: priority, size, owners, which other cards it depends on or why it is blocked. Click any card to open it.'],
+    tour_epics: ['Epics', 'An epic groups the cards of a big goal and shows how far you are. When all of them are done, it is completed and archived on its own.'],
+    tour_fixed: ['Loose and Archive', '"Loose" are the cards without an epic. "Archive" has what is finished: nothing is lost and you can restore it.'],
+    tour_filters: ['Search and filter', 'Search with the / key and filter by type, priority, tag or person. You also choose how cards are grouped and whether they are compact (C key).'],
+    tour_ext: ['Extension buttons', 'The extensions you enable put their buttons here, for example to share the board or see the hours.'],
+    tour_undo: ['Undo without fear', 'This button, or Ctrl+Z, undoes your last change. "History" shows who changed what and when.'],
+    tour_settings: ['Board settings', 'Change the name, enable extensions, import or export. In "Catalogs" you define your task types and sizes.'],
+    tour_me: ['Your name and colour', 'This is how you appear on the cards. Light or dark mode is at the top, next to the logo.'],
+    tour_guide: ['The guide, always at hand', 'Come back here for the welcome, the tour and to connect your AI. That is all: create your first card.'],
+  },
+};
+
+let guideTab = 'welcome';
+// GET /api/app/setup: accesos directos, IA y carpeta de datos; null hasta que llega.
+let guideSetup = null;
+
+const paragraph = (text, className = '') => el('p', className, text);
+
+function guidePanel(title, text, ...actions) {
+  const panel = el('section', 'panel');
+  const row = el('div', 'row');
+  row.append(...actions);
+  panel.append(el('h3', '', title), paragraph(text, 'muted'), row);
+  return panel;
+}
+
+// ---------- Pestañas ----------
+function guideTabs() {
+  return [
+    { id: 'welcome', title: t('gWelcome'), body: guideWelcome },
+    { id: 'extensions', title: t('extensions'), body: guideExtensions },
+    ...fromHooks('guide').filter(([, part]) => part).map(([name, part]) => ({ id: `ext.${name}`, title: part.title, body: () => part.nodes })),
+    ...(guideSetup?.shortcuts ? [{ id: 'computer', title: t('gComputer'), body: guideComputer }] : []),
+    { id: 'ai', title: t('gAi'), body: guideAi },
+  ];
+}
+
+function renderGuideTabs() {
+  const tabs = guideTabs();
+  if (!tabs.some((x) => x.id === guideTab)) guideTab = 'extensions';
+  const at = tabs.findIndex((x) => x.id === guideTab);
+  $('guideTabs').replaceChildren(...tabs.map((x) => {
+    const b = button(x.title, () => showGuideTab(x.id));
+    b.setAttribute('aria-pressed', String(x.id === guideTab));
+    return b;
+  }));
+  $('guideBack').hidden = at === 0;
+  $('guideNext').textContent = t(at === tabs.length - 1 ? 'gStart' : 'gNext');
+  return { tabs, at };
+}
+
+function renderGuide() {
+  const { tabs, at } = renderGuideTabs();
+  $('guideBody').replaceChildren(...tabs[at].body());
+}
+
+function showGuideTab(id) {
+  guideTab = id;
+  renderGuide();
+  $('guideBody').scrollTop = 0;
+}
+
+function stepGuide(step) {
+  const { tabs, at } = renderGuideTabs();
+  const next = tabs[at + step];
+  if (next) showGuideTab(next.id);
+  else $('guideDialog').close();
+}
+
+async function openGuide(tab = 'welcome') {
+  guideTab = tab;
+  renderGuide();
+  openDialog($('guideDialog'), $('guideNext'));
+  await loadGuideSetup();
+}
+
+// Lo de este equipo tarda un momento: al llegar aparece su pestaña, sin tocar la que se está leyendo salvo que dependa de ello.
+async function loadGuideSetup(request = api('GET', '/api/app/setup')) {
+  guideSetup = await request;
+  if (!$('guideDialog').open) return;
+  if (['computer', 'ai'].includes(guideTab)) renderGuide();
+  else renderGuideTabs();
+}
+
+function guideWelcome() {
+  const facts = el('ul', 'facts');
+  facts.append(...['gFact1', 'gFact2', 'gFact3'].map((key) => el('li', '', t(key))));
+  const saveMe = (patch) => run(api('PATCH', '/api/me', patch).then(({ user }) => { me = user; render(); }));
+  const name = Object.assign(el('input'), { value: me.name });
+  name.addEventListener('change', () => {
+    if (name.value.trim()) saveMe({ name: name.value });
+    else name.value = me.name;
+  });
+  const color = Object.assign(el('input'), { type: 'hidden' });
+  const colors = el('div', 'swatches');
+  swatches(colors, color, me.color);
+  for (const event of ['click', 'change']) colors.addEventListener(event, () => { if (color.value !== me.color) saveMe({ color: color.value }); });
+  const language = el('select');
+  options(language, [...$('lang').options].map((o) => [o.value, o.text]), lang);
+  language.addEventListener('change', () => { setLang(language.value); renderGuide(); });
+  const theme = el('div', 'segmented');
+  const paintTheme = () => theme.replaceChildren(...[['', 'gThemeAuto'], ['light', 'gThemeLight'], ['dark', 'gThemeDark']].map(([value, key]) => {
+    const b = button(t(key), () => { prefs.theme = value; savePrefs(); applyTheme(); paintTheme(); });
+    b.setAttribute('aria-pressed', String(prefs.theme === value));
+    return b;
+  }));
+  paintTheme();
+  const field = (label, input, tag = 'label') => {
+    const node = el(tag, 'field');
+    node.append(el('span', '', label), input);
+    return node;
+  };
+  const about = el('section', 'panel');
+  const fields = el('div', 'fields');
+  fields.append(field(t('name'), name), field(t('gLang'), language), field(t('color'), colors, 'div'), field(t('gTheme'), theme, 'div'));
+  about.append(el('h3', '', t('gAbout')), fields, paragraph(t('gAboutHelp'), 'muted'));
+  return [paragraph(t('gLead'), 'big'), facts, about];
+}
+
+async function toggleExtension(x, on) {
+  const extensions = { ...board.extensions };
+  if (on) extensions[x.name] = {};
+  else {
+    const configured = Object.keys(extensions[x.name] ?? {}).length;
+    if (configured && !(await ask({ title: t('gExtOffTitle', aboutExtension(x).title), text: t('gExtOffText'), ok: t('gExtOff'), danger: true }))) return;
+    delete extensions[x.name];
+  }
+  await api('PUT', boardUrl('/extensions'), extensions);
+  await load();
+}
+
+function guideExtensions() {
+  const list = el('ul', 'list');
+  // Primero las activas y las que ya se pueden activar.
+  const later = (x) => { const { roles, requires } = L.missingFor(x, board); return !(x.name in board.extensions) && roles.length + requires.length > 0; };
+  list.append(...Object.values(catalog).sort((a, b) => later(a) - later(b)).map((x) => {
+    const { title, text } = aboutExtension(x);
+    const active = x.name in board.extensions;
+    const missing = L.missingFor(x, board);
+    const needs = [...missing.requires.map((name) => t('gNeedExt', aboutExtension(catalog[name] ?? { name }).title)), ...missing.roles.map((role) => t('gNeedRole', role))];
+    const item = el('li');
+    const box = Object.assign(el('input'), { type: 'checkbox', checked: active, disabled: !active && needs.length > 0, id: `gx-${x.name}` });
+    box.addEventListener('change', () => run(toggleExtension(x, box.checked)).finally(renderGuide));
+    const name = Object.assign(el('label', '', title), { htmlFor: box.id });
+    const how = active && hooks[x.name]?.guide ? button(t('gExtHow'), () => showGuideTab(`ext.${x.name}`), 'link') : el('span');
+    item.append(box, name, how, el('span', 'sub', text));
+    if (!active && needs.length) item.append(el('span', 'sub', t('gExtNeeds', needs.join(' · '))));
+    return item;
+  }));
+  return [paragraph(t('gExtLead')), el('span', 'chip', t('gExtBoard', board.title)), list];
+}
+
+function guideComputer() {
+  const set = (kind, on) => run(loadGuideSetup(api('PUT', `/api/app/shortcuts/${kind}`, { on })));
+  const actions = (kind, create, created) => {
+    const state = guideSetup.shortcuts[kind];
+    const remove = button(t('gRemove'), () => set(kind, false), 'ghost');
+    if (state === 'here') return [el('span', 'chip t2', `✓ ${t(created)}`), remove];
+    if (state === 'other') return [el('span', 'chip t3', t('gOther')), button(t('gUseThis'), () => set(kind, true), 'primary'), remove];
+    return [button(t(create), () => set(kind, true), 'primary')];
+  };
+  const grid = el('div', 'panels');
+  grid.append(
+    guidePanel(t('gDesktop'), t('gDesktopHelp'), ...actions('desktop', 'gCreate', 'gCreated')),
+    guidePanel(t('gStartup'), t('gStartupHelp'), ...actions('startup', 'gActivate', 'gActivated')),
+    guidePanel(t('gData'), t('gDataHelp', guideSetup.dataDir), button(t('gCopyPath'), () => copy(guideSetup.dataDir, t('gCopied')))),
+  );
+  if (!$('closeBtn').hidden) grid.append(guidePanel(t('closeApp'), t('closeAppHelp'), button(t('closeApp'), () => run(closeApp()))));
+  return [paragraph(t('gComputerLead')), grid, paragraph(t('gMove'), 'muted')];
+}
+
+function guideAi() {
+  if (!guideSetup) return [paragraph(t('gAiLead')), paragraph(t('gLoading'), 'muted')];
+  const { clients, chats, config } = guideSetup.ai;
+  const set = (client, on) => run(loadGuideSetup(api('PUT', `/api/app/ai/${client.id}`, { on })).then(() => toast(t(on ? 'gConnectedToast' : 'gDisconnectedToast', client.name))));
+  const list = el('ul', 'list');
+  list.append(...[...clients].sort((a, b) => b.detected - a.detected).map((c) => {
+    const item = el('li');
+    const row = el('span', 'row');
+    if (c.state === 'connected') row.append(el('span', 'chip t2', `✓ ${t('gConnected')}`), button(t('gDisconnect'), () => set(c, false), 'ghost'));
+    else if (c.state === 'other') row.append(el('span', 'chip t3', t('gOther')), button(t('gUseThis'), () => set(c, true), 'primary'));
+    else if (c.state === 'unreadable') row.append(el('span', 'chip t3', t('gUnreadable')));
+    else if (c.detected) row.append(button(t('gConnect'), () => set(c, true), 'primary'));
+    else row.append(el('span', 'chip', t('gNotSeen')), button(t('gPrepare'), () => set(c, true)));
+    item.append(el('span', `dot ${c.state === 'connected' ? 't2' : ''}`), el('b', '', c.name), row, el('span', 'sub', c.file));
+    return item;
+  }));
+  const text = JSON.stringify(config, null, 2);
+  const any = el('details', 'box');
+  any.append(el('summary', '', t('gAnyAi')), paragraph(t('gAnyAiHelp'), 'muted'), el('pre', 'code', text), button(t('gCopyConfig'), () => copy(text, t('gCopied'))));
+  const chat = el('details', 'box');
+  const row = el('div', 'row');
+  row.append(button(t('gCopyBoard'), () => run(copyBoardForChat()), 'primary'), button(t('gPasteAnswer'), openImport));
+  chat.append(el('summary', '', t('gChats', chats.join(', '))), paragraph(t('gChatsHelp'), 'muted'), row);
+  return [paragraph(t('gAiLead')), el('h4', 'muted', t('gAiHere')), list, any, chat];
+}
+
+async function copyBoardForChat() {
+  const { content } = await api('GET', boardUrl('/export?format=md'));
+  await copy(`${t('gPrompt')}\n\n\`\`\`markdown\n${content.trim()}\n\`\`\`\n\n`, t('gCopiedBoard'));
+}
+
+// ---------- Cerrar Atalaya ----------
+async function closeApp() {
+  if (!(await ask({ title: `${t('closeApp')}?`, text: t('closeAppText'), ok: t('closeApp') }))) return;
+  await savingPrefs;
+  await api('POST', '/api/app/stop', {});
+  if ($('guideDialog').open) $('guideDialog').close();
+  $('closedNote').hidden = false;
+}
+
+// ---------- Tour ----------
+// Cada paso señala un elemento de la página. side: está en la barra lateral; card: dentro del detalle de una tarjeta nueva, que se
+// abre para enseñarlo y se cierra sin guardar.
+const TOUR = [
+  { id: 'board', target: '#board', side: true }, { id: 'columns', target: '#scroller' }, { id: 'newCard', target: '#newCardBtn' },
+  { id: 'card', target: '#cardDialog .drawer-body', card: true }, { id: 'epics', target: '#newEpicBtn', side: true }, { id: 'fixed', target: '#fixedList', side: true },
+  { id: 'filters', target: '#filters' }, { id: 'ext', target: '#extHeader > *' }, { id: 'undo', target: '#undoBtn' },
+  { id: 'settings', target: '#boardBtn', side: true }, { id: 'me', target: '#meBtn', side: true }, { id: 'guide', target: '#guideBtn', side: true },
+];
+let tour = null;
+
+async function startTour() {
+  if ($('guideDialog').open) $('guideDialog').close();
+  // La vista de todas las tarjetas: en el Archivo no hay columnas que enseñar.
+  if (currentView()) setView('');
+  tour = { steps: TOUR.filter((s) => s.card || document.querySelector(s.target)), at: 0, frame: 0 };
+  await tourGo(0);
+}
+
+async function tourGo(at) {
+  const step = tour.steps[at];
+  const dialog = $('tourDialog');
+  tour.at = at;
+  if (Boolean(step.card) !== $('cardDialog').open) {
+    if (step.card) await openCard(null);
+    else closeTourCard();
+  }
+  $('side').classList.toggle('open', Boolean(step.side) && matchMedia('(max-width: 900px)').matches);
+  const [title, text] = TEXTS[lang][`tour_${step.id}`];
+  $('tourTitle').textContent = title;
+  $('tourText').textContent = text;
+  $('tourCount').textContent = t('tourCount', at + 1, tour.steps.length);
+  $('tourBack').disabled = at === 0;
+  $('tourNext').textContent = t(at === tour.steps.length - 1 ? 'tourDone' : 'gNext');
+  // Encima de todo: también de la tarjeta que se acaba de abrir.
+  if (dialog.open && step.card) raiseDialog(dialog);
+  else openDialog(dialog);
+  document.querySelector(step.target).scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  $('tourNext').focus({ preventScroll: true });
+  placeTour();
+}
+
+// Sigue al elemento en cada fotograma: la barra lateral y la tarjeta entran con animación, y la ventana puede cambiar de tamaño.
+function placeTour() {
+  if (!tour || !$('tourDialog').open) return;
+  cancelAnimationFrame(tour.frame);
+  const target = document.querySelector(tour.steps[tour.at].target)?.getBoundingClientRect();
+  if (target) {
+    const bubble = $('tourBubble');
+    const at = L.placeBubble(target, { width: bubble.offsetWidth, height: bubble.offsetHeight }, { width: innerWidth, height: innerHeight });
+    Object.assign($('tourRing').style, { left: `${at.ring.left}px`, top: `${at.ring.top}px`, width: `${at.ring.width}px`, height: `${at.ring.height}px` });
+    Object.assign(bubble.style, { left: `${at.bubble.left}px`, top: `${at.bubble.top}px` });
+  }
+  tour.frame = requestAnimationFrame(placeTour);
+}
+
+function tourStep(step) {
+  const at = tour.at + step;
+  if (at >= tour.steps.length) $('tourDialog').close();
+  else run(tourGo(at));
+}
+
+function closeTourCard() {
+  snapshots.delete($('cardDialog'));
+  $('cardDialog').close('cancel');
+}
+
+function endTour() {
+  if (!tour) return;
+  cancelAnimationFrame(tour.frame);
+  if (tour.steps[tour.at].card && $('cardDialog').open) closeTourCard();
+  tour = null;
+  closeSide();
+}

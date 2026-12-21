@@ -15,14 +15,16 @@ Node 22 or later (the test command uses glob patterns; built and tested with Nod
 ## Start
 
 ```
-node --test "**/*.test.js"                      # 175 tests, all green
+node --test "**/*.test.js"                      # 188 tests, all green
 node dev/demo.js                                # demo on http://127.0.0.1:6439, data in $TEMP, deleted on Ctrl+C
 node dev/demo.js --dos-usuarios                 # two users sharing a board (6439 and 6440)
 node dev/demo.js --azure-falso                  # "Search Azure" with recorded answers, never calls Azure
-node core/server.js [--port 6431] [--data <folder>]   # real use; data in ~/.atalaya by default
+node app/launch.js [--no-open] [--port 6431] [--data <folder>]   # real use: starts it hidden if needed and opens the browser; data in ~/.atalaya
+node core/server.js [--port 6431] [--data <folder>]   # the same server in this console
+node dev/build-portable.js                      # dist/Atalaya + zip for Windows, with Node inside
 ```
 
-The MCP server (`mcp/atalaya-mcp.js`) talks to a running server; setup for Claude Code, Claude Desktop, VS Code and Cursor in [docs/ia/mcp-setup.md](docs/ia/mcp-setup.md).
+The MCP server (`mcp/atalaya-mcp.js`) talks to a running server; setup for each AI (also from the page, "Connect an AI") in [docs/ia/mcp-setup.md](docs/ia/mcp-setup.md).
 
 ## State
 
@@ -34,9 +36,13 @@ Everything planned is built and tested:
 4. **Extensions contract** (fields, roles, server hooks, routes, periodic tasks, MCP tools, page hooks) and **packages** (seed columns, catalogs and extension settings).
 5. **Generic extensions:** `git` (project, branch, commit, files), `hours` (clock inside a workday with vacations and holidays, summaries), `azure-prs` (read-only pull requests and work items with `az`, automatic forward moves and blocks, "Search Azure"), `share` (sharing through a folder such as OneDrive: one journal per user and computer, hybrid logical clock, merge by field type, conflict marks resolved by the user, presence).
 6. **Page:** own dialogs, drag and keyboard reorder, filters, lanes, compact view, light and dark theme, mobile menu, Spanish and English texts. The user's preferences are kept by the server, so they survive restarts, another port or another browser.
+7. **App for anyone (Windows):** a portable folder with Node inside, no installation and no administrator rights; desktop shortcut and start with Windows; a welcome that explains the extensions, a tab per extension that has a guide (`share`), a 12-step tour, connection with AI apps in one click and a copy and paste route for browser chats.
 
 ## Known gaps and decisions worth revisiting
 
+- The portable folder is only for Windows (the launcher works on macOS and Linux, without shortcuts) and it is not signed: Windows may warn when the zip comes from the internet. `node.exe` keeps the signature of the OpenJS Foundation.
+- The entries for Claude Desktop, Antigravity, Gemini CLI, GitHub Copilot and Cursor follow their documentation and the MCP server starts from them, but they have not been tried inside each app. When an app changes the place of its settings, change `app/ai-clients.json`.
+- The chats of Microsoft Copilot, Gemini and ChatGPT in the browser only accept remote servers, so they cannot reach a program that is local only: they get the copy and paste route.
 - Not tested against the real services: `az boards query` with actual results (only recorded answers) and OneDrive delay between two computers (`dev/onedrive-latency.js` measures it; one computer gave a median of about 2 s).
 - Columns and catalogs have no `version`: two people changing them at once, the last one wins.
 - A board that stops sharing keeps the conflict marks of its cards, and they can only be resolved while sharing.

@@ -291,8 +291,37 @@ details.box[open] { display: grid; gap: 10px; }
 details.advanced summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 details.advanced[open] { display: grid; gap: 6px; }
 
+/* Guía y tour */
+#guideDialog { width: min(860px, calc(100vw - 24px)); }
+#guideDialog > .box { grid-template-rows: auto auto minmax(0, 1fr) auto; height: min(720px, calc(100vh - 34px)); }
+#guideDialog h2 .icon { margin-left: auto; }
+#guideTabs { justify-self: start; }
+#guideBody { overflow: auto; display: grid; gap: 14px; align-content: start; padding: 2px; }
+#guideBody p, #guideBody h4 { margin: 0; max-width: 72ch; overflow-wrap: anywhere; }
+#guideBody > .chip { justify-self: start; }
+#guideBody p.big { font-size: 17px; }
+#guideBody .panels { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
+#guideBody .panel { box-shadow: none; grid-template-rows: auto 1fr auto; }
+#guideBody .list label { font-weight: 600; cursor: pointer; }
+#guideBody .list li { align-items: center; }
+#guideBody .list .sub { overflow-wrap: anywhere; }
+#guideBody details.box > button { justify-self: start; }
+#guideBody .fields { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+#guideBody .field > .segmented { width: auto; justify-self: start; }
+.facts { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.code { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font: 12.5px/1.5 Consolas, ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+#tourDialog { position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: hidden; animation: none; }
+#tourDialog::backdrop { background: transparent; backdrop-filter: none; }
+.tour-cover { position: absolute; inset: 0; }
+#tourRing { position: absolute; border-radius: 14px; border: 2px solid var(--accent); box-shadow: 0 0 0 200vmax rgb(10 10 14 / .55); }
+#tourBubble { position: absolute; width: min(340px, calc(100vw - 16px)); padding: 16px; display: grid; gap: 10px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-high); }
+#tourBubble h2 { font-size: 17px; }
+#tourBubble p { margin: 0; }
+.closed-note { position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; padding: 24px; background: var(--bg); }
+.closed-note h1, .closed-note p { margin: 0; max-width: 46ch; }
+
 /* Avisos */
-.toasts { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 8px; z-index: 50; max-width: min(420px, calc(100vw - 32px)); }
+.toasts { position: fixed; inset: auto 16px 16px auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; display: grid; gap: 8px; z-index: 50; max-width: min(420px, calc(100vw - 32px)); }
 .toast { background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: 12px; box-shadow: var(--shadow-high); animation: rise .3s var(--curve) both; }
 .toast.leaving { animation: sink .25s ease both; }
 .scrim { position: fixed; inset: 0; background: rgb(10 10 14 / .35); z-index: 39; }
@@ -358,6 +387,8 @@ details.advanced[open] { display: grid; gap: 6px; }
       <button type="button" class="ghost" id="catalogsBtn"><span class="ico">☷</span><span data-t="catalogs"></span></button>
       <button type="button" class="ghost" id="historyBtn"><span class="ico">↺</span><span data-t="history"></span></button>
       <button type="button" class="ghost" id="newBoardBtn"><span class="ico">＋</span><span data-t="newBoard"></span></button>
+      <button type="button" class="ghost" id="guideBtn"><span class="ico">?</span><span data-t="guide"></span></button>
+      <button type="button" class="ghost" id="closeBtn" hidden><span class="ico">⏻</span><span data-t="closeApp"></span></button>
       <button type="button" class="ghost" id="meBtn" data-tt="me"></button>
       <select id="lang" aria-label="Idioma / Language"><option value="es">Español</option><option value="en">English</option></select>
     </div>
@@ -401,7 +432,8 @@ details.advanced[open] { display: grid; gap: 6px; }
     <div class="scroller" id="scroller"><div class="board" id="columns"></div></div>
   </main>
 </div>
-<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<div class="toasts" id="toasts" popover="manual" role="status" aria-live="polite"></div>
+<div class="closed-note" id="closedNote" role="alert" hidden><h1 data-t="closedTitle"></h1><p class="muted" data-t="closedText"></p></div>
 
 <dialog id="cardDialog" class="drawer" aria-labelledby="cardHeading">
   <form id="cardForm" method="dialog">
@@ -615,7 +647,37 @@ details.advanced[open] { display: grid; gap: 6px; }
   </form>
 </dialog>
 
+<dialog id="guideDialog" aria-labelledby="guideHeading">
+  <div class="box">
+    <h2><span id="guideHeading" data-t="guide"></span><button type="button" class="icon ghost" data-close data-tl="close">✕</button></h2>
+    <div class="segmented" id="guideTabs"></div>
+    <div id="guideBody"></div>
+    <div class="foot">
+      <button type="button" class="ghost left" id="guideTour" data-t="gTour"></button>
+      <button type="button" id="guideBack" data-t="gBack"></button>
+      <button type="button" class="primary" id="guideNext"></button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="tourDialog" aria-labelledby="tourTitle" aria-describedby="tourText">
+  <div class="tour-cover">
+    <div id="tourRing"></div>
+    <div id="tourBubble">
+      <h2 id="tourTitle"></h2>
+      <p id="tourText" aria-live="polite"></p>
+      <div class="foot">
+        <button type="button" class="link left" data-close data-t="tourEnd"></button>
+        <small class="muted" id="tourCount"></small>
+        <button type="button" id="tourBack" data-t="gBack"></button>
+        <button type="button" class="primary" id="tourNext"></button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
 <script src="/logic.js"></script>
+<script src="/guide.js"></script>
 <script>
 'use strict';
 const TEXTS = {
@@ -732,6 +794,7 @@ const TEXTS = {
     roles: { todo: 'To do', doing: 'Doing', done: 'Done', studied: 'Studied', review: 'To review', ready: 'Ready to push', committed: 'Committed', 'in-review': 'In review', merged: 'Merged' },
   },
 };
+for (const [code, texts] of Object.entries(GUIDE_TEXTS)) Object.assign(TEXTS[code], texts);
 const L = window.AtalayaLogic;
 const SWATCHES = ['#1d4ed8', '#0891b2', '#047857', '#65a30d', '#ca8a04', '#c2410c', '#b91c1c', '#be185d', '#7c3aed', '#64748b'];
 const $ = (id) => document.getElementById(id);
@@ -754,6 +817,10 @@ let editingEpic = null;
 let editingOwners = [];
 let editingDetail = [];
 let showArchived = prefs.showArchived;
+// La bienvenida sale sola hasta que se cierra por primera vez (prefs.welcomed), una vez como mucho por carga de la página.
+let greeted = false;
+// Extensión recién activada en los ajustes del tablero: si trae pestaña de guía, se abre.
+let justEnabled = '';
 let lastColumns = null;
 // Extensiones: lo que declaran (GET /api/extensions), la vista de cada una para el tablero y los ganchos de su page.js.
 let catalog = {};
@@ -784,6 +851,9 @@ function button(label, onClick, className = '') {
 function toast(message) {
   const node = el('div', 'toast', message);
   $('toasts').append(node);
+  // Se vuelve a enseñar para que quede encima del diálogo que haya abierto.
+  if ($('toasts').matches(':popover-open')) $('toasts').hidePopover();
+  $('toasts').showPopover();
   setTimeout(() => { node.classList.add('leaving'); setTimeout(() => node.remove(), 260); }, 4200);
 }
 
@@ -903,6 +973,14 @@ async function requestClose(dialog) {
   return true;
 }
 
+// Pone encima de los demás un diálogo que ya estaba abierto.
+function raiseDialog(dialog) {
+  dialog.close();
+  dialog.showModal();
+  stack.splice(stack.indexOf(dialog), 1);
+  stack.push(dialog);
+}
+
 function setupDialog(dialog) {
   let downOutside = false;
   dialog.addEventListener('mousedown', (e) => { downOutside = e.target === dialog; });
@@ -916,6 +994,8 @@ function setupDialog(dialog) {
     requestClose(dialog);
   });
   dialog.addEventListener('close', () => {
+    // raiseDialog lo ha vuelto a abrir.
+    if (dialog.open) return;
     if (stack.includes(dialog)) stack.splice(stack.indexOf(dialog), 1);
     snapshots.delete(dialog);
     const opener = openers.get(dialog);
@@ -981,10 +1061,12 @@ function swatches(container, input, value) {
 }
 
 // ---------- Extensiones ----------
-// Contrato de page.js: Atalaya.register(nombre, {badges, header, detail, filters, keys, highlight}). Solo se cargan los de las
+// Contrato de page.js: Atalaya.register(nombre, {badges, header, detail, filters, keys, highlight, guide}). Solo se cargan los de las
 // extensiones activas del tablero.
 window.Atalaya = { register: (name, value) => { hooks[name] = value; } };
 
+// Nombre y explicación de una extensión para quien usa la página (about de su extension.json).
+const aboutExtension = (x) => x.about?.[lang] ?? x.about?.en ?? { title: x.name, text: x.description ?? '' };
 const activeExtensions = () => Object.keys(board.extensions ?? {}).filter((name) => catalog[name]);
 
 function loadScripts() {
@@ -1079,6 +1161,7 @@ function applyTexts() {
 
 function applyTheme() {
   if (prefs.theme) document.documentElement.dataset.theme = prefs.theme;
+  else delete document.documentElement.dataset.theme;
   const dark = (prefs.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
   $('themeBtn').textContent = dark ? '☀' : '☾';
   $('themeBtn').title = t(dark ? 'themeLight' : 'themeDark');
@@ -1105,6 +1188,12 @@ async function load() {
   if (notes.length) toast(notes.join(' · '));
   render();
   if ($('cardDialog').open && editing) renderSubtasks(editing.id);
+  if ($('guideDialog').open && (guideTab === 'extensions' || guideTab.startsWith('ext.'))) renderGuide();
+  const enabled = justEnabled;
+  justEnabled = '';
+  if (!prefs.welcomed && !greeted) run(openGuide());
+  else if (hooks[enabled]?.guide) run(openGuide(`ext.${enabled}`));
+  greeted = true;
 }
 
 // ---------- Pintado ----------
@@ -1892,7 +1981,7 @@ function renderExtChecks() {
       form.extensions.value = JSON.stringify(current, null, 2);
     });
     const needs = [...(x.requires ?? []), ...(x.roles ?? []).map((r) => `${t('role').toLowerCase()} ${r}`)];
-    label.append(box, el('b', '', `${x.name}${x.package ? ` · ${x.package}` : ''}`), el('small', '', `${x.description ?? ''}${needs.length ? ` (${t('needs')}: ${needs.join(', ')})` : ''}`));
+    label.append(box, el('b', '', `${x.name}${x.package ? ` · ${x.package}` : ''}`), el('small', '', `${aboutExtension(x).text}${needs.length ? ` (${t('needs')}: ${needs.join(', ')})` : ''}`));
     return label;
   }));
   if (!Object.keys(catalog).length) $('extChecks').append(el('span', 'muted', t('none_')));
@@ -1902,7 +1991,10 @@ async function saveBoard() {
   const form = $('boardForm');
   const extensions = JSON.parse(form.extensions.value || '{}');
   await api('PATCH', boardUrl(), { title: form.title.value, mode: form.mode.value, archiveAfterH: Number(form.archiveAfterH.value) });
-  if (JSON.stringify(extensions) !== JSON.stringify(board.extensions ?? {})) await api('PUT', boardUrl('/extensions'), extensions);
+  if (JSON.stringify(extensions) !== JSON.stringify(board.extensions ?? {})) {
+    await api('PUT', boardUrl('/extensions'), extensions);
+    justEnabled = Object.keys(extensions).find((name) => !(name in board.extensions)) ?? '';
+  }
   refresh();
 }
 
@@ -2060,7 +2152,7 @@ async function undo() {
 // ---------- Importar ----------
 function importRequest(apply) {
   const form = $('importForm');
-  const body = { content: form.content.value, apply };
+  const body = { content: L.unfence(form.content.value), apply };
   return form.target.value === 'new' ? api('POST', '/api/boards', body) : api('POST', boardUrl('/import'), body);
 }
 
@@ -2097,6 +2189,22 @@ async function applyImport() {
   refresh();
 }
 
+async function openImport() {
+  if ($('boardDialog').open && !(await requestClose($('boardDialog')))) return;
+  $('importForm').reset();
+  $('importFileName').textContent = '';
+  resetImport();
+  openDialog($('importDialog'), $('importFile'));
+}
+
+function setLang(value) {
+  lang = value;
+  $('lang').value = value;
+  prefs.lang = value;
+  savePrefs();
+  render();
+}
+
 function refresh() {
   load().catch((e) => { $('columns').replaceChildren(el('div', 'empty', `${t('error')}: ${e.message}`)); });
 }
@@ -2117,7 +2225,16 @@ function closeSide() {
 $('logo').src = $('favicon').href;
 for (const dialog of document.querySelectorAll('dialog')) setupDialog(dialog);
 $('lang').value = lang;
-$('lang').addEventListener('change', () => { lang = $('lang').value; prefs.lang = lang; savePrefs(); render(); });
+$('lang').addEventListener('change', () => setLang($('lang').value));
+$('guideBtn').addEventListener('click', () => { closeSide(); run(openGuide()); });
+$('closeBtn').addEventListener('click', () => { closeSide(); run(closeApp()); });
+$('guideTour').addEventListener('click', () => run(startTour()));
+$('guideBack').addEventListener('click', () => stepGuide(-1));
+$('guideNext').addEventListener('click', () => stepGuide(1));
+$('guideDialog').addEventListener('close', () => { prefs.welcomed = true; savePrefs(); });
+$('tourBack').addEventListener('click', () => tourStep(-1));
+$('tourNext').addEventListener('click', () => tourStep(1));
+$('tourDialog').addEventListener('close', () => { if (!$('tourDialog').open) endTour(); });
 $('themeBtn').addEventListener('click', () => {
   prefs.theme = $('themeBtn').textContent === '☀' ? 'light' : 'dark';
   savePrefs();
@@ -2171,13 +2288,7 @@ $('exportJsonBtn').addEventListener('click', () => run(download('format=json')))
 $('exportEpicBtn').addEventListener('click', () => run(download(`format=md&epic=${encodeURIComponent($('epicForm').id.value)}`)));
 $('exportCardBtn').addEventListener('click', () => run(download(`format=md&card=${encodeURIComponent(editing.id)}`)));
 $('copyFullBtn').addEventListener('click', () => copy(L.fullText(editing, copyContext()), t('copiedFull', editing.id)));
-$('importBtn').addEventListener('click', async () => {
-  if (!(await requestClose($('boardDialog')))) return;
-  $('importForm').reset();
-  $('importFileName').textContent = '';
-  resetImport();
-  openDialog($('importDialog'), $('importFile'));
-});
+$('importBtn').addEventListener('click', openImport);
 $('importFile').addEventListener('change', async () => {
   const file = $('importFile').files[0];
   $('importFileName').textContent = file?.name ?? '';
@@ -2273,6 +2384,9 @@ const events = new EventSource('/api/events');
 let connected = false;
 events.onmessage = refresh;
 events.onopen = () => {
+  $('closedNote').hidden = true;
+  // Solo se puede cerrar desde aquí la que se arranca como programa, no la demo.
+  api('GET', '/api/app').then(({ canStop }) => { $('closeBtn').hidden = !canStop; }).catch(() => {});
   if (connected) refresh();
   connected = true;
 };
