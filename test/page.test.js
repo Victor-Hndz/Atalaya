@@ -119,6 +119,15 @@ test('the history is readable: column names, translated values and person names'
   assert.equal(logic.describeChange({ kind: 'card', id: 'T-1', before: null, after: before }, hctx), 'creó T-1 «Uno»');
 });
 
+test('a form sends only what it changes, and only a field changed by both is a clash', () => {
+  const original = { title: 'Alta', description: 'una', groups: [{ code: 'A', title: 'Uno' }], archived: false };
+  const patch = logic.changedFields({ ...original, title: 'Alta nueva', groups: [{ code: 'A', title: 'Dos' }] }, original);
+  assert.deepEqual(patch, { title: 'Alta nueva', groups: [{ code: 'A', title: 'Dos' }] });
+  assert.deepEqual(logic.clashingFields(patch, original, { ...original, description: 'otra', archived: true }), [], 'they changed other fields');
+  assert.deepEqual(logic.clashingFields(patch, original, { ...original, title: 'La suya' }), ['title']);
+  assert.deepEqual(logic.clashingFields(patch, original, { ...original, title: 'Alta nueva' }), [], 'both wrote the same');
+});
+
 test('the page logic is served for the page', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-test-'));
   const server = createServer(dataDir, { timers: false });

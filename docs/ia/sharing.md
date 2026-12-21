@@ -87,6 +87,7 @@ The server reads the shared folder every 2 seconds and appends each local write 
 - **Join** (`GET …/ext/share/folder?path=` lists, `POST …/ext/share/join {folder, id}`): only from an empty board (no cards, no epics).
 - **Shared → private** (`POST …/ext/share/stop`): the board keeps a local copy and stops syncing; the presence file is deleted. The others keep going.
 - `mode` follows the extension: `shared` while sharing, `private` otherwise.
+- **JSON copy of a shared board:** a new board made from it is private and not connected to the folder (the extension is `exclusive`). Otherwise its old values would go to the journal as new changes and undo everyone's work.
 
 ## Presence
 

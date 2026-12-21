@@ -305,3 +305,31 @@ test('a shared journal held by another program (OneDrive) does not refuse the wr
   for (let i = 0; i < 50 && !fs.readFileSync(own, 'utf8').includes('Con el diario retenido'); i++) await new Promise((ok) => setTimeout(ok, 100));
   assert.match(fs.readFileSync(own, 'utf8'), /Con el diario retenido/);
 });
+
+test('a new board from the JSON copy of a shared one starts private and never writes to the shared folder', async () => {
+  const anas = await newBoard('ana', 'Con copia');
+  await api('ana', 'POST', `/api/boards/${anas}/cards`, { title: 'Título viejo' });
+  const { share } = (await api('ana', 'POST', `/api/boards/${anas}/ext/share/start`, { folder })).body;
+  const luiss = await newBoard('luis', 'Vacío');
+  await api('luis', 'POST', `/api/boards/${luiss}/ext/share/join`, { folder, id: share.id });
+  const { content } = (await api('ana', 'GET', `/api/boards/${anas}/export?format=json`)).body;
+  clock += 1000;
+  await api('luis', 'PATCH', `/api/boards/${luiss}/cards/T-1`, { title: 'Título nuevo de Luis', column: 'doing' });
+  await sync('ana');
+  const journal = path.join(folder, share.id, 'journal-ana-pc1.jsonl');
+  const before = fs.readFileSync(journal, 'utf8');
+
+  clock += 1000;
+  const preview = (await api('ana', 'POST', '/api/boards', { content })).body.plan;
+  assert.deepEqual(preview.ignore.filter((x) => x.kind === 'extension').map((x) => x.id), ['share'], 'the preview says it is left out');
+  const { board: copy } = (await api('ana', 'POST', '/api/boards', { content, apply: true })).body;
+  assert.deepEqual([copy.mode, copy.extensions.share], ['private', undefined]);
+  assert.deepEqual([copy.cards[0].title, 'conflicts' in copy.cards[0]], ['Título viejo', false]);
+  await api('ana', 'PATCH', `/api/boards/${copy.id}/cards/T-1`, { title: 'Solo en la copia' });
+  await sync('luis', 'ana');
+  assert.equal(fs.readFileSync(journal, 'utf8'), before);
+  for (const [who, id] of [['ana', anas], ['luis', luiss]]) {
+    const [card] = (await read(who, id)).board.cards;
+    assert.deepEqual([card.title, card.column], ['Título nuevo de Luis', 'doing'], who);
+  }
+});

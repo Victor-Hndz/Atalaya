@@ -34,12 +34,15 @@ Anything else in the folder (tests, docs, `server.js`, `extension.json`) is neve
 - `name` must be the folder name and unique across the repo and all packages.
 - `roles`: column roles the board must have to enable it. Extensions find columns **by role, never by name or id** (`ctx.column('doing')`).
 - `requires`: other extensions that must be enabled on the same board.
+- `exclusive`: `true` if its settings can only be on one board (`share`: two boards with the same share would write to the same journal). A new board from a JSON copy starts without the extension and `private`.
 - `fields`: card and epic fields it adds, stored flat on the card or epic. A field name may not clash with the core or another extension (the server refuses to start). Types and defaults: `text` `''`, `list` `[]`, `number` `0`, `object` `{}`, `json` `null`. Options:
   - `default`: another default value.
   - `inherit`: a new subtask takes it from its parent when not given.
   - `readOnly`: clients cannot write it (it is dropped from input, Markdown and the page form); only the extension's server code sets it.
   - `signed`: a number that may be negative (otherwise ≥ 0).
   - `hidden`: the page does not show it in the generic form (the extension shows it its own way).
+
+  The MCP adds the fields that are not `readOnly` to `create_card`, `update_card` and `save_epic`, with their English label.
 - `labels`: field names for the page, per language.
 
 Fields of an extension the board does not have are ignored on write. Enabling it fills its fields with the defaults.
@@ -86,7 +89,7 @@ Rules:
 - **Routes** are mounted at `/api/boards/:id/ext/<name>/<path>` and only answer on boards that enable the extension. A handler returns the body, or `[status, body]`. Its writes are the user's: undoable.
 - **Tasks** run every `minutes` or `seconds` (and once at start with `atStart`) for each board that enables the extension. Their writes are marked `via: <name>` and undo skips them. Tests pass `timers: false` to `createServer` and call `server.runTasks(name)`.
 - If a route or a task throws, what it touched goes back to how it was.
-- **Tools** become MCP tools: the MCP adds the required `board` argument, fills `:params` of the route from the arguments, and sends the rest as the query (GET) or the body.
+- **Tools** become MCP tools: the MCP adds the required `board` argument, fills `:params` of the route from the arguments, and sends the rest as the query (GET) or the body. A `GET` tool is marked as read only for the client.
 - No dependencies, no build. External systems are read only unless the user's own tool decides otherwise; never store credentials.
 
 ### page.js

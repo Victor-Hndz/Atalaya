@@ -18,8 +18,9 @@ Atalaya is a Kanban board that one person runs on their own machine, and that pe
 |---|---|
 | No dependencies, no build step | Review: no `package.json` dependencies, no bundler |
 | Only the server writes the data | `core/server.js` (`saveBoard`, `commit`); MCP and page use HTTP |
+| Only one server per data folder | `lockData` in `core/server.js`; `test/server.test.js` |
 | Every board write goes through `touch` + `commit` | `core/server.js`; tests check history and versions |
-| Card writes with an old `version` get 409 with the current card | `PATCH` and `DELETE` of cards |
+| Card and epic writes with an old `version` get 409 with the current one | `checkVersion` in `PATCH` and `DELETE` of cards and epics |
 | `127.0.0.1`, local `Host`, no CORS, JSON writes (415) | `createServer` |
 | Data outside any git repo that does not ignore it | `isVersionable` at start |
 | No company specifics in `core/` or `mcp/` | Review |

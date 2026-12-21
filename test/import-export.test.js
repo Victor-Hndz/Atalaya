@@ -27,7 +27,7 @@ const exportOf = async (query, id = boardId) => (await api('GET', `/api/boards/$
 function content(board, { order = false } = {}) {
   const strip = ({ version, updatedAt, updatedBy, createdAt, doneAt, ...c }) => (order ? c : { ...c, order: undefined });
   const sequence = Object.fromEntries(board.columns.map((col) => [col.id, board.cards.filter((c) => c.column === col.id).sort((a, b) => a.order - b.order).map((c) => c.id)]));
-  return { title: board.title, mode: board.mode, columns: board.columns, catalogs: board.catalogs, epics: board.epics, cards: board.cards.map(strip).sort((a, b) => a.id.localeCompare(b.id)), sequence };
+  return { title: board.title, mode: board.mode, columns: board.columns, catalogs: board.catalogs, epics: board.epics.map(({ version, ...e }) => e), cards: board.cards.map(strip).sort((a, b) => a.id.localeCompare(b.id)), sequence };
 }
 
 before(async () => {

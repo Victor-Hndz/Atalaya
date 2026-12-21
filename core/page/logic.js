@@ -144,6 +144,18 @@
     return new Set(cards.filter((c) => previous.has(c.id) && doneColumns.has(c.column) && !doneColumns.has(previous.get(c.id))).map((c) => c.id));
   }
 
+  const differs = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
+
+  // Lo que cambia un formulario respecto a la tarjeta o épica que se abrió: solo eso se envía.
+  function changedFields(values, original) {
+    return Object.fromEntries(Object.entries(values).filter(([k, v]) => differs(v, original[k])));
+  }
+
+  // De lo que se envía, los campos que otro ha cambiado desde que se abrió. Lo que ya quedó igual no choca.
+  function clashingFields(patch, original, current) {
+    return Object.keys(patch).filter((k) => differs(current[k], original[k]) && differs(current[k], patch[k]));
+  }
+
   const META = ['version', 'updatedAt', 'updatedBy', 'order'];
 
   // Un cambio del historial en una frase. ctx: {t, board, person(id), label(field), skip(field)}.
@@ -179,7 +191,7 @@
     return t('hChanged', t(`${kind}_`));
   }
 
-  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, inkFor, cardMatches, columnTracks, lanes, shortText, fullText, newlyDone, describeChange };
+  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, inkFor, cardMatches, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, describeChange };
   if (typeof module === 'object') module.exports = api;
   else globalThis.AtalayaLogic = api;
 })();
