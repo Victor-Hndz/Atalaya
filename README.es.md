@@ -20,7 +20,7 @@
 
 </div>
 
-- **Local.** Solo escucha en `127.0.0.1`, no pide cuenta y no manda nada a internet. Tus datos están en `~/.atalaya/`.
+- **Local.** Solo escucha en `127.0.0.1`, no pide cuenta y no sale a internet si tú no lo activas. Tus datos están en `~/.atalaya/` ([privacidad](https://victor-hndz.github.io/atalaya/es/privacy.html)).
 - **Sin instalar nada.** En Windows, extrae el zip y haz doble clic. No hacen falta permisos de administrador.
 - **Hecho también para la IA.** Un servidor MCP da a Claude, Gemini, GitHub Copilot, Cursor y otras el mismo tablero que ves tú, y todo lo que hacen queda en el historial.
 - **Deshacer sin miedo.** Cada cambio se guarda con su autor, y `Ctrl+Z` deshace los tuyos.
@@ -88,7 +88,7 @@ Puedes [escribir la tuya](docs/ia/extensions.md) sin tocar el núcleo.
 
 Atalaya busca cumplir el nivel AA de las [WCAG 2.2](https://www.w3.org/TR/WCAG22/). Todo se puede hacer con el teclado, con el dedo y sin arrastrar, con el zoom al 400 % y con los temas de contraste alto de Windows. Una comprobación automática recorre todas las pantallas en cada cambio.
 
-Es una autoevaluación, no un certificado, y aún no se ha probado con un lector de pantalla real. [Qué se comprueba y sus límites](docs/ia/accessibility.md), en inglés. Si algo te lo pone difícil, [cuéntalo](https://github.com/Victor-Hndz/atalaya/issues/new/choose): se trata como un fallo.
+Es una autoevaluación, no un certificado. Se ha probado con el Narrador de Windows, no con otros lectores de pantalla. [Qué cumple y sus límites](https://victor-hndz.github.io/atalaya/es/accessibility.html). Si algo te lo pone difícil, [cuéntalo](https://github.com/Victor-Hndz/atalaya/issues/new/choose): se trata como un fallo.
 
 ## Colaborar
 

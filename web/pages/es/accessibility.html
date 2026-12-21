@@ -1,0 +1,30 @@
+<!-- Accesibilidad de Atalaya | Qué cumple Atalaya en accesibilidad, cómo se ha probado, qué límites conocemos y cómo avisar de un problema. -->
+<h1>Accesibilidad</h1>
+<p class="lead">Queremos que cualquiera pueda usar Atalaya. Si algo te lo pone difícil, lo tratamos como un fallo.</p>
+<h2 id="state">Qué cumple</h2>
+<p>Atalaya y esta web siguen el nivel AA de las <a href="https://www.w3.org/TR/WCAG22/">WCAG 2.2</a>, en español e inglés y en claro y oscuro. No conocemos ningún criterio de ese nivel que se incumpla, salvo lo que se dice en <a href="#limits">los límites</a>.</p>
+<p>Es una autoevaluación: nadie de fuera la ha certificado.</p>
+<ul>
+<li>Todo se puede hacer con el teclado, con el dedo y sin arrastrar.</li>
+<li>El foco se ve siempre y vuelve a su sitio al cerrar un diálogo.</li>
+<li>La página se adapta a pantallas estrechas y al zoom del 400 %.</li>
+<li>Nada se indica solo con el color, y respeta los temas de contraste alto de Windows y la opción de reducir el movimiento.</li>
+<li>Los atajos de una sola tecla se pueden desactivar en <strong>Atajos de teclado</strong>.</li>
+</ul>
+<h2 id="tested">Cómo se ha probado</h2>
+<ul>
+<li><strong>En cada cambio</strong>, un programa recorre las pantallas y los diálogos en varios tamaños y temas. Mide el contraste, los nombres de los controles, el tamaño de los botones y el recorrido con el tabulador.</li>
+<li><strong>A mano</strong>, con teclado, ratón y pantalla táctil emulada.</li>
+<li><strong>Con el Narrador de Windows</strong>, creando una tarjeta y moviéndola.</li>
+</ul>
+<h2 id="limits">Límites que conocemos</h2>
+<ul>
+<li>Se revisa en Edge y Chrome; en Firefox y Safari no lo hemos comprobado.</li>
+<li>No se ha probado con otros lectores de pantalla, como NVDA, JAWS o VoiceOver, ni con personas que dependan de uno.</li>
+<li>Los colores que eliges para columnas y épicas pueden tener poco contraste como punto o barra. Lo que indican está siempre escrito al lado.</li>
+<li>Los avisos se van solos a los pocos segundos. Lo que cuentan queda también en el historial, menos los errores.</li>
+<li>Una extensión de otra persona puede no cumplir lo mismo.</li>
+</ul>
+<h2 id="report">Avisar de un problema</h2>
+<p><a href="{{repo}}/issues/new/choose">Cuéntalo en GitHub</a>, en español o en inglés: qué querías hacer, qué pasó y con qué navegador y ayuda técnica. Hace falta una cuenta de GitHub, y lo que escribas es público.</p>
+<p class="muted">Declaración del 21 de diciembre de 2026, sobre la versión 2.1.0. El detalle técnico, en inglés, está en <a href="{{repo}}/blob/main/docs/ia/accessibility.md">la documentación</a>.</p>

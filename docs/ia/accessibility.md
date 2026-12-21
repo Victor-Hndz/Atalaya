@@ -1,6 +1,6 @@
 # Accessibility
 
-Goal: [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA, in Spanish and English, light and dark. It is a self-assessment: nobody outside the project has certified it, and it has **not been tried with a real screen reader** nor by people who depend on one.
+Goal: [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA, in Spanish and English, light and dark. It is a self-assessment: nobody outside the project has certified it. It has been tried with Windows Narrator (creating a card and moving it, December 2026), not with other screen readers nor by people who depend on one. The public statement is `web/pages/{es,en}/accessibility.html`: change it when what is tested, a limit or a result here changes.
 
 ## Check it
 

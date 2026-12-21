@@ -7,7 +7,7 @@ const GUIDE_TEXTS = {
     guide: 'Guía y ayuda', gWelcome: 'Bienvenida', gComputer: 'En tu equipo', gAi: 'Conectar una IA', gNext: 'Siguiente', gBack: 'Atrás', gStart: 'Empezar a usarla', gTour: 'Hacer el tour',
     gLead: 'Atalaya es tu tablero de tareas. Apunta lo que tienes que hacer en tarjetas y muévelas de columna según avances.',
     gFact1: 'Cada proyecto puede tener su tablero. Dentro, las tareas grandes se agrupan en épicas.',
-    gFact2: 'Todo se queda en este equipo: Atalaya no manda nada a internet.',
+    gFact2: 'Tus tableros se guardan en este equipo. Nada sale a internet si tú no lo activas.', gPrivacy: 'Privacidad',
     gFact3: 'Cada cambio queda en el historial y se puede deshacer con Ctrl+Z.',
     gAbout: 'Sobre ti', gAboutHelp: 'Se guarda solo. Puedes cambiarlo cuando quieras en tu nombre, abajo a la izquierda.', gTheme: 'Aspecto', gThemeAuto: 'Como el sistema', gThemeLight: 'Claro', gThemeDark: 'Oscuro',
     gExtLead: 'Atalaya viene sencilla. Las extensiones le añaden funciones: activa solo las que necesites. Van por tablero y se pueden quitar cuando quieras.',
@@ -24,7 +24,7 @@ const GUIDE_TEXTS = {
     gUpdates: 'Actualizaciones', gUpdatesHelp: 'Si quieres, una vez al día pregunta a GitHub cuál es la última versión. No envía nada tuyo.', gUpdatesMode: 'Versiones nuevas', gUpdatesOff: 'No buscarlas', gUpdatesNotify: 'Avisarme', gUpdatesAuto: 'Instalarlas solas, con Atalaya cerrada en el navegador',
     gUpdatesCheck: 'Buscar ahora', gUpdatesNow: 'Actualizar ahora', gUpdatesWait: 'Actualizando: la página se recargará sola…', gUpdatesNews: 'Qué cambia', gUpToDate: 'Tienes la última versión', gUpdatesGit: 'Esta copia es un clon del repositorio. Se actualiza en su carpeta con:', gUpdatesDocker: 'Se actualiza en la carpeta de compose.yaml con:', gUpdatesOther: 'Descárgala y cambia la carpeta de Atalaya por la nueva.', gCopied: 'Copiado',
     closeApp: 'Cerrar Atalaya', closeAppHelp: 'Atalaya sigue en marcha aunque cierres el navegador. Con esto se apaga del todo.', closeAppText: 'Se apaga en este equipo. Tus datos están guardados. Para volver a abrirla, haz doble clic en su acceso directo.', closedTitle: 'Atalaya está cerrada', closedText: 'Tus datos están guardados. Ya puedes cerrar esta pestaña. Si vuelves a abrir Atalaya, esta página sigue donde estaba.',
-    gAiLead: 'Conecta tu IA y podrás pedirle cosas como «¿qué tengo pendiente?» o «crea una tarjeta para revisar el informe». Verá y cambiará tus tableros, y todo lo que haga quedará en el historial.',
+    gAiLead: 'Conecta tu IA y podrás pedirle cosas como «¿qué tengo pendiente?» o «crea una tarjeta para revisar el informe». Verá y cambiará tus tableros, y todo lo que haga quedará en el historial.', gAiPrivacy: 'Qué llega a la IA',
     gAiHere: 'En este equipo', gConnect: 'Conectar', gPrepare: 'Dejar preparada', gDisconnect: 'Desconectar', gConnected: 'Conectada', gNotSeen: 'No la veo en este equipo', gUnreadable: 'Su configuración hay que cambiarla a mano',
     gConnectedToast: 'Listo. Cierra {0} y vuelve a abrirla para que vea Atalaya.', gDisconnectedToast: '{0} ya no usa Atalaya.',
     gAnyAi: 'Otra IA con MCP', gAnyAiHelp: 'Cualquier programa que admita servidores MCP locales vale. Pega esto en su configuración:', gCopyConfig: 'Copiar la configuración',
@@ -50,7 +50,7 @@ const GUIDE_TEXTS = {
     guide: 'Guide and help', gWelcome: 'Welcome', gComputer: 'On your computer', gAi: 'Connect an AI', gNext: 'Next', gBack: 'Back', gStart: 'Start using it', gTour: 'Take the tour',
     gLead: 'Atalaya is your task board. Write what you have to do on cards and move them from column to column as you progress.',
     gFact1: 'Each project can have its own board. Inside, big goals are grouped in epics.',
-    gFact2: 'Everything stays on this computer: Atalaya sends nothing to the internet.',
+    gFact2: 'Your boards are kept on this computer. Nothing goes out to the internet unless you turn it on.', gPrivacy: 'Privacy',
     gFact3: 'Every change is kept in the history and can be undone with Ctrl+Z.',
     gAbout: 'About you', gAboutHelp: 'It is saved as you go. Change it any time from your name, at the bottom left.', gTheme: 'Look', gThemeAuto: 'Same as the system', gThemeLight: 'Light', gThemeDark: 'Dark',
     gExtLead: 'Atalaya starts simple. Extensions add features to it: enable only the ones you need. They are chosen per board and you can remove them at any time.',
@@ -67,7 +67,7 @@ const GUIDE_TEXTS = {
     gUpdates: 'Updates', gUpdatesHelp: 'If you want, once a day it asks GitHub which is the latest version. It sends nothing of yours.', gUpdatesMode: 'New versions', gUpdatesOff: 'Do not look for them', gUpdatesNotify: 'Tell me', gUpdatesAuto: 'Install them on their own, while Atalaya is closed in the browser',
     gUpdatesCheck: 'Look now', gUpdatesNow: 'Update now', gUpdatesWait: 'Updating: the page will reload on its own…', gUpdatesNews: 'What changes', gUpToDate: 'You have the latest version', gUpdatesGit: 'This copy is a clone of the repository. Update it in its folder with:', gUpdatesDocker: 'Update it in the folder of compose.yaml with:', gUpdatesOther: 'Download it and replace the Atalaya folder with the new one.', gCopied: 'Copied',
     closeApp: 'Close Atalaya', closeAppHelp: 'Atalaya keeps running even if you close the browser. This turns it off completely.', closeAppText: 'It is turned off on this computer. Your data is saved. To open it again, double-click its shortcut.', closedTitle: 'Atalaya is closed', closedText: 'Your data is saved. You can close this tab now. If you open Atalaya again, this page goes on where it was.',
-    gAiLead: 'Connect your AI and ask it things like "what do I have pending?" or "create a card to review the report". It will see and change your boards, and everything it does is kept in the history.',
+    gAiLead: 'Connect your AI and ask it things like "what do I have pending?" or "create a card to review the report". It will see and change your boards, and everything it does is kept in the history.', gAiPrivacy: 'What reaches the AI',
     gAiHere: 'On this computer', gConnect: 'Connect', gPrepare: 'Get it ready', gDisconnect: 'Disconnect', gConnected: 'Connected', gNotSeen: 'Not found on this computer', gUnreadable: 'Its settings have to be changed by hand',
     gConnectedToast: 'Done. Close {0} and open it again so that it sees Atalaya.', gDisconnectedToast: '{0} no longer uses Atalaya.',
     gAnyAi: 'Another AI with MCP', gAnyAiHelp: 'Any program that accepts local MCP servers will do. Paste this in its settings:', gCopyConfig: 'Copy the settings',
@@ -170,6 +170,7 @@ async function loadGuideSetup(request = api('GET', '/api/app/setup')) {
 function guideWelcome() {
   const facts = el('ul', 'facts');
   facts.append(...['gFact1', 'gFact2', 'gFact3'].map((key) => el('li', '', t(key))));
+  facts.children[1].append(' ', docsLink('privacy', t('gPrivacy')));
   const saveMe = (patch) => run(api('PATCH', '/api/me', patch).then(({ user }) => { me = user; render(); }));
   const name = Object.assign(el('input'), { value: me.name, autocomplete: 'name' });
   name.addEventListener('change', () => {
@@ -363,7 +364,9 @@ function guideAi() {
   chat.append(el('summary', '', t('gChats', chats.join(', '))), paragraph(t('gChatsHelp'), 'muted'), row);
   // Desde un contenedor no se ven las IA de este equipo: queda el texto para copiar.
   any.open = !clients.length;
-  return [paragraph(t('gAiLead')), ...(clients.length ? [el('h3', 'muted', t('gAiHere')), list] : []), any, chat];
+  const lead = paragraph(t('gAiLead'));
+  lead.append(' ', docsLink('privacy#ai', t('gAiPrivacy')));
+  return [lead, ...(clients.length ? [el('h3', 'muted', t('gAiHere')), list] : []), any, chat];
 }
 
 async function copyBoardForChat() {

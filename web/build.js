@@ -13,7 +13,10 @@ const { version, repository, homepage } = require('../package.json');
 
 const ROOT = path.join(__dirname, '..');
 const LANGS = { es: 'Español', en: 'English' };
-const PAGES = { index: ['Inicio', 'Home'], start: ['Empezar', 'Get started'], guide: ['Guía', 'Guide'], extensions: ['Extensiones', 'Extensions'] };
+const NAV = { index: ['Inicio', 'Home'], start: ['Empezar', 'Get started'], guide: ['Guía', 'Guide'], extensions: ['Extensiones', 'Extensions'] };
+// Estas van en el pie, no en el menú.
+const FOOT = { accessibility: ['Accesibilidad', 'Accessibility'], privacy: ['Privacidad', 'Privacy'] };
+const PAGES = { ...NAV, ...FOOT };
 const T = {
   es: { skip: 'Ir al contenido', sample: 'Código', menu: 'Páginas', lang: 'Idioma', code: 'Código fuente', bug: 'Avisar de un fallo', license: 'Licencia MIT', needs: 'Necesita', ai: 'Tu IA puede usar', role: 'una columna con el rol «{0}»', ext: 'la extensión {0}', source: 'Ver su código', install: 'Dirección para instalarla', by: 'De {0}', none: 'Todavía no hay ninguna publicada. La primera puede ser la tuya.' },
   en: { skip: 'Skip to the content', sample: 'Code', menu: 'Pages', lang: 'Language', code: 'Source code', bug: 'Report a problem', license: 'MIT license', needs: 'Needs', ai: 'Your AI can use', role: 'a column with the role "{0}"', ext: 'the {0} extension', source: 'See its code', install: 'Address to install it', by: 'By {0}', none: 'None has been published yet. The first one can be yours.' },
@@ -61,7 +64,7 @@ function community(lang) {
 function layout(lang, page, { title, description, body }) {
   const t = T[lang];
   const file = page === 'index' ? './' : `${page}.html`;
-  const nav = Object.entries(PAGES).map(([id, names]) => `<a href="${id === 'index' ? './' : `${id}.html`}"${id === page ? ' aria-current="page"' : ''}>${names[lang === 'es' ? 0 : 1]}</a>`).join('\n');
+  const links = (pages) => Object.entries(pages).map(([id, names]) => `<a href="${id === 'index' ? './' : `${id}.html`}"${id === page ? ' aria-current="page"' : ''}>${names[lang === 'es' ? 0 : 1]}</a>`).join('\n');
   const other = Object.keys(LANGS).map((l) => (l === lang ? `<span aria-current="true">${LANGS[l]}</span>` : `<a href="../${l}/${file}" hreflang="${l}" lang="${l}">${LANGS[l]}</a>`)).join('\n');
   return `<!DOCTYPE html>
 <html lang="${lang}">
@@ -82,7 +85,7 @@ ${Object.keys(LANGS).map((l) => `<link rel="alternate" hreflang="${l}" href="${h
 <header>
 <a class="brand" href="./"><img src="../img/logo.svg" alt="" width="30" height="30">Atalaya</a>
 <nav aria-label="${t.menu}">
-${nav}
+${links(NAV)}
 </nav>
 <div class="langs" role="group" aria-label="${t.lang}">
 ${other}
@@ -93,6 +96,7 @@ ${body}
 </main>
 <footer>
 <span>Atalaya ${version}</span>
+${links(FOOT)}
 <a href="${repository.url}">${t.code}</a>
 <a href="${repository.url}/issues/new/choose">${t.bug}</a>
 <a href="${repository.url}/blob/main/LICENSE">${t.license}</a>

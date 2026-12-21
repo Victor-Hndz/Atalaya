@@ -49,7 +49,7 @@ It stays at 2.1.0 while it settles, whatever is added. Once the owner says that 
 
 ## Known gaps and decisions worth revisiting
 
-- Not tried with a real screen reader.
+- Tried with Windows Narrator, not with other screen readers.
 - The portable folder is only for Windows (the launcher works on macOS and Linux, without shortcuts) and it is not signed: Windows may warn when the zip comes from the internet. Why, and the way out through the Microsoft Store, in [docs/ia/distribution.md](docs/ia/distribution.md).
 - Updates are tested with a made-up release: no real one has been published yet. The Docker image is built and checked only in the CI.
 - The entries for Claude Desktop, Antigravity, Gemini CLI, GitHub Copilot and Cursor follow their documentation and the MCP server starts from them, but they have not been tried inside each app. When an app changes the place of its settings, change `app/ai-clients.json`.

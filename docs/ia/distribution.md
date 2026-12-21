@@ -37,6 +37,7 @@ A `.cmd` cannot be signed: the last two need a small `.exe` launcher.
 `https://victor-hndz.github.io/atalaya/` (the `homepage` of `package.json`): home, get started, guide and the catalog of extensions, in Spanish and English. The long explanations live there and the page of Atalaya links to the section of each thing, so it can be brief.
 
 - **Files:** `web/pages/<lang>/*.html` (the first line is title and description), `web/pages/<lang>/ext/<name>.html` (how to use each extension of the repo), `web/style.css`, `web/community.json` (extensions from others: `[{source, title: {es, en}, text: {es, en}, author}]`). `node web/build.js` writes `dist/web`; the name, the text, the needs and the tools of each extension come from its own files.
+- **What it promises:** `privacy.html` says everything Atalaya keeps, where, and every time it goes out to the internet; `accessibility.html` is the accessibility statement. Change them, with their date, in the same change that makes them untrue.
 - **Publishing:** `.github/workflows/pages.yml`, on each push to `main` that touches it. The settings of the repo need Pages → Source → GitHub Actions once.
 - **Links from the page:** `docsLink('guide#keys', text)`, `data-docs="guide#import"`, `docs:` of each guide tab and `ctx.docsLink` in an extension. `web/web.test.js` fails if a section does not exist, if the two languages differ or if an extension of the repo has no explanation.
 - **Accessibility:** `node dev/a11y.js --web --lang es|en`, also in CI. There is no JavaScript, except to choose the language at the root.
