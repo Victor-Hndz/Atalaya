@@ -165,6 +165,16 @@
     return Object.fromEntries(Object.entries(values).filter(([k, v]) => differs(v, original[k])));
   }
 
+  // La tarjeta a la que se refiere un texto: su id (solo o con el título detrás) o parte del título, si no hay dudas.
+  function findCard(cards, text) {
+    const wanted = text.trim().toLowerCase();
+    const id = /^t-\d+(?=$|\s)/.exec(wanted)?.[0];
+    if (id) return cards.find((c) => c.id.toLowerCase() === id) ?? null;
+    const exact = cards.filter((c) => c.title.trim().toLowerCase() === wanted);
+    const found = exact.length ? exact : cards.filter((c) => c.title.toLowerCase().includes(wanted));
+    return found.length === 1 ? found[0] : null;
+  }
+
   // De lo que se envía, los campos que otro ha cambiado desde que se abrió. Lo que ya quedó igual no choca.
   function clashingFields(patch, original, current) {
     return Object.keys(patch).filter((k) => differs(current[k], original[k]) && differs(current[k], patch[k]));
@@ -239,7 +249,7 @@
     return { side, ring, bubble: { left: clamp(x, bubble.width, view.width), top: clamp(y, bubble.height, view.height) } };
   }
 
-  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, inkFor, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, describeChange, missingFor, unfence, placeBubble };
+  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, inkFor, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, describeChange, missingFor, unfence, placeBubble };
   if (typeof module === 'object') module.exports = api;
   else globalThis.AtalayaLogic = api;
 })();

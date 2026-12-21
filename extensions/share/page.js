@@ -282,6 +282,13 @@
   }
 
   Atalaya.register('share', {
+    errors: { es: [
+      [/^folder must be an absolute path$/, 'escribe la ruta entera de la carpeta, como C:\\Users\\…'], [/^folder not found: (.+)$/, 'no existe la carpeta $1'],
+      [/^the folder is inside a git repository .+$/, 'la carpeta está dentro de un repositorio de git que no la ignora: elige otra'],
+      [/^this board is already shared$/, 'este tablero ya está compartido'], [/^this board is not shared$/, 'este tablero no está compartido'],
+      [/^join from an empty board: .+$/, 'únete desde un tablero vacío: este ya tiene tarjetas o épicas'], [/^shared board not found: .+$/, 'en esa carpeta no está ese tablero compartido'],
+      [/^no conflict on (\S+) of (\S+)$/, 'ese conflicto de $2 ya está resuelto'], [/^value must be one of the values in conflict.*$/, 'elige uno de los valores en conflicto'],
+    ] },
     guide,
     header: (ctx) => {
       if (!ctx.view.shared) {

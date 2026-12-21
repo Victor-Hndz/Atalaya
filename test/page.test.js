@@ -192,3 +192,10 @@ test('the page logic is served for the page', async () => {
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
 });
+
+test('a dependency is found by its id or by part of its title, only when there is no doubt', () => {
+  const cards = [{ id: 'T-1', title: 'Formulario' }, { id: 'T-12', title: 'Formulario de alta' }, { id: 'T-3', title: 'Correo' }];
+  const find = (text) => logic.findCard(cards, text)?.id ?? null;
+  assert.deepEqual(['T-1', 't-12', 'T-12 · Formulario de alta', 'formulario', 'de alta', 'corr'].map(find), ['T-1', 'T-12', 'T-12', 'T-1', 'T-12', 'T-3']);
+  assert.deepEqual(['T-2', 'form', 'nada'].map(find), [null, null, null]);
+});

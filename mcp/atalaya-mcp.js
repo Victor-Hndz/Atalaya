@@ -17,7 +17,7 @@ const DOCS = path.join(__dirname, '..', 'docs', 'ia');
 const INSTRUCTIONS = [
   'Atalaya is the user\'s local Kanban board. Work only through these tools; never edit its files.',
   '- Start with list_boards, then get_board (columns, catalogs and epics, without the cards) and search_cards. Ids: boards are UUIDs, cards T-n, epics E-n, columns short ids.',
-  '- Every change to a card (update_card, move_card, delete_card) or to an epic (save_epic, delete_epic) needs its current version. If it fails with 409, someone changed it: read the current one in the error, check that your change still makes sense and retry with its version. Never retry blindly.',
+  '- Every change to a card (update_card, move_card, delete_card), an epic (save_epic, delete_epic), a column (save_column, delete_column) or the catalogs (set_catalogs) needs its current version. If it fails with 409, someone changed it: read the current one in the error, check that your change still makes sense and retry with its version. Never retry blindly.',
   '- Columns are found by role (todo, doing, done…), not by name: names are the user\'s and can change.',
   '- A card without epic is a loose card (search_cards with epic: ""). Loose cards in done are archived by the server after the board\'s archiveAfterH hours; archived cards are left out of search_cards unless asked.',
   '- To create or change many things at once, write Markdown (resource atalaya://markdown-format) and call import_markdown: first without apply to show the plan to the user, then with apply: true.',
@@ -209,20 +209,23 @@ const TOOLS = [
     inputSchema: schema({
       board: BOARD,
       column: id('Column id to change. Leave it out to create one.'),
+      version: { type: 'string', description: 'Required to change a column: the one read in get_board.' },
       name: id('Name. Required to create.'),
       role: id('Role, unique in the board: lowercase letters, digits and dashes (todo, doing, done…). "" for none.'),
       color: id('#rrggbb or "".'),
       index: { type: 'integer', minimum: 0 },
     }, ['board']),
-    run: async ({ board, column, ...fields }) => (column
-      ? api('PATCH', `/api/boards/${enc(board)}/columns/${enc(column)}`, fields)
-      : api('POST', `/api/boards/${enc(board)}/columns`, fields)),
+    run: async ({ board, column, ...fields }) => {
+      if (!column) return api('POST', `/api/boards/${enc(board)}/columns`, fields);
+      if (fields.version === undefined) throw new Error('missing argument: version (of the column, from get_board)');
+      return api('PATCH', `/api/boards/${enc(board)}/columns/${enc(column)}`, fields);
+    },
   },
   {
     name: 'delete_column',
     description: 'Delete a column. Only when the user asked for it. If it has cards, moveTo says where they go.',
-    inputSchema: schema({ board: BOARD, column: id('Column id.'), moveTo: id('Column id for its cards.') }, ['board', 'column']),
-    run: async ({ board, column, moveTo }) => api('DELETE', `/api/boards/${enc(board)}/columns/${enc(column)}`, pick({ moveTo }, ['moveTo'])),
+    inputSchema: schema({ board: BOARD, column: id('Column id.'), version: { type: 'string', description: 'The one read in get_board.' }, moveTo: id('Column id for its cards.') }, ['board', 'column', 'version']),
+    run: async ({ board, column, ...fields }) => api('DELETE', `/api/boards/${enc(board)}/columns/${enc(column)}`, pick(fields, ['version', 'moveTo'])),
   },
   {
     name: 'save_epic',
@@ -255,10 +258,11 @@ const TOOLS = [
     description: 'Replace the card types, sizes or validations of a board. A type or size in use cannot be removed.',
     inputSchema: schema({
       board: BOARD,
+      version: { type: 'string', description: 'The one read in get_board (catalogs.version).' },
       types: list('Card types.'),
       sizes: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, hours: { type: 'number', minimum: 0 } }, required: ['id', 'hours'] } },
       validations: list('Default checklist of a new card.'),
-    }, ['board']),
+    }, ['board', 'version']),
     run: async ({ board, ...fields }) => api('PUT', `/api/boards/${enc(board)}/catalogs`, fields),
   },
   {

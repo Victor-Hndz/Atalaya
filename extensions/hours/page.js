@@ -166,6 +166,11 @@
   }
 
   Atalaya.register('hours', {
+    errors: { es: [
+      [/^spentH must be .+$/, 'las horas tienen que ser un número, 0 o más'], [/invalid time \((.*?)\).*$/, 'hora no válida ($1): escríbela como 08:30'], [/invalid date \((.*?)\).*$/, 'fecha no válida ($1)'],
+      [/^(\S+): the end must be after the start$/, 'la salida tiene que ser después de la entrada'], [/^(\S+): the break \((.+?) min\) does not fit .+$/, 'la pausa de $2 min no cabe entre la entrada y la salida'],
+      [/^vacation: (\S+) is after (\S+)$/, 'en las vacaciones, $1 es después de $2'], [/^(\S+): hours between 0 and 24$/, '$1: las horas van de 0 a 24'],
+    ] },
     badges(card, ctx) {
       const spent = ctx.view.spentH?.[card.id] ?? 0;
       if (!spent && !card.estimateH) return [];

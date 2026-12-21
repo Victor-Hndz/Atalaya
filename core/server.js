@@ -514,10 +514,13 @@ function cleanCatalogs(data) {
   return clean;
 }
 
-// Quien escribe manda la versión que leyó: si ya hay otra, 409 con la tarjeta o épica actual. Sin versión se acepta.
+// Quien escribe manda la versión que leyó: si ya hay otra, 409 con lo actual. Sin versión se acepta.
 function checkVersion(kind, item, version) {
-  if (version !== undefined && version !== item.version) throw httpError(`${item.id} changed since version ${version}`, 409, { [kind]: item });
+  if (version !== undefined && version !== item.version) throw httpError(`${item.id ?? kind} changed since version ${version}`, 409, { [kind]: item });
 }
+
+// Las columnas y los catálogos no guardan versión: es una huella de su contenido, que basta para saber si otro los ha cambiado.
+const stamped = (item) => ({ ...item, version: crypto.createHash('sha256').update(JSON.stringify(Object.entries(item).sort())).digest('hex').slice(0, 8) });
 
 // Tarjetas que se pasan a una épica al crearla o editarla (cards: [ids]), p. ej. sueltas que han crecido.
 function cardsToMove(board, ids) {
@@ -855,6 +858,9 @@ function mergeImport(board, model, userId, specs = { card: {}, epic: {} }, valid
         if (!data.columnOf.resolved) throw httpError(`column ignored: ${data.columnOf.name}`);
         clean.column = data.columnOf.resolved;
       }
+      // La épica, por su id o por su título: una nueva del mismo fichero todavía no tiene id que escribir.
+      const named = clean.epic && !next.epics.some((e) => e.id === clean.epic) && next.epics.find((e) => e.title.toLowerCase() === clean.epic.toLowerCase());
+      if (named) clean.epic = named.id;
       const id = data.id ? String(data.id) : '';
       if (id && !/^T-\d+$/.test(id)) throw httpError(`invalid card id: ${id}`);
       const old = id && next.cards.find((c) => c.id === id);
@@ -1133,6 +1139,7 @@ function createServer(dataDir, options = {}) {
   // Una escritura ajena (foreign: la trae una extensión de otro sitio, p. ej. otro equipo) tampoco pasa por onChange, y sus
   // tarjetas conservan el autor y la hora que traen: solo sube su versión. Después de guardar, onCommit de cada extensión
   // activa recibe la entrada.
+  let written = '';
   const commit = (board, changes, extra = {}, hooks = !extra.undoes && !extra.foreign, sweep = false) => {
     try {
       if (hooks) for (const ext of activeOf(board)) ext.server.onChange?.(changes.slice(), context(board, ext, changes, { via: extra.via ?? '' }));
@@ -1165,6 +1172,7 @@ function createServer(dataDir, options = {}) {
     }
     const entry = { id: crypto.randomUUID(), at, by: user.id, changes: done, ...extra };
     appendLine(historyFile(dataDir, board.id), `${JSON.stringify(entry)}\n`);
+    written = entry.id;
     broadcast(board.id);
     for (const ext of activeOf(board).filter((e) => e.server.onCommit)) {
       try {
@@ -1184,7 +1192,7 @@ function createServer(dataDir, options = {}) {
       case 'boards/:': {
         const board = getBoard(ids[0]);
         const views = Object.fromEntries(activeOf(board).filter((e) => e.server.view).map((e) => [e.name, e.server.view(context(board, e, []))]));
-        return { board, views };
+        return { board: { ...board, columns: board.columns.map(stamped), catalogs: stamped(board.catalogs) }, views };
       }
       case 'extensions': return {
         extensions: [...registry.values()].map(({ name, package: pkg, manifest, server, pageFile }) => ({
@@ -1328,6 +1336,7 @@ function createServer(dataDir, options = {}) {
         const clean = cleanColumn(body);
         const old = board.columns.find((c) => c.id === ids[1]);
         if (ids[1] && !old) throw httpError(`column not found: ${ids[1]}`, 404);
+        if (old) checkVersion('column', stamped(old), body.version);
         if (!old && !clean.name) throw httpError('name is required');
         const column = { ...(old ?? { id: crypto.randomUUID().slice(0, 8), name: '', role: '', color: '' }), ...clean };
         if (column.role && board.columns.some((c) => c.role === column.role && c.id !== column.id)) throw httpError(`role already used by another column: ${column.role}`);
@@ -1338,10 +1347,12 @@ function createServer(dataDir, options = {}) {
         rest.splice(Math.max(0, Math.min(index, rest.length)), 0, column);
         board.columns = rest;
         commit(board, changes);
-        return [old ? 200 : 201, { column }];
+        return [old ? 200 : 201, { column: stamped(column) }];
       }
       case 'DELETE boards/:/columns/:': {
-        if (!board.columns.some((c) => c.id === ids[1])) throw httpError(`column not found: ${ids[1]}`, 404);
+        const old = board.columns.find((c) => c.id === ids[1]);
+        if (!old) throw httpError(`column not found: ${ids[1]}`, 404);
+        checkVersion('column', stamped(old), body.version);
         if (board.columns.length === 1) throw httpError('the last column cannot be deleted', 409);
         const inside = board.cards.filter((c) => c.column === ids[1]).sort((a, b) => a.order - b.order);
         if (inside.length && !body.moveTo) throw httpError(`column ${ids[1]} has ${inside.length} cards: say where to move them (moveTo)`, 409, { cards: inside.length });
@@ -1357,6 +1368,7 @@ function createServer(dataDir, options = {}) {
       }
 
       case 'PUT boards/:/catalogs': {
+        checkVersion('catalogs', stamped(board.catalogs), body.version);
         const clean = cleanCatalogs(body);
         const usedType = clean.types && board.cards.find((c) => c.type && !clean.types.includes(c.type));
         if (usedType) throw httpError(`type ${usedType.type} is used by ${usedType.id}`, 409);
@@ -1365,7 +1377,7 @@ function createServer(dataDir, options = {}) {
         touch(board, changes, 'catalogs');
         board.catalogs = { ...board.catalogs, ...clean };
         commit(board, changes);
-        return [200, { catalogs: board.catalogs }];
+        return [200, { catalogs: stamped(board.catalogs) }];
       }
 
       case 'POST boards/:/epics': {
@@ -1451,12 +1463,12 @@ function createServer(dataDir, options = {}) {
         return [200, { plan, entry: commit(board, changes, {}, !model.exact) }];
       }
 
-      // Deshace el último cambio propio que siga sin deshacer, solo si nadie ha tocado después lo que cambió.
+      // Deshace el último cambio propio que siga sin deshacer, o el que se pida (change), solo si nadie ha tocado después lo que cambió.
       case 'POST boards/:/undo': {
         const entries = readHistory(dataDir, board.id);
         const undone = new Set(entries.map((e) => e.undoes).filter(Boolean));
         // Lo que escribe una extensión por su cuenta (via) no se deshace desde aquí.
-        const last = entries.findLast((e) => e.by === user.id && !e.undoes && !e.via && !undone.has(e.id));
+        const last = entries.findLast((e) => e.by === user.id && !e.undoes && !e.via && !undone.has(e.id) && (body.change === undefined || e.id === body.change));
         if (!last) throw httpError('nothing to undo', 404);
         const changed = last.changes.find((c) => !sameState(stateOf(board, c.kind, c.id), c.after));
         if (changed) throw httpError(`${changed.id ?? changed.kind} changed afterwards: undo it by hand`, 409);
@@ -1590,7 +1602,10 @@ function createServer(dataDir, options = {}) {
       const ids = parts.filter((_, i) => i % 2);
       if (req.method === 'GET') return reply(res, 200, read(route, ids, url));
       const body = await readJson(req);
+      written = '';
       const [status, result] = write(`${req.method} ${route}`, ids, body);
+      // Lo apuntado en el historial por esta escritura, para poder deshacer justo eso.
+      if (written && !result.entry) result.change = written;
       return reply(res, status, result);
     } catch (e) {
       if (!e.status) console.error('Atalaya: %s %s:', req.method, req.url, e);
