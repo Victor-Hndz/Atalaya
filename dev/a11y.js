@@ -182,6 +182,8 @@ const SCREENS = {
   'extensiones, resumen de horas': `${EXTENSIONS} hooks.hours.keys.r(extContext('hours'));`,
   'extensiones, jornada': `${EXTENSIONS} document.querySelector('#extHeader button.chip, #extHeader .chip')?.click();`,
   'extensiones, compartir': `${EXTENSIONS} [...document.querySelectorAll('#extHeader button')].at(-1).click();`,
+  'extensiones, GitHub': `await api('PUT', boardUrl('/extensions'), { github: {} }); await load(); board.cards[0].pulls = ['#7']; views.github = { repo: 'acme/web', url: 'https://github.com/acme/web', base: 'main', at: '2026-12-21T10:00:00Z', error: '', runs: [{ name: 'CI', state: 'ok', url: '#' }, { name: 'Lint', state: 'bad', url: '#' }], prs: [{ key: '#7', title: 'Alta de clientes', state: 'OPEN', conflicts: true, review: 'APPROVED', url: '#', branch: 'alta', base: 'main', checks: { ok: 1, pending: 0, failed: [{ name: 'test', url: '#' }] } }, { key: '#6', title: 'Pie', state: 'MERGED', url: '#', branch: 'pie', base: 'main', checks: { ok: 1, pending: 0, failed: [] } }] }; render(); document.querySelector('#extHeader button').click();`,
+  'extensiones, guía de GitHub': `await api('PUT', boardUrl('/extensions'), { github: {} }); await load(); await openGuide('ext.github');`,
   'extensiones, guía': `${EXTENSIONS} await openGuide('ext.share');`,
 };
 const SIZES = [{ width: 1440, height: 900 }, { width: 1100, height: 800 }, { width: 375, height: 812 }, { width: 320, height: 640 }, { width: 320, height: 256 }];

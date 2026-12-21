@@ -67,6 +67,7 @@ They are chosen per board, in **Guide and help → Extensions**.
 | Share boards | Several people on the same board through a shared folder, with conflict marks |
 | Hours | Time per card within your workday, with vacations and summaries |
 | Git | Project, branch, commits and files of each card |
+| GitHub | Pull requests and CI of a repository, linked to the cards, which move as they progress. Read only |
 | Azure DevOps | Pull requests and work items linked to cards. Read only |
 
 You can [write your own](docs/ia/extensions.md) without touching the core.

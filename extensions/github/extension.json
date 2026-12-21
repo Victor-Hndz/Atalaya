@@ -1,0 +1,19 @@
+{
+  "name": "github",
+  "version": "1.0.0",
+  "description": "Pull requests and CI of one GitHub repository, read only with gh. Links cards with their pull requests (by branch, by the card id in the title or by hand), moves them when the pull request opens or is merged, and blocks them while its CI fails.",
+  "about": {
+    "es": { "title": "GitHub", "text": "Enlaza las tarjetas con las pull requests de un repositorio, enseña cómo va la CI y las mueve cuando avanzan. Solo lee. Necesita la herramienta «gh» con la sesión iniciada." },
+    "en": { "title": "GitHub", "text": "Links cards with the pull requests of a repository, shows how the CI is going and moves them as they progress. Read only. Needs the 'gh' tool, signed in." }
+  },
+  "roles": ["done"],
+  "fields": {
+    "card": {
+      "pulls": { "type": "list" }
+    }
+  },
+  "labels": {
+    "es": { "pulls": "Pull requests de GitHub (#5)" },
+    "en": { "pulls": "GitHub pull requests (#5)" }
+  }
+}

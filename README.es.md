@@ -67,6 +67,7 @@ Se eligen por tablero, en **Guía y ayuda → Extensiones**.
 | Compartir tableros | Varias personas en el mismo tablero por una carpeta compartida, con avisos de conflicto |
 | Horas | Tiempo de cada tarjeta dentro de tu jornada, con vacaciones y resúmenes |
 | Git | Proyecto, rama, commits y ficheros de cada tarjeta |
+| GitHub | Pull requests y CI de un repositorio, enlazadas a las tarjetas, que se mueven cuando avanzan. Solo lee |
 | Azure DevOps | Pull requests y work items enlazados a las tarjetas. Solo lee |
 
 Puedes [escribir la tuya](docs/ia/extensions.md) sin tocar el núcleo.

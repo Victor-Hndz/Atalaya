@@ -993,7 +993,7 @@ let catalog = {};
 let packages = [];
 let views = {};
 const hooks = {};
-const loadedScripts = new Set();
+const loadedScripts = new Map();
 // Diálogos abiertos (el último es el de encima), quién los abrió y su contenido al abrirse para saber si hay cambios.
 const stack = [];
 const openers = new Map();
@@ -1063,7 +1063,8 @@ function run(promise) {
 }
 
 // El servidor habla en inglés, también con los agentes: lo que se enseña en la página se pasa a su idioma.
-const fromServer = (message) => (TEXTS[lang].server ?? []).reduce((text, [pattern, to]) => text.replace(pattern, to), String(message));
+// Los errores de una extensión los traduce ella (errors en su page.js).
+const fromServer = (message) => [...(TEXTS[lang].server ?? []), ...activeExtensions().flatMap((name) => hooks[name]?.errors?.[lang] ?? [])].reduce((text, [pattern, to]) => text.replace(pattern, to), String(message));
 
 async function copy(text, message) {
   try {
@@ -1259,7 +1260,7 @@ function swatches(container, input, value) {
 }
 
 // ---------- Extensiones ----------
-// Contrato de page.js: Atalaya.register(nombre, {badges, header, detail, filters, keys, highlight, guide}). Solo se cargan los de las
+// Contrato de page.js: Atalaya.register(nombre, {badges, header, detail, filters, keys, highlight, guide, errors}). Solo se cargan los de las
 // extensiones activas del tablero.
 window.Atalaya = { register: (name, value) => { hooks[name] = value; } };
 
@@ -1268,15 +1269,18 @@ const aboutExtension = (x) => x.about?.[lang] ?? x.about?.en ?? { title: x.name,
 const activeExtensions = () => Object.keys(board.extensions ?? {}).filter((name) => catalog[name]);
 
 function loadScripts() {
-  const missing = activeExtensions().filter((name) => catalog[name].page && !loadedScripts.has(name));
-  return Promise.all(missing.map((name) => new Promise((done) => {
-    loadedScripts.add(name);
+  // Se guarda la promesa: dos refrescos a la vez esperan al mismo fichero.
+  const load = (name) => new Promise((done) => {
     const script = el('script');
     script.src = `/ext/${encodeURIComponent(name)}/page.js`;
     script.onload = done;
     script.onerror = done;
     document.head.append(script);
-  })));
+  });
+  return Promise.all(activeExtensions().filter((name) => catalog[name].page).map((name) => {
+    if (!loadedScripts.has(name)) loadedScripts.set(name, load(name));
+    return loadedScripts.get(name);
+  }));
 }
 
 function openView(title, ...nodes) {
@@ -1292,6 +1296,8 @@ function extContext(name) {
     config: board.extensions[name] ?? {},
     data: board.ext?.[name] ?? {},
     url: (rest = '') => boardUrl(`/ext/${encodeURIComponent(name)}/${rest}`),
+    errorText: fromServer,
+    openGuide: () => run(openGuide(`ext.${name}`)),
     openView,
     closeView: () => $('viewDialog').close(),
   };

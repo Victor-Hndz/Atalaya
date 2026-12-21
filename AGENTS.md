@@ -47,7 +47,7 @@ All green before handing back, and `node dev/a11y.js` too when the page changes 
 | `core/page/logic.js` | Pure page logic (filters, columns, lanes, Loose and Archive views, header summary, copy texts, history lines), served at `/logic.js`; tests in `test/page.test.js` |
 | `app/` | Atalaya as an app on the computer: `launch.js` (start if needed and open the browser), `desktop.js` (Windows shortcuts), `connect.js` + `ai-clients.json` (add the MCP server to the settings of each AI), icon |
 | `mcp/atalaya-mcp.js` | MCP server (stdio), a client of the HTTP API; adds the tools of the extensions |
-| `extensions/` | Generic extensions (`git`, `hours`, `azure-prs` with "Search Azure", `share`), each with its tests |
+| `extensions/` | Generic extensions (`git`, `github`, `hours`, `azure-prs` with "Search Azure", `share`), each with its tests |
 | `dev/` | Demo (`demo.js`), the accessibility check (`a11y.js`), the portable folder for Windows (`build-portable.js`) and the OneDrive measuring script |
 | `test/` | `node:test` suites |
 | `docs/ia/` | Docs for AI agents |

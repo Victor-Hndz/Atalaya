@@ -1054,6 +1054,8 @@ function createServer(dataDir, options = {}) {
     board,
     name: ext.name,
     user,
+    // Idioma de la página, para los textos que una extensión deja en el tablero.
+    lang: prefs.lang || SYSTEM_LANG,
     services: options.services ?? {},
     error: httpError,
     now,

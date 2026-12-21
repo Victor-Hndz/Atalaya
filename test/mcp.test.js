@@ -190,7 +190,7 @@ test('the tools of the extensions are listed with the board and call their route
   assert.deepEqual(summary.inputSchema.required, ['board']);
   assert.ok(tools.find((t) => t.name === 'azure_prs_unlink').inputSchema.required.includes('key'));
   const readOnly = tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name).sort();
-  assert.deepEqual(readOnly, ['azure_prs_list', 'azure_search', 'export_markdown', 'get_board', 'get_card', 'history', 'hours_summary', 'list_boards', 'search_cards']);
+  assert.deepEqual(readOnly, ['azure_prs_list', 'azure_search', 'export_markdown', 'get_board', 'get_card', 'github_status', 'history', 'hours_summary', 'list_boards', 'search_cards']);
   await fetch(`${base}/api/boards/${boardId}/extensions`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hours: {} }) });
   const workday = (await call('hours_set_workday', { board: boardId, holidays: [{ date: '2026-12-25', reason: 'Navidad' }] })).data.workday;
   assert.deepEqual(workday.holidays, [{ date: '2026-12-25', reason: 'Navidad' }]);
