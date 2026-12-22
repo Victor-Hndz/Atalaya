@@ -64,12 +64,12 @@ const OPEN = windows ? {
   es: `1. Deja la carpeta «Atalaya» donde quieras (por ejemplo, en Documentos).
 2. Haz doble clic en «Atalaya.command». Se abre en tu navegador; no se instala nada ni hacen falta permisos de administrador.
    Si macOS no deja abrirla es porque la descargaste con el navegador y no va firmada por un desarrollador de Apple. Descárgala con
-   la orden de https://victor-hndz.github.io/atalaya/es/start.html, o autorízala en Ajustes del Sistema, «Privacidad y seguridad».
+   la orden de https://victor-hndz.github.io/Atalaya/es/start.html, o autorízala en Ajustes del Sistema, «Privacidad y seguridad».
 3. La primera vez, la bienvenida te ayuda a poner tu nombre y a crear un acceso en el escritorio.`,
   en: `1. Leave the "Atalaya" folder wherever you like (for example, in Documents).
 2. Double-click "Atalaya.command". It opens in your browser; nothing is installed and no administrator rights are needed.
    If macOS does not let you open it, it is because you downloaded it with the browser and no Apple developer signed it. Download it
-   with the command in https://victor-hndz.github.io/atalaya/en/start.html, or allow it in System Settings, "Privacy & Security".
+   with the command in https://victor-hndz.github.io/Atalaya/en/start.html, or allow it in System Settings, "Privacy & Security".
 3. The first time, the welcome helps you set your name and create a shortcut on the desktop.`,
 } : {
   es: `1. Deja la carpeta «Atalaya» donde quieras (por ejemplo, en tu carpeta personal).

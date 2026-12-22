@@ -2,7 +2,7 @@
 
 [Español](#español)
 
-**A bug or an idea?** [Open an issue](https://github.com/Victor-Hndz/atalaya/issues/new/choose), in English or Spanish. For a security problem, follow [SECURITY.md](SECURITY.md) instead.
+**A bug or an idea?** [Open an issue](https://github.com/Victor-Hndz/Atalaya/issues/new/choose), in English or Spanish. For a security problem, follow [SECURITY.md](SECURITY.md) instead.
 
 **A change?** For anything bigger than a small fix, open an issue first so that we agree on it.
 
@@ -20,7 +20,7 @@ By taking part you accept the [code of conduct](CODE_OF_CONDUCT.md), and your ch
 
 ## Español
 
-**¿Un fallo o una idea?** [Abre una incidencia](https://github.com/Victor-Hndz/atalaya/issues/new/choose), en español o en inglés. Si es un problema de seguridad, sigue [SECURITY.md](SECURITY.md#español).
+**¿Un fallo o una idea?** [Abre una incidencia](https://github.com/Victor-Hndz/Atalaya/issues/new/choose), en español o en inglés. Si es un problema de seguridad, sigue [SECURITY.md](SECURITY.md#español).
 
 **¿Un cambio?** Si es más que un arreglo pequeño, abre antes una incidencia para acordarlo.
 

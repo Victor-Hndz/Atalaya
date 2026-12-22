@@ -6,12 +6,12 @@
 
 **Un tablero Kanban que vive en tu equipo y que tu IA también puede usar.**
 
-[![CI](https://github.com/Victor-Hndz/atalaya/actions/workflows/ci.yml/badge.svg)](https://github.com/Victor-Hndz/atalaya/actions/workflows/ci.yml)
-[![Versión](https://img.shields.io/github/v/release/Victor-Hndz/atalaya?label=versi%C3%B3n)](https://github.com/Victor-Hndz/atalaya/releases/latest)
+[![CI](https://github.com/Victor-Hndz/Atalaya/actions/workflows/ci.yml/badge.svg)](https://github.com/Victor-Hndz/Atalaya/actions/workflows/ci.yml)
+[![Versión](https://img.shields.io/github/v/release/Victor-Hndz/Atalaya?label=versi%C3%B3n)](https://github.com/Victor-Hndz/Atalaya/releases/latest)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue)](LICENSE)
 [![WCAG 2.2 AA, autoevaluado](https://img.shields.io/badge/WCAG_2.2-AA_autoevaluado-047857)](#accesibilidad)
 
-[Web y guía](https://victor-hndz.github.io/atalaya/es/) · [English](README.md) · **Español**
+[Web y guía](https://victor-hndz.github.io/Atalaya/es/) · [English](README.md) · **Español**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/board.es.dark.png">
@@ -20,7 +20,7 @@
 
 </div>
 
-- **Local.** Solo escucha en `127.0.0.1`, no pide cuenta y no sale a internet si tú no lo activas. Tus datos están en `~/.atalaya/` ([privacidad](https://victor-hndz.github.io/atalaya/es/privacy.html)).
+- **Local.** Solo escucha en `127.0.0.1`, no pide cuenta y no sale a internet si tú no lo activas. Tus datos están en `~/.atalaya/` ([privacidad](https://victor-hndz.github.io/Atalaya/es/privacy.html)).
 - **Sin instalar nada.** Extrae la carpeta en Windows, macOS o Linux y ábrela. No hacen falta permisos de administrador.
 - **Hecho también para la IA.** Un servidor MCP da a Claude, Gemini, GitHub Copilot, Cursor y otras el mismo tablero que ves tú, y todo lo que hacen queda en el historial.
 - **Deshacer sin miedo.** Cada cambio se guarda con su autor; `Ctrl+Z` deshace los tuyos y `Ctrl+Y` los rehace.
@@ -29,17 +29,17 @@
 
 ## Empezar en Windows
 
-1. Descarga `Atalaya-…-win-x64.zip` de la [última versión](https://github.com/Victor-Hndz/atalaya/releases/latest).
+1. Descarga `Atalaya-…-win-x64.zip` de la [última versión](https://github.com/Victor-Hndz/Atalaya/releases/latest).
 2. Extrae el zip entero donde quieras y haz doble clic en `Atalaya`. Se abre en tu navegador.
 3. La bienvenida te ayuda con lo demás: tu nombre, un acceso directo en el escritorio, las extensiones, tu IA y un tour guiado.
 
-Windows puede preguntar la primera vez, porque el zip viene de internet y no va firmado. Para que no lo haga: antes de extraerlo, clic derecho en el zip, «Propiedades», marca «Desbloquear» y acepta. Cada versión publicada la construye GitHub a partir de este código, y cualquiera puede comprobarlo: `gh attestation verify Atalaya-….zip --repo Victor-Hndz/atalaya`.
+Windows puede preguntar la primera vez, porque el zip viene de internet y no va firmado. Para que no lo haga: antes de extraerlo, clic derecho en el zip, «Propiedades», marca «Desbloquear» y acepta. Cada versión publicada la construye GitHub a partir de este código, y cualquiera puede comprobarlo: `gh attestation verify Atalaya-….zip --repo Victor-Hndz/Atalaya`.
 
 Para actualizar, elige en «Guía y ayuda», «En tu equipo», si quieres que Atalaya te avise de las versiones nuevas o las instale sola; hasta entonces no busca ninguna. A mano: cierra Atalaya desde su menú y cambia la carpeta por la nueva. Tus datos no están en ella.
 
 ## Empezar en macOS o Linux
 
-En [Empezar](https://victor-hndz.github.io/atalaya/es/start.html#macos) está la orden que descarga la carpeta de cada sistema: Mac con chip de Apple, Mac con Intel y Linux x64. Después, abre `Atalaya.command` (macOS) o `atalaya.sh` (Linux) y todo es igual que en Windows. Son nuevas y no se han probado todavía en un Mac de verdad, solo en las pruebas automáticas: si algo falla, [cuéntalo](https://github.com/Victor-Hndz/atalaya/issues/new/choose).
+En [Empezar](https://victor-hndz.github.io/Atalaya/es/start.html#macos) está la orden que descarga la carpeta de cada sistema: Mac con chip de Apple, Mac con Intel y Linux x64. Después, abre `Atalaya.command` (macOS) o `atalaya.sh` (Linux) y todo es igual que en Windows. Son nuevas y no se han probado todavía en un Mac de verdad, solo en las pruebas automáticas: si algo falla, [cuéntalo](https://github.com/Victor-Hndz/Atalaya/issues/new/choose).
 
 ## Con Docker
 
@@ -94,7 +94,7 @@ Puedes [escribir la tuya](docs/ia/extensions.md) sin tocar el núcleo.
 
 Atalaya busca cumplir el nivel AA de las [WCAG 2.2](https://www.w3.org/TR/WCAG22/). Todo se puede hacer con el teclado, con el dedo y sin arrastrar, con el zoom al 400 % y con los temas de contraste alto de Windows. Una comprobación automática recorre todas las pantallas en cada cambio.
 
-Es una autoevaluación, no un certificado. Se ha probado con el Narrador de Windows, no con otros lectores de pantalla. [Qué cumple y sus límites](https://victor-hndz.github.io/atalaya/es/accessibility.html). Si algo te lo pone difícil, [cuéntalo](https://github.com/Victor-Hndz/atalaya/issues/new/choose): se trata como un fallo.
+Es una autoevaluación, no un certificado. Se ha probado con el Narrador de Windows, no con otros lectores de pantalla. [Qué cumple y sus límites](https://victor-hndz.github.io/Atalaya/es/accessibility.html). Si algo te lo pone difícil, [cuéntalo](https://github.com/Victor-Hndz/Atalaya/issues/new/choose): se trata como un fallo.
 
 ## Colaborar
 
