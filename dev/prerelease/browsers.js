@@ -32,7 +32,8 @@ function playwright() {
   const folder = path.join(__dirname, 'node_modules', 'playwright');
   const installed = () => { try { return JSON.parse(fs.readFileSync(path.join(folder, 'package.json'), 'utf8')).version; } catch { return ''; } };
   if (installed() !== wanted) execFileSync('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: __dirname, stdio: 'inherit', shell: process.platform === 'win32' });
-  const lib = require('playwright');
+  // Por su ruta: npm run types se pasa también donde no está instalado.
+  const lib = require(folder);
   if (!['firefox', 'webkit'].every((name) => fs.existsSync(lib[name].executablePath()))) execFileSync(process.execPath, [path.join(folder, 'cli.js'), 'install', 'firefox', 'webkit'], { stdio: 'inherit' });
   return lib;
 }
