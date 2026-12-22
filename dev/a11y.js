@@ -196,10 +196,10 @@ async function main() {
     const runs = [...SIZES.map((size) => ({ size, theme: 'light' })), { size: SIZES[0], theme: 'dark' }, { size: SIZES[2], theme: 'dark' }];
     // Todas las de la web: una página nueva se comprueba sin apuntarla aquí.
     const pages = Object.fromEntries(Object.keys(require('../web/build.js').PAGES).map((name) => [name, `${lang}/${name}.html`]));
-    // La demo es la página de siempre, que ya se repasa sin --web: aquí, lo que solo tiene ella.
     // Más abajo, con el apartado marcado en el índice y el botón de subir.
     pages['guide, a mitad'] = `${lang}/guide.html#import`;
     pages['menú'] = `${lang}/start.html`;
+    // La demo es la página de siempre, que ya se repasa sin --web: aquí, lo que solo tiene ella.
     if (web) pages.demo = `${lang}/demo/index.html`;
     const screens = Object.entries(web ? pages : SCREENS).filter(([name]) => name.includes(only));
     const found = new Map();
