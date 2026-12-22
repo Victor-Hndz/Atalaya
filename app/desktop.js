@@ -28,8 +28,8 @@ function powershell(script, env = {}) {
 // Cada formato escapa a su manera: la carpeta de Atalaya puede llevar espacios, comillas o un «$».
 const forShell = (text) => `'${text.replaceAll("'", "'\\''")}'`;
 const forXml = (text) => text.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-// La especificación de .desktop escapa dos veces: como argumento entre comillas y como texto.
-const forEntry = (text) => `"${text.replace(/["`$\\]/g, '\\$&').replaceAll('\\', '\\\\').replaceAll('%', '%%')}"`;
+// La especificación de .desktop escapa dos veces, como argumento entre comillas y como texto: una barra delante son dos, y una barra, cuatro.
+const forEntry = (text) => `"${text.replace(/["`$\\%]/g, (c) => ({ '%': '%%', '\\': '\\\\\\\\' })[c] ?? `\\\\${c}`)}"`;
 
 const entry = (args) => `[Desktop Entry]
 Type=Application
