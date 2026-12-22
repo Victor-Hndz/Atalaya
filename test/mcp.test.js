@@ -72,7 +72,7 @@ test('tools/list has every tool with a JSON input schema', async () => {
   const { tools } = (await rpc('tools/list')).result;
   const names = tools.map((t) => t.name);
   for (const name of ['list_boards', 'get_board', 'get_card', 'search_cards', 'create_card', 'update_card', 'move_card', 'delete_card',
-    'save_column', 'delete_column', 'save_epic', 'delete_epic', 'history', 'undo', 'export_markdown', 'import_markdown']) {
+    'save_column', 'delete_column', 'save_epic', 'delete_epic', 'history', 'undo', 'redo', 'export_markdown', 'import_markdown']) {
     assert.ok(names.includes(name), name);
   }
   for (const t of tools) {
