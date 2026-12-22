@@ -83,7 +83,8 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 7px; text-align: cent
 .t3, .tone-warn { --c: var(--c3); --cs: var(--c3-soft); } .t4, .tone-accent { --c: var(--c4); --cs: var(--c4-soft); }
 .t5, .tone-bad { --c: var(--c5); --cs: var(--c5-soft); }
 .chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: var(--cs, var(--surface-2)); color: var(--c, var(--muted)); border: 0; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; line-height: 18px; }
-button.chip { cursor: pointer; padding: 1px 8px; }
+/* 24 px de alto: lo mínimo para pulsarla (2.5.8), también con otra fila de etiquetas encima. */
+button.chip { cursor: pointer; padding: 1px 8px; min-height: 24px; }
 button.chip:hover { filter: brightness(.95); }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c, var(--muted)); flex: none; }
 .bar { height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
