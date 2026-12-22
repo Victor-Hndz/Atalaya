@@ -68,7 +68,7 @@ Reading tolerates a half-written last line in someone else's journal (OneDrive m
    On a conflict the later value is applied and the card gets `conflicts[field] = {values: [{by, at, value}]}`: the competing values with their latest author, nothing is lost. A later `set` that saw the current value leaves the mark; a `set` with `resolve: true` clears it, unless it is itself concurrent with a different value (then the mark stays).
 3. `add`/`remove` apply in order.
 4. Two new cards (or epics) with the same id and different `born`: the one born later gets the next free id. Later operations find it by `born`, and links by `refs`.
-5. A tombstone hides the object. A later edit brings it back with `conflicts.deleted = {by, at}` (who deleted it, when): a warning to keep it (`resolve`) or delete it again. An edit earlier by clock than the delete stays deleted.
+5. A tombstone hides the object. A later edit brings it back with `conflicts.deleted = {by, at}` (who deleted it, when): a warning to keep it (`resolve`) or delete it again. An edit earlier by clock than the delete stays deleted. Undoing a delete, or redoing a creation, adds its own `resolve`: it is the same person going back, not a clash.
 6. Cards without `title` or `column` are left out. Broken references are repaired: unknown column → first column; unknown epic, group, parent, dependency, type or size → empty; a parent loop is cut at the lowest id.
 
 ## Conflicts
@@ -119,5 +119,6 @@ Rewriting a file every second keeps OneDrive busy forever; hence presence is wri
 ## Limits
 
 - One share per board (a whole board or one epic).
+- Renaming a type, size or group in use changes its cards in the same entry. A card that someone else gives the old one at that same moment loses it (rule 6), with no mark.
 - Only cards get conflict marks; epics, columns and catalogs merge texts by lines and otherwise the last writer wins.
 - A delete that comes after an edit it did not see wins (the edit stays in the journal).

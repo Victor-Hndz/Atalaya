@@ -7,7 +7,7 @@ const path = require('node:path');
 const logic = require('../core/page/logic.js');
 const { createServer } = require('../core/server.js');
 
-const T = { priority: 'Prioridad', high: 'Alta', medium: 'Media', low: 'Baja', epic: 'Épica', blocked_: 'Bloqueada', none: '—', owners: 'Propietarios', parent: 'Subtarea de', dependsOn: 'Depende de', subtasks_: 'Subtareas', tags: 'Etiquetas', validations: 'Validaciones', copyFooter: 'Mueve {0} en «{1}».', hCreated: 'creó {0} «{1}»', hDeleted: 'borró {0} «{1}»', hMoved: 'de «{0}» a «{1}»', hReordered: 'reordenó {0}', yes: 'sí', no: 'no' };
+const T = { priority: 'Prioridad', high: 'Alta', medium: 'Media', low: 'Baja', epic: 'Épica', blocked_: 'Bloqueada', none: '—', owners: 'Propietarios', parent: 'Subtarea de', dependsOn: 'Depende de', subtasks_: 'Subtareas', tags: 'Etiquetas', validations: 'Validaciones', copyFooter: 'Mueve {0} en «{1}».', hCreated: 'creó {0} «{1}»', sCreated: 'crear {0} «{1}»', sDeleted: 'borrar {0} «{1}»', andMore: '{0} y {1} más', hDeleted: 'borró {0} «{1}»', hMoved: 'de «{0}» a «{1}»', hReordered: 'reordenó {0}', yes: 'sí', no: 'no' };
 const t = (key, ...args) => (T[key] ?? key).replace(/\{(\d)\}/g, (_, i) => args[i] ?? '');
 const card = (fields) => ({ id: 'T-1', title: 'Uno', description: '', column: 'todo', epic: '', group: '', parent: '', priority: 'medium', tags: [], dependsOn: [], type: '', size: '', estimateH: 0, validations: [], blocked: '', owners: [], ...fields });
 const board = {
@@ -53,6 +53,18 @@ test('the tour bubble goes next to its target and never leaves the window', () =
   }
 });
 
+test('every colour offered has its name in both languages, and its text is readable', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'core', 'page', 'index.html'), 'utf8');
+  const names = [...page.matchAll(/swatchNames: (\[[^\]]+\])/g)].map(([, list]) => new Function(`return ${list}`)());
+  assert.equal(names.length, 2);
+  for (const list of [logic.SWATCHES, ...names]) assert.equal(new Set(list).size, logic.SWATCHES.length);
+  const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  for (const color of [...logic.SWATCHES, '#777777', '#767676', '#d00000', '#008a00']) {
+    const [dark, clear] = [light(color), light(logic.inkFor(color))].sort((a, b) => a - b);
+    assert.ok((clear + 0.05) / (dark + 0.05) >= 4.5, `${color} with ${logic.inkFor(color)}`);
+  }
+});
+
 test('the guide has the same texts in Spanish and English', () => {
   const { GUIDE_TEXTS, TOUR } = new Function(`${fs.readFileSync(path.join(__dirname, '..', 'core', 'page', 'guide.js'), 'utf8')}; return { GUIDE_TEXTS, TOUR };`)();
   assert.deepEqual(Object.keys(GUIDE_TEXTS.es), Object.keys(GUIDE_TEXTS.en));
@@ -60,7 +72,7 @@ test('the guide has the same texts in Spanish and English', () => {
 });
 
 test('the ink on a person colour is dark on light colours and white on dark ones', () => {
-  assert.equal(logic.inkFor('#ffd400'), '#1d1d1f');
+  assert.equal(logic.inkFor('#ffd400'), '#000000');
   assert.equal(logic.inkFor('#1d4ed8'), '#ffffff');
   assert.equal(logic.inkFor('nonsense'), '#ffffff');
 });
@@ -167,6 +179,17 @@ test('the history is readable: column names, translated values and person names'
     'T-1 · de «En curso» a «Hecho» · Prioridad: Baja → Alta · Propietarios: — → Eva');
   assert.equal(logic.describeChange({ kind: 'card', id: 'T-1', before, after: { ...before, order: 3 } }, hctx), 'reordenó T-1');
   assert.equal(logic.describeChange({ kind: 'card', id: 'T-1', before: null, after: before }, hctx), 'creó T-1 «Uno»');
+  // Lo mismo, como algo que se puede deshacer: el primer cambio y cuántos más lleva.
+  const step = (change, count = 1) => logic.describeStep({ change, count }, hctx);
+  assert.equal(step({ kind: 'card', id: 'T-1', before: null, after: before }), 'crear T-1 «Uno»');
+  assert.equal(step(logic.reverse({ kind: 'card', id: 'T-1', before: null, after: before }), 3), 'borrar T-1 «Uno» y 2 más');
+  assert.equal(step({ kind: 'card', id: 'T-1', before, after: { ...before, column: 'done' } }), 'T-1 · de «En curso» a «Hecho»');
+  assert.equal(step({ kind: 'card', id: 'T-1', before, after: { ...before, steps: [{}] } }), 'T-1', 'a change that is not told still says what it touches');
+});
+
+test('a change is undone or not by the last thing done with it', () => {
+  const history = [{ id: 'f', undoes: 'a' }, { id: 'e', redoes: 'b' }, { id: 'd', undoes: 'b' }, { id: 'c', undoes: 'x' }, { id: 'b' }, { id: 'a' }];
+  assert.deepEqual([...logic.undoneIds(history)].sort(), ['a', 'x']);
 });
 
 test('a form sends only what it changes, and only a field changed by both is a clash', () => {

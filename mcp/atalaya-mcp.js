@@ -21,7 +21,7 @@ const INSTRUCTIONS = [
   '- Columns are found by role (todo, doing, done…), not by name: names are the user\'s and can change.',
   '- A card without epic is a loose card (search_cards with epic: ""). Loose cards in done are archived by the server after the board\'s archiveAfterH hours; archived cards are left out of search_cards unless asked.',
   '- To create or change many things at once, write Markdown (resource atalaya://markdown-format) and call import_markdown: first without apply to show the plan to the user, then with apply: true.',
-  '- Every write is in the history and can be undone with undo (only the last own change, one at a time).',
+  '- Every write is in the history and can be undone with undo and done again with redo (own changes, the last one first).',
   '- Do not delete cards, columns or epics unless the user asked for it.',
   '- On a shared board a card may carry conflicts (get_card: card.conflicts; search_cards lists the fields): two people changed the same thing at once. Tell the user what clashed and who wrote each value. Resolve it (resolve_conflict) only when the user asks, with the value they chose.',
   'Full guide: resource atalaya://guide.',
@@ -58,6 +58,7 @@ const FULL = (description) => ({ type: 'boolean', description });
 
 const enc = encodeURIComponent;
 const schema = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
+const NAMES = { type: 'object', additionalProperties: { type: 'string' } };
 const pick = (args, keys) => Object.fromEntries(keys.filter((k) => args[k] !== undefined).map((k) => [k, args[k]]));
 
 async function api(method, url, body) {
@@ -239,6 +240,7 @@ const TOOLS = [
       color: id('#rrggbb or "".'),
       archived: { type: 'boolean' },
       groups: { type: 'array', items: { type: 'object', properties: { code: { type: 'string' }, title: { type: 'string' } }, required: ['code'] }, description: 'Groups of the epic. Replaces the whole list.' },
+      rename: { ...schema({ groups: NAMES }), description: 'What the cards get instead of a group that is renamed or removed: {"old": "new"}, or "" to leave them without one. Without it, removing one in use fails with 409.' },
       cards: list('Ids of cards to move into this epic (without group), in the same write; for loose cards that grew into an epic.'),
     }, ['board']),
     run: async ({ board, epic, ...fields }) => {
@@ -255,13 +257,14 @@ const TOOLS = [
   },
   {
     name: 'set_catalogs',
-    description: 'Replace the card types, sizes or validations of a board. A type or size in use cannot be removed.',
+    description: 'Replace the card types, sizes or validations of a board. To rename one, or remove a type or size in use, say in rename what its cards get instead.',
     inputSchema: schema({
       board: BOARD,
       version: { type: 'string', description: 'The one read in get_board (catalogs.version).' },
       types: list('Card types.'),
       sizes: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, hours: { type: 'number', minimum: 0 } }, required: ['id', 'hours'] } },
       validations: list('Default checklist of a new card.'),
+      rename: { ...schema({ types: NAMES, sizes: NAMES, validations: NAMES }), description: 'What the cards get instead of one that is renamed or removed: {"old": "new"}, or "" to leave them without one. Without it, removing one in use fails with 409.' },
     }, ['board', 'version']),
     run: async ({ board, ...fields }) => api('PUT', `/api/boards/${enc(board)}/catalogs`, fields),
   },
@@ -308,6 +311,12 @@ const TOOLS = [
     description: 'Undo the last own change of the board that is not undone yet. Fails with 409 if someone changed the same thing afterwards.',
     inputSchema: schema({ board: BOARD }, ['board']),
     run: async ({ board }) => api('POST', `/api/boards/${enc(board)}/undo`, {}),
+  },
+  {
+    name: 'redo',
+    description: 'Do again the last own change that was undone. Any other own change made since closes the way (404); fails with 409 if someone changed the same thing afterwards.',
+    inputSchema: schema({ board: BOARD }, ['board']),
+    run: async ({ board }) => api('POST', `/api/boards/${enc(board)}/redo`, {}),
   },
   {
     name: 'export_markdown',

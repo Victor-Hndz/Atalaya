@@ -334,6 +334,40 @@ test('catalogs are edited per board, cards use them and a size in use cannot be 
   assert.equal((await api('PATCH', `/api/boards/${boardId}/cards/${c.id}`, { estimateH: 3 })).body.card.estimateH, 3);
 });
 
+test('renaming or replacing something in use in the catalogs or in the groups takes its cards along, in one write', async () => {
+  const { board: made } = (await api('POST', '/api/boards', { title: 'Catálogos' })).body;
+  const url = `/api/boards/${made.id}`;
+  const put = (body) => api('PUT', `${url}/catalogs`, body);
+  await put({ types: ['bug', 'mejora'], sizes: [{ id: 'S', hours: 2 }, { id: 'L', hours: 16 }], validations: ['Tests', 'Vista'] });
+  const { epic } = (await api('POST', `${url}/epics`, { title: 'Alta', groups: [{ code: 'API', title: 'Servidor' }, { code: 'WEB', title: 'Página' }] })).body;
+  const { card: c } = (await api('POST', `${url}/cards`, { title: 'Una', type: 'bug', size: 'S', epic: epic.id, group: 'API', validations: [{ name: 'Tests', ok: true }] })).body;
+  const now = async () => {
+    const { board: b } = (await api('GET', url)).body;
+    const { type, size, estimateH, group, validations, version } = b.cards[0];
+    return { types: b.catalogs.types, type, size, estimateH, group, validations, version };
+  };
+  const first = await now();
+  assert.equal((await put({ types: ['fallo', 'mejora'] })).status, 409, 'without saying what happens to the cards it is a removal');
+  assert.equal((await put({ types: ['fallo', 'mejora'], rename: { types: { bug: 'otro' } } })).status, 400, 'the new one has to be in the list');
+  assert.deepEqual(await now(), first, 'refused writes change nothing');
+  const renamed = await put({ types: ['fallo', 'mejora'], sizes: [{ id: 'P', hours: 3 }, { id: 'L', hours: 16 }], validations: ['Pruebas', 'Vista'], rename: { types: { bug: 'fallo' }, sizes: { S: 'P' }, validations: { Tests: 'Pruebas' } } });
+  assert.equal(renamed.status, 200);
+  assert.deepEqual(await now(), { ...first, types: ['fallo', 'mejora'], type: 'fallo', size: 'P', validations: [{ name: 'Pruebas', ok: true }], version: first.version + 1 }, 'the estimate stays');
+  await api('POST', `${url}/undo`, { change: renamed.body.change });
+  assert.deepEqual(await now(), { ...first, version: first.version + 2 }, 'one entry, undone at once');
+  // Los nombres cruzados se cambian una sola vez, y quitar uno en uso puede dejar la tarjeta sin él.
+  await put({ types: ['mejora', 'bug'], rename: { types: { bug: 'mejora', mejora: 'bug' } } });
+  assert.equal((await now()).type, 'mejora');
+  await put({ types: ['bug'], rename: { types: { mejora: '' } } });
+  assert.equal((await now()).type, '');
+  const groups = await api('PATCH', `${url}/epics/${epic.id}`, { groups: [{ code: 'SRV', title: 'Servidor' }], rename: { groups: { API: 'SRV' } } });
+  assert.equal(groups.status, 200);
+  assert.equal((await now()).group, 'SRV');
+  assert.equal((await api('PATCH', `${url}/epics/${epic.id}`, { groups: [] })).status, 409);
+  assert.equal((await put({ sizes: [{ id: 'S', hours: null }, { id: 'L', hours: 16 }] })).status, 400, 'a size without hours is a mistake, not 0');
+  assert.equal((await api('DELETE', url)).status, 200);
+});
+
 test('epics with groups, subtasks and dependencies are checked', async () => {
   const epic = (await api('POST', `/api/boards/${boardId}/epics`, { title: 'Alta', groups: [{ code: 'API', title: 'Servidor' }] })).body.epic;
   assert.match(epic.id, /^E-\d+$/);
@@ -434,6 +468,44 @@ test('undo reverts the last own change, one at a time', async () => {
   assert.equal(restored.version, 3);
   await api('POST', `/api/boards/${boardId}/undo`);
   assert.equal(await card(c.id), undefined);
+});
+
+test('redo does again what was undone, one at a time, until there is another own change', async () => {
+  const undo = (body) => api('POST', `/api/boards/${boardId}/undo`, body);
+  const redo = (body) => api('POST', `/api/boards/${boardId}/redo`, body);
+  const next = async () => { const { undo: u, redo: r } = (await api('GET', `/api/boards/${boardId}`)).body; return [u, r].map((s) => s && [s.change.id, s.change.before?.title ?? null, s.change.after?.title ?? null, s.count]); };
+  const c = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'Uno' })).body.card;
+  const { change } = (await api('PATCH', `/api/boards/${boardId}/cards/${c.id}`, { title: 'Dos' })).body;
+  assert.equal((await redo()).status, 404);
+  assert.deepEqual(await next(), [[c.id, 'Uno', 'Dos', 1], null]);
+  const undone = (await undo()).body.entry;
+  assert.equal(undone.undoes, change);
+  await undo();
+  assert.equal(await card(c.id), undefined);
+  assert.deepEqual((await next())[1], [c.id, null, 'Uno', 1], 'the last one undone goes first');
+  assert.equal((await redo()).status, 200);
+  assert.equal((await card(c.id)).title, 'Uno');
+  assert.deepEqual(await next(), [[c.id, null, 'Uno', 1], [c.id, 'Uno', 'Dos', 1]]);
+  const again = (await redo()).body.entry;
+  assert.deepEqual([again.redoes, again.undoes, (await card(c.id)).title], [change, undefined, 'Dos']);
+  assert.equal((await redo()).status, 404);
+  assert.equal((await redo({ change })).status, 404, 'it is not undone any more');
+  assert.equal((await undo({ change })).status, 200, 'what was redone can be undone again');
+  assert.equal((await redo({ change })).status, 200);
+  await undo();
+  await api('PATCH', `/api/boards/${boardId}/cards/${c.id}`, { priority: 'high' });
+  assert.deepEqual((await next())[1], null);
+  assert.equal((await redo()).status, 404, 'another own change closes the way');
+  assert.equal((await card(c.id)).title, 'Uno');
+});
+
+test('undo and redo refuse to leave a card pointing to something that is gone', async () => {
+  const { epic, change } = (await api('POST', `/api/boards/${boardId}/epics`, { title: 'Pasajera' })).body;
+  const c = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'Dentro', epic: epic.id })).body.card;
+  const refused = await api('POST', `/api/boards/${boardId}/undo`, { change });
+  assert.deepEqual([refused.status, refused.body.error], [409, `${c.id} changed afterwards: undo it by hand`]);
+  const now = await board();
+  assert.ok(now.epics.some((e) => e.id === epic.id), 'everything stays as it was');
 });
 
 test('undo brings back a deleted column with its cards in place', async () => {

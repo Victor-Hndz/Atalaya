@@ -4,7 +4,11 @@ Four ways, with the same code and no build: the portable folder for Windows, Doc
 
 ## A release
 
-Pushing the tag `v<version of package.json>` runs `release.yml`: tests, portable zip, GitHub release, and the Docker image for amd64 and arm64 at `ghcr.io/<owner>/<repo>` (`latest` and the version). The zip and the image get an attestation: `gh attestation verify <zip> --repo <owner>/<repo>` proves that GitHub built it from this code.
+Pushing the tag `v<version of package.json>` runs `release.yml`: tests, portable zip, GitHub release, and the Docker image for amd64 and arm64 at `ghcr.io/<owner>/<repo>` (`latest` and the version). The zip and the image get an attestation: `gh attestation verify <zip> --repo <owner>/<repo>` proves that GitHub built it from this code. Each one says what it carries (SBOM): the zip in `Atalaya-<version>-win-x64.cdx.json`, next to it in the release (CycloneDX: Atalaya, Node and the libraries inside Node, from `process.versions`; `bom()` in `dev/build-portable.js`), and the image in its own attestation (`docker buildx imagetools inspect <image> --format "{{ json .SBOM }}"`).
+
+The `Dockerfile` pins `node:24-alpine` by digest: a fix in that image only arrives by merging the pull request that Dependabot opens each week.
+
+`scorecard.yml` runs OpenSSF Scorecard on each push to `main` and every Monday, for internal use: the result is in Security › Code scanning and is not published. The score is not a goal: several checks ask for more than one maintainer or for months of history.
 
 ## The Windows warning
 
