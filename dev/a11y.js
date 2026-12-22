@@ -180,6 +180,8 @@ const SCREENS = {
   'guía: hay versión nueva': `await openGuide(); showGuideTab('computer'); Object.assign(guideSetup.update, { kind: 'portable', canInstall: true, latest: { version: '9.0.0', url: 'https://example.com/', size: 1 } });
     $('updateBtn').hidden = false; $('updateBtn').textContent = t('newVersion', '9.0.0'); renderGuide(); $('guideBody').scrollTop = 9999;`,
   'guía: IA': "await openGuide('ai'); for (const d of document.querySelectorAll('#guideBody details')) d.open = true;",
+  'guía: IA conectada a otra Atalaya': `await openGuide('ai'); Object.assign(guideSetup.ai.clients[0], { state: 'other', detected: true, other: { folder: 'C:/Users/ana/Documents/Atalaya', url: 'http://127.0.0.1:6431' } });
+    Object.assign(guideSetup.ai.clients[1], { state: 'other', detected: true, other: { folder: 'C:/Users/ana/Documents/Atalaya', url: '' } }); renderGuide();`,
   tour: 'await startTour();',
   'tour, tarjeta': 'await startTour(); await tourGo(3);',
   'tablero vacío': "const made = await api('POST', '/api/boards', { title: 'Vacío', lang }); prefs.board = made.board.id; await load();",

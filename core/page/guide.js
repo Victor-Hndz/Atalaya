@@ -16,7 +16,7 @@ const GUIDE_TEXTS = {
     gComputerLead: 'Cómo se abre Atalaya en este equipo, dónde están tus datos y cómo se actualiza.',
     gDesktop: 'Acceso directo en el escritorio', gDesktopHelp: 'Un icono de Atalaya. Al hacer doble clic se pone en marcha, si no lo estaba, y se abre en el navegador.', gCreate: 'Crear acceso directo', gCreated: 'Acceso directo creado',
     gStartup: 'Abrir al encender el equipo', gStartupHelp: 'Atalaya arranca sola con Windows, sin abrir ninguna ventana. Así tu IA la encuentra siempre en marcha.', gActivate: 'Activar', gActivated: 'Activado',
-    gRemove: 'Quitar', gOther: 'Abre otra copia de Atalaya', gUseThis: 'Usar esta', gMove: 'Si mueves la carpeta de Atalaya a otro sitio, ábrela desde allí, vuelve aquí y pulsa «Usar esta».',
+    gRemove: 'Quitar', gOther: 'Abre la Atalaya de otra carpeta', gUseThis: 'Que abra esta', gMove: 'Si mueves la carpeta de Atalaya a otro sitio, ábrela desde allí, vuelve aquí y pulsa «Que abra esta».',
     gData: 'Tus datos', gDataHelp: 'Están en {0}, aparte de la carpeta de Atalaya: puedes cambiarla por una versión nueva sin perder nada.', gCopyPath: 'Copiar la ruta',
     gInstall: 'Instalar otra extensión', gInstallHelp: 'Las publica quien las hace, en GitHub. Pega la dirección de su repositorio: verás qué es y de quién antes de instalar nada.', gInstallList: 'Ver las publicadas', gInstallUrl: 'Dirección en GitHub', gInstallLook: 'Ver la extensión', gInstallTitle: '¿Instalar «{0}»?', gInstallAgain: '¿Actualizar «{0}»?',
     gInstallText: 'De {0}, versión {1}, commit {2}.', gInstallTrust: 'Una extensión es un programa: puede leer y cambiar tus tableros y los ficheros de tu usuario. Sigue solo si te fías de quien la publica.', gInstallOther: 'Sustituye a la que tienes, que es de {0}.',
@@ -25,7 +25,7 @@ const GUIDE_TEXTS = {
     gUpdatesCheck: 'Buscar ahora', gUpdatesNow: 'Actualizar ahora', gUpdatesWait: 'Actualizando: la página se recargará sola…', gUpdatesNews: 'Qué cambia', gUpToDate: 'Tienes la última versión', gUpdatesGit: 'Esta copia es un clon del repositorio. Se actualiza en su carpeta con:', gUpdatesDocker: 'Se actualiza en la carpeta de compose.yaml con:', gUpdatesOther: 'Descárgala y cambia la carpeta de Atalaya por la nueva.', gCopied: 'Copiado',
     closeApp: 'Cerrar Atalaya', closeAppHelp: 'Atalaya sigue en marcha aunque cierres el navegador. Con esto se apaga del todo.', closeAppText: 'Se apaga en este equipo. Tus datos están guardados. Para volver a abrirla, haz doble clic en su acceso directo.', closedTitle: 'Atalaya está cerrada', closedText: 'Tus datos están guardados. Ya puedes cerrar esta pestaña. Si vuelves a abrir Atalaya, esta página sigue donde estaba.',
     gAiLead: 'Conecta tu IA y podrás pedirle cosas como «¿qué tengo pendiente?» o «crea una tarjeta para revisar el informe». Verá y cambiará tus tableros, y todo lo que haga quedará en el historial.', gAiPrivacy: 'Qué llega a la IA',
-    gAiHere: 'En este equipo', gConnect: 'Conectar', gPrepare: 'Dejar preparada', gDisconnect: 'Desconectar', gConnected: 'Conectada', gNotSeen: 'No la veo en este equipo', gUnreadable: 'Su configuración hay que cambiarla a mano',
+    gAiHere: 'En este equipo', gConnect: 'Conectar', gPrepare: 'Dejar preparada', gDisconnect: 'Desconectar', gConnected: 'Conectada', gOtherAi: 'Conectada a otra Atalaya', gOtherAiHelp: 'Usa los tableros de {0}. No está rota: cámbiala solo si quieres que use los de esta.', gOtherFolder: 'Conectada desde otra carpeta', gOtherFolderHelp: 'Usa estos tableros, con el programa de {0}. Si esa carpeta ya no existe, cámbiala a esta.', gSwitch: 'Cambiar a esta', gNotSeen: 'No la veo en este equipo', gUnreadable: 'Su configuración hay que cambiarla a mano',
     gConnectedToast: 'Listo. Cierra {0} y vuelve a abrirla para que vea Atalaya.', gDisconnectedToast: '{0} ya no usa Atalaya.',
     gAnyAi: 'Otra IA con MCP', gAnyAiHelp: 'Cualquier programa que admita servidores MCP locales vale. Pega esto en su configuración:', gCopyConfig: 'Copiar la configuración',
     gChats: 'Un chat en el navegador ({0}…)', gChatsHelp: 'No llegan a un programa de tu equipo: copia el tablero, pégalo en el chat con lo que quieras y trae aquí su respuesta. Al pegarlo, el contenido del tablero sale de tu equipo hacia ese servicio.',
@@ -59,7 +59,7 @@ const GUIDE_TEXTS = {
     gComputerLead: 'How Atalaya opens on this computer, where your data is and how it is updated.',
     gDesktop: 'Desktop shortcut', gDesktopHelp: 'An Atalaya icon. A double click starts it, if it was not running, and opens it in the browser.', gCreate: 'Create shortcut', gCreated: 'Shortcut created',
     gStartup: 'Open when the computer starts', gStartupHelp: 'Atalaya starts with Windows, with no window. That way your AI always finds it running.', gActivate: 'Enable', gActivated: 'Enabled',
-    gRemove: 'Remove', gOther: 'Opens another copy of Atalaya', gUseThis: 'Use this one', gMove: 'If you move the Atalaya folder somewhere else, open it from there, come back here and press "Use this one".',
+    gRemove: 'Remove', gOther: 'Opens the Atalaya of another folder', gUseThis: 'Make it open this one', gMove: 'If you move the Atalaya folder somewhere else, open it from there, come back here and press "Make it open this one".',
     gData: 'Your data', gDataHelp: 'It is in {0}, apart from the Atalaya folder: you can replace that folder with a new version and lose nothing.', gCopyPath: 'Copy the path',
     gInstall: 'Install another extension', gInstallHelp: 'Whoever makes them publishes them on GitHub. Paste the address of the repository: you will see what it is and whose before anything is installed.', gInstallList: 'See the published ones', gInstallUrl: 'Address on GitHub', gInstallLook: 'See the extension', gInstallTitle: 'Install "{0}"?', gInstallAgain: 'Update "{0}"?',
     gInstallText: 'From {0}, version {1}, commit {2}.', gInstallTrust: 'An extension is a program: it can read and change your boards and the files of your user. Go on only if you trust whoever publishes it.', gInstallOther: 'It replaces the one you have, which is from {0}.',
@@ -68,7 +68,7 @@ const GUIDE_TEXTS = {
     gUpdatesCheck: 'Look now', gUpdatesNow: 'Update now', gUpdatesWait: 'Updating: the page will reload on its own…', gUpdatesNews: 'What changes', gUpToDate: 'You have the latest version', gUpdatesGit: 'This copy is a clone of the repository. Update it in its folder with:', gUpdatesDocker: 'Update it in the folder of compose.yaml with:', gUpdatesOther: 'Download it and replace the Atalaya folder with the new one.', gCopied: 'Copied',
     closeApp: 'Close Atalaya', closeAppHelp: 'Atalaya keeps running even if you close the browser. This turns it off completely.', closeAppText: 'It is turned off on this computer. Your data is saved. To open it again, double-click its shortcut.', closedTitle: 'Atalaya is closed', closedText: 'Your data is saved. You can close this tab now. If you open Atalaya again, this page goes on where it was.',
     gAiLead: 'Connect your AI and ask it things like "what do I have pending?" or "create a card to review the report". It will see and change your boards, and everything it does is kept in the history.', gAiPrivacy: 'What reaches the AI',
-    gAiHere: 'On this computer', gConnect: 'Connect', gPrepare: 'Get it ready', gDisconnect: 'Disconnect', gConnected: 'Connected', gNotSeen: 'Not found on this computer', gUnreadable: 'Its settings have to be changed by hand',
+    gAiHere: 'On this computer', gConnect: 'Connect', gPrepare: 'Get it ready', gDisconnect: 'Disconnect', gConnected: 'Connected', gOtherAi: 'Connected to another Atalaya', gOtherAiHelp: 'It uses the boards of {0}. It is not broken: switch it only if you want it to use the ones here.', gOtherFolder: 'Connected from another folder', gOtherFolderHelp: 'It uses these boards, with the program in {0}. If that folder no longer exists, switch it to this one.', gSwitch: 'Switch to this one', gNotSeen: 'Not found on this computer', gUnreadable: 'Its settings have to be changed by hand',
     gConnectedToast: 'Done. Close {0} and open it again so that it sees Atalaya.', gDisconnectedToast: '{0} no longer uses Atalaya.',
     gAnyAi: 'Another AI with MCP', gAnyAiHelp: 'Any program that accepts local MCP servers will do. Paste this in its settings:', gCopyConfig: 'Copy the settings',
     gChats: 'A chat in the browser ({0}…)', gChatsHelp: 'They cannot reach a program on your computer: copy the board, paste it in the chat with what you want and bring the answer here. When you paste it, the content of the board leaves your computer for that service.',
@@ -348,11 +348,12 @@ function guideAi() {
     const item = el('li');
     const row = el('span', 'row');
     if (c.state === 'connected') row.append(el('span', 'chip t2', `✓ ${t('gConnected')}`), button(t('gDisconnect'), () => set(c, false), 'ghost'));
-    else if (c.state === 'other') row.append(el('span', 'chip t3', t('gOther')), button(t('gUseThis'), () => set(c, true), 'primary'));
+    else if (c.state === 'other') row.append(el('span', 'chip t3', t(c.other.url ? 'gOtherAi' : 'gOtherFolder')), button(t('gSwitch'), () => set(c, true)));
     else if (c.state === 'unreadable') row.append(el('span', 'chip t3', t('gUnreadable')));
     else if (c.detected) row.append(button(t('gConnect'), () => set(c, true), 'primary'));
     else row.append(el('span', 'chip', t('gNotSeen')), button(t('gPrepare'), () => set(c, true)));
     item.append(el('span', `dot ${c.state === 'connected' ? 't2' : ''}`), el('b', '', c.name), row, el('span', 'sub', c.file));
+    if (c.state === 'other') item.append(el('span', 'sub', t(c.other.url ? 'gOtherAiHelp' : 'gOtherFolderHelp', [c.other.url, c.other.folder].filter(Boolean).join(' · '))));
     return item;
   }));
   const text = JSON.stringify(config, null, 2);
