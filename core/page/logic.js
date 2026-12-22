@@ -15,6 +15,20 @@
     return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000000' : '#ffffff';
   }
 
+  // De #rrggbb a [tono 0-359, viveza 0-100, claridad 0-100] y al revés, para elegir un color con mandos.
+  function hexToHsl(hex) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+    const [max, min] = [Math.max(r, g, b), Math.min(r, g, b)];
+    const [l, d] = [(max + min) / 2, max - min];
+    const h = !d ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [Math.round(h * 60) % 360, Math.round(d ? (d / (1 - Math.abs(2 * l - 1))) * 100 : 0), Math.round(l * 100)];
+  }
+  function hslToHex(h, s, l) {
+    const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+    const part = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); };
+    return `#${part(0)}${part(8)}${part(4)}`;
+  }
+
   // Todo el texto de la tarjeta, también el de los campos de las extensiones, para la búsqueda.
   function searchable(card) {
     return Object.values(card).flatMap((v) => (typeof v === 'string' ? [v] : Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [])).join(' ').toLowerCase();
@@ -296,7 +310,7 @@
     return { side, ring, bubble: { left: clamp(x, bubble.width, view.width), top: clamp(y, bubble.height, view.height) } };
   }
 
-  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, SWATCHES, inkFor, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, describeChange, describeStep, reverse, undoneIds, missingFor, howBlocks, unfence, placeBubble };
+  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, SWATCHES, inkFor, hexToHsl, hslToHex, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, describeChange, describeStep, reverse, undoneIds, missingFor, howBlocks, unfence, placeBubble };
   if (typeof module === 'object') module.exports = api;
   else globalThis.AtalayaLogic = api;
 })();

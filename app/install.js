@@ -131,13 +131,19 @@ function createInstaller({ dataDir, request = fetch, gh = runGh, extract = untar
     return { from: only ? path.join(all, inside[0]) : all, origin };
   }
 
-  // Deja la extensión o el paquete en una carpeta aparte, sin ejecutar nada suyo. commit: lo que el usuario ya ha visto.
-  async function download(source, commit) {
-    const at = parseSource(source);
+  // Deja la extensión o el paquete en una carpeta aparte, sin ejecutar nada suyo. commit: lo que el usuario ya ha visto. file: un .zip
+  // elegido en la página, {name, data} con su contenido en base64: el navegador no dice en qué carpeta está.
+  async function download(source, commit, file) {
+    if (file && !(typeof file.name === 'string' && typeof file.data === 'string')) throw fail('invalid file');
+    const upload = path.join(staging, 'upload.zip');
+    const at = file ? { file: upload } : parseSource(source);
     if (commit !== undefined && !(at.file ? /^[0-9a-f]{64}$/ : /^[0-9a-f]{40}$/).test(commit)) throw fail('invalid commit');
     clean();
     fs.mkdirSync(all, { recursive: true });
+    if (file) fs.writeFileSync(upload, Buffer.from(file.data, 'base64'));
     const { from, origin } = /** @type {{ from: string, origin: Record<string, any> }} */ (at.file ? fromFile(at.file) : await fromGithub(/** @type {any} */ (at), commit));
+    // Sin una dirección a la que volver: de dónde salió solo se enseña.
+    if (file) Object.assign(origin, { source: '', file: path.basename(file.name).slice(0, 120) });
     const { kind, manifest } = readManifest(from);
     const ready = path.join(staging, manifest.name);
     // Solo ficheros y carpetas: un enlace podría señalar fuera. Lo oculto (.git, .github) sobra, y hay un límite.

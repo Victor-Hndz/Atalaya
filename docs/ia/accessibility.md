@@ -34,10 +34,11 @@ Checked by hand, with keyboard and mouse. Keep it when you change the page:
 - **Escape hides the buttons that appear over a card (1.4.13).**
 - **No information by colour alone (1.4.1)**: priority has a symbol, the epic is written in its lane and in the card, and swatches have names.
 - **Chosen colours stay readable.** As text, their lightness is limited with `--ink-min` and `--ink-max`; as a background, `inkFor` picks black or white, whichever reads better. A colour added to `SWATCHES` (`logic.js`) needs its name in both `swatchNames`.
+- **A colour of one's own is chosen with three native sliders or its code**, never by dragging over a plane.
 - **Muted, not transparent.** To dim something use `--muted`; `opacity` lowers the contrast below the minimum. Borders of fields use `--field`.
 - **Cards out of sight are not laid out** (`content-visibility: auto` on `.card`), but they stay in the accessibility tree and `Tab` and the page search reach them. It clips what sticks out of the card, so anything drawn outside it needs `visible`, like the frame of a change of someone else.
 - **No text over a drawing** (web). A drawing grows with the window and slides under the text where nobody looked: it happened on wide screens. In the page the drawing goes after the text, and only the sky, which is a plain background, may be behind it. The check does not read gradients: it measures the text against `--sky-worst` (`web/style.css`), the end of the sky with less contrast. Keep it true if the sky changes.
-- `prefers-reduced-motion` removes the animations, also the entrance of the first load (`enter()`) and the card that grows into its detail (`openFrom`: a View Transition; without support, or with the card out of sight, the detail opens as any other dialog), and `forced-colors` (Windows contrast themes) marks what is chosen with an outline.
+- `prefers-reduced-motion` removes the animations, also the entrance of the first load (`enter()`) the card that grows into its detail and back (`openFrom`, `closeDialog`: a View Transition; without support, or with the card out of sight, it slides from the side) and what is moved from code (ask `canMove()` first), and `forced-colors` (Windows contrast themes) marks what is chosen with an outline.
 
 ## Known limits
 

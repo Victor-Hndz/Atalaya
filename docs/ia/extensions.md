@@ -150,6 +150,7 @@ In "Extensions" (menu on the left), "Install another", the user says where it is
 | `https://github.com/owner/repo`, or a folder in it (`…/tree/main/folder`) | The public address, without a session | The commit |
 | The same, when the repository is private | `gh api`, with the user's own session, only after the public address answers 404. Atalaya never sees nor keeps a token | The commit |
 | The full path of a folder or a `.zip` (this computer, a network drive, a synced company folder) | Read from there; dot-files are left out | `sha256` of its files, the same for the folder and its `.zip` |
+| A `.zip` chosen or dropped on the page | It travels in the request: the browser does not say where it was, so there is no "Look for changes". To update it, choose the new one | The same `sha256` |
 
 The page shows what it is, whose and which commit or fingerprint; only after accepting is exactly that installed in `<data>/extensions/<name>/` or `<data>/packages/<name>/`, with its origin in `.origin.json`. If it changed in between, 409: look again. It works at once, without a restart. "Look for changes" does the same with what is there now, and "Uninstall" asks to turn it off on every board first. At most 20 MB; a `.zip` with paths outside its folder, or with a password, is refused.
 

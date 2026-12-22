@@ -25,6 +25,17 @@ test('what a board lacks to enable an extension: column roles and other extensio
   assert.deepEqual(logic.missingFor({}, board), { roles: [], requires: [] });
 });
 
+test('a colour goes to the three controls of the picker and back', () => {
+  assert.deepEqual(logic.hexToHsl('#ff0000'), [0, 100, 50]);
+  assert.deepEqual(logic.hexToHsl('#808080'), [0, 0, 50]);
+  assert.deepEqual([[120, 100, 50], [0, 0, 100], [300, 70, 0], [240, 100, 50]].map((x) => logic.hslToHex(...x)), ['#00ff00', '#ffffff', '#000000', '#0000ff']);
+  const parts = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  for (const color of logic.SWATCHES) {
+    const back = parts(logic.hslToHex(...logic.hexToHsl(color)));
+    assert.ok(parts(color).every((v, i) => Math.abs(v - back[i]) <= 4), `${color} → ${back}`);
+  }
+});
+
 test('the answer of a chat is imported without its code fence; other text stays as it is', () => {
   const md = '---\nformat: atalaya/1\n---\n\n# Demo\n';
   assert.equal(logic.unfence(`Claro, aquí lo tienes:\r\n\r\n\`\`\`markdown\r\n${md.trim().replace(/\n/g, '\r\n')}\r\n\`\`\`\r\n¿Algo más?`), md);

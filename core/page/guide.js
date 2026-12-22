@@ -8,7 +8,7 @@ const GUIDE_TEXTS = {
     gLead: 'Atalaya es tu tablero de tareas. Apunta lo que tienes que hacer en tarjetas y muévelas de columna según avances.',
     gFact1: 'Cada proyecto puede tener su tablero. Dentro, las tareas grandes se agrupan en épicas.',
     gFact2: 'Tus tableros se guardan en este equipo. Nada sale a internet si tú no lo activas.', gPrivacy: 'Privacidad',
-    gFact3: 'Cada cambio queda en el historial y se puede deshacer con Ctrl+Z.',
+    gFact3: 'Cada cambio queda en el historial y se puede deshacer con [[Ctrl+Z]].',
     gAbout: 'Sobre ti', gAboutHelp: 'Se guarda solo. Puedes cambiarlo cuando quieras en tu nombre, abajo a la izquierda.', gTheme: 'Aspecto', gThemeAuto: 'Como el sistema', gThemeLight: 'Claro', gThemeDark: 'Oscuro',
     gExtLead: 'Atalaya viene sencilla. Las extensiones le añaden funciones: activa solo las que necesites. Van por tablero y se pueden quitar cuando quieras.',
     xOpen: 'Ver las extensiones', xLead: 'Añaden funciones a Atalaya. Se instalan en este equipo y se activan tablero a tablero.',
@@ -29,9 +29,9 @@ const GUIDE_TEXTS = {
     gDesktop: 'Acceso directo en el escritorio', gDesktopHelp: 'Un icono de Atalaya. Al hacer doble clic se pone en marcha, si no lo estaba, y se abre en el navegador.', gCreate: 'Crear acceso directo', gCreated: 'Acceso directo creado',
     gWindow: 'En su propia ventana', gWindowHelp: 'Atalaya se abre como un programa más, sin pestañas ni barra de direcciones. Usa Edge o Chrome, que ya tienes, y se nota la próxima vez que la abras.', gWindowOn: 'Abrir Atalaya en su propia ventana',
     gStartup: 'Abrir al encender el equipo', gMenu: 'En el menú de aplicaciones', gMenuHelp: 'Un icono de Atalaya entre tus programas. Al abrirlo se pone en marcha, si no lo estaba, y se abre en el navegador.', gStartupHelp: 'Atalaya arranca sola cuando entras en tu usuario, sin abrir ninguna ventana. Así tu IA la encuentra siempre en marcha.', gActivate: 'Activar', gActivated: 'Activado',
-    gRemove: 'Quitar', gOther: 'Abre la Atalaya de otra carpeta', gUseThis: 'Que abra esta', gMove: 'Si mueves la carpeta de Atalaya a otro sitio, ábrela desde allí, vuelve aquí y pulsa «Que abra esta».',
+    gRemove: 'Quitar', gOldIcon: 'Tiene el logo anterior', gNewIcon: 'Poner el nuevo', gOther: 'Abre la Atalaya de otra carpeta', gUseThis: 'Que abra esta', gMove: 'Si mueves la carpeta de Atalaya a otro sitio, ábrela desde allí, vuelve aquí y pulsa «Que abra esta».',
     gData: 'Tus datos', gDataHelp: 'Están en {0}, aparte de la carpeta de Atalaya: puedes cambiarla por una versión nueva sin perder nada.', gCopyPath: 'Copiar la ruta',
-    gInstall: 'Instalar otra', gInstallHelp: 'Pega la dirección de su repositorio de GitHub o la ruta completa de una carpeta o de un .zip, de este equipo o de la red. Vale para extensiones y para paquetes. Verás qué es y de quién antes de instalar nada.', gInstallPath: 'Para copiar una ruta en Windows: clic derecho en la carpeta o el .zip y «Copiar como ruta de acceso».', gInstallPrivate: 'Un repositorio privado se lee con tu sesión de «gh», si la tienes. Atalaya no guarda ninguna clave.', gInstallList: 'Ver las publicadas', gInstallUrl: 'Dirección en GitHub o ruta', gInstallLook: 'Ver qué es', gInstallTitle: '¿Instalar «{0}»?', gInstallAgain: '¿Actualizar «{0}»?',
+    gInstall: 'Instalar otra', gInstallHelp: 'Sirve para extensiones y para paquetes. Verás qué es y de quién antes de que se instale nada.', gInstallFile: 'Elegir un fichero .zip', gInstallDrop: 'O suéltalo aquí', gInstallOr: 'O desde GitHub o una carpeta', gInstallNotZip: 'Elige un fichero .zip', gInstallBig: 'El fichero pasa de 20 MB', gInstallPath: 'Para copiar una ruta en Windows: clic derecho en la carpeta o el .zip y «Copiar como ruta de acceso».', gInstallPrivate: 'Un repositorio privado se lee con tu sesión de «gh», si la tienes. Atalaya no guarda ninguna clave.', gInstallList: 'Ver las publicadas', gInstallUrl: 'Dirección en GitHub o ruta', gInstallLook: 'Ver qué es', gInstallTitle: '¿Instalar «{0}»?', gInstallAgain: '¿Actualizar «{0}»?',
     gInstallText: 'De {0}, versión {1}, {2}.', gCommit: 'commit {0}', gPrint: 'huella {0}', gInstallBrings: 'Trae estas extensiones: {0}.', gInstallTrust: 'Una extensión es un programa: puede leer y cambiar tus tableros y los ficheros de tu usuario. Sigue solo si te fías de quien la publica.', gInstallOther: 'Sustituye a la que tienes, que es de {0}.', gSigned: 'Firmada con la clave {0}.', gSignedSame: 'Firmada con la misma clave que la que tienes.', gPublisher: 'Cuidado: la que tienes la publicó otra persona. Puede haber cambiado de manos o que alguien se haga pasar por ella. Pregunta a quien te la dio antes de seguir.', xKey: 'Firma {0}',
     gInstallOk: 'Instalar', gInstalled: '«{0}» está instalada: actívala aquí cuando quieras.', pInstalled: '«{0}» está instalado: crea un tablero con él o añádelo a este.', gUpToDateExt: 'Ya tienes lo último de «{0}».', gFrom: 'De {0} · {1}', gFromFolder: 'Puesta a mano en la carpeta de extensiones', gExtUpdate: 'Buscar cambios', gExtRemove: 'Desinstalar', gExtRemoveTitle: '¿Desinstalar «{0}»?', gExtRemoveText: 'Lo que haya guardado en tus tableros se conserva, por si la instalas otra vez.',
     gUpdates: 'Actualizaciones', gUpdatesHelp: 'Si quieres, una vez al día pregunta a GitHub cuál es la última versión. No envía nada tuyo.', gUpdatesMode: 'Versiones nuevas', gUpdatesOff: 'No buscarlas', gUpdatesNotify: 'Avisarme', gUpdatesAuto: 'Instalarlas solas, con Atalaya cerrada en el navegador',
@@ -39,10 +39,10 @@ const GUIDE_TEXTS = {
     dTitle: 'Diagnóstico', dHelp: 'Revisa tus datos, la versión, las extensiones, los programas que necesitan y la conexión con las IA, y te dice qué hacer. No cambia nada.', dRun: 'Revisar ahora', dOk: 'Bien', dWarn: 'Atención', dBad: 'Falla', dNone: 'Todo está bien.', dSome: 'Cosas por mirar: {0}.',
     dReport: 'Informe para avisar de un fallo', dReportHelp: 'Cópialo al avisar de un fallo. No lleva títulos de tarjetas ni de tableros, ni rutas, ni tu nombre, ni las extensiones privadas.', dCopy: 'Copiar el informe',
     dData: 'Tus datos se leen y se escriben bien. Tableros: {0}; tarjetas: {1}.', dDataLocked: 'No se puede escribir en la carpeta de tus datos: mira sus permisos, o si otro programa la tiene bloqueada. Hasta entonces no se guarda nada.', dDataSpace: 'Quedan {0} MB libres en el disco de tus datos: libera espacio.',
-    dVersion: 'Tienes la última versión, la {0}.', dVersionUnknown: 'Tienes la versión {0}. No se ha mirado si hay otra: puedes hacerlo en «Actualizaciones».', dVersionOld: 'Tienes la {0} y ya está la {1}: actualiza en «Actualizaciones».', dUpdateError: 'La última vez no se pudo actualizar: {0}.',
+    dVersionStore: 'Tienes la versión {0}. Microsoft Store la actualiza.', dVersion: 'Tienes la última versión, la {0}.', dVersionUnknown: 'Tienes la versión {0}. No se ha mirado si hay otra: puedes hacerlo en «Actualizaciones».', dVersionOld: 'Tienes la {0} y ya está la {1}: actualiza en «Actualizaciones».', dUpdateError: 'La última vez no se pudo actualizar: {0}.',
     dExt: 'Las extensiones funcionan. Disponibles: {0}.', dExtBroken: '«{0}» no funciona: {1}. Busca una versión nueva o desinstálala en «Extensiones».', dExtOld: '«{0}» está obsoleta: su ficha, en «Extensiones», dice qué usar.', dExtMissing: 'Un tablero usa «{0}», que no está en este equipo: instálala, o quítala en los ajustes del tablero.',
     dProgram: 'Falta «{0}», que necesita la extensión «{1}»: instálalo y vuelve a abrir Atalaya.', dPrograms: 'Están los programas que piden tus extensiones: {0}.', dAi: 'Conectada con: {0}.', dAiNone: 'No hay ninguna IA conectada. Es opcional: se hace en «Conectar una IA».', dAiOther: '{0} usa otra copia de Atalaya. Si no ves aquí lo que hace esa IA, es por eso: cámbiala a esta en «Conectar una IA».', dAiUnreadable: 'No se entiende el fichero de configuración de {0}: añade Atalaya a mano, desde «Conectar una IA».',
-    dShortcut: 'Un acceso directo abre otra copia de Atalaya: puedes cambiarlo a esta en «En tu equipo».', dLookNews: 'Buscar extensiones nuevas', dNoNews: 'Ninguna tiene cambios.', dHasNews: '{0}: hay cambios (versión {1})', dNoAnswer: '{0}: no se ha podido mirar', gUpToDate: 'Tienes la última versión', gUpdatesGit: 'Esta copia es un clon del repositorio. Se actualiza en su carpeta con:', gUpdatesDocker: 'Se actualiza en la carpeta de compose.yaml con:', gUpdatesEnv: 'Este entorno se actualiza desde tu Atalaya de siempre, en «Entornos».', gUpdatesOther: 'Descárgala y cambia la carpeta de Atalaya por la nueva.', gCopied: 'Copiado',
+    dShortcut: 'Un acceso directo abre otra copia de Atalaya: puedes cambiarlo a esta en «En tu equipo».', dLookNews: 'Buscar extensiones nuevas', dNoNews: 'Ninguna tiene cambios.', dHasNews: '{0}: hay cambios (versión {1})', dNoAnswer: '{0}: no se ha podido mirar', gUpToDate: 'Tienes la última versión', gUpdatesGit: 'Esta copia es un clon del repositorio. Se actualiza en su carpeta con:', gUpdatesDocker: 'Se actualiza en la carpeta de compose.yaml con:', gUpdatesEnv: 'Este entorno se actualiza desde tu Atalaya de siempre, en «Entornos».', gUpdatesOther: 'Descárgala y cambia la carpeta de Atalaya por la nueva.', gUpdatesStore: 'Viene de Microsoft Store: Windows la actualiza solo.', gCopied: 'Copiado',
     closeApp: 'Cerrar Atalaya', closeAppHelp: 'Atalaya sigue en marcha aunque cierres el navegador. Con esto se apaga del todo.', closeAppText: 'Se apaga en este equipo. Tus datos están guardados. Para volver a abrirla, haz doble clic en su acceso directo.', closedTitle: 'Atalaya está cerrada', closedText: 'Tus datos están guardados. Ya puedes cerrar esta pestaña. Si vuelves a abrir Atalaya, esta página sigue donde estaba.',
     gAiLead: 'Conecta tu IA y podrás pedirle cosas como «¿qué tengo pendiente?» o «crea una tarjeta para revisar el informe». Verá y cambiará tus tableros, y todo lo que haga quedará en el historial.', gAiPrivacy: 'Qué llega a la IA',
     gAiHere: 'En este equipo', gConnect: 'Conectar', gPrepare: 'Dejar preparada', gDisconnect: 'Desconectar', gConnected: 'Conectada', gOtherAi: 'Conectada a otra Atalaya', gOtherAiHelp: 'Usa los tableros de {0}. No está rota: cámbiala solo si quieres que use los de esta.', gOtherFolder: 'Conectada desde otra carpeta', gOtherFolderHelp: 'Usa estos tableros, con el programa de {0}. Si esa carpeta ya no existe, cámbiala a esta.', gSwitch: 'Cambiar a esta', gNotSeen: 'No la veo en este equipo', gUnreadable: 'Su configuración hay que cambiarla a mano',
@@ -53,18 +53,18 @@ const GUIDE_TEXTS = {
     gPrompt: 'Este es mi tablero de tareas en el formato Markdown de Atalaya. Ayúdame con lo que te pida al final. Si hay que cambiar o crear algo, responde con un único bloque de código en ese mismo formato, solo con lo nuevo o cambiado: conserva la cabecera, las secciones y los identificadores (T-1, E-1) de lo que ya existe, y deja sin identificador las tarjetas nuevas («- [ ] Título»). No inventes columnas, tipos ni tallas.',
     gLoading: 'Mirando qué hay en este equipo…',
     tourEnd: 'Salir del tour', tourDone: 'Terminar', tourCount: '{0} de {1}',
-    tour_board: ['Tus tableros', 'Aquí cambias de tablero. Ten uno por proyecto, o uno solo para todo. «Nuevo tablero», más abajo, crea otro. El botón de al lado, o la tecla M, oculta este menú.'],
+    tour_board: ['Tus tableros', 'Aquí cambias de tablero. Ten uno por proyecto, o uno solo para todo. Al final de la lista, «Nuevo tablero» crea otro. El botón de arriba, o la tecla [[M]], oculta este menú.'],
     tour_columns: ['Las columnas', 'Cada columna es una fase: pendiente, en curso, hecho. Arrastra una tarjeta a otra columna cuando avance, o usa su menú «⋯» si prefieres no arrastrar. Con doble clic en el nombre de una columna lo cambias, y con «+» añades otra.'],
-    tour_newCard: ['Crear una tarjeta', 'Una tarjeta es una tarea. Créala con este botón o con la tecla N. También puedes pasar el ratón por una columna y pulsar «＋ Añadir».'],
+    tour_newCard: ['Crear una tarjeta', 'Una tarjeta es una tarea. Créala con este botón o con la tecla [[N]]. También puedes pasar el ratón por una columna y pulsar «＋ Añadir».'],
     tour_card: ['Dentro de una tarjeta', 'Basta con el título. Lo demás es opcional: prioridad, talla, propietarios, de qué otras tarjetas depende o por qué está bloqueada. Haz clic en cualquier tarjeta para abrirla.'],
     tour_epics: ['Las épicas', 'Una épica reúne las tarjetas de un objetivo grande y enseña cuánto llevas. Cuando todas están hechas, se completa y se archiva sola.'],
     tour_fixed: ['Sueltas y Archivo', '«Sueltas» son las tarjetas sin épica. En «Archivo» está lo terminado: nada se pierde y puedes restaurarlo.'],
-    tour_filters: ['Buscar y filtrar', 'Busca con la tecla / y filtra por tipo, prioridad, etiqueta o persona. En «Vista» eliges cómo se agrupan las tarjetas y qué se oculta.'],
+    tour_filters: ['Buscar y filtrar', 'Busca con la tecla [[/]] y filtra por tipo, prioridad, etiqueta o persona. En «Vista» eliges cómo se agrupan las tarjetas y qué se oculta.'],
     tour_ext: ['Botones de las extensiones', 'Las extensiones que actives ponen aquí sus botones, por ejemplo para compartir el tablero o ver las horas.'],
-    tour_undo: ['Deshacer sin miedo', 'Este botón, o Ctrl+Z, deshace tu último cambio, y al señalarlo dice cuál es. Con Ctrl+Y lo rehaces. En «Historial» ves quién cambió qué y cuándo.'],
+    tour_undo: ['Deshacer sin miedo', 'Este botón, o [[Ctrl+Z]], deshace tu último cambio, y al señalarlo dice cuál es. Con [[Ctrl+Y]] lo rehaces. En «Historial» ves quién cambió qué y cuándo.'],
     tour_settings: ['Ajustes del tablero', 'Cambia el nombre, importa o exporta. En «Catálogos» defines tus tipos de tarea y tus tallas.'],
     tour_extensions: ['Extensiones', 'Añaden funciones, como compartir el tablero o contar horas. Aquí ves cuáles tienes, cómo se usan y las activas en este tablero.'],
-    tour_me: ['Tu nombre y tu color', 'Así apareces en las tarjetas. Al lado cambias entre el modo claro y el oscuro, y debajo el idioma.'],
+    tour_me: ['Tu nombre y tu color', 'Así apareces en las tarjetas. Debajo cambias el idioma. El modo claro u oscuro se cambia arriba, con el botón del sol o la luna.'],
     tour_guide: ['La guía, siempre a mano', 'Aquí vuelves a la bienvenida, al tour y a conectar tu IA. Eso es todo: crea tu primera tarjeta.'],
   },
   en: {
@@ -72,7 +72,7 @@ const GUIDE_TEXTS = {
     gLead: 'Atalaya is your task board. Write what you have to do on cards and move them from column to column as you progress.',
     gFact1: 'Each project can have its own board. Inside, big goals are grouped in epics.',
     gFact2: 'Your boards are kept on this computer. Nothing goes out to the internet unless you turn it on.', gPrivacy: 'Privacy',
-    gFact3: 'Every change is kept in the history and can be undone with Ctrl+Z.',
+    gFact3: 'Every change is kept in the history and can be undone with [[Ctrl+Z]].',
     gAbout: 'About you', gAboutHelp: 'It is saved as you go. Change it any time from your name, at the bottom left.', gTheme: 'Look', gThemeAuto: 'Same as the system', gThemeLight: 'Light', gThemeDark: 'Dark',
     gExtLead: 'Atalaya starts simple. Extensions add features to it: enable only the ones you need. They are chosen per board and you can remove them at any time.',
     xOpen: 'See the extensions', xLead: 'They add features to Atalaya. They are installed on this computer and turned on board by board.',
@@ -93,9 +93,9 @@ const GUIDE_TEXTS = {
     gDesktop: 'Desktop shortcut', gDesktopHelp: 'An Atalaya icon. A double click starts it, if it was not running, and opens it in the browser.', gCreate: 'Create shortcut', gCreated: 'Shortcut created',
     gWindow: 'In its own window', gWindowHelp: 'Atalaya opens like any other program, without tabs or an address bar. It uses Edge or Chrome, which you already have, and you will see it the next time you open Atalaya.', gWindowOn: 'Open Atalaya in its own window',
     gStartup: 'Open when the computer starts', gMenu: 'In the applications menu', gMenuHelp: 'An Atalaya icon among your programs. Opening it starts Atalaya, if it was not running, and opens it in the browser.', gStartupHelp: 'Atalaya starts when you sign in to your user, with no window. That way your AI always finds it running.', gActivate: 'Enable', gActivated: 'Enabled',
-    gRemove: 'Remove', gOther: 'Opens the Atalaya of another folder', gUseThis: 'Make it open this one', gMove: 'If you move the Atalaya folder somewhere else, open it from there, come back here and press "Make it open this one".',
+    gRemove: 'Remove', gOldIcon: 'It has the old logo', gNewIcon: 'Use the new one', gOther: 'Opens the Atalaya of another folder', gUseThis: 'Make it open this one', gMove: 'If you move the Atalaya folder somewhere else, open it from there, come back here and press "Make it open this one".',
     gData: 'Your data', gDataHelp: 'It is in {0}, apart from the Atalaya folder: you can replace that folder with a new version and lose nothing.', gCopyPath: 'Copy the path',
-    gInstall: 'Install another', gInstallHelp: 'Paste the address of its GitHub repository, or the full path of a folder or a .zip on this computer or the network. It works for extensions and for packages. You will see what it is and whose before anything is installed.', gInstallPath: 'To copy a path in Windows: right click on the folder or the .zip and "Copy as path".', gInstallPrivate: 'A private repository is read with your session of "gh", if you have one. Atalaya keeps no key.', gInstallList: 'See the published ones', gInstallUrl: 'Address on GitHub or path', gInstallLook: 'See what it is', gInstallTitle: 'Install "{0}"?', gInstallAgain: 'Update "{0}"?',
+    gInstall: 'Install another', gInstallHelp: 'It works for extensions and for packages. You will see what it is and whose before anything is installed.', gInstallFile: 'Choose a .zip file', gInstallDrop: 'Or drop it here', gInstallOr: 'Or from GitHub or a folder', gInstallNotZip: 'Choose a .zip file', gInstallBig: 'The file is larger than 20 MB', gInstallPath: 'To copy a path in Windows: right click on the folder or the .zip and "Copy as path".', gInstallPrivate: 'A private repository is read with your session of "gh", if you have one. Atalaya keeps no key.', gInstallList: 'See the published ones', gInstallUrl: 'Address on GitHub or path', gInstallLook: 'See what it is', gInstallTitle: 'Install "{0}"?', gInstallAgain: 'Update "{0}"?',
     gInstallText: 'From {0}, version {1}, {2}.', gCommit: 'commit {0}', gPrint: 'fingerprint {0}', gInstallBrings: 'It brings these extensions: {0}.', gInstallTrust: 'An extension is a program: it can read and change your boards and the files of your user. Go on only if you trust whoever publishes it.', gInstallOther: 'It replaces the one you have, which is from {0}.', gSigned: 'Signed with the key {0}.', gSignedSame: 'Signed with the same key as the one you have.', gPublisher: 'Careful: the one you have was published by someone else. It may have changed hands, or someone may be posing as them. Ask whoever gave it to you before going on.', xKey: 'Signature {0}',
     gInstallOk: 'Install', gInstalled: '"{0}" is installed: turn it on here when you want.', pInstalled: '"{0}" is installed: make a board with it or add it to this one.', gUpToDateExt: 'You already have the latest of "{0}".', gFrom: 'From {0} · {1}', gFromFolder: 'Put by hand in the extensions folder', gExtUpdate: 'Look for changes', gExtRemove: 'Uninstall', gExtRemoveTitle: 'Uninstall "{0}"?', gExtRemoveText: 'What it has saved in your boards is kept, in case you install it again.',
     gUpdates: 'Updates', gUpdatesHelp: 'If you want, once a day it asks GitHub which is the latest version. It sends nothing of yours.', gUpdatesMode: 'New versions', gUpdatesOff: 'Do not look for them', gUpdatesNotify: 'Tell me', gUpdatesAuto: 'Install them on their own, while Atalaya is closed in the browser',
@@ -103,10 +103,10 @@ const GUIDE_TEXTS = {
     dTitle: 'Check-up', dHelp: 'It looks at your data, the version, the extensions, the programs they need and the connection with AI apps, and tells you what to do. It changes nothing.', dRun: 'Check now', dOk: 'Fine', dWarn: 'Attention', dBad: 'Fails', dNone: 'Everything is fine.', dSome: 'Things to look at: {0}.',
     dReport: 'Report for telling us about a problem', dReportHelp: 'Copy it when you report a problem. It has no titles of cards or boards, no paths, no name of yours and no private extensions.', dCopy: 'Copy the report',
     dData: 'Your data is read and written well. Boards: {0}; cards: {1}.', dDataLocked: 'The folder of your data cannot be written: look at its permissions, or whether another program has it locked. Until then nothing is saved.', dDataSpace: '{0} MB are left on the disk of your data: free some space.',
-    dVersion: 'You have the latest version, {0}.', dVersionUnknown: 'You have version {0}. Nobody has looked for a newer one: you can, in "Updates".', dVersionOld: 'You have {0} and {1} is out: update in "Updates".', dUpdateError: 'The last update could not be done: {0}.',
+    dVersionStore: 'You have version {0}. Microsoft Store updates it.', dVersion: 'You have the latest version, {0}.', dVersionUnknown: 'You have version {0}. Nobody has looked for a newer one: you can, in "Updates".', dVersionOld: 'You have {0} and {1} is out: update in "Updates".', dUpdateError: 'The last update could not be done: {0}.',
     dExt: 'The extensions work. Available: {0}.', dExtBroken: '"{0}" does not work: {1}. Look for a newer version or uninstall it in "Extensions".', dExtOld: '"{0}" is obsolete: its page, in "Extensions", says what to use.', dExtMissing: 'A board uses "{0}", which is not on this computer: install it, or remove it in the board settings.',
     dProgram: '"{0}" is missing, and the extension "{1}" needs it: install it and open Atalaya again.', dPrograms: 'The programs your extensions ask for are here: {0}.', dAi: 'Connected with: {0}.', dAiNone: 'No AI is connected. It is optional: do it in "Connect an AI".', dAiOther: '{0} uses another copy of Atalaya. If you do not see here what that AI does, that is why: switch it to this one in "Connect an AI".', dAiUnreadable: 'The settings file of {0} cannot be understood: add Atalaya by hand, from "Connect an AI".',
-    dShortcut: 'A shortcut opens another copy of Atalaya: you can switch it to this one in "On your computer".', dLookNews: 'Look for newer extensions', dNoNews: 'None has changes.', dHasNews: '{0}: there are changes (version {1})', dNoAnswer: '{0}: it could not be checked', gUpToDate: 'You have the latest version', gUpdatesGit: 'This copy is a clone of the repository. Update it in its folder with:', gUpdatesDocker: 'Update it in the folder of compose.yaml with:', gUpdatesEnv: 'This environment is updated from your usual Atalaya, in "Environments".', gUpdatesOther: 'Download it and replace the Atalaya folder with the new one.', gCopied: 'Copied',
+    dShortcut: 'A shortcut opens another copy of Atalaya: you can switch it to this one in "On your computer".', dLookNews: 'Look for newer extensions', dNoNews: 'None has changes.', dHasNews: '{0}: there are changes (version {1})', dNoAnswer: '{0}: it could not be checked', gUpToDate: 'You have the latest version', gUpdatesGit: 'This copy is a clone of the repository. Update it in its folder with:', gUpdatesDocker: 'Update it in the folder of compose.yaml with:', gUpdatesEnv: 'This environment is updated from your usual Atalaya, in "Environments".', gUpdatesOther: 'Download it and replace the Atalaya folder with the new one.', gUpdatesStore: 'It comes from Microsoft Store: Windows updates it on its own.', gCopied: 'Copied',
     closeApp: 'Close Atalaya', closeAppHelp: 'Atalaya keeps running even if you close the browser. This turns it off completely.', closeAppText: 'It is turned off on this computer. Your data is saved. To open it again, double-click its shortcut.', closedTitle: 'Atalaya is closed', closedText: 'Your data is saved. You can close this tab now. If you open Atalaya again, this page goes on where it was.',
     gAiLead: 'Connect your AI and ask it things like "what do I have pending?" or "create a card to review the report". It will see and change your boards, and everything it does is kept in the history.', gAiPrivacy: 'What reaches the AI',
     gAiHere: 'On this computer', gConnect: 'Connect', gPrepare: 'Get it ready', gDisconnect: 'Disconnect', gConnected: 'Connected', gOtherAi: 'Connected to another Atalaya', gOtherAiHelp: 'It uses the boards of {0}. It is not broken: switch it only if you want it to use the ones here.', gOtherFolder: 'Connected from another folder', gOtherFolderHelp: 'It uses these boards, with the program in {0}. If that folder no longer exists, switch it to this one.', gSwitch: 'Switch to this one', gNotSeen: 'Not found on this computer', gUnreadable: 'Its settings have to be changed by hand',
@@ -117,18 +117,18 @@ const GUIDE_TEXTS = {
     gPrompt: 'This is my task board in the Atalaya Markdown format. Help me with what I ask at the end. If something has to be changed or created, answer with a single code block in that same format, only with what is new or changed: keep the front matter, the sections and the ids (T-1, E-1) of what already exists, and leave new cards without an id ("- [ ] Title"). Do not make up columns, types or sizes.',
     gLoading: 'Checking what is on this computer…',
     tourEnd: 'Leave the tour', tourDone: 'Finish', tourCount: '{0} of {1}',
-    tour_board: ['Your boards', 'Switch boards here. Have one per project, or a single one for everything. "New board", further down, creates another. The button next to it, or the M key, hides this menu.'],
+    tour_board: ['Your boards', 'Switch boards here. Have one per project, or a single one for everything. "New board", at the end of the list, creates another. The button above, or the [[M]] key, hides this menu.'],
     tour_columns: ['The columns', 'Each column is a stage: to do, doing, done. Drag a card to another column as it progresses, or use its "⋯" menu if you prefer not to drag. Double-click the name of a column to change it, and use "+" to add one.'],
-    tour_newCard: ['Create a card', 'A card is a task. Create it with this button or the N key. You can also hover over a column and press "＋ Add".'],
+    tour_newCard: ['Create a card', 'A card is a task. Create it with this button or the [[N]] key. You can also hover over a column and press "＋ Add".'],
     tour_card: ['Inside a card', 'A title is enough. The rest is optional: priority, size, owners, which other cards it depends on or why it is blocked. Click any card to open it.'],
     tour_epics: ['Epics', 'An epic groups the cards of a big goal and shows how far you are. When all of them are done, it is completed and archived on its own.'],
     tour_fixed: ['Loose and Archive', '"Loose" are the cards without an epic. "Archive" has what is finished: nothing is lost and you can restore it.'],
-    tour_filters: ['Search and filter', 'Search with the / key and filter by type, priority, tag or person. In "View" you choose how cards are grouped and what is hidden.'],
+    tour_filters: ['Search and filter', 'Search with the [[/]] key and filter by type, priority, tag or person. In "View" you choose how cards are grouped and what is hidden.'],
     tour_ext: ['Extension buttons', 'The extensions you enable put their buttons here, for example to share the board or see the hours.'],
-    tour_undo: ['Undo without fear', 'This button, or Ctrl+Z, undoes your last change, and pointing at it tells which one. Ctrl+Y redoes it. "History" shows who changed what and when.'],
+    tour_undo: ['Undo without fear', 'This button, or [[Ctrl+Z]], undoes your last change, and pointing at it tells which one. [[Ctrl+Y]] redoes it. "History" shows who changed what and when.'],
     tour_settings: ['Board settings', 'Change the name, import or export. In "Catalogs" you define your task types and sizes.'],
     tour_extensions: ['Extensions', 'They add features, such as sharing the board or counting hours. Here you see which ones you have, how they are used, and turn them on in this board.'],
-    tour_me: ['Your name and colour', 'This is how you appear on the cards. Next to it you switch between light and dark mode, and below it the language.'],
+    tour_me: ['Your name and colour', 'This is how you appear on the cards. Below it you change the language. Light and dark mode are switched at the top, with the sun or moon button.'],
     tour_guide: ['The guide, always at hand', 'Come back here for the welcome, the tour and to connect your AI. That is all: create your first card.'],
   },
 };
@@ -149,12 +149,12 @@ function guidePanel(title, text, ...actions) {
 
 // ---------- Pestañas ----------
 function guideTabs() {
-  const welcome = { id: 'welcome', title: t('gWelcome'), body: guideWelcome, docs: 'guide' };
+  const welcome = { id: 'welcome', icon: 'home', title: t('gWelcome'), body: guideWelcome, docs: 'guide' };
   if (environment?.demo) return [welcome];
   return [
     welcome,
-    { id: 'computer', title: t('gComputer'), body: guideComputer, docs: 'start#update' },
-    { id: 'ai', title: t('gAi'), body: guideAi, docs: 'guide#ai' },
+    { id: 'computer', icon: 'monitor', title: t('gComputer'), body: guideComputer, docs: 'start#update' },
+    { id: 'ai', icon: 'spark', title: t('gAi'), body: guideAi, docs: 'guide#ai' },
   ];
 }
 
@@ -162,11 +162,18 @@ function renderGuideTabs() {
   const tabs = guideTabs();
   if (!tabs.some((x) => x.id === guideTab)) guideTab = 'welcome';
   const at = tabs.findIndex((x) => x.id === guideTab);
+  const focused = $('guideTabs').contains(document.activeElement);
   $('guideTabs').replaceChildren(...tabs.map((x) => {
-    const b = button(x.title, () => showGuideTab(x.id));
-    b.setAttribute('aria-pressed', String(x.id === guideTab));
-    return b;
+    const b = button('', () => showGuideTab(x.id), 'nav');
+    b.append(icon(x.icon), el('span', '', x.title));
+    if (x.id === guideTab) b.setAttribute('aria-current', 'true');
+    const li = el('li');
+    li.append(b);
+    return li;
   }));
+  if (focused) $('guideTabs').querySelector('[aria-current=true]').focus();
+  // En la demo de la web solo hay un apartado.
+  $('guideTabs').parentElement.hidden = tabs.length < 2;
   $('guideDocs').dataset.docs = tabs[at].docs || 'guide';
   applyDocs([$('guideDocs')]);
   $('guideBack').hidden = at === 0;
@@ -183,6 +190,7 @@ function showGuideTab(id) {
   guideTab = id;
   renderGuide();
   $('guideBody').scrollTop = 0;
+  appear($('guideBody'));
 }
 
 function stepGuide(step) {
@@ -208,7 +216,7 @@ async function loadGuideSetup(request = api('GET', '/api/app/setup')) {
 
 function guideWelcome() {
   const facts = el('ul', 'facts');
-  facts.append(...['gFact1', 'gFact2', 'gFact3'].map((key) => el('li', '', t(key))));
+  facts.append(...['gFact1', 'gFact2', 'gFact3'].map((key) => { const li = el('li'); li.append(...withKeys(t(key))); return li; }));
   if (environment?.demo) facts.children[1].remove();
   else facts.children[1].append(' ', docsLink('privacy', t('gPrivacy')));
   const saveMe = (patch) => run(api('PATCH', '/api/me', patch).then(({ user }) => { me = user; render(); }));
@@ -284,7 +292,7 @@ function renderExtensions() {
   const idOf = (x) => x.id ?? x.name;
   if (extSelected !== INSTALL && !list.some((x) => idOf(x) === extSelected)) extSelected = list[0] ? idOf(list[0]) : INSTALL;
   const item = (id, title, state) => {
-    const b = button('', () => { extSelected = id; renderExtensions(); $('extBody').scrollTop = 0; $('extList').querySelector('[aria-current=true]').focus(); }, 'nav');
+    const b = button('', () => { extSelected = id; renderExtensions(); $('extBody').scrollTop = 0; appear($('extBody')); $('extList').querySelector('[aria-current=true]').focus(); }, 'nav');
     b.append(el('b', '', title), ...(state ? [el('small', '', state)] : []));
     if (id === extSelected) b.setAttribute('aria-current', 'true');
     const li = el('li');
@@ -306,7 +314,7 @@ function renderExtensions() {
 function paneHead(x, title, chips) {
   const h = el('h3', '', title);
   if (x.version) h.append(el('small', 'muted', t('xVersion', x.version)));
-  const from = x.origin?.repo || x.origin?.source;
+  const from = x.origin?.repo || x.origin?.source || x.origin?.file;
   const origin = from ? t('gFrom', from, x.origin.commit.slice(0, 7)) : x.origin || x.id ? t('gFromFolder') : x.package ? t('xPackage', x.package) : t('xBundled');
   const states = el('div', 'row');
   states.append(...chips, ...(x.private ? [el('span', 'chip', t(x.id ? 'pPrivate' : 'xPrivate'))] : []));
@@ -499,17 +507,42 @@ function installPane() {
     form.lastChild.disabled = true;
     run(installExtension(source.value)).finally(() => { form.lastChild.disabled = false; });
   });
-  return [el('h3', '', t('gInstall')), paragraph(t('gInstallHelp')), form, paragraph(t('gInstallPath'), 'muted'), paragraph(t('gInstallPrivate'), 'muted'), docsLink('extensions#community', t('gInstallList'))];
+  const zip = Object.assign(el('input'), { type: 'file', accept: '.zip' });
+  const drop = el('label', 'drop');
+  drop.append(icon('download'), el('b', '', t('gInstallFile')), el('small', 'muted', t('gInstallDrop')), zip);
+  for (const [event, on] of [['dragenter', true], ['dragleave', false], ['drop', false]]) drop.addEventListener(event, () => drop.classList.toggle('over', on));
+  zip.addEventListener('change', () => {
+    const [file] = zip.files;
+    if (!file) return;
+    run(installFile(file)).finally(() => { zip.value = ''; });
+  });
+  return [
+    el('h3', '', t('gInstall')), paragraph(t('gInstallHelp')), drop,
+    paneSection(t('gInstallOr'), form, paragraph(t('gInstallPath'), 'muted'), paragraph(t('gInstallPrivate'), 'muted')), docsLink('extensions#community', t('gInstallList')),
+  ];
+}
+
+async function installFile(file) {
+  if (!/\.zip$/i.test(file.name)) return toast(t('gInstallNotZip'));
+  if (file.size > 20e6) return toast(t('gInstallBig'));
+  const url = await new Promise((ok, no) => {
+    const reader = new FileReader();
+    reader.onload = () => ok(String(reader.result));
+    reader.onerror = () => no(reader.error);
+    reader.readAsDataURL(file);
+  });
+  await installExtension('', { name: file.name, data: url.slice(url.indexOf(',') + 1) });
 }
 
 // Primero se enseña qué es y de quién; al aceptar se instala ese mismo commit.
-async function installExtension(source) {
-  const found = await api('POST', '/api/app/extensions', { source });
+// file: un .zip elegido en la página ({name, data}), en vez de una dirección.
+async function installExtension(source, file) {
+  const found = await api('POST', '/api/app/extensions', { source, file });
   const { title, text } = aboutExtension(found);
   const again = found.installed;
   if (!found.compatible) return toast(t('xIncompatible', found.atalaya, appVersion));
   if (again?.commit === found.commit) return toast(t('gUpToDateExt', title));
-  const from = (x) => x.repo || x.source;
+  const from = (x) => x.repo || x.source || x.file;
   const other = again && from(again) && from(again) !== from(found) ? t('gInstallOther', from(again)) : '';
   const signature = !found.key ? '' : again?.key === found.key ? t('gSignedSame') : t('gSigned', found.key.slice(0, 16));
   const brings = found.own.length ? t('gInstallBrings', found.own.join(', ')) : '';
@@ -518,7 +551,7 @@ async function installExtension(source) {
     text: [found.changed && t('gPublisher'), text, [found.author && `${t('xBy', found.author)}.`, t('gInstallText', from(found), found.version || '—', t(found.repo ? 'gCommit' : 'gPrint', found.commit.slice(0, 7))), signature, brings, other].filter(Boolean).join(' '), found.deprecated && t('xDeprecated', found.deprecated), t('gInstallTrust')].filter(Boolean).join('\n\n'),
   });
   if (!ok) return;
-  await api('POST', '/api/app/extensions', { source: found.source, commit: found.commit });
+  await api('POST', '/api/app/extensions', { source: found.source, commit: found.commit, file });
   // Su código de la página ya estaba cargado: solo se cambia recargando.
   if (again && [found.name, ...found.own].some((name) => loadedScripts.has(name))) return location.reload();
   extSelected = found.kind === 'package' ? `@${found.name}` : found.name;
@@ -551,6 +584,7 @@ function guideComputer() {
   const actions = (kind, create, created) => {
     const state = guideSetup.shortcuts[kind];
     const remove = button(t('gRemove'), () => set(kind, false), 'ghost');
+    if (state === 'old') return [el('span', 'chip t3', t('gOldIcon')), button(t('gNewIcon'), () => set(kind, true), 'primary'), remove];
     if (state === 'here') return [el('span', 'chip t2', `✓ ${t(created)}`), remove];
     if (state === 'other') return [el('span', 'chip t3', t('gOther')), button(t('gUseThis'), () => set(kind, true), 'primary'), remove];
     return [button(t(create), () => set(kind, true), 'primary')];
@@ -558,9 +592,11 @@ function guideComputer() {
   const grid = el('div', 'panels');
   // Dentro de Docker no hay accesos directos que crear.
   const place = guideSetup.system === 'linux' ? 'gMenu' : 'gDesktop';
+  const store = guideSetup.update.kind === 'store';
   if (guideSetup.shortcuts) {
     grid.append(
-      guidePanel(t(place), t(`${place}Help`), ...actions('desktop', 'gCreate', 'gCreated')),
+      // Desde Microsoft Store ya tiene su icono en el menú Inicio.
+      ...(store ? [] : [guidePanel(t(place), t(`${place}Help`), ...actions('desktop', 'gCreate', 'gCreated'))]),
       guidePanel(t('gStartup'), t('gStartupHelp'), ...actions('startup', 'gActivate', 'gActivated')),
     );
     if (guideSetup.canWindow) grid.append(guidePanel(t('gWindow'), t('gWindowHelp'), windowChoice()));
@@ -571,7 +607,7 @@ function guideComputer() {
   );
   grid.append(guidePanel(t('dTitle'), t('dHelp'), button(t('dRun'), () => run(openDiagnosis()))));
   if (!$('closeBtn').hidden) grid.append(guidePanel(t('closeApp'), t('closeAppHelp'), button(t('closeApp'), () => run(closeApp()))));
-  return [paragraph(t('gComputerLead')), grid, ...(guideSetup.shortcuts ? [paragraph(t('gMove'), 'muted')] : [])];
+  return [paragraph(t('gComputerLead')), grid, ...(guideSetup.shortcuts && !store ? [paragraph(t('gMove'), 'muted')] : [])];
 }
 
 // Las novedades de la versión que está en marcha: a mano desde «En tu equipo», y solas la primera vez que se abre tras actualizar.
@@ -641,6 +677,7 @@ function newsOfExtensions() {
 }
 
 function updatesPanel({ kind, latest, checked, canInstall }) {
+  if (kind === 'store') return guidePanel(t('gUpdates'), t('gUpdatesStore'), button(t('gNews'), () => run(openNews()), 'ghost'));
   const mode = el('select');
   options(mode, [['off', t('gUpdatesOff')], ['notify', t('gUpdatesNotify')], ...(kind === 'portable' ? [['auto', t('gUpdatesAuto')]] : [])], prefs.updates);
   mode.addEventListener('change', () => { prefs.updates = mode.value; savePrefs(); });
@@ -743,7 +780,7 @@ async function tourGo(at) {
   applySide(Boolean(step.side));
   const [title, text] = TEXTS[lang][`tour_${step.id}`];
   $('tourTitle').textContent = title;
-  $('tourText').textContent = text;
+  $('tourText').replaceChildren(...withKeys(text));
   $('tourCount').textContent = t('tourCount', at + 1, tour.steps.length);
   $('tourBack').disabled = at === 0;
   $('tourNext').textContent = t(at === tour.steps.length - 1 ? 'tourDone' : 'gNext');

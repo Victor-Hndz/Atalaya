@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Atalaya</title>
-<link rel="icon" id="favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cstyle%3E@media (prefers-color-scheme: dark) { path { fill: %23fb923c } }%3C/style%3E%3Cpath fill='%23c2410c' fill-rule='evenodd' d='M8 3h4v3h2V3h4v3h2V3h4l4 26h-7l-1-7h-8l-1 7H4zM14 11l-1 6h6l-1-6z'/%3E%3C/svg%3E">
+<link rel="icon" id="favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cstyle%3E@media (prefers-color-scheme: dark) { path { fill: %23a5b4fc } }%3C/style%3E%3Cpath fill='%234338ca' fill-rule='evenodd' d='M8 3h4v3h2V3h4v3h2V3h4l4 26h-7l-1-7h-8l-1 7H4zM14 11l-1 6h6l-1-6z'/%3E%3C/svg%3E">
 <style>
 :root {
   --bg: #f4f3ef; --surface: #ffffff; --surface-2: #eeece6; --surface-3: #e5e2da;
   --text: #1d1d1f; --muted: #5f5f66; --border: #e2dfd8; --field: #8b877e;
-  --accent: #c2410c; --accent-soft: #fdeee6; --on-accent: #ffffff;
+  --accent: #4338ca; --accent-soft: #ecedfc; --on-accent: #ffffff;
   --c1: #1d4ed8; --c1-soft: #e6eefc; --c2: #047857; --c2-soft: #e3f4ee; --c3: #92400e; --c3-soft: #fbefdc;
   --c4: #6d28d9; --c4-soft: #efe8fd; --c5: #b91c1c; --c5-soft: #fce8e8;
   --radius: 14px; --shadow: 0 1px 2px rgb(0 0 0 / .05), 0 6px 20px rgb(0 0 0 / .06);
@@ -22,7 +22,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #121214; --surface: #1b1b1e; --surface-2: #232327; --surface-3: #2c2c31; --text: #ececef; --muted: #a1a1aa; --border: #33333a; --field: #6e6e77;
-    --accent: #fb923c; --accent-soft: #3a2415; --on-accent: #1b1b1e;
+    --accent: #a5b4fc; --accent-soft: #272a4a; --on-accent: #1b1b1e;
     --c1: #7aa7ff; --c1-soft: #1c2a45; --c2: #4fd1a5; --c2-soft: #16342b; --c3: #f5b453; --c3-soft: #3a2c15;
     --c4: #b69cff; --c4-soft: #2b2245; --c5: #f87171; --c5-soft: #3d1d1d;
     --shadow: 0 1px 2px rgb(0 0 0 / .4); --shadow-high: 0 10px 30px rgb(0 0 0 / .5); --ink-min: .76; --ink-max: 1; color-scheme: dark;
@@ -30,7 +30,7 @@
 }
 :root[data-theme="dark"] {
   --bg: #121214; --surface: #1b1b1e; --surface-2: #232327; --surface-3: #2c2c31; --text: #ececef; --muted: #a1a1aa; --border: #33333a; --field: #6e6e77;
-  --accent: #fb923c; --accent-soft: #3a2415; --on-accent: #1b1b1e;
+  --accent: #a5b4fc; --accent-soft: #272a4a; --on-accent: #1b1b1e;
   --c1: #7aa7ff; --c1-soft: #1c2a45; --c2: #4fd1a5; --c2-soft: #16342b; --c3: #f5b453; --c3-soft: #3a2c15;
   --c4: #b69cff; --c4-soft: #2b2245; --c5: #f87171; --c5-soft: #3d1d1d;
   --shadow: 0 1px 2px rgb(0 0 0 / .4); --shadow-high: 0 10px 30px rgb(0 0 0 / .5); --ink-min: .76; --ink-max: 1; color-scheme: dark;
@@ -40,17 +40,19 @@
 html, body { height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
 button, input, select, textarea { font: inherit; color: inherit; }
-button { cursor: pointer; border: 1px solid var(--border); background: var(--surface); border-radius: 10px; padding: 7px 12px; transition: background .15s, border-color .15s, transform .15s var(--curve), box-shadow .15s; white-space: nowrap; }
+button { cursor: pointer; border: 1px solid var(--border); background: var(--surface); border-radius: 10px; padding: 7px 12px; transition: background .15s, border-color .15s, transform .15s var(--curve), translate .15s var(--curve), box-shadow .15s; white-space: nowrap; }
 button:hover:not(:disabled) { border-color: var(--muted); }
+button .i { transition: transform .25s var(--curve); }
 button:active:not(:disabled) { transform: scale(.97); }
 button:disabled { opacity: .5; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
-button.primary:hover:not(:disabled) { box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 35%, transparent); border-color: var(--accent); }
+button.primary:hover:not(:disabled) { translate: 0 -1px; box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 35%, transparent); border-color: var(--accent); }
 button.primary.danger { background: var(--c5); border-color: var(--c5); color: var(--on-accent); }
 button.ghost { background: transparent; border-color: transparent; }
 button.ghost:hover:not(:disabled) { background: var(--surface-2); border-color: transparent; }
 button.danger { color: var(--c5); }
 button.icon { padding: 6px; line-height: 1.2; color: var(--muted); }
+.actions > button.icon { width: 37px; height: 37px; }
 button.icon:hover:not(:disabled) { color: var(--text); }
 button.link { border: 0; background: transparent; padding: 0; color: var(--accent); text-align: left; }
 button.link:hover { text-decoration: underline; }
@@ -68,7 +70,11 @@ select:hover:not(:disabled) { border-color: var(--text); }
 .i { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
 .flag { width: 21px; height: 14px; flex: none; border-radius: 3px; box-shadow: 0 0 0 1px rgb(0 0 0 / .12); }
 button:has(> .i, > .ico), a:has(> .i) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
-kbd { display: inline-block; min-width: 24px; padding: 1px 7px; text-align: center; font: 600 12px/19px inherit; font-family: inherit; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 7px; background: var(--surface-2); }
+/* Una tecla: con relieve, para que se distinga del texto que la rodea. */
+kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 7px; font: 600 12px/1 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: var(--text); border: 1px solid var(--field); border-radius: 6px; background: var(--surface); box-shadow: 0 2px 0 var(--field); vertical-align: 1px; white-space: nowrap; }
+.combo { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.combo .plus { color: var(--muted); font-size: 12px; }
+button.primary kbd { height: 20px; min-width: 20px; padding: 0 5px; font-size: 11px; background: transparent; color: inherit; border-color: color-mix(in srgb, currentColor 60%, transparent); box-shadow: none; }
 .muted { color: var(--muted); }
 .spacer { flex: 1; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -102,16 +108,30 @@ button.chip:hover { filter: brightness(.95); }
 .side { width: 264px; transition: margin-left .28s var(--curve), visibility 0s; background: var(--surface); border-right: 1px solid var(--border); padding: 16px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
 .app.no-side .side { margin-left: -264px; visibility: hidden; transition: margin-left .28s var(--curve), visibility 0s .28s; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 4px 6px 12px; }
-.brand-text { display: grid; min-width: 0; flex: 1; line-height: 1.15; gap: 2px; }
+.brand-text { min-width: 0; flex: 1; line-height: 1.15; }
 .brand-text b { font-size: 17px; letter-spacing: -.01em; }
-.brand-text select { border-color: transparent; background-color: transparent; background-position: right 4px center; padding: 1px 20px 1px 4px; margin-left: -5px; font-size: 12.5px; color: var(--muted); border-radius: 6px; max-width: 100%; }
-.brand-text select:hover { border-color: var(--border); }
+/* Cambiar de tablero: su inicial con un color propio, el nombre y si es compartido; al pulsarlo, los demás. */
+.board-btn { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 8px 10px; margin-bottom: 8px; border-radius: 12px; text-align: left; background: var(--bg); }
+.board-btn:hover:not(:disabled) { box-shadow: var(--shadow); }
+.board-btn > .i { color: var(--muted); }
+.board-name { display: grid; flex: 1; min-width: 0; line-height: 1.25; }
+.board-name b { font-size: 14px; font-weight: 600; color: var(--text); padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-name small { font-size: 12px; font-weight: 400; color: var(--muted); }
+.tile { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 9px; font-size: 14px; font-weight: 700; }
+#boardMenu { width: 270px; max-height: min(70vh, calc(100vh - 16px)); overflow-y: auto; }
+#boardMenu button { border-radius: 10px; padding: 7px 8px; }
+#boardMenu button[aria-current=true] { background: var(--accent-soft); }
+#boardMenu button[aria-current=true] > .i { color: var(--accent); }
+#boardMenu #newBoardBtn > .ico { width: 30px; justify-content: center; }
 .logo { width: 34px; height: 34px; flex: none; }
 .side h2 { display: flex; justify-content: space-between; align-items: center; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 8px 6px; }
 .side ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.nav { width: 100%; min-width: 0; text-align: left; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; border: 0; background: transparent; border-radius: 10px; padding: 9px 10px; }
+.nav { position: relative; width: 100%; min-width: 0; text-align: left; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; border: 0; background: transparent; border-radius: 10px; padding: 9px 10px; }
 .nav:hover:not(:disabled) { background: var(--surface-2); }
-.nav[aria-current=true] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.nav[aria-current=true] { background: var(--accent-soft); }
+.nav::before { content: ""; position: absolute; left: 0; top: 50%; width: 3px; height: 0; border-radius: 99px; background: var(--accent); translate: 0 -50%; transition: height .25s var(--curve); }
+.nav:hover::before { height: 30%; }
+.nav[aria-current=true]::before { height: 60%; }
 .nav .line { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .nav .i { color: var(--muted); }
 .nav[aria-current=true] .i { color: var(--accent); }
@@ -159,13 +179,19 @@ main { display: flex; flex-direction: column; min-width: 0; height: 100vh; overf
 #filterCount:empty { display: none; }
 .search .i { position: absolute; left: 10px; top: 50%; translate: 0 -50%; color: var(--muted); pointer-events: none; }
 .search input { width: 100%; padding-left: 34px; }
+.search kbd { position: absolute; right: 8px; top: 50%; translate: 0 calc(-50% - 1px); pointer-events: none; }
+.search input:is(:focus, :not(:placeholder-shown)) ~ kbd { display: none; }
 .toggle { position: relative; display: inline-flex; align-items: center; border: 1px solid var(--field); border-radius: 10px; padding: 7px 12px; background: var(--surface); cursor: pointer; white-space: nowrap; transition: border-color .15s; }
 .toggle:hover { border-color: var(--muted); }
 .toggle input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .toggle:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .filters select.on, .toggle:has(:checked), #viewBtn.on, #filtersBtn.on { border-color: var(--accent); color: var(--accent); background-color: var(--accent-soft); font-weight: 600; }
 .menu { position: fixed; inset: auto; margin: 0; width: 250px; padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-high); }
-.menu:popover-open { display: grid; gap: 4px; animation: appear .18s var(--curve); }
+/* Entra y también sale con movimiento: allow-discrete lo mantiene pintado hasta que acaba. */
+.menu { opacity: 0; transform: translateY(-8px) scale(.97); transform-origin: top left; transition: opacity .16s ease, transform .22s var(--curve), overlay .22s allow-discrete, display .22s allow-discrete; }
+.menu:popover-open { display: grid; gap: 4px; opacity: 1; transform: none; }
+@starting-style { .menu:popover-open { opacity: 0; transform: translateY(-8px) scale(.97); } }
+.menu:not(:popover-open) { pointer-events: none; }
 .menu .field { margin-bottom: 6px; }
 .menu b { padding: 2px 8px; font-size: 12px; color: var(--muted); }
 .menu button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 6px 8px; text-align: left; }
@@ -173,6 +199,7 @@ main { display: flex; flex-direction: column; min-width: 0; height: 100vh; overf
 .menu hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--border); }
 #cardMenu { max-height: calc(100vh - 16px); overflow-y: auto; }
 .no-keys kbd.hint { display: none; }
+@media (hover: none) { kbd.hint { display: none; } }
 .menu label.check { padding: 6px 4px; border-radius: 8px; cursor: pointer; }
 .menu label.check:hover { background: var(--surface-2); }
 .menu kbd { margin-left: auto; }
@@ -180,7 +207,13 @@ main { display: flex; flex-direction: column; min-width: 0; height: 100vh; overf
 
 /* Tablero: columnas que llenan el ancho, carriles con el título fijo a la izquierda */
 /* scroll-padding: que la cabecera fija de las columnas no tape lo que recibe el foco. */
-.scroller { flex: 1; min-height: 200px; overflow: auto; padding: 14px 20px 28px; scroll-padding: 56px 24px 40px; outline-offset: -2px; }
+.scroller { flex: 1; min-height: 200px; overflow: auto; padding: 14px 20px 28px; scroll-padding: 56px 24px 72px; outline-offset: -2px; }
+/* Volver arriba: sale al bajar, encima del pie. Sin alto propio, para no quitarle sitio al tablero. */
+.to-top { position: sticky; bottom: 0; z-index: 5; height: 0; }
+.to-top button { position: absolute; right: 22px; bottom: 16px; width: 44px; height: 44px; padding: 0; border-radius: 50%; border-color: transparent; background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow-high); opacity: 0; visibility: hidden; transform: translateY(14px) scale(.8); transition: opacity .2s ease, transform .3s var(--curve), visibility 0s .3s; }
+.to-top.on button { opacity: 1; visibility: visible; transform: none; transition: opacity .2s ease, transform .3s var(--curve), visibility 0s; }
+.to-top button:hover:not(:disabled) { border-color: transparent; transform: translateY(-2px); }
+.to-top button:hover .i { transform: translateY(-2px); }
 .board { display: grid; gap: 10px; align-items: stretch; min-width: min-content; }
 .col-head { position: sticky; top: -14px; z-index: 3; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); padding: 8px 2px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: oklch(from var(--c, var(--muted)) clamp(var(--ink-min), l, var(--ink-max)) c h); border-bottom: 3px solid var(--c, var(--border)); min-width: 0; user-select: none; cursor: grab; }
 .col-head .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -284,9 +317,17 @@ main { display: flex; flex-direction: column; min-width: 0; height: 100vh; overf
 .card .mini { display: none; }
 
 /* Diálogos */
-dialog { border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--text); padding: 0; width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 32px); box-shadow: var(--shadow-high); }
-dialog[open] { animation: appear .22s var(--curve); }
-dialog::backdrop { background: rgb(10 10 14 / .42); backdrop-filter: blur(2px); animation: fade .22s ease; }
+/* position e inset propios: al cerrarse deja de ser modal, y sin ellos saltaría de sitio mientras sale. */
+dialog { position: fixed; inset: 0; margin: auto; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--text); padding: 0; width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 32px); box-shadow: var(--shadow-high); }
+dialog { opacity: 0; transform: translateY(14px) scale(.96); transition: opacity .2s ease, transform .3s var(--curve), overlay .3s allow-discrete, display .3s allow-discrete; }
+dialog[open] { opacity: 1; transform: none; }
+dialog:not([open]) { pointer-events: none; }
+dialog::backdrop { background: rgb(10 10 14 / .42); backdrop-filter: blur(2px); opacity: 0; transition: opacity .3s ease, overlay .3s allow-discrete, display .3s allow-discrete; }
+dialog[open]::backdrop { opacity: 1; }
+@starting-style {
+  dialog[open] { opacity: 0; transform: translateY(14px) scale(.96); }
+  dialog[open]::backdrop { opacity: 0; }
+}
 dialog > form, dialog > .box { padding: 20px; display: grid; gap: 14px; }
 dialog h2 { margin: 0; font-size: 19px; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; }
 dialog .lead { margin: -6px 0 0; color: var(--muted); }
@@ -302,13 +343,16 @@ label.check { display: inline-flex; flex-direction: row; gap: 8px; align-items: 
 .section { display: grid; gap: 8px; }
 .section > h3 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 dialog.drawer { margin: 0 0 0 auto; height: 100vh; max-height: 100vh; max-width: 100vw; width: min(680px, 100vw); border-radius: 18px 0 0 18px; border-right: 0; }
-dialog.drawer[open] { animation: slide .3s var(--curve); }
-/* La ficha crece desde su tarjeta (openFrom), en vez de entrar por el lado. Mientras dura se puede seguir usando la página. */
-dialog.drawer.grown, dialog.drawer.grown::backdrop { animation: none; }
+dialog.drawer { transform: translateX(100%); transition-duration: .35s, .45s, .45s, .45s; }
+dialog.drawer[open] { transform: none; }
+@starting-style { dialog.drawer[open] { transform: translateX(100%); } }
+/* La ficha crece desde su tarjeta (openFrom) y vuelve a ella (closeDialog), en vez de moverse por el lado. Mientras dura se puede seguir
+   usando la página. */
+dialog.drawer.grown, dialog.drawer.grown::backdrop { transition: none; }
 ::view-transition { pointer-events: none; }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; }
-::view-transition-group(card) { animation-duration: .28s; animation-timing-function: var(--curve); border-radius: 14px 0 0 14px; overflow: clip; background: var(--surface); box-shadow: var(--shadow-high); }
-::view-transition-old(card), ::view-transition-new(card) { width: 100%; height: 100%; object-fit: none; object-position: top left; animation-duration: .18s; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .35s; }
+::view-transition-group(card) { animation-duration: .5s; animation-timing-function: var(--curve); border-radius: 14px 0 0 14px; overflow: clip; background: var(--surface); box-shadow: var(--shadow-high); }
+::view-transition-old(card), ::view-transition-new(card) { width: 100%; height: 100%; object-fit: none; object-position: top left; animation-duration: .32s; }
 dialog.drawer form { height: 100%; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; padding: 0; gap: 0; }
 .drawer-top { display: flex; align-items: center; gap: 8px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
 .drawer-top select { flex: 0 1 auto; min-width: 0; max-width: 50%; }
@@ -342,20 +386,29 @@ dialog.drawer form { height: 100%; grid-template-columns: minmax(0, 1fr); grid-t
 #depChips .person button:first-child { min-width: 0; white-space: normal; text-align: start; overflow-wrap: anywhere; }
 .person button:hover { color: var(--text); }
 .meta-line { font-size: 12px; color: var(--muted); margin: 0; }
-.swatches { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.swatches button { width: 26px; height: 26px; border-radius: 50%; padding: 0; background: var(--sw); border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--field); }
-.swatches button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--text); }
-.swatches button[aria-pressed=true]::after { content: "✓"; font: 700 12px/20px system-ui; }
-.swatches .other-color { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 2px 12px 2px 3px; border: 1px solid var(--field); border-radius: 99px; color: var(--text); font-size: 13px; cursor: pointer; }
-.swatches .other-color:hover { border-color: var(--text); }
-.swatches .other-color.on { box-shadow: 0 0 0 1px var(--text); border-color: var(--text); }
-.swatches .other-color input { width: 26px; height: 26px; border-radius: 50%; padding: 0; border: 0; background: transparent; }
-.swatches input::-webkit-color-swatch-wrapper { padding: 0; }
-.swatches input::-webkit-color-swatch { border: 0; border-radius: 50%; }
-.swatches input::-moz-color-swatch { border: 0; border-radius: 50%; }
-/* Mientras no se elige uno propio, los colores del arco iris dicen que ahí están todos. */
-.swatches .other-color:not(.on) input::-webkit-color-swatch { background-image: conic-gradient(#e11, #ee1, #1c3, #1cc, #22e, #e1e, #e11); }
-.swatches .other-color:not(.on) input::-moz-color-swatch { background-image: conic-gradient(#e11, #ee1, #1c3, #1cc, #22e, #e1e, #e11); }
+.swatches { display: grid; gap: 12px; justify-items: start; }
+.dots { display: flex; gap: 8px; flex-wrap: wrap; max-width: 352px; }
+.dots button { width: 28px; height: 28px; border-radius: 50%; padding: 0; background: var(--sw); border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--field); }
+.dots button:hover { transform: scale(1.14); }
+.dots button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--text); }
+.dots button[aria-pressed=true]::after { content: "✓"; font: 700 12px/22px system-ui; }
+/* El color propio: un botón con el arco iris (o el color ya elegido) que abre los tres mandos y el código. */
+.other-color { display: inline-flex; align-items: center; gap: 9px; padding: 4px 12px 4px 5px; border-color: var(--field); border-radius: 99px; font-size: 13px; }
+.other-color::before { content: ""; width: 24px; height: 24px; border-radius: 50%; background: conic-gradient(#ef4444, #f59e0b, #84cc16, #10b981, #06b6d4, #6366f1, #d946ef, #ef4444); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); }
+.other-color.on::before { background: var(--sw); }
+.other-color.on { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+.other-color .i { width: 14px; height: 14px; color: var(--muted); }
+.other-color[aria-expanded=true] .i { transform: rotate(180deg); }
+.picker { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; width: 100%; max-width: 420px; padding: 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); }
+.picker-now { display: grid; place-items: center; border-radius: 12px; background: var(--sw); font-size: 22px; font-weight: 700; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); }
+.picker-set { display: grid; gap: 8px; min-width: 0; }
+.picker-set label { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 10px; font-size: 13px; color: var(--text); }
+.picker-set input[type=text] { width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+.picker input[type=range] { appearance: none; width: 100%; height: 24px; margin: 0; padding: 0; border: 0; border-radius: 99px; background: transparent; cursor: pointer; }
+.picker input[type=range]::-webkit-slider-runnable-track { height: 14px; border-radius: 99px; background: var(--track); box-shadow: inset 0 0 0 1px var(--field); }
+.picker input[type=range]::-moz-range-track { height: 14px; border-radius: 99px; background: var(--track); box-shadow: inset 0 0 0 1px var(--field); }
+.picker input[type=range]::-webkit-slider-thumb { appearance: none; width: 22px; height: 22px; margin-top: -4px; border: 3px solid #fff; border-radius: 50%; background: var(--sw); box-shadow: 0 0 0 1px rgb(0 0 0 / .55), 0 2px 6px rgb(0 0 0 / .3); }
+.picker input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border: 3px solid #fff; border-radius: 50%; background: var(--sw); box-shadow: 0 0 0 1px rgb(0 0 0 / .55), 0 2px 6px rgb(0 0 0 / .3); }
 #askDialog { width: min(440px, calc(100vw - 24px)); }
 #askDialog h2 .warn { color: var(--c5); }
 #askText { overflow-wrap: anywhere; margin: 0; color: var(--muted); white-space: pre-line; }
@@ -382,10 +435,18 @@ dialog.drawer form { height: 100%; grid-template-columns: minmax(0, 1fr); grid-t
 .file-pick input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .file-pick label { display: inline-flex; padding: 7px 12px; border: 1px dashed var(--muted); border-radius: 10px; cursor: pointer; color: var(--text); font-size: 14px; }
 .file-pick label:hover { background: var(--surface-2); }
+/* El campo de fichero ocupa toda la zona: así también se puede soltar el fichero encima. */
+.drop { position: relative; display: grid; justify-items: center; gap: 4px; padding: 22px 16px; border: 2px dashed var(--field); border-radius: 14px; text-align: center; transition: background .2s, border-color .2s; }
+.drop:is(:hover, .over) { border-color: var(--accent); background: var(--accent-soft); }
+.drop:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.drop > .i { width: 26px; height: 26px; color: var(--accent); }
+#extBody form.row > input { flex: 1 1 240px; max-width: 520px; }
+.drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .file-pick :focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
 .segmented { display: inline-flex; gap: 2px; padding: 3px; background: var(--surface-2); border-radius: 10px; flex-wrap: wrap; }
 .segmented button { border: 0; background: transparent; padding: 4px 12px; border-radius: 8px; }
 .segmented button:hover:not([aria-pressed=true]) { background: var(--surface-3); }
+.segmented button { transition: background .2s, box-shadow .2s, color .2s; }
 .segmented button[aria-pressed=true] { background: var(--surface); box-shadow: 0 0 0 1px var(--field); font-weight: 600; }
 .figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
 .figures > div { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; display: grid; }
@@ -429,7 +490,7 @@ details.advanced[open] { display: grid; gap: 6px; }
 #extDialog h2 .icon { margin-left: auto; }
 .ext-split { display: grid; grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); gap: 18px; min-height: 0; }
 .ext-split > nav { overflow: auto; border-right: 1px solid var(--border); padding-right: 10px; }
-#extList { list-style: none; margin: 0; padding: 2px; display: grid; gap: 2px; }
+:is(#extList, #guideTabs) { list-style: none; margin: 0; padding: 2px; display: grid; gap: 2px; }
 #extList .nav b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #extBody { overflow: auto; display: grid; grid-auto-rows: max-content; gap: 14px; align-content: start; padding: 2px; }
 #extBody h3 { margin: 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
@@ -442,10 +503,12 @@ details.advanced[open] { display: grid; gap: 6px; }
 #extBody textarea { width: 100%; font-family: Consolas, ui-monospace, monospace; }
 .note { background: var(--cs, var(--surface-2)); color: var(--c, var(--text)); padding: 8px 12px; border-radius: 10px; }
 .note:empty { padding: 0; }
-#guideDialog { width: min(860px, calc(100vw - 24px)); }
-#guideDialog > .box { grid-template-rows: auto auto minmax(0, 1fr) auto; height: min(720px, calc(100vh - 34px)); }
+#guideDialog { width: min(960px, calc(100vw - 24px)); }
+#guideDialog > .box { grid-template-rows: auto minmax(0, 1fr) auto; height: min(720px, calc(100vh - 34px)); }
 #guideDialog h2 .icon { margin-left: auto; }
-#guideTabs { justify-self: start; }
+#guideTabs .nav { display: grid; grid-template-columns: auto minmax(0, 1fr); justify-content: stretch; align-items: center; gap: 10px; padding: 11px 12px; color: var(--muted); }
+#guideTabs .nav[aria-current=true] { color: var(--text); font-weight: 600; }
+#guideDialog nav[hidden] + #guideBody { grid-column: 1 / -1; }
 /* max-content: sin ello, al no caber todo, se aplasta lo que recorta su texto (las píldoras). */
 #guideBody { overflow: auto; display: grid; grid-auto-rows: max-content; gap: 14px; align-content: start; padding: 2px; }
 #guideBody > h3 { font-size: 14px; }
@@ -461,11 +524,11 @@ details.advanced[open] { display: grid; gap: 6px; }
 #guideBody .fields { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
 #guideBody .field > .segmented { width: auto; justify-self: start; }
 .keys { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 16px; align-items: center; }
-.keys dt { display: flex; gap: 4px; }
+.keys dt { display: flex; }
 .keys dd { margin: 0; }
 .facts { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
 .code { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font: 12.5px/1.5 Consolas, ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
-#tourDialog { position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: hidden; animation: none; }
+#tourDialog { position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: hidden; transition: none; }
 #tourDialog::backdrop { background: transparent; backdrop-filter: none; }
 .tour-cover { position: absolute; inset: 0; }
 #tourRing { position: absolute; border-radius: 14px; border: 2px solid var(--accent); box-shadow: 0 0 0 200vmax rgb(10 10 14 / .55); }
@@ -482,15 +545,13 @@ details.advanced[open] { display: grid; gap: 6px; }
 .toast button { margin: 0 -4px 0 12px; padding: 2px 10px; min-height: 28px; background: transparent; color: inherit; border-color: color-mix(in srgb, currentColor 65%, transparent); font-weight: 600; }
 .toast button:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
 .toast.leaving { animation: sink .25s ease both; }
+body:has(.to-top.on) .toasts { bottom: 116px; }
 .scrim { position: fixed; inset: 0; background: rgb(10 10 14 / .35); z-index: 39; }
 
 @keyframes side-in { from { opacity: 0; transform: translateX(-16px); } }
 @keyframes drop-in { from { opacity: 0; transform: translateY(-8px); } }
 @keyframes rise-in { from { opacity: 0; transform: translateY(14px); } }
 @keyframes enter { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
-@keyframes appear { from { opacity: 0; transform: scale(.96) translateY(6px); } to { opacity: 1; transform: none; } }
-@keyframes slide { from { transform: translateX(40px); opacity: .3; } to { transform: none; opacity: 1; } }
-@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes sink { to { opacity: 0; transform: translateY(10px); } }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -523,8 +584,8 @@ details.advanced[open] { display: grid; gap: 6px; }
 @media (max-width: 640px) {
   .ext-split { grid-template-columns: minmax(0, 1fr); }
   .ext-split > nav { overflow: visible; border-right: 0; border-bottom: 1px solid var(--border); padding: 0 0 12px; }
-  #extBody { overflow: visible; }
-  #extDialog > .box { height: auto; max-height: none; grid-template-rows: none; }
+  #extBody, #guideBody { overflow: visible; }
+  :is(#extDialog, #guideDialog) > .box { height: auto; max-height: none; grid-template-rows: none; }
 }
 @media (max-width: 480px) {
   .head-title h1 { font-size: 20px; }
@@ -533,6 +594,8 @@ details.advanced[open] { display: grid; gap: 6px; }
   #undoBtn [data-t] { display: none; }
   .drawer-top { gap: 4px; }
   #viewBody button { white-space: normal; }
+  .picker { grid-template-columns: minmax(0, 1fr); }
+  .picker-now { min-height: 44px; }
   .workday { grid-template-columns: repeat(3, minmax(0, 1fr)) 48px; gap: 4px 6px; }
   .workday > :first-child { display: none; }
   .workday > .check { grid-column: 1 / -1; margin-top: 6px; }
@@ -570,8 +633,14 @@ details.advanced[open] { display: grid; gap: 6px; }
   <aside class="side" id="side" data-tl="sideLabel">
     <div class="brand">
       <img class="logo" id="logo" alt="">
-      <div class="brand-text"><b>Atalaya</b><select id="board" data-tl="board"></select></div>
+      <div class="brand-text"><b>Atalaya</b></div>
       <button type="button" class="icon ghost" id="hideSideBtn" data-i="panel" data-tt="hideSide" data-tl="hideSide"></button>
+    </div>
+    <button type="button" class="board-btn" id="board" popovertarget="boardMenu" aria-haspopup="true"></button>
+    <div class="menu" id="boardMenu" popover role="group" data-tl="boards">
+      <div id="boardList" class="stack"></div>
+      <hr>
+      <button type="button" class="ghost" id="newBoardBtn"><span class="ico" data-i="plus"></span><span data-t="newBoard"></span></button>
     </div>
     <ul><li><button type="button" class="nav" id="allBtn"><span class="line"><span data-i="all"></span><b data-t="allCards"></b><small id="allCount"></small></span></button></li></ul>
     <h2><span data-t="epics"></span><button type="button" class="icon ghost" id="newEpicBtn" data-i="plus" data-tt="newEpic" data-tl="newEpic"></button></h2>
@@ -583,12 +652,10 @@ details.advanced[open] { display: grid; gap: 6px; }
       <button type="button" class="ghost" id="extBtn"><span class="ico" data-i="puzzle"></span><span data-t="extensions"></span></button>
       <button type="button" class="ghost" id="catalogsBtn"><span class="ico" data-i="list"></span><span data-t="catalogs"></span></button>
       <button type="button" class="ghost" id="historyBtn"><span class="ico" data-i="clock"></span><span data-t="history"></span></button>
-      <button type="button" class="ghost" id="newBoardBtn"><span class="ico" data-i="plus"></span><span data-t="newBoard"></span></button>
       <button type="button" class="ghost" id="guideBtn"><span class="ico" data-i="help"></span><span data-t="guide"></span></button>
       <button type="button" class="ghost" id="closeBtn" hidden><span class="ico" data-i="power"></span><span data-t="closeApp"></span></button>
       <div class="side-me">
         <button type="button" class="ghost" id="meBtn" data-tt="me"></button>
-        <button type="button" class="icon ghost" id="themeBtn"></button>
       </div>
       <div id="langs"></div>
     </div>
@@ -610,15 +677,16 @@ details.advanced[open] { display: grid; gap: 6px; }
       </div>
       <div class="actions">
         <span id="extHeader" class="row"></span>
+        <button type="button" class="icon" id="themeBtn"></button>
         <button type="button" id="undoBtn" data-tt="undoHint"><span class="ico" data-i="undo"></span><span data-t="undo"></span></button>
         <button type="button" class="icon" id="redoBtn" data-i="redo" data-tl="redo" hidden></button>
         <button type="button" id="editEpicBtn" hidden data-t="editEpic"></button>
         <button type="button" id="toEpicBtn" hidden data-t="toEpic"></button>
-        <button type="button" class="primary" id="newCardBtn"><span data-i="plus"></span><span data-t="newCardTitle"></span></button>
+        <button type="button" class="primary" id="newCardBtn"><span data-i="plus"></span><span data-t="newCardTitle"></span><kbd class="hint" aria-hidden="true">N</kbd></button>
       </div>
     </header>
     <div class="filters" id="filters">
-      <span class="search"><span data-i="search"></span><input type="search" id="fText" data-tp="search" data-tl="searchLabel"></span>
+      <span class="search"><span data-i="search"></span><input type="search" id="fText" data-tp="search" data-tl="searchLabel"><kbd class="hint" aria-hidden="true">/</kbd></span>
       <button type="button" id="filtersBtn" aria-expanded="false" aria-controls="moreFilters"><span class="ico" data-i="sliders"></span><span id="filtersText"></span></button>
       <div class="more-filters" id="moreFilters">
       <select id="fType" data-tl="type"></select>
@@ -640,6 +708,7 @@ details.advanced[open] { display: grid; gap: 6px; }
     </div>
     <div class="menu" id="cardMenu" popover role="group" data-tl="cardMenu"></div>
     <div class="scroller" id="scroller" tabindex="-1"><div class="board" id="columns"></div></div>
+    <div class="to-top" id="toTop"><button type="button" id="toTopBtn" data-i="up" data-tt="toTop" data-tl="toTop"></button></div>
     <footer class="bottom">
       <span class="status" id="status" role="status"><span class="dot t2"></span><span id="statusText" data-t="online"></span></span>
       <span id="version"></span>
@@ -854,7 +923,6 @@ details.advanced[open] { display: grid; gap: 6px; }
       <label class="wide"><span data-t="name"></span><input name="name" required autocomplete="name"></label>
       <div class="field wide"><span data-t="color"></span><div class="swatches" id="meSwatches"></div></div>
     </div>
-    <p class="meta-line" id="meId"></p>
     <div class="foot">
       <button type="button" data-close data-t="cancel"></button>
       <button class="primary" value="save" data-t="save"></button>
@@ -893,8 +961,10 @@ details.advanced[open] { display: grid; gap: 6px; }
 <dialog id="guideDialog" aria-labelledby="guideHeading">
   <div class="box">
     <h2><span id="guideHeading" data-t="guide"></span><button type="button" class="icon ghost" data-close data-i="close" data-tl="close"></button></h2>
-    <div class="segmented" id="guideTabs" role="group" data-tl="guide"></div>
-    <div id="guideBody"></div>
+    <div class="ext-split">
+      <nav data-tl="guide"><ul id="guideTabs"></ul></nav>
+      <div id="guideBody"></div>
+    </div>
     <div class="foot">
       <button type="button" class="ghost" id="guideTour" data-t="gTour"></button>
       <a class="docs left" id="guideDocs" data-docs="guide" target="_blank" rel="noopener" data-tt="newTab" data-t="moreOnWeb"></a>
@@ -987,7 +1057,7 @@ const TEXTS = {
     filters: 'Filtros', filterCount: '{0} de {1} tarjetas', help: 'Ayuda', reportBug: 'Avisar de un fallo',
     singleKeys: 'Usar los atajos de una sola tecla', singleKeysHelp: 'Quítalos si usas dictado por voz o se activan sin querer. Los demás siguen funcionando.',
     swatchNames: ['azul', 'turquesa', 'verde', 'lima', 'mostaza', 'naranja', 'rojo', 'rosa', 'morado', 'gris',
-      'celeste', 'aguamarina', 'menta', 'marrón', 'amarillo', 'melocotón', 'coral', 'chicle', 'lavanda', 'grafito'], otherColor: 'Otro color…',
+      'celeste', 'aguamarina', 'menta', 'marrón', 'amarillo', 'melocotón', 'coral', 'chicle', 'lavanda', 'grafito'], otherColor: 'Otro color', hue: 'Color', vivid: 'Viveza', light: 'Claridad', colorCode: 'Código',
     owners: 'Propietarios', mainOwner: 'principal', makeMain: 'Hacer principal', removeOwner: 'Quitar', add: 'Añadir', addOwner: 'Añadir propietario', addOwnerHint: 'id o nombre',
     showArchived: 'Ver archivadas', archived: 'Archivada', archivedTag: 'archivada', completed: 'Completada', notCompleted: 'Sin completar',
     epicCompleted: '{0}: todas sus tareas están hechas; completada y archivada', epicReopened: '{0} vuelve a estar abierta: tiene tareas pendientes',
@@ -1001,7 +1071,7 @@ const TEXTS = {
     extensions: 'Extensiones', importExport: 'Importar y exportar', deleteBoard: 'Borrar el tablero', none_: 'ninguna',
     package: 'Paquete', noPackage: '(sin paquete)', newBoardPackage: 'Paquete del nuevo tablero',
     allCards: 'Todas las tarjetas', newCardTitle: 'Nueva tarjeta', titlePlaceholder: 'Título de la tarjeta',
-    search: 'Buscar…  /', searchLabel: 'Buscar', anyType: 'Tipo: todos', anyPriority: 'Prioridad: todas', anyTag: 'Etiqueta: todas', anyOwner: 'Propietario: todos', noOwner: 'Sin propietario',
+    search: 'Buscar…', toTop: 'Volver arriba', boards: 'Tableros', searchLabel: 'Buscar', anyType: 'Tipo: todos', anyPriority: 'Prioridad: todas', anyTag: 'Etiqueta: todas', anyOwner: 'Propietario: todos', noOwner: 'Sin propietario',
     groupBy: 'Agrupar tarjetas', groupNone: 'Sin agrupar', groupEpic: 'Por épica', groupGroup: 'Por grupo',
     onlyBlocked: 'Bloqueadas', hideDone: 'Ocultar hechas', hideEmpty: 'Ocultar columnas vacías', compact: 'Una línea por tarjeta', clear: 'Quitar filtros', viewMenu: 'Vista',
     noGroup: 'Sin grupo', noEpic: 'Sin épica', noMatch: 'Ninguna tarjeta cumple los filtros.', noCards: 'Aquí no hay tarjetas todavía.', firstCard: 'Empieza por tu primera tarjeta', firstCardText: 'Apunta algo que tengas que hacer y muévelo de columna según avances.',
@@ -1053,7 +1123,7 @@ const TEXTS = {
     filters: 'Filters', filterCount: '{0} of {1} cards', help: 'Help', reportBug: 'Report a bug',
     singleKeys: 'Use the single-key shortcuts', singleKeysHelp: 'Turn them off if you use voice dictation or they fire by accident. The others keep working.',
     swatchNames: ['blue', 'turquoise', 'green', 'lime', 'mustard', 'orange', 'red', 'pink', 'purple', 'grey',
-      'sky blue', 'aquamarine', 'mint', 'brown', 'yellow', 'peach', 'coral', 'bubblegum', 'lavender', 'graphite'], otherColor: 'Another colour…',
+      'sky blue', 'aquamarine', 'mint', 'brown', 'yellow', 'peach', 'coral', 'bubblegum', 'lavender', 'graphite'], otherColor: 'Another colour', hue: 'Colour', vivid: 'Vividness', light: 'Lightness', colorCode: 'Code',
     owners: 'Owners', mainOwner: 'main', makeMain: 'Make main', removeOwner: 'Remove', add: 'Add', addOwner: 'Add owner', addOwnerHint: 'id or name',
     showArchived: 'Show archived', archived: 'Archived', archivedTag: 'archived', completed: 'Completed', notCompleted: 'Not completed',
     epicCompleted: '{0}: all its tasks are done; completed and archived', epicReopened: '{0} is open again: it has pending tasks',
@@ -1067,7 +1137,7 @@ const TEXTS = {
     extensions: 'Extensions', importExport: 'Import and export', deleteBoard: 'Delete the board', none_: 'none',
     package: 'Package', noPackage: '(no package)', newBoardPackage: 'Package of the new board',
     allCards: 'All cards', newCardTitle: 'New card', titlePlaceholder: 'Card title',
-    search: 'Search…  /', searchLabel: 'Search', anyType: 'Type: all', anyPriority: 'Priority: all', anyTag: 'Tag: all', anyOwner: 'Owner: all', noOwner: 'No owner',
+    search: 'Search…', toTop: 'Back to top', boards: 'Boards', searchLabel: 'Search', anyType: 'Type: all', anyPriority: 'Priority: all', anyTag: 'Tag: all', anyOwner: 'Owner: all', noOwner: 'No owner',
     groupBy: 'Group cards', groupNone: 'No grouping', groupEpic: 'By epic', groupGroup: 'By group',
     onlyBlocked: 'Blocked', hideDone: 'Hide done', hideEmpty: 'Hide empty columns', compact: 'One line per card', clear: 'Clear filters', viewMenu: 'View',
     noGroup: 'No group', noEpic: 'No epic', noMatch: 'No card matches the filters.', noCards: 'There are no cards here yet.', firstCard: 'Start with your first card', firstCardText: 'Write down something you have to do and move it from column to column as you progress.',
@@ -1107,6 +1177,7 @@ let savingPrefs = Promise.resolve();
 const browserLang = navigator.language.startsWith('es') ? 'es' : 'en';
 let lang = prefs.lang || browserLang;
 let board = null;
+let boards = []; // todos los tableros: {id, title, mode}
 let environment = null;
 let steps = {}; // lo próximo que se puede deshacer (undo) y rehacer (redo)
 let me = null;
@@ -1157,6 +1228,26 @@ function iconButton(name, label, onClick, className = 'icon ghost') {
   node.title = label;
   node.setAttribute('aria-label', label);
   return node;
+}
+
+// Una combinación de teclas (['Ctrl', 'Z']) dibujada como teclas. Dos flechas seguidas son «una u otra», no «a la vez».
+function keyCaps(keys) {
+  const node = el('span', 'combo');
+  const arrow = (k) => /^[↑↓←→]$/.test(k ?? '');
+  for (const [i, k] of keys.entries()) {
+    if (i && !(arrow(k) && arrow(keys[i - 1]))) node.append(el('span', 'plus', '+'));
+    node.append(el('kbd', '', k));
+  }
+  return node;
+}
+
+// Lo que va entre [[ ]] en un texto son teclas: «[[Ctrl+Z]]».
+const withKeys = (text) => text.split(/\[\[(.+?)\]\]/).map((part, i) => (i % 2 ? keyCaps(part.split('+')) : part));
+
+const canMove = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Lo que cambia de golpe (otra vista, otro apartado) entra con un movimiento corto.
+function appear(node) {
+  if (canMove()) node.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2, .8, .2, 1)' });
 }
 
 // Icono con su cifra, en la cara de una tarjeta.
@@ -1309,10 +1400,13 @@ function openDialog(dialog, focus) {
 
 // Abre la ficha haciéndola crecer desde su tarjeta. Si no está a la vista, si se quiere menos movimiento o si el navegador no
 // sabe (View Transitions), se abre con la animación de siempre.
-async function openFrom(node, dialog, open) {
+function canGrow(node) {
   const box = node?.getBoundingClientRect();
-  const seen = box && box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth;
-  const grow = Boolean(seen && !stack.length && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  return Boolean(box?.width && box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth && document.startViewTransition && canMove());
+}
+
+async function openFrom(node, dialog, open) {
+  const grow = !stack.length && canGrow(node);
   dialog.classList.toggle('grown', grow);
   if (!grow) return open();
   node.style.viewTransitionName = 'card';
@@ -1327,10 +1421,27 @@ async function openFrom(node, dialog, open) {
   await moving.updateCallbackDone;
 }
 
+// Cierra un diálogo. La ficha vuelve a su tarjeta, si está a la vista; lo demás sale con la transición de su estilo.
+async function closeDialog(dialog, value) {
+  const node = dialog.id === 'cardDialog' && editing ? cardNode(editing.id) : null;
+  const grow = stack.length === 1 && canGrow(node);
+  dialog.classList.toggle('grown', grow);
+  if (!grow) return dialog.close(value);
+  dialog.style.viewTransitionName = 'card';
+  const moving = document.startViewTransition(() => {
+    dialog.style.viewTransitionName = '';
+    node.style.viewTransitionName = 'card';
+    dialog.close(value);
+  });
+  moving.ready.catch(() => {});
+  moving.finished.catch(() => {}).then(() => { node.style.viewTransitionName = ''; });
+  await moving.updateCallbackDone;
+}
+
 // Cerrar con Cancelar, Escape o un clic fuera: si hay cambios sin guardar, se pregunta antes.
 async function requestClose(dialog) {
   if (isDirty(dialog) && !(await ask({ title: t('unsavedTitle'), text: t('unsavedText'), ok: t('discard'), danger: true }))) return false;
-  dialog.close('cancel');
+  await closeDialog(dialog, 'cancel');
   return true;
 }
 
@@ -1401,31 +1512,65 @@ function onSave(formId, save) {
     Promise.resolve(save()).then((keep) => {
       if (keep === false) return;
       snapshots.delete(dialog);
-      dialog.close('save');
+      return closeDialog(dialog, 'save');
     }).catch((err) => toast(`${t('error')}: ${fromServer(err.message)}`));
   });
 }
 
+// Los colores que se ofrecen y, detrás de «Otro color», uno propio con tres mandos o su código.
 function swatches(container, input, value) {
-  const custom = Object.assign(el('input'), { type: 'color', value: value || L.SWATCHES[0] });
-  const other = el('label', 'other-color');
-  other.append(custom, el('span', '', t('otherColor')));
-  input.value = custom.value;
-  const mark = () => {
-    for (const b of container.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.color === input.value));
-    other.classList.toggle('on', !L.SWATCHES.includes(input.value));
+  input.value = value || L.SWATCHES[0];
+  let [h, s, l] = L.hexToHsl(input.value);
+  const dots = el('div', 'dots');
+  const other = button(t('otherColor'), () => {
+    panel.hidden = !panel.hidden;
+    other.setAttribute('aria-expanded', String(!panel.hidden));
+    if (!panel.hidden) { appear(panel); panel.scrollIntoView({ block: 'nearest', behavior: canMove() ? 'smooth' : 'auto' }); }
+  }, 'other-color');
+  other.append(icon('chevron'));
+  other.setAttribute('aria-expanded', 'false');
+  const panel = el('div', 'picker');
+  panel.hidden = true;
+  const now = el('div', 'picker-now', 'Aa');
+  now.setAttribute('aria-hidden', 'true');
+  const set = el('div', 'picker-set');
+  const row = (label, control) => { const node = el('label'); node.append(el('span', '', label), control); set.append(node); return control; };
+  const slider = (label, max, change) => {
+    const control = row(label, Object.assign(el('input'), { type: 'range', min: 0, max }));
+    control.addEventListener('input', () => { change(Number(control.value)); input.value = L.hslToHex(h, s, l); paint(); });
+    return control;
   };
-  container.replaceChildren(...L.SWATCHES.map((color, i) => {
-    const b = button('', () => { input.value = color; custom.value = color; mark(); });
+  const hue = slider(t('hue'), 359, (v) => { h = v; });
+  const vivid = slider(t('vivid'), 100, (v) => { s = v; });
+  const light = slider(t('light'), 100, (v) => { l = v; });
+  const code = row(t('colorCode'), Object.assign(el('input'), { type: 'text', maxLength: 7, spellcheck: false, autocomplete: 'off' }));
+  const pick = (hex) => { input.value = hex; [h, s, l] = L.hexToHsl(hex); paint(); };
+  code.addEventListener('input', () => { const m = /^#?([0-9a-f]{6})$/i.exec(code.value.trim()); if (m) pick(`#${m[1].toLowerCase()}`); });
+  code.addEventListener('blur', () => { code.value = input.value; });
+  const paint = () => {
+    const color = input.value;
+    for (const b of dots.children) b.setAttribute('aria-pressed', String(b.dataset.color === color));
+    other.classList.toggle('on', !L.SWATCHES.includes(color));
+    container.style.setProperty('--sw', color);
+    now.style.color = L.inkFor(color);
+    [hue.value, vivid.value, light.value] = [h, s, l].map(String);
+    hue.style.setProperty('--track', 'linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)');
+    vivid.style.setProperty('--track', `linear-gradient(90deg, hsl(${h} 0% ${l}%), hsl(${h} 100% ${l}%))`);
+    light.style.setProperty('--track', `linear-gradient(90deg, #000, hsl(${h} ${s}% 50%), #fff)`);
+    if (document.activeElement !== code) code.value = color;
+  };
+  dots.append(...L.SWATCHES.map((color, i) => {
+    const b = button('', () => pick(color));
     b.dataset.color = color;
     b.style.setProperty('--sw', color);
     b.style.color = L.inkFor(color);
     b.title = TEXTS[lang].swatchNames[i];
     b.setAttribute('aria-label', b.title);
     return b;
-  }), other);
-  custom.addEventListener('input', () => { input.value = custom.value; mark(); });
-  mark();
+  }));
+  panel.append(now, set);
+  container.replaceChildren(dots, other, panel);
+  paint();
 }
 
 // ---------- Extensiones ----------
@@ -1555,7 +1700,6 @@ function applyTexts() {
   for (const node of document.querySelectorAll('[data-tl]')) node.setAttribute('aria-label', t(node.dataset.tl));
   for (const node of document.querySelectorAll('[data-lang]')) node.setAttribute('aria-pressed', String(node.dataset.lang === lang));
   applyDocs();
-  if (prefs.keysOff) $('fText').placeholder = `${t('searchLabel')}…`;
   document.body.classList.toggle('no-keys', Boolean(prefs.keysOff));
 }
 
@@ -1570,16 +1714,45 @@ function applyTheme() {
   $('themeBtn').setAttribute('aria-label', $('themeBtn').title);
 }
 
+// Un tablero en el selector: su inicial, con un color que sale de su id, el nombre y si es compartido.
+function boardLabel({ id, title, mode }) {
+  const color = L.SWATCHES[[...id].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 10];
+  const tile = el('span', 'tile', [...title.trim()][0]?.toUpperCase() ?? '');
+  Object.assign(tile.style, { background: color, color: L.inkFor(color) });
+  tile.setAttribute('aria-hidden', 'true');
+  const name = el('span', 'board-name');
+  name.append(el('b', '', title), el('small', '', t(mode)));
+  return [tile, name];
+}
+
+function renderBoards() {
+  const now = boards.find((b) => b.id === board.id) ?? board;
+  $('board').replaceChildren(el('span', 'sr', `${t('board')}:`), ...boardLabel(now), icon('updown'));
+  $('board').title = now.title;
+  $('boardList').replaceChildren(...boards.map((b) => {
+    const item = button('', () => {
+      $('boardMenu').hidePopover();
+      if (b.id === board.id) return;
+      prefs.board = b.id;
+      savePrefs();
+      run(load().then(() => appear($('columns'))));
+    }, 'ghost');
+    item.append(...boardLabel(b), ...(b.id === board.id ? [icon('check')] : []));
+    if (b.id === board.id) item.setAttribute('aria-current', 'true');
+    return item;
+  }));
+}
+
 async function load() {
   await loadPrefs();
-  const [{ boards }, { user }, { extensions, broken }, pkgs] = await Promise.all([api('GET', '/api/boards'), api('GET', '/api/me'), api('GET', '/api/extensions'), api('GET', '/api/packages')]);
+  const [found, { user }, { extensions, broken }, pkgs] = await Promise.all([api('GET', '/api/boards'), api('GET', '/api/me'), api('GET', '/api/extensions'), api('GET', '/api/packages')]);
+  boards = found.boards;
   me = user;
   catalog = Object.fromEntries(extensions.map((e) => [e.name, e]));
   brokenExtensions = broken ?? [];
   packages = [...pkgs.packages, ...pkgs.broken];
   const current = prefs.board;
   const selected = boards.some((b) => b.id === current) ? current : boards[0].id;
-  $('board').replaceChildren(...boards.map((b) => new Option(b.title, b.id, false, b.id === selected)));
   const before = board?.id === selected ? board.epics : [];
   if (board?.id !== selected) lastColumns = null;
   ({ board, views, ...steps } = await api('GET', `/api/boards/${encodeURIComponent(selected)}`));
@@ -1663,6 +1836,7 @@ function navItem({ title, count, color, symbol, bar, current, onClick, hint, cla
 }
 
 function renderSide() {
+  renderBoards();
   const view = currentView();
   $('allBtn').setAttribute('aria-current', String(!view));
   $('allCount').textContent = String(board.cards.filter((c) => L.inView(c, '', { epics: board.epics, showArchived })).length);
@@ -2809,7 +2983,6 @@ function openMe() {
   form.oninput = preview;
   $('meSwatches').onclick = () => setTimeout(preview);
   preview();
-  $('meId').textContent = `id: ${me.id}`;
   openDialog($('meDialog'), form.name);
 }
 
@@ -2945,6 +3118,7 @@ function setView(id) {
   savePrefs();
   closeSide();
   render();
+  appear($('columns'));
 }
 
 // El menú lateral. En una pantalla estrecha se abre encima del tablero; en las demás ocupa su sitio y se puede ocultar, y se
@@ -2960,6 +3134,8 @@ function showSide(on) {
   if (narrowScreen.matches) {
     $('side').classList.toggle('open', on);
     $('scrim').hidden = !on;
+    // Lo que queda debajo no recibe el foco.
+    document.querySelector('main').inert = on;
   } else {
     prefs.sideHidden = !on;
     savePrefs();
@@ -2971,13 +3147,15 @@ function showSide(on) {
 function closeSide() {
   $('side').classList.remove('open');
   $('scrim').hidden = true;
+  document.querySelector('main').inert = false;
 }
+narrowScreen.addEventListener('change', closeSide);
 
 function openKeys() {
   const list = el('dl', 'keys');
-  for (const [keys, text] of [[['N'], 'keyNew'], [['/'], 'keySearch'], [['C'], 'keyCompact'], [['M'], 'keySide'], [['?'], 'keyKeys'], [['Ctrl', 'Z'], 'keyUndo'], [['Ctrl', 'Y'], 'keyRedo'], [['Alt', '↑ ↓'], 'keyMove'], [['Alt', '← →'], 'keyColumn'], [['Ctrl', 'S'], 'keySave'], [['Esc'], 'keyClose']]) {
+  for (const [keys, text] of [[['N'], 'keyNew'], [['/'], 'keySearch'], [['C'], 'keyCompact'], [['M'], 'keySide'], [['?'], 'keyKeys'], [['Ctrl', 'Z'], 'keyUndo'], [['Ctrl', 'Y'], 'keyRedo'], [['Alt', '↑', '↓'], 'keyMove'], [['Alt', '←', '→'], 'keyColumn'], [['Ctrl', 'S'], 'keySave'], [['Esc'], 'keyClose']]) {
     const dt = el('dt');
-    dt.append(...keys.map((k) => el('kbd', '', k)));
+    dt.append(keyCaps(keys));
     list.append(dt, el('dd', '', t(text)));
   }
   // WCAG 2.1.4: los atajos de una sola tecla se tienen que poder quitar.
@@ -3017,9 +3195,18 @@ $('tourDialog').addEventListener('close', () => { if (!$('tourDialog').open) end
 $('themeBtn').addEventListener('click', () => {
   prefs.theme = isDark() ? 'light' : 'dark';
   savePrefs();
-  applyTheme();
+  if (document.startViewTransition && canMove()) document.startViewTransition(applyTheme).ready.catch(() => {});
+  else applyTheme();
 });
-$('board').addEventListener('change', () => { prefs.board = $('board').value; savePrefs(); refresh(); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+// Lo que se mueve es el tablero o, con poca altura, la página entera.
+const scrollers = [$('scroller'), document.querySelector('main')];
+for (const box of scrollers) box.addEventListener('scroll', () => $('toTop').classList.toggle('on', scrollers.some((x) => x.scrollTop > 240)), { passive: true });
+$('toTopBtn').addEventListener('click', () => {
+  for (const box of scrollers) box.scrollTo({ top: 0, behavior: canMove() ? 'smooth' : 'auto' });
+  // El botón se va: el foco pasa al tablero.
+  $('scroller').focus({ preventScroll: true });
+});
 $('allBtn').addEventListener('click', () => setView(''));
 $('newEpicBtn').addEventListener('click', () => openEpics(''));
 $('editEpicBtn').addEventListener('click', () => openEpics(currentView()));
@@ -3053,7 +3240,7 @@ async function newBoard(pkg) {
   $('extDialog').close();
   await refresh();
 }
-$('newBoardBtn').addEventListener('click', () => run(newBoard()));
+$('newBoardBtn').addEventListener('click', () => { $('boardMenu').hidePopover(); run(newBoard()); });
 $('showArchived').addEventListener('change', () => {
   showArchived = $('showArchived').checked;
   prefs.showArchived = showArchived;
@@ -3074,7 +3261,7 @@ for (const [id, key] of [['fBlocked', 'blocked'], ['fHideDone', 'hideDone'], ['f
 $('fGroup').addEventListener('change', () => { prefs.groupBy[currentView() || '*'] = $('fGroup').value; savePrefs(); renderBoard(); });
 $('fCompact').addEventListener('change', () => { prefs.compact = $('fCompact').checked; savePrefs(); renderBoard(); });
 $('clearBtn').addEventListener('click', clearFilters);
-for (const [id, opener] of [['viewMenu', () => $('viewBtn')], ['cardMenu', () => menuOpener]]) {
+for (const [id, opener] of [['viewMenu', () => $('viewBtn')], ['cardMenu', () => menuOpener], ['boardMenu', () => $('board')]]) {
   $(id).addEventListener('beforetoggle', (e) => {
     if (e.newState !== 'open') return;
     if (id === 'cardMenu') fillCardMenu();
@@ -3084,7 +3271,7 @@ for (const [id, opener] of [['viewMenu', () => $('viewBtn')], ['cardMenu', () =>
   $(id).addEventListener('toggle', (e) => {
     if (e.newState !== 'open') return;
     placeMenu($(id), opener());
-    $(id).querySelector('select, button:not(:disabled)').focus({ preventScroll: true });
+    ($(id).querySelector('[aria-current=true]:not(:disabled)') ?? $(id).querySelector('select, button:not(:disabled)')).focus({ preventScroll: true });
   });
   // Al salir con el tabulador se cierra, para no tapar lo que recibe el foco. Su propio botón ya lo abre y lo cierra.
   $(id).addEventListener('focusout', (e) => {
@@ -3143,7 +3330,7 @@ $('cardForm').size.addEventListener('change', () => {
 $('cardHistoryBtn').addEventListener('click', () => run(openHistory(editing.id)));
 $('deleteCardBtn').addEventListener('click', async () => {
   if (!(await ask({ title: t('delete'), text: t('confirmDeleteCard', editing.id), ok: t('delete'), danger: true }))) return;
-  run(api('DELETE', boardUrl(`/cards/${encodeURIComponent(editing.id)}`), { version: editing.version }).then(({ deleted, change }) => { snapshots.delete($('cardDialog')); $('cardDialog').close(); toast(t('deleted', deleted), change); }));
+  run(api('DELETE', boardUrl(`/cards/${encodeURIComponent(editing.id)}`), { version: editing.version }).then(({ deleted, change }) => { snapshots.delete($('cardDialog')); $('cardDialog').classList.remove('grown'); $('cardDialog').close(); toast(t('deleted', deleted), change); }));
 });
 $('columnLeftBtn').addEventListener('click', () => shiftColumn(-1));
 $('columnRightBtn').addEventListener('click', () => shiftColumn(1));
@@ -3180,6 +3367,8 @@ addEventListener('beforeunload', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   const top = stack.at(-1);
+  // Con un menú abierto, Escape solo cierra el menú.
+  if (e.key === 'Escape' && document.querySelector('.menu:popover-open')) return;
   if (e.key === 'Escape' && !top && $('side').classList.contains('open')) { closeSide(); $('menuBtn').focus(); return; }
   if (e.key === 'Escape' && !top) $('scroller').classList.add('no-tools');
   // Ctrl+S o Ctrl+Intro: el botón principal del diálogo de encima.

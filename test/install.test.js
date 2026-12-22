@@ -229,6 +229,23 @@ test('from a folder or a .zip: the same files are what gets installed, and it is
   assert.equal((await look(path.join(root, 'no-existe'))).status, 404);
 });
 
+test('a .zip chosen on the page: its content travels in the request, and there is no address to go back to', async () => {
+  const file = (files) => ({ name: 'C:\\Descargas\\subida.zip', data: zipOf(files).toString('base64') });
+  const send = (body) => api('POST', '/api/app/extensions', body);
+  const mine = file({ 'subida/extension.json': { name: 'subida', version: '1' }, 'subida/server.js': routes('subida') });
+  const { body: found } = await send({ source: '', file: mine });
+  assert.deepEqual([found.name, found.private, found.source, found.repo, found.installed], ['subida', true, '', '', null]);
+  assert.match(found.file, /subida\.zip$/);
+  const other = file({ 'subida/extension.json': { name: 'subida', version: '2' } });
+  assert.equal((await send({ file: other, commit: found.commit })).status, 409, 'not what the user saw');
+  assert.equal((await send({ file: mine, commit: found.commit })).status, 200);
+  assert.deepEqual([(await listed('subida')).private, (await listed('subida')).origin.source], [true, '']);
+  assert.match((await send({ file: { name: 'x.zip', data: Buffer.from('no es un zip, aunque lo parezca').toString('base64') } })).body.error, /damaged/);
+  assert.equal((await send({ file: { name: 'x.zip' } })).status, 400);
+  assert.equal((await send({ file: file({ 'extension.json': { name: 'grande' }, 'relleno.txt': require('node:crypto').randomBytes(4e6).toString('hex') }) })).status, 200, 'more than the usual body, up to 20 MB');
+  assert.equal((await api('DELETE', '/api/app/extensions/subida', {})).status, 200);
+});
+
 test('a private repository is read with the session of gh, only when GitHub does not show it', async () => {
   assert.deepEqual(askedGh.filter((url) => url.includes('/saludo/')), [], 'a public one never goes through gh');
   head = A;
