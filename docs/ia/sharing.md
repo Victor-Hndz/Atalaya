@@ -16,7 +16,9 @@ In the shared folder, one subfolder per shared board (`<folder>/<shareId>/`):
 
 Each server keeps its own journal at `<data>/ext/share/<shareId>/journal-<node>.jsonl` and copies the new bytes to the shared folder. If the copy in the folder disappears or shrinks (OneDrive restore, someone deleted it), it is written again from the local one. The board file `boards/<id>.json` is only a cache: the shared state is what the journals say.
 
-On the board, `board.extensions.share` holds the local settings `{folder, id, epic}`; they are never shared.
+On the board, `board.extensions.share` holds the local settings `{folder, id, epic, private}`; they are never shared.
+
+**What stays on this computer:** the settings marked `private: true` in an `extension.json`, and the private extensions (not from a public repository: [extensions.md](extensions.md)) that are not in `private`, the list of those the user chose to share. For those nothing goes to the journal: not their name, their settings, their board data nor their card fields. Without `private` (a board shared before it existed) everything goes, as always: taking it out later would look like a deletion to the others.
 
 ## Entry
 
@@ -83,9 +85,10 @@ The server reads the shared folder every 2 seconds and appends each local write 
 
 ## Whole board or one epic
 
-- **Private → shared** (`POST …/ext/share/start {folder, epic?}`): the folder must be absolute, exist and not be inside a versioned folder. Writes `share.json` and a snapshot entry with the current state. With `epic`, only that epic, its cards, the columns and catalogs are shared; a card that leaves the epic leaves the shared board (and one that enters it is added). If a local card or epic clashes with a shared id, the local one moves to the next free id.
+- **Private → shared** (`POST …/ext/share/start {folder, epic?, private?}`; `private`, the names of the private extensions that go too): the folder must be absolute, exist and not be inside a versioned folder. Writes `share.json` and a snapshot entry with the current state. With `epic`, only that epic, its cards, the columns and catalogs are shared; a card that leaves the epic leaves the shared board (and one that enters it is added). If a local card or epic clashes with a shared id, the local one moves to the next free id.
 - **Where** (`GET …/ext/share/places`): the folders this computer already syncs (`places.js`: on Windows what OneDrive has in the registry, which includes the SharePoint libraries; `~/Library/CloudStorage` on macOS; Dropbox, iCloud, Nextcloud in the home folder), the shared boards in them or in their direct subfolders, and the name of the folder that `start` would create. `ready: false` is a OneDrive folder without a signed-in account: nothing there reaches anyone. It only reads, and only when someone opens the dialog. `start` with `create: true` makes `<folder>/Atalaya - <title>/`, a folder only for that board, which is what the user gives access to. `POST …/show` opens it in the file explorer. Atalaya never gives access to anyone: that is done in OneDrive.
 - **Join** (`GET …/ext/share/folder?path=` lists, `POST …/ext/share/join {folder, id}`): only from an empty board (no cards, no epics), and only once per Atalaya (409 if another of its boards is already in it: two boards would write the same journal). The page joins from a new board when the current one is not empty.
+- **A private extension, later** (`POST …/ext/share/private {name}`): from then on it goes, with what the board already has. There is no way back, as the others already have it.
 - **Shared → private** (`POST …/ext/share/stop`): the board keeps a local copy and stops syncing; the presence file is deleted. The others keep going.
 - `mode` follows the extension: `shared` while sharing, `private` otherwise.
 - **JSON copy of a shared board:** a new board made from it is private and not connected to the folder (the extension is `exclusive`). Otherwise its old values would go to the journal as new changes and undo everyone's work.
@@ -94,7 +97,7 @@ The server reads the shared folder every 2 seconds and appends each local write 
 
 `presence-<node>.json`: `{node, by, name, color, card, field, at, until}`. The page sends `POST …/ext/share/presence {card, field}` when a card dialog opens and on focus changes, and every 20 s while it stays open. The file is written at most every 3 s and renewed every 20 s; it expires 60 s after the last renewal. Expired files and the node itself are left out.
 
-`views.share`: `{shared, id, folder, epic, node, online, entries, presence, recent}`. `recent` lists cards changed by others in the last 120 s (`{by, seconds}`); what arrives when joining or starting is not marked. The page shows connected people in the header, `✎ Name` on cards being edited, a warning in a card dialog someone else edits, and a frame in the author's colour on cards changed by others.
+`views.share`: `{shared, id, folder, epic, node, online, entries, presence, recent, private}`. `private` are the active private extensions that are not being shared. `recent` lists cards changed by others in the last 120 s (`{by, seconds}`); what arrives when joining or starting is not marked. The page shows connected people in the header, `✎ Name` on cards being edited, a warning in a card dialog someone else edits, and a frame in the author's colour on cards changed by others.
 
 ## Writes on Windows
 

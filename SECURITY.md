@@ -12,7 +12,7 @@ What Atalaya promises, so breaking any of it is a security problem:
 - Another web page open in your browser cannot read or change your boards.
 - It sends nothing of yours to the internet, and by default it does not go out at all. If you turn on the updates, it asks GitHub for the latest version, and it only installs the file published in this repository. The Azure DevOps and GitHub extensions, if you enable them, read with your own `az` or `gh` session.
 - It changes the settings of an AI app only when you press the button, and only its own entry.
-- It installs an extension only when you accept it, and exactly the commit you were shown. An extension is a program with your permissions: what it does is up to whoever publishes it.
+- It installs an extension or a package only when you accept it, and exactly what you were shown: that commit or, from a folder or a `.zip`, those files. For a private repository it uses your own `gh` session and keeps no credentials. An extension is a program with your permissions: what it does is up to whoever publishes it.
 
 Out of scope: whoever can already run programs as your user on your computer, and who you give access to a shared folder.
 
@@ -28,6 +28,6 @@ Lo que Atalaya promete, así que romperlo es un problema de seguridad:
 - Otra página web abierta en tu navegador no puede leer ni cambiar tus tableros.
 - No manda nada tuyo a internet y, de entrada, no sale para nada. Si activas las actualizaciones, pregunta a GitHub cuál es la última versión y solo instala el fichero publicado en este repositorio. Las extensiones de Azure DevOps y GitHub, si las activas, leen con tu propia sesión de `az` o `gh`.
 - Solo cambia la configuración de una IA cuando pulsas el botón, y solo su propia entrada.
-- Solo instala una extensión cuando la aceptas, y justo el commit que se te enseñó. Una extensión es un programa con tus permisos: lo que haga depende de quien la publica.
+- Solo instala una extensión o un paquete cuando lo aceptas, y justo lo que se te enseñó: ese commit o, desde una carpeta o un `.zip`, esos ficheros. Con un repositorio privado usa tu propia sesión de `gh` y no guarda credenciales. Una extensión es un programa con tus permisos: lo que haga depende de quien la publica.
 
 Queda fuera quien ya puede ejecutar programas con tu usuario en tu equipo, y a quién das acceso a una carpeta compartida.

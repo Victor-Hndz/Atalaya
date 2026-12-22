@@ -26,7 +26,7 @@
       "help": { "es": "Donde busca «Buscar en Azure».", "en": "Where \"Search Azure\" looks." }
     },
     "user": {
-      "type": "text",
+      "type": "text", "private": true,
       "label": { "es": "Tu usuario de Azure", "en": "Your Azure user" },
       "help": { "es": "Si lo dejas vacío, el de az account show.", "en": "Empty: the one of az account show." }
     },

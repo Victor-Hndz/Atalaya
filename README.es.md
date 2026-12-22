@@ -80,7 +80,7 @@ Se eligen por tablero, en **Extensiones**, en el menú de la izquierda: cada una
 | GitHub | Pull requests y CI de un repositorio, enlazadas a las tarjetas, que se mueven cuando avanzan. Solo lee |
 | Azure DevOps | Pull requests y work items enlazados a las tarjetas. Solo lee |
 
-Ahí también se instalan las que hacen otras personas: pega la dirección de su repositorio de GitHub, mira qué es y de quién, y acepta. Una extensión es un programa, así que instala solo las de gente de la que te fíes.
+Ahí también se instalan las que hacen otras personas: pega la dirección de su repositorio de GitHub, o la ruta de la carpeta o el `.zip` que te dé tu empresa, mira qué es y de quién, y acepta. Igual se instalan los paquetes: extensiones, columnas y ajustes ya preparados para una forma de trabajar, para un tablero nuevo o para añadir al tuyo. Una extensión es un programa, así que instala solo las de gente de la que te fíes.
 
 Puedes [escribir la tuya](docs/ia/extensions.md) sin tocar el núcleo.
 

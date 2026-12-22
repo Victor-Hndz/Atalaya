@@ -12,8 +12,14 @@ const GUIDE_TEXTS = {
     gAbout: 'Sobre ti', gAboutHelp: 'Se guarda solo. Puedes cambiarlo cuando quieras en tu nombre, abajo a la izquierda.', gTheme: 'Aspecto', gThemeAuto: 'Como el sistema', gThemeLight: 'Claro', gThemeDark: 'Oscuro',
     gExtLead: 'Atalaya viene sencilla. Las extensiones le añaden funciones: activa solo las que necesites. Van por tablero y se pueden quitar cuando quieras.',
     xOpen: 'Ver las extensiones', xLead: 'Añaden funciones a Atalaya. Se instalan en este equipo y se activan tablero a tablero.',
-    xHere: 'Activa en este tablero', xNotHere: 'No activa en este tablero', xInstalled: 'Instalada en este equipo', xBoards: 'Activa en {0} de tus tableros', xBroken: 'No funciona',
-    xTurnOn: 'Activar en este tablero', xTurnOff: 'Quitar de este tablero', xBy: 'De {0}', xVersion: 'Versión {0}', xBundled: 'Viene con Atalaya', xPackage: 'Del paquete «{0}»',
+    pBoards: 'Usado en {0} de tus tableros', xHere: 'Activa en este tablero', xNotHere: 'No activa en este tablero', xInstalled: 'Instalada en este equipo', xBoards: 'Activa en {0} de tus tableros', xBroken: 'No funciona',
+    xTurnOn: 'Activar en este tablero', xTurnOff: 'Quitar de este tablero', xBy: 'De {0}', xVersion: 'Versión {0}', xBundled: 'Viene con Atalaya', xPackage: 'Del paquete «{0}»', xPrivate: 'Privada', xPrivateHelp: 'No viene de un repositorio público. Su nombre, sus ajustes y sus datos se quedan en este equipo al compartir un tablero, salvo que elijas lo contrario.',
+    pkg: 'Paquete', pPrivate: 'Privado', pInstalledHere: 'Instalado en este equipo', pLead: 'Un paquete reúne extensiones, columnas y ajustes ya preparados para una forma de trabajar.', pBrings: 'Qué trae', pColumns: 'Columnas: {0}', pTypes: 'Tipos de tarea: {0}', pSizes: 'Tallas: {0}', pValidations: 'Validaciones: {0}', pExtensions: 'Extensiones activadas: {0}',
+    pNew: 'Crear un tablero con él', pAdd: 'Añadirlo a este tablero', pPlan: 'Añadir «{0}» a «{1}»', pAdds: 'Se añade', pKeeps: 'Choca y se queda como lo tienes', pStops: 'No se puede añadir todavía', pNothing: 'Este tablero ya tiene todo lo que trae.', pOnlyAdds: 'Solo añade: nada de lo que hay en el tablero se borra ni se cambia. Se puede deshacer.', pShared: 'Este tablero es compartido: el cambio les llega a los demás, que necesitan tener también estas extensiones.', pDone: '«{0}» añadido al tablero', pOk: 'Añadir', pRemoveText: 'Se van también sus extensiones. Los tableros que creaste con él se quedan como están.',
+    plan: {
+      column: 'Columna «{0}»', types: 'Tipo de tarea «{0}»', validations: 'Validación «{0}»', sizes: 'Talla «{0}»', extension: 'Extensión «{0}», activada', setting: 'Ajuste «{1}» de «{0}»', data: 'Datos iniciales de «{0}»',
+      keep_role: 'La columna «{0}» no tiene el rol «{2}»', keep_sizes: 'Talla «{0}»: sigue con {1} h, no {2} h', keep_setting: 'Ajuste «{3}» de «{0}»: sigue con {1}, no {2}', keep_data: 'Los datos de «{0}»',
+    },
     xFor: 'Para quién', xNeeds: 'Qué necesita', xNothing: 'Nada más: se activa y funciona.', xProgram: 'El programa «{0}»', xFound: 'lo tienes', xMissing: 'no está en este equipo',
     xHow: 'Cómo se usa', xNoHow: 'Quien la hizo no ha escrito cómo se usa.', xDeprecated: 'Obsoleta: {0}', xIncompatible: 'No funciona con esta versión de Atalaya ({1}): necesita {0}.', xProblem: 'No se ha podido cargar: {0}',
     xSettings: 'Ajustes en este tablero', xAdvanced: 'Avanzado', xJson: 'Todos sus ajustes, en JSON', xSave: 'Guardar los ajustes', xSaved: 'Ajustes guardados', xListHelp: 'Separados por comas.', xBadJson: 'El JSON no es válido: {0}',
@@ -24,9 +30,9 @@ const GUIDE_TEXTS = {
     gStartup: 'Abrir al encender el equipo', gStartupHelp: 'Atalaya arranca sola con Windows, sin abrir ninguna ventana. Así tu IA la encuentra siempre en marcha.', gActivate: 'Activar', gActivated: 'Activado',
     gRemove: 'Quitar', gOther: 'Abre la Atalaya de otra carpeta', gUseThis: 'Que abra esta', gMove: 'Si mueves la carpeta de Atalaya a otro sitio, ábrela desde allí, vuelve aquí y pulsa «Que abra esta».',
     gData: 'Tus datos', gDataHelp: 'Están en {0}, aparte de la carpeta de Atalaya: puedes cambiarla por una versión nueva sin perder nada.', gCopyPath: 'Copiar la ruta',
-    gInstall: 'Instalar otra extensión', gInstallHelp: 'Las publica quien las hace, en GitHub. Pega la dirección de su repositorio: verás qué es y de quién antes de instalar nada.', gInstallList: 'Ver las publicadas', gInstallUrl: 'Dirección en GitHub', gInstallLook: 'Ver la extensión', gInstallTitle: '¿Instalar «{0}»?', gInstallAgain: '¿Actualizar «{0}»?',
-    gInstallText: 'De {0}, versión {1}, commit {2}.', gInstallTrust: 'Una extensión es un programa: puede leer y cambiar tus tableros y los ficheros de tu usuario. Sigue solo si te fías de quien la publica.', gInstallOther: 'Sustituye a la que tienes, que es de {0}.',
-    gInstallOk: 'Instalar', gInstalled: '«{0}» está instalada: actívala aquí cuando quieras.', gUpToDateExt: 'Ya tienes lo último de «{0}».', gFrom: 'De {0} · {1}', gFromFolder: 'Puesta a mano en la carpeta de extensiones', gExtUpdate: 'Buscar cambios', gExtRemove: 'Desinstalar', gExtRemoveTitle: '¿Desinstalar «{0}»?', gExtRemoveText: 'Lo que haya guardado en tus tableros se conserva, por si la instalas otra vez.',
+    gInstall: 'Instalar otra', gInstallHelp: 'Pega la dirección de su repositorio de GitHub o la ruta completa de una carpeta o de un .zip, de este equipo o de la red. Vale para extensiones y para paquetes. Verás qué es y de quién antes de instalar nada.', gInstallPath: 'Para copiar una ruta en Windows: clic derecho en la carpeta o el .zip y «Copiar como ruta de acceso».', gInstallPrivate: 'Un repositorio privado se lee con tu sesión de «gh», si la tienes. Atalaya no guarda ninguna clave.', gInstallList: 'Ver las publicadas', gInstallUrl: 'Dirección en GitHub o ruta', gInstallLook: 'Ver qué es', gInstallTitle: '¿Instalar «{0}»?', gInstallAgain: '¿Actualizar «{0}»?',
+    gInstallText: 'De {0}, versión {1}, {2}.', gCommit: 'commit {0}', gPrint: 'huella {0}', gInstallBrings: 'Trae estas extensiones: {0}.', gInstallTrust: 'Una extensión es un programa: puede leer y cambiar tus tableros y los ficheros de tu usuario. Sigue solo si te fías de quien la publica.', gInstallOther: 'Sustituye a la que tienes, que es de {0}.',
+    gInstallOk: 'Instalar', gInstalled: '«{0}» está instalada: actívala aquí cuando quieras.', pInstalled: '«{0}» está instalado: crea un tablero con él o añádelo a este.', gUpToDateExt: 'Ya tienes lo último de «{0}».', gFrom: 'De {0} · {1}', gFromFolder: 'Puesta a mano en la carpeta de extensiones', gExtUpdate: 'Buscar cambios', gExtRemove: 'Desinstalar', gExtRemoveTitle: '¿Desinstalar «{0}»?', gExtRemoveText: 'Lo que haya guardado en tus tableros se conserva, por si la instalas otra vez.',
     gUpdates: 'Actualizaciones', gUpdatesHelp: 'Si quieres, una vez al día pregunta a GitHub cuál es la última versión. No envía nada tuyo.', gUpdatesMode: 'Versiones nuevas', gUpdatesOff: 'No buscarlas', gUpdatesNotify: 'Avisarme', gUpdatesAuto: 'Instalarlas solas, con Atalaya cerrada en el navegador',
     gUpdatesCheck: 'Buscar ahora', gUpdatesNow: 'Actualizar ahora', gUpdatesWait: 'Actualizando: la página se recargará sola…', gUpdatesNews: 'Qué cambia', gUpToDate: 'Tienes la última versión', gUpdatesGit: 'Esta copia es un clon del repositorio. Se actualiza en su carpeta con:', gUpdatesDocker: 'Se actualiza en la carpeta de compose.yaml con:', gUpdatesOther: 'Descárgala y cambia la carpeta de Atalaya por la nueva.', gCopied: 'Copiado',
     closeApp: 'Cerrar Atalaya', closeAppHelp: 'Atalaya sigue en marcha aunque cierres el navegador. Con esto se apaga del todo.', closeAppText: 'Se apaga en este equipo. Tus datos están guardados. Para volver a abrirla, haz doble clic en su acceso directo.', closedTitle: 'Atalaya está cerrada', closedText: 'Tus datos están guardados. Ya puedes cerrar esta pestaña. Si vuelves a abrir Atalaya, esta página sigue donde estaba.',
@@ -62,8 +68,14 @@ const GUIDE_TEXTS = {
     gAbout: 'About you', gAboutHelp: 'It is saved as you go. Change it any time from your name, at the bottom left.', gTheme: 'Look', gThemeAuto: 'Same as the system', gThemeLight: 'Light', gThemeDark: 'Dark',
     gExtLead: 'Atalaya starts simple. Extensions add features to it: enable only the ones you need. They are chosen per board and you can remove them at any time.',
     xOpen: 'See the extensions', xLead: 'They add features to Atalaya. They are installed on this computer and turned on board by board.',
-    xHere: 'On in this board', xNotHere: 'Not on in this board', xInstalled: 'Installed on this computer', xBoards: 'On in {0} of your boards', xBroken: 'Does not work',
-    xTurnOn: 'Turn on in this board', xTurnOff: 'Remove from this board', xBy: 'By {0}', xVersion: 'Version {0}', xBundled: 'Comes with Atalaya', xPackage: 'From the package "{0}"',
+    pBoards: 'Used in {0} of your boards', xHere: 'On in this board', xNotHere: 'Not on in this board', xInstalled: 'Installed on this computer', xBoards: 'On in {0} of your boards', xBroken: 'Does not work',
+    xTurnOn: 'Turn on in this board', xTurnOff: 'Remove from this board', xBy: 'By {0}', xVersion: 'Version {0}', xBundled: 'Comes with Atalaya', xPackage: 'From the package "{0}"', xPrivate: 'Private', xPrivateHelp: 'It does not come from a public repository. Its name, settings and data stay on this computer when you share a board, unless you choose otherwise.',
+    pkg: 'Package', pPrivate: 'Private', pInstalledHere: 'Installed on this computer', pLead: 'A package gathers extensions, columns and settings ready for a way of working.', pBrings: 'What it brings', pColumns: 'Columns: {0}', pTypes: 'Task types: {0}', pSizes: 'Sizes: {0}', pValidations: 'Validations: {0}', pExtensions: 'Extensions turned on: {0}',
+    pNew: 'Make a board with it', pAdd: 'Add it to this board', pPlan: 'Add "{0}" to "{1}"', pAdds: 'It adds', pKeeps: 'It clashes and stays as you have it', pStops: 'It cannot be added yet', pNothing: 'This board already has everything it brings.', pOnlyAdds: 'It only adds: nothing on the board is deleted or changed. It can be undone.', pShared: 'This board is shared: the change reaches the others, who need these extensions too.', pDone: '"{0}" added to the board', pOk: 'Add', pRemoveText: 'Its extensions go with it. The boards you made with it stay as they are.',
+    plan: {
+      column: 'Column "{0}"', types: 'Task type "{0}"', validations: 'Validation "{0}"', sizes: 'Size "{0}"', extension: 'Extension "{0}", turned on', setting: 'Setting "{1}" of "{0}"', data: 'Initial data of "{0}"',
+      keep_role: 'The column "{0}" does not have the role "{2}"', keep_sizes: 'Size "{0}": it stays at {1} h, not {2} h', keep_setting: 'Setting "{3}" of "{0}": it stays at {1}, not {2}', keep_data: 'The data of "{0}"',
+    },
     xFor: 'Who it is for', xNeeds: 'What it needs', xNothing: 'Nothing else: turn it on and it works.', xProgram: 'The program "{0}"', xFound: 'you have it', xMissing: 'it is not on this computer',
     xHow: 'How to use it', xNoHow: 'Whoever made it has not written how to use it.', xDeprecated: 'Obsolete: {0}', xIncompatible: 'It does not work with this version of Atalaya ({1}): it needs {0}.', xProblem: 'It could not be loaded: {0}',
     xSettings: 'Settings in this board', xAdvanced: 'Advanced', xJson: 'All its settings, in JSON', xSave: 'Save the settings', xSaved: 'Settings saved', xListHelp: 'Separated by commas.', xBadJson: 'The JSON is not valid: {0}',
@@ -74,9 +86,9 @@ const GUIDE_TEXTS = {
     gStartup: 'Open when the computer starts', gStartupHelp: 'Atalaya starts with Windows, with no window. That way your AI always finds it running.', gActivate: 'Enable', gActivated: 'Enabled',
     gRemove: 'Remove', gOther: 'Opens the Atalaya of another folder', gUseThis: 'Make it open this one', gMove: 'If you move the Atalaya folder somewhere else, open it from there, come back here and press "Make it open this one".',
     gData: 'Your data', gDataHelp: 'It is in {0}, apart from the Atalaya folder: you can replace that folder with a new version and lose nothing.', gCopyPath: 'Copy the path',
-    gInstall: 'Install another extension', gInstallHelp: 'Whoever makes them publishes them on GitHub. Paste the address of the repository: you will see what it is and whose before anything is installed.', gInstallList: 'See the published ones', gInstallUrl: 'Address on GitHub', gInstallLook: 'See the extension', gInstallTitle: 'Install "{0}"?', gInstallAgain: 'Update "{0}"?',
-    gInstallText: 'From {0}, version {1}, commit {2}.', gInstallTrust: 'An extension is a program: it can read and change your boards and the files of your user. Go on only if you trust whoever publishes it.', gInstallOther: 'It replaces the one you have, which is from {0}.',
-    gInstallOk: 'Install', gInstalled: '"{0}" is installed: turn it on here when you want.', gUpToDateExt: 'You already have the latest of "{0}".', gFrom: 'From {0} · {1}', gFromFolder: 'Put by hand in the extensions folder', gExtUpdate: 'Look for changes', gExtRemove: 'Uninstall', gExtRemoveTitle: 'Uninstall "{0}"?', gExtRemoveText: 'What it has saved in your boards is kept, in case you install it again.',
+    gInstall: 'Install another', gInstallHelp: 'Paste the address of its GitHub repository, or the full path of a folder or a .zip on this computer or the network. It works for extensions and for packages. You will see what it is and whose before anything is installed.', gInstallPath: 'To copy a path in Windows: right click on the folder or the .zip and "Copy as path".', gInstallPrivate: 'A private repository is read with your session of "gh", if you have one. Atalaya keeps no key.', gInstallList: 'See the published ones', gInstallUrl: 'Address on GitHub or path', gInstallLook: 'See what it is', gInstallTitle: 'Install "{0}"?', gInstallAgain: 'Update "{0}"?',
+    gInstallText: 'From {0}, version {1}, {2}.', gCommit: 'commit {0}', gPrint: 'fingerprint {0}', gInstallBrings: 'It brings these extensions: {0}.', gInstallTrust: 'An extension is a program: it can read and change your boards and the files of your user. Go on only if you trust whoever publishes it.', gInstallOther: 'It replaces the one you have, which is from {0}.',
+    gInstallOk: 'Install', gInstalled: '"{0}" is installed: turn it on here when you want.', pInstalled: '"{0}" is installed: make a board with it or add it to this one.', gUpToDateExt: 'You already have the latest of "{0}".', gFrom: 'From {0} · {1}', gFromFolder: 'Put by hand in the extensions folder', gExtUpdate: 'Look for changes', gExtRemove: 'Uninstall', gExtRemoveTitle: 'Uninstall "{0}"?', gExtRemoveText: 'What it has saved in your boards is kept, in case you install it again.',
     gUpdates: 'Updates', gUpdatesHelp: 'If you want, once a day it asks GitHub which is the latest version. It sends nothing of yours.', gUpdatesMode: 'New versions', gUpdatesOff: 'Do not look for them', gUpdatesNotify: 'Tell me', gUpdatesAuto: 'Install them on their own, while Atalaya is closed in the browser',
     gUpdatesCheck: 'Look now', gUpdatesNow: 'Update now', gUpdatesWait: 'Updating: the page will reload on its own…', gUpdatesNews: 'What changes', gUpToDate: 'You have the latest version', gUpdatesGit: 'This copy is a clone of the repository. Update it in its folder with:', gUpdatesDocker: 'Update it in the folder of compose.yaml with:', gUpdatesOther: 'Download it and replace the Atalaya folder with the new one.', gCopied: 'Copied',
     closeApp: 'Close Atalaya', closeAppHelp: 'Atalaya keeps running even if you close the browser. This turns it off completely.', closeAppText: 'It is turned off on this computer. Your data is saved. To open it again, double-click its shortcut.', closedTitle: 'Atalaya is closed', closedText: 'Your data is saved. You can close this tab now. If you open Atalaya again, this page goes on where it was.',
@@ -246,8 +258,10 @@ function openExtensions(name = extSelected) {
 }
 
 function renderExtensions() {
-  const list = extensionList();
-  if (extSelected !== INSTALL && !list.some((x) => x.name === extSelected)) extSelected = list[0]?.name ?? INSTALL;
+  // Los paquetes van detrás, con «@» delante de su nombre para no confundirse con una extensión.
+  const list = [...extensionList(), ...packages.map((p) => ({ ...p, id: `@${p.name}` }))];
+  const idOf = (x) => x.id ?? x.name;
+  if (extSelected !== INSTALL && !list.some((x) => idOf(x) === extSelected)) extSelected = list[0] ? idOf(list[0]) : INSTALL;
   const item = (id, title, state) => {
     const b = button('', () => { extSelected = id; renderExtensions(); $('extBody').scrollTop = 0; $('extList').querySelector('[aria-current=true]').focus(); }, 'nav');
     b.append(el('b', '', title), ...(state ? [el('small', '', state)] : []));
@@ -257,14 +271,47 @@ function renderExtensions() {
     return li;
   };
   $('extList').replaceChildren(
-    ...list.map((x) => item(x.name, aboutExtension(x).title, x.problem ? t('xBroken') : x.name in board.extensions ? t('xHere') : '')),
+    ...list.map((x) => item(idOf(x), aboutExtension(x).title, x.problem ? t('xBroken') : x.id ? t('pkg') : x.name in board.extensions ? t('xHere') : '')),
     item(INSTALL, t('gInstall'), ''),
   );
-  const x = list.find((e) => e.name === extSelected);
+  const x = list.find((e) => idOf(e) === extSelected);
   const focused = $('extBody').contains(document.activeElement);
-  $('extBody').replaceChildren(...(x ? extensionPane(x) : installPane()));
+  $('extBody').replaceChildren(...(!x ? installPane() : x.id ? packagePane(x) : extensionPane(x)));
   // Lo que tenía el foco se ha vuelto a pintar: pasa al botón principal de la ficha.
   if (focused && !$('extBody').contains(document.activeElement)) ($('extBody').querySelector('[data-main]') ?? $('extList').querySelector('[aria-current=true]')).focus();
+}
+
+// Lo común de las fichas: título, versión, de quién, estado, avisos y botones de lo instalado.
+function paneHead(x, title, chips) {
+  const h = el('h3', '', title);
+  if (x.version) h.append(el('small', 'muted', t('xVersion', x.version)));
+  const from = x.origin?.repo || x.origin?.source;
+  const origin = from ? t('gFrom', from, x.origin.commit.slice(0, 7)) : x.origin || x.id ? t('gFromFolder') : x.package ? t('xPackage', x.package) : t('xBundled');
+  const states = el('div', 'row');
+  states.append(...chips, ...(x.private ? [el('span', 'chip', t(x.id ? 'pPrivate' : 'xPrivate'))] : []));
+  const head = el('div', 'stack');
+  head.append(h, paragraph([x.author && t('xBy', x.author), x.license, origin].filter(Boolean).join(' · '), 'muted'), states);
+  const notes = [];
+  if (x.problem) notes.push(paragraph(x.compatible ? t('xProblem', x.problem) : t('xIncompatible', x.atalaya, appVersion), 'note tone-bad'));
+  if (x.deprecated) notes.push(paragraph(t('xDeprecated', x.deprecated), 'note tone-warn'));
+  return [head, ...notes];
+}
+
+const manageButtons = (x) => [
+  ...(x.origin?.source ? [button(t('gExtUpdate'), () => run(installExtension(x.origin.source)))] : []),
+  ...(x.origin ? [button(t('gExtRemove'), () => run(removeExtension(x)), 'ghost danger')] : []),
+];
+
+function paneSection(heading, ...nodes) {
+  const part = el('section', 'stack');
+  part.append(el('h4', '', heading), ...nodes);
+  return part;
+}
+
+function bullets(items) {
+  const list = el('ul');
+  list.append(...items.map((text) => el('li', '', text)));
+  return list;
 }
 
 // Su ficha: qué es, si está activa aquí, qué necesita, cómo se usa y, si está activa, lo suyo y sus ajustes.
@@ -272,20 +319,11 @@ function extensionPane(x) {
   const { title, text, for: who } = aboutExtension(x);
   const here = x.name in board.extensions;
   const needs = here || x.problem ? '' : extensionNeeds(x);
-  const head = el('div', 'stack');
-  const h = el('h3', '', title);
-  if (x.version) h.append(el('small', 'muted', t('xVersion', x.version)));
-  const origin = x.origin ? (x.origin.repo ? t('gFrom', x.origin.repo, x.origin.commit.slice(0, 7)) : t('gFromFolder')) : x.package ? t('xPackage', x.package) : t('xBundled');
-  const states = el('div', 'row');
-  states.append(
+  const head = paneHead(x, title, [
     el('span', 'chip tone-ok', t('xInstalled')),
     el('span', `chip ${here ? 'tone-ok' : ''}`, `${here ? '✓ ' : ''}${t(here ? 'xHere' : 'xNotHere')}`),
     ...(x.boards > (here ? 1 : 0) ? [el('span', 'chip', t('xBoards', x.boards))] : []),
-  );
-  head.append(h, paragraph([x.author && t('xBy', x.author), x.license, origin].filter(Boolean).join(' · '), 'muted'), states);
-  const notes = [];
-  if (x.problem) notes.push(paragraph(x.compatible ? t('xProblem', x.problem) : t('xIncompatible', x.atalaya, appVersion), 'note tone-bad'));
-  if (x.deprecated) notes.push(paragraph(t('xDeprecated', x.deprecated), 'note tone-warn'));
+  ]);
   const actions = el('div', 'row');
   if (!x.problem || here) {
     const toggle = button(t(here ? 'xTurnOff' : 'xTurnOn'), () => run(toggleExtension(x, !here)), here ? '' : 'primary');
@@ -293,31 +331,71 @@ function extensionPane(x) {
     toggle.dataset.main = '';
     actions.append(toggle);
   }
-  if (x.origin?.source) actions.append(button(t('gExtUpdate'), () => run(installExtension(x.origin.source))));
-  if (x.origin) actions.append(button(t('gExtRemove'), () => run(removeExtension(x)), 'ghost danger'));
-  if (needs) notes.push(paragraph(t('gExtNeeds', needs), 'muted'));
-  const section = (heading, ...nodes) => {
-    const part = el('section', 'stack');
-    part.append(el('h4', '', heading), ...nodes);
-    return part;
-  };
-  const wants = el('ul');
-  wants.append(
-    ...(x.roles ?? []).map((role) => el('li', '', t('gNeedRole', role))),
-    ...(x.requires ?? []).map((name) => el('li', '', t('gNeedExt', aboutExtension(catalog[name] ?? { name }).title))),
-    ...(x.programs ?? []).map((p) => el('li', '', `${t('xProgram', p.name)}: ${t(p.found ? 'xFound' : 'xMissing')}`)),
-  );
-  const parts = [head, ...notes, actions, paragraph(text), ...(who ? [section(t('xFor'), paragraph(who))] : [])];
-  if (!x.problem || wants.children.length) parts.push(section(t('xNeeds'), wants.children.length ? wants : paragraph(t('xNothing'), 'muted')));
+  actions.append(...manageButtons(x));
+  if (needs) head.push(paragraph(t('gExtNeeds', needs), 'muted'));
+  const wants = [
+    ...(x.roles ?? []).map((role) => t('gNeedRole', role)),
+    ...(x.requires ?? []).map((name) => t('gNeedExt', aboutExtension(catalog[name] ?? { name }).title)),
+    ...(x.programs ?? []).map((p) => `${t('xProgram', p.name)}: ${t(p.found ? 'xFound' : 'xMissing')}`),
+  ];
+  const parts = [...head, actions, paragraph(text), ...(x.private ? [paragraph(t('xPrivateHelp'), 'muted')] : []), ...(who ? [paneSection(t('xFor'), paragraph(who))] : [])];
+  if (!x.problem || wants.length) parts.push(paneSection(t('xNeeds'), wants.length ? bullets(wants) : paragraph(t('xNothing'), 'muted')));
   const how = x.how?.[lang] ?? x.how?.en;
-  parts.push(section(t('xHow'), ...(how ? howNodes(how) : [paragraph(t('xNoHow'), 'muted')])));
+  parts.push(paneSection(t('xHow'), ...(how ? howNodes(how) : [paragraph(t('xNoHow'), 'muted')])));
   if (here && !x.problem) {
     // Lo que su page.js enseña al estar activa (elegir carpeta, repositorio…).
     const own = fromHooks('guide').find(([name]) => name === x.name)?.[1];
-    if (own) parts.push(section(own.title, ...own.nodes));
+    if (own) parts.push(paneSection(own.title, ...own.nodes));
     parts.push(settingsForm(x));
   }
   return parts;
+}
+
+const extTitle = (name) => aboutExtension(catalog[name] ?? { name }).title;
+
+// La ficha de un paquete: qué trae, un tablero nuevo con él y añadirlo a este.
+function packagePane(p) {
+  const { title, text } = aboutExtension(p);
+  const actions = el('div', 'row');
+  if (!p.problem) {
+    const fresh = button(t('pNew'), () => run(newBoard(p.name)), 'primary');
+    fresh.dataset.main = '';
+    actions.append(fresh, button(t('pAdd'), () => run(addPackage(p))));
+  }
+  actions.append(...manageButtons(p));
+  const brings = [['pExtensions', p.extensions.map(extTitle)], ['pColumns', p.columns], ['pTypes', p.types], ['pSizes', p.sizes], ['pValidations', p.validations]]
+    .filter(([, items]) => items.length).map(([key, items]) => t(key, items.join(', ')));
+  return [
+    ...paneHead(p, title, [el('span', 'chip tone-ok', t('pInstalledHere')), ...(p.boards ? [el('span', 'chip', t('pBoards', p.boards))] : [])]),
+    actions, paragraph(text), paragraph(t('pLead'), 'muted'), ...(brings.length ? [paneSection(t('pBrings'), bullets(brings))] : []),
+  ];
+}
+
+// Añadir un paquete a este tablero: primero se enseña qué añade, qué choca (se queda como está) y qué lo impide.
+async function addPackage(p) {
+  const { title } = aboutExtension(p);
+  const { add, keep, problems } = await api('POST', boardUrl('/package'), { package: p.name });
+  const show = (value) => (typeof value === 'object' ? JSON.stringify(value) : value === '' || value === undefined ? '—' : String(value));
+  const line = (key, x) => TEXTS[lang].plan[key].replace(/\{(\d)\}/g, (_, i) => [['extension', 'setting', 'data'].includes(x.kind) ? extTitle(x.name) : x.name, key.startsWith('keep') ? show(x.mine) : x.key, show(x.theirs), x.key][i]);
+  const parts = [];
+  if (problems.length) parts.push(paneSection(t('pStops'), bullets(problems.map(fromServer))));
+  if (add.length) parts.push(paneSection(t('pAdds'), bullets(add.map((x) => line(x.kind, x)))));
+  if (keep.length) parts.push(paneSection(t('pKeeps'), bullets(keep.map((x) => line(`keep_${x.kind}`, x)))));
+  if (!add.length) parts.unshift(paragraph(t('pNothing')));
+  else if (!problems.length) {
+    if (board.mode === 'shared') parts.push(paragraph(t('pShared'), 'note tone-warn'));
+    const foot = el('div', 'row');
+    foot.append(button(t('pOk'), () => run(api('POST', boardUrl('/package'), { package: p.name, apply: true }).then(async () => {
+      $('viewDialog').close();
+      await load();
+      $('extBody').querySelector('[data-main]')?.focus();
+      toast(t('pDone', title));
+    })), 'primary'));
+    parts.push(paragraph(t('pOnlyAdds'), 'muted'), foot);
+  }
+  const body = el('div', 'stack plan');
+  body.append(...parts);
+  openView(t('pPlan', title, board.title), body);
 }
 
 // El texto de how.<idioma>.md, siempre como texto. Los enlaces a la web de Atalaya van a la página de este idioma.
@@ -398,7 +476,7 @@ function installPane() {
     form.lastChild.disabled = true;
     run(installExtension(source.value)).finally(() => { form.lastChild.disabled = false; });
   });
-  return [el('h3', '', t('gInstall')), paragraph(t('gInstallHelp'), 'muted'), form, docsLink('extensions#community', t('gInstallList'))];
+  return [el('h3', '', t('gInstall')), paragraph(t('gInstallHelp')), form, paragraph(t('gInstallPath'), 'muted'), paragraph(t('gInstallPrivate'), 'muted'), docsLink('extensions#community', t('gInstallList'))];
 }
 
 // Primero se enseña qué es y de quién; al aceptar se instala ese mismo commit.
@@ -408,25 +486,27 @@ async function installExtension(source) {
   const again = found.installed;
   if (!found.compatible) return toast(t('xIncompatible', found.atalaya, appVersion));
   if (again?.commit === found.commit) return toast(t('gUpToDateExt', title));
-  const other = again?.repo && again.repo !== found.repo ? t('gInstallOther', again.repo) : '';
+  const from = (x) => x.repo || x.source;
+  const other = again && from(again) && from(again) !== from(found) ? t('gInstallOther', from(again)) : '';
+  const brings = found.own.length ? t('gInstallBrings', found.own.join(', ')) : '';
   const ok = await ask({
     title: t(again ? 'gInstallAgain' : 'gInstallTitle', title), ok: t(again ? 'gUpdatesNow' : 'gInstallOk'),
-    text: [text, [found.author && t('xBy', found.author), t('gInstallText', found.repo, found.version || '—', found.commit.slice(0, 7)), other].filter(Boolean).join(' '), found.deprecated && t('xDeprecated', found.deprecated), t('gInstallTrust')].filter(Boolean).join('\n\n'),
+    text: [text, [found.author && `${t('xBy', found.author)}.`, t('gInstallText', from(found), found.version || '—', t(found.repo ? 'gCommit' : 'gPrint', found.commit.slice(0, 7))), brings, other].filter(Boolean).join(' '), found.deprecated && t('xDeprecated', found.deprecated), t('gInstallTrust')].filter(Boolean).join('\n\n'),
   });
   if (!ok) return;
   await api('POST', '/api/app/extensions', { source: found.source, commit: found.commit });
   // Su código de la página ya estaba cargado: solo se cambia recargando.
-  if (again && loadedScripts.has(found.name)) return location.reload();
-  extSelected = found.name;
+  if (again && [found.name, ...found.own].some((name) => loadedScripts.has(name))) return location.reload();
+  extSelected = found.kind === 'package' ? `@${found.name}` : found.name;
   await load();
   $('extList').querySelector('[aria-current=true]')?.focus();
-  toast(t('gInstalled', title));
+  toast(t(found.kind === 'package' ? 'pInstalled' : 'gInstalled', title));
 }
 
 async function removeExtension(x) {
   const { title } = aboutExtension(x);
-  if (!(await ask({ title: t('gExtRemoveTitle', title), text: t('gExtRemoveText'), ok: t('gExtRemove'), danger: true }))) return;
-  await api('DELETE', `/api/app/extensions/${x.name}`, {});
+  if (!(await ask({ title: t('gExtRemoveTitle', title), text: t(x.id ? 'pRemoveText' : 'gExtRemoveText'), ok: t('gExtRemove'), danger: true }))) return;
+  await api('DELETE', `/api/app/${x.id ? 'packages' : 'extensions'}/${x.name}`, {});
   extSelected = '';
   await load();
   $('extList').querySelector('[aria-current=true]')?.focus();

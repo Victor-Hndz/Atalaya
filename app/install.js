@@ -1,49 +1,105 @@
 'use strict';
-// Instala extensiones de otras personas desde GitHub, en <datos>/extensions/<nombre>. Una extensión es un programa: se instala
-// siempre el commit exacto que el usuario ha visto y aceptado, y nada se actualiza solo.
+// Instala extensiones en <datos>/extensions/<nombre> y paquetes en <datos>/packages/<nombre>, desde GitHub, una carpeta o un .zip.
+// Una extensión es un programa: se instala siempre lo que el usuario ha visto y aceptado (el commit exacto o, en lo que no viene
+// de GitHub, la huella de sus ficheros), y nada se actualiza solo.
 
+const { execFile } = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const { extract: untar, rename } = require('./update.js');
 
 const MAX_MB = 20;
 const NAME = /^[a-z][a-z0-9-]{1,40}$/;
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 
-// dueño/repositorio, su dirección en GitHub o la de una carpeta suya (…/tree/rama/carpeta).
+// dueño/repositorio, su dirección en GitHub o la de una carpeta suya (…/tree/rama/carpeta); o la ruta completa de una carpeta o de
+// un .zip de este equipo o de la red, también entre comillas, como la copia Windows.
 // ponytail: una rama con «/» en el nombre no se distingue de una carpeta; se puede poner el commit en su lugar.
 function parseSource(text) {
-  const m = /^(?:https:\/\/github\.com\/)?(\w[\w-]*)\/(\w[\w.-]*?)(?:\.git)?(?:\/tree\/(\w[\w.-]*)((?:\/\w[\w.-]*)*))?\/?$/.exec(String(text ?? '').trim());
-  if (!m) throw fail('that is not the address of a GitHub repository (https://github.com/owner/name)');
+  const value = String(text ?? '').trim().replace(/^"(.*)"$/, '$1');
+  if (path.isAbsolute(value)) return { file: path.resolve(value) };
+  const m = /^(?:https:\/\/github\.com\/)?(\w[\w-]*)\/(\w[\w.-]*?)(?:\.git)?(?:\/tree\/(\w[\w.-]*)((?:\/\w[\w.-]*)*))?\/?$/.exec(value);
+  if (!m) throw fail('that is not the address of a GitHub repository (https://github.com/owner/name) nor the full path of a folder or a .zip file');
   return { repo: `${m[1]}/${m[2]}`, ref: m[3] ?? 'HEAD', folder: (m[4] ?? '').slice(1) };
 }
 
 function readManifest(dir) {
-  let manifest;
-  try { manifest = JSON.parse(fs.readFileSync(path.join(dir, 'extension.json'), 'utf8')); } catch { /* se avisa abajo */ }
-  if (!NAME.test(manifest?.name ?? '')) throw fail('there is no Atalaya extension there: its folder must have a valid extension.json');
-  return manifest;
+  for (const [kind, file] of [['package', 'atalaya-package.json'], ['extension', 'extension.json']]) {
+    try {
+      const manifest = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
+      if (NAME.test(manifest?.name ?? '')) return { kind, manifest };
+    } catch { /* se avisa abajo */ }
+  }
+  throw fail('there is no Atalaya extension there: its folder must have a valid extension.json or atalaya-package.json');
 }
 
-// request y extract se cambian en los tests.
-function createInstaller({ dataDir, request = fetch, extract = untar }) {
-  const dir = path.join(dataDir, 'extensions');
-  const staging = path.join(dir, '.new');
+// Los ficheros de una carpeta, en orden y con «/», sin enlaces (podrían señalar fuera).
+function filesIn(dir, base = '') {
+  return fs.readdirSync(path.join(dir, base), { withFileTypes: true }).flatMap((d) => {
+    const name = base ? `${base}/${d.name}` : d.name;
+    return d.isDirectory() ? filesIn(dir, name) : d.isFile() ? [name] : [];
+  }).sort();
+}
+
+// La huella de una carpeta: hace de commit en lo que no viene de GitHub.
+function fingerprint(dir) {
+  const hash = crypto.createHash('sha256');
+  for (const name of filesIn(dir)) {
+    const data = fs.readFileSync(path.join(dir, name));
+    hash.update(`${name}\n${data.length}\n`).update(data);
+  }
+  return hash.digest('hex');
+}
+
+// Un .zip a una carpeta. Node no trae cómo y el tar de Linux no los abre. Sin contraseña ni zip64, que con el límite no hacen falta.
+function unzip(file, dir) {
+  if (fs.statSync(file).size > MAX_MB * 1e6) throw fail(`it is larger than ${MAX_MB} MB`);
+  const zip = fs.readFileSync(file);
+  let end = zip.length - 22;
+  while (end >= 0 && zip.readUInt32LE(end) !== 0x06054b50) end--;
+  if (end < 0) throw fail('the .zip file is damaged or is not one');
+  let total = 0;
+  let at = zip.readUInt32LE(end + 16);
+  for (let left = zip.readUInt16LE(end + 10); left > 0; left--) {
+    if (zip.readUInt32LE(at) !== 0x02014b50) throw fail('the .zip file is damaged or is not one');
+    const [flags, method] = [zip.readUInt16LE(at + 8), zip.readUInt16LE(at + 10)];
+    const [packed, local] = [zip.readUInt32LE(at + 20), zip.readUInt32LE(at + 42)];
+    const length = zip.readUInt16LE(at + 28);
+    const name = zip.toString('utf8', at + 46, at + 46 + length).replaceAll('\\', '/');
+    at += 46 + length + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32);
+    if (/^\/|:|\0|(^|\/)\.\.(\/|$)/.test(name)) throw fail('the .zip file has paths outside its folder');
+    if (name.endsWith('/')) continue;
+    if (flags & 1 || ![0, 8].includes(method)) throw fail('the .zip file has a password or a compression that Atalaya cannot open');
+    const from = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
+    const raw = zip.subarray(from, from + packed);
+    const data = method === 8 ? zlib.inflateRawSync(raw, { maxOutputLength: MAX_MB * 1e6 }) : raw;
+    total += data.length;
+    if (total > MAX_MB * 1e6) throw fail(`it is larger than ${MAX_MB} MB`);
+    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    fs.writeFileSync(path.join(dir, name), data);
+  }
+}
+
+// La herramienta de GitHub con la sesión del usuario: Atalaya no pide, ve ni guarda ninguna clave.
+const runGh = (url, accept) => new Promise((done, stop) => {
+  execFile('gh', ['api', url, '-H', `Accept: ${accept}`], { encoding: 'buffer', maxBuffer: MAX_MB * 1e6, timeout: 120000, windowsHide: true }, (e, out) => (e ? stop(e) : done(out)));
+});
+
+// Lo que no viene de un repositorio público: su nombre no sale en registros ni en tableros compartidos.
+const isPrivate = (origin) => !origin?.repo || origin.private === true;
+
+// request, gh y extract se cambian en los tests.
+function createInstaller({ dataDir, request = fetch, gh = runGh, extract = untar }) {
+  const dirs = { extension: path.join(dataDir, 'extensions'), package: path.join(dataDir, 'packages') };
+  const staging = path.join(dirs.extension, '.new');
+  const all = path.join(staging, 'all');
   const get = async (url, accept) => {
     const res = await request(url, { headers: { accept, 'user-agent': 'atalaya' }, signal: AbortSignal.timeout(60000) })
       .catch(() => { throw fail('GitHub does not answer: check the connection', 502); });
-    if ([404, 422].includes(res.status)) throw fail('GitHub has no public repository or branch there', 404);
+    if ([404, 422].includes(res.status)) throw fail('GitHub has no public repository or branch there. For a private one, sign in first with: gh auth login', 404);
     if (!res.ok) throw fail(`GitHub answered ${res.status}: try again later`, 502);
-    return res;
-  };
-  const clean = () => fs.rmSync(staging, { recursive: true, force: true });
-
-  // Deja la extensión en una carpeta aparte, sin ejecutar nada suyo. Sin commit, el último de la rama.
-  async function download(source, commit) {
-    const { repo, ref, folder } = parseSource(source);
-    if (commit !== undefined && !/^[0-9a-f]{40}$/.test(commit)) throw fail('invalid commit');
-    const sha = commit ?? (await (await get(`https://api.github.com/repos/${repo}/commits/${ref}`, 'application/vnd.github.sha')).text()).trim();
-    const res = await get(`https://codeload.github.com/${repo}/tar.gz/${sha}`, '*/*');
     const chunks = [];
     let size = 0;
     for await (const chunk of res.body) {
@@ -51,29 +107,79 @@ function createInstaller({ dataDir, request = fetch, extract = untar }) {
       if (size > MAX_MB * 1e6) throw fail(`the repository is larger than ${MAX_MB} MB`);
       chunks.push(chunk);
     }
-    clean();
-    const all = path.join(staging, 'all');
-    fs.mkdirSync(all, { recursive: true });
-    fs.writeFileSync(path.join(staging, 'repo.tar.gz'), Buffer.concat(chunks));
+    return Buffer.concat(chunks);
+  };
+  const clean = () => fs.rmSync(staging, { recursive: true, force: true });
+
+  // De GitHub: lo público, sin sesión; si no lo enseña, se prueba con la de «gh». Sin commit, el último de la rama.
+  async function fromGithub({ repo, ref, folder }, commit) {
+    let hidden = false;
+    const read = async (url, api, accept) => {
+      if (!hidden) try { return await get(url, accept); } catch (e) {
+        if (e.status !== 404) throw e;
+        try { hidden = true; return await gh(api, accept); } catch { throw e; }
+      }
+      return gh(api, accept).catch(() => { throw fail('GitHub does not answer: check the connection', 502); });
+    };
+    const sha = commit ?? String(await read(`https://api.github.com/repos/${repo}/commits/${ref}`, `repos/${repo}/commits/${ref}`, 'application/vnd.github.sha')).trim();
+    if (!/^[0-9a-f]{40}$/.test(sha)) throw fail('invalid commit');
+    const data = await read(`https://codeload.github.com/${repo}/tar.gz/${sha}`, `repos/${repo}/tarball/${sha}`, '*/*');
+    fs.writeFileSync(path.join(staging, 'repo.tar.gz'), data);
     await extract(path.join(staging, 'repo.tar.gz'), all);
     // El paquete de GitHub trae una sola carpeta: <repositorio>-<commit>.
     const [top] = fs.readdirSync(all);
-    const from = path.join(all, top ?? '', folder);
-    const manifest = readManifest(from);
+    const source = `https://github.com/${repo}${ref === 'HEAD' ? '' : `/tree/${ref}${folder && `/${folder}`}`}`;
+    return { from: path.join(all, top ?? '', folder), origin: { source, repo, commit: sha, ...(hidden && { private: true }) } };
+  }
+
+  // De una carpeta o un .zip. Al comprimir una carpeta, el .zip suele traerla dentro.
+  function fromFile(file) {
+    const stat = fs.statSync(file, { throwIfNoEntry: false });
+    if (!stat) throw fail('there is no folder or file with that path', 404);
+    const origin = { source: file, repo: '', private: true };
+    if (stat.isDirectory()) return { from: file, origin };
+    if (!/\.zip$/i.test(file)) throw fail('choose a folder or a .zip file');
+    try { unzip(file, all); } catch (e) { throw e.status ? e : fail('the .zip file is damaged or is not one'); }
+    const inside = fs.readdirSync(all).filter((name) => name !== '__MACOSX' && !name.startsWith('.'));
+    const only = inside.length === 1 && fs.statSync(path.join(all, inside[0])).isDirectory();
+    return { from: only ? path.join(all, inside[0]) : all, origin };
+  }
+
+  // Deja la extensión o el paquete en una carpeta aparte, sin ejecutar nada suyo. commit: lo que el usuario ya ha visto.
+  async function download(source, commit) {
+    const at = parseSource(source);
+    if (commit !== undefined && !(at.file ? /^[0-9a-f]{64}$/ : /^[0-9a-f]{40}$/).test(commit)) throw fail('invalid commit');
+    clean();
+    fs.mkdirSync(all, { recursive: true });
+    const { from, origin } = at.file ? fromFile(at.file) : await fromGithub(at, commit);
+    const { kind, manifest } = readManifest(from);
     const ready = path.join(staging, manifest.name);
-    // Solo ficheros y carpetas: un enlace podría señalar fuera.
-    fs.cpSync(from, ready, { recursive: true, filter: (file) => { const s = fs.lstatSync(file); return s.isFile() || s.isDirectory(); } });
-    const origin = { source: `https://github.com/${repo}${ref === 'HEAD' ? '' : `/tree/${ref}${folder && `/${folder}`}`}`, repo, commit: sha };
+    // Solo ficheros y carpetas: un enlace podría señalar fuera. De una carpeta de trabajo sobra lo oculto (.git) y hay un límite.
+    let size = 0;
+    fs.cpSync(from, ready, {
+      recursive: true,
+      filter: (file) => {
+        const s = fs.lstatSync(file);
+        if (at.file && file !== from && path.basename(file).startsWith('.')) return false;
+        if (s.isFile() && (size += s.size) > MAX_MB * 1e6) throw fail(`it is larger than ${MAX_MB} MB`);
+        return s.isFile() || s.isDirectory();
+      },
+    });
+    if (at.file) {
+      origin.commit = fingerprint(ready);
+      if (commit && commit !== origin.commit) throw fail('it has changed since you looked at it: look at it again', 409);
+    }
     fs.writeFileSync(path.join(ready, '.origin.json'), `${JSON.stringify(origin, null, 2)}\n`);
-    return { manifest, ready, origin, runs: fs.existsSync(path.join(ready, 'server.js')) };
+    return { kind, manifest, ready, origin, runs: filesIn(ready).some((name) => /(^|\/)server\.js$/.test(name)) };
   }
 
   // Pone lo descargado en su sitio y lo carga; si no arranca, vuelve lo que había.
-  async function place({ manifest, ready }, load, unload) {
-    const target = path.join(dir, manifest.name);
+  async function place({ kind, manifest, ready }, load, unload) {
+    const target = path.join(dirs[kind], manifest.name);
     const old = path.join(staging, 'old');
     const had = fs.existsSync(target);
     unload(manifest.name);
+    fs.mkdirSync(dirs[kind], { recursive: true });
     if (had) await rename(target, old);
     try {
       await rename(ready, target);
@@ -86,9 +192,9 @@ function createInstaller({ dataDir, request = fetch, extract = untar }) {
     }
   }
 
-  return { dir, download, place, clean, remove: (name) => fs.rmSync(path.join(dir, name), { recursive: true, force: true }) };
+  return { dirs, download, place, clean, remove: (kind, name) => fs.rmSync(path.join(dirs[kind], name), { recursive: true, force: true }) };
 }
 
 const readOrigin = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir, '.origin.json'), 'utf8')); } catch { return null; } };
 
-module.exports = { createInstaller, parseSource, readOrigin, NAME };
+module.exports = { createInstaller, parseSource, readOrigin, isPrivate, NAME };

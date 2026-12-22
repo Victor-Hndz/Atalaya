@@ -12,6 +12,8 @@
       noPlaces: 'No he encontrado ninguna carpeta sincronizada en este equipo. Sirve cualquiera que veáis todos: OneDrive, SharePoint, Dropbox, Google Drive o una unidad de red.', otherFolder: 'Otra carpeta', otherFolderHelp: 'Por ejemplo, una de la red.',
       invite: 'Invitar a otras personas', giveAccess: 'Da acceso a la carpeta «{0}», con permiso para editar. En OneDrive: botón derecho sobre ella y «Compartir». Si es una biblioteca de SharePoint de tu equipo, ya lo tienen.', showFolder: 'Ver la carpeta', sendInvite: 'Envíales la invitación, con los pasos para unirse.', copyInvite: 'Copiar la invitación', inviteCopied: 'Invitación copiada: pégala en un correo o un chat',
       invitation: 'Te invito al tablero «{0}» de Atalaya.\n\n1. Te he compartido la carpeta «{1}». Si es de OneDrive, ábrela en la web y pulsa «Agregar acceso directo a Mis archivos»; si no, haz que se sincronice con tu equipo.\n2. Si no tienes Atalaya, descárgala de {2}\n3. En Atalaya, abre «Extensiones», en el menú de la izquierda, y activa «Compartir tableros».\n4. Pulsa «Unirme a un tablero»: «{0}» aparecerá en la lista. Si acabas de añadir la carpeta, puede tardar un minuto.',
+      extGo: 'Con el tablero van las extensiones que tiene activas, con sus ajustes: {0}.', extPrivate: 'Extensiones privadas', extPrivateHelp: 'Si no la marcas, su nombre, sus ajustes y sus datos se quedan en este equipo.',
+      extKept: 'Se quedan en este equipo', extSend: 'Compartir también', extSendConfirm: 'Su nombre, sus ajustes y sus datos en las tarjetas irán a la carpeta. No se puede quitar después: los demás ya lo tendrán.', extSent: '«{0}» ya se comparte',
       scope: 'Qué se comparte', whole: 'El tablero entero', epic: 'Solo la épica {0}', start: 'Compartir', started: 'Tablero compartido',
       join: 'Unirse a un tablero compartido', openIt: 'Abrirlo', noneYet: 'Todavía no hay ninguno en las carpetas de este equipo. Si te acaban de dar acceso, espera a que se sincronice.', elsewhere: 'Buscar en otra carpeta',
       search: 'Buscar', none: 'No hay tableros compartidos en esa carpeta.', joinOne: 'Unirme', joined: 'Unido al tablero compartido',
@@ -42,6 +44,8 @@
       noPlaces: 'I found no synced folder on this computer. Any folder you can all see works: OneDrive, SharePoint, Dropbox, Google Drive or a network drive.', otherFolder: 'Another folder', otherFolderHelp: 'For example, one on the network.',
       invite: 'Invite other people', giveAccess: 'Give access to the folder "{0}", with permission to edit. In OneDrive: right-click it and choose "Share". If it is a SharePoint library of your team, they already have it.', showFolder: 'See the folder', sendInvite: 'Send them the invitation, with the steps to join.', copyInvite: 'Copy the invitation', inviteCopied: 'Invitation copied: paste it in an email or a chat',
       invitation: 'I invite you to the board "{0}" in Atalaya.\n\n1. I have shared the folder "{1}" with you. If it is in OneDrive, open it on the web and choose "Add shortcut to My files"; if not, make it sync to your computer.\n2. If you do not have Atalaya, download it from {2}\n3. In Atalaya, open "Extensions", in the menu on the left, and turn on "Share boards".\n4. Press "Join a board": "{0}" will be in the list. If you have just added the folder, it may take a minute.',
+      extGo: 'The extensions turned on in the board go with it, with their settings: {0}.', extPrivate: 'Private extensions', extPrivateHelp: 'If you do not tick it, its name, settings and data stay on this computer.',
+      extKept: 'They stay on this computer', extSend: 'Share it too', extSendConfirm: 'Its name, its settings and its data in the cards will go to the folder. It cannot be taken back later: the others will already have it.', extSent: '"{0}" is now shared',
       scope: 'What is shared', whole: 'The whole board', epic: 'Only the epic {0}', start: 'Share', started: 'Board shared',
       join: 'Join a shared board', openIt: 'Open it', noneYet: 'There is none yet in the folders of this computer. If you have just been given access, wait for it to sync.', elsewhere: 'Look in another folder',
       search: 'Search', none: 'No shared boards in that folder.', joinOne: 'Join', joined: 'Joined the shared board',
@@ -179,14 +183,25 @@
     const place = placeChoice(ctx, found);
     const scope = ctx.el('select');
     scope.append(new Option(tx(ctx, 'whole'), ''), ...ctx.board.epics.filter((e) => !e.archived).map((e) => new Option(tx(ctx, 'epic', `${e.id} ${e.title}`), e.id)));
-    const start = ctx.button(tx(ctx, 'start'), () => ctx.run(ctx.api('POST', ctx.url('start'), { ...place.read(), epic: scope.value }).then(async () => {
+    // Lo que va con el tablero: las extensiones activas y, solo si se marcan, las privadas.
+    const hidden = ctx.view.private ?? [];
+    const going = Object.keys(ctx.board.extensions).filter((name) => name !== 'share' && !hidden.includes(name));
+    const extras = ctx.el('fieldset', 'ext-list');
+    extras.append(ctx.el('legend', '', tx(ctx, 'extPrivate')), ...hidden.map((name) => {
+      const label = ctx.el('label');
+      label.append(Object.assign(ctx.el('input'), { type: 'checkbox', value: name }), ctx.el('b', '', ctx.extTitle(name)), ctx.el('small', '', tx(ctx, 'extPrivateHelp')));
+      return label;
+    }));
+    const chosen = () => [...extras.querySelectorAll('input:checked')].map((x) => x.value);
+    const start = ctx.button(tx(ctx, 'start'), () => ctx.run(ctx.api('POST', ctx.url('start'), { ...place.read(), epic: scope.value, private: chosen() }).then(async () => {
       ctx.toast(tx(ctx, 'started'));
       await ctx.refresh();
       openStatus(latest);
     })), 'primary');
     const row = ctx.el('div', 'row');
     row.append(ctx.el('span', 'spacer'), start);
-    panel.replaceChildren(...(join.open ? [join] : []), place.node, field(ctx, tx(ctx, 'scope'), scope), row, ...(join.open ? [] : [join]));
+    panel.replaceChildren(...(join.open ? [join] : []), place.node, field(ctx, tx(ctx, 'scope'), scope),
+      ...(going.length ? [ctx.el('p', 'muted', tx(ctx, 'extGo', going.map(ctx.extTitle).join(', ')))] : []), ...(hidden.length ? [extras] : []), row, ...(join.open ? [] : [join]));
   }
 
   // Lo que falta para que entren los demás: darles acceso a la carpeta y decirles cómo unirse.
@@ -233,6 +248,23 @@
     return item;
   }
 
+  // Las privadas que no van a la carpeta, con la opción de compartirlas.
+  function privateList(ctx, names) {
+    const list = ctx.el('ul', 'list');
+    list.append(...names.map((name) => {
+      const item = ctx.el('li', 'row');
+      const title = ctx.extTitle(name);
+      const send = ctx.button(tx(ctx, 'extSend'), async () => {
+        if (!(await ctx.ask({ title: `${tx(ctx, 'extSend')}: ${title}`, text: tx(ctx, 'extSendConfirm'), ok: tx(ctx, 'extSend'), danger: true }))) return;
+        await ctx.run(ctx.api('POST', ctx.url('private'), { name }).then(() => { ctx.toast(tx(ctx, 'extSent', title)); ctx.closeView(); return ctx.refresh(); }));
+      });
+      send.setAttribute('aria-label', `${send.textContent}: ${title}`);
+      item.append(ctx.el('span', '', title), ctx.el('span', 'spacer'), send);
+      return item;
+    }));
+    return list;
+  }
+
   function openStatus(ctx) {
     const v = ctx.view;
     const epic = ctx.board.epics.find((e) => e.id === v.epic);
@@ -242,6 +274,7 @@
       ctx.el('div', 'subline', tx(ctx, 'what', v.epic ? tx(ctx, 'epic', `${v.epic} ${epic?.title ?? ''}`) : tx(ctx, 'whole'))),
       ctx.el('div', 'subline', tx(ctx, 'node', v.node, v.entries)),
       ...(v.online ? [inviteBox(ctx)] : []),
+      ...(v.private?.length ? [ctx.el('h3', '', tx(ctx, 'extKept')), privateList(ctx, v.private)] : []),
       ctx.el('h3', '', tx(ctx, 'people')),
     );
     if (v.presence.length) {
