@@ -1,0 +1,776 @@
+'use strict';
+// Las reglas de un tablero: con qué nace, qué vale en cada campo, qué se completa o se archiva solo, qué se deshace, y cómo se exporta y
+// se importa. Funciones sobre el tablero en memoria, sin disco ni red: valen en Node y en el navegador (la demo de la web).
+(() => {
+  const MODES = ['private', 'shared'];
+  const PRIORITIES = ['high', 'medium', 'low'];
+  const COLOR = /^#[0-9a-f]{6}$/i;
+  const ROLE = /^[a-z][a-z0-9-]*$/;
+  const CARD_TEXTS = ['title', 'description', 'column', 'epic', 'group', 'parent', 'type', 'size', 'blocked'];
+  // owners: el primero es el principal.
+  const CARD_LISTS = ['tags', 'dependsOn', 'owners'];
+  const CARD_DEFAULTS = {
+    title: '', description: '', column: '', order: 0, epic: '', group: '', parent: '', priority: 'medium',
+    tags: [], dependsOn: [], type: '', size: '', estimateH: 0, validations: [], blocked: '', creator: '', owners: [], archived: false, doneAt: '',
+  };
+  // Horas que una tarjeta suelta pasa en la columna done antes de archivarse sola (0: al llegar).
+  const ARCHIVE_AFTER_H = 24;
+
+  // Tipos de los campos que declaran las extensiones en extension.json, con su valor por defecto.
+  const FIELD_TYPES = { text: '', list: [], number: 0, object: {}, json: null };
+  const EPIC_DEFAULTS = { title: '', color: '', description: '', groups: [], completed: false, archived: false };
+  // Con qué nace un tablero, en el idioma de la página que lo crea o, si no se sabe, en el del sistema.
+  const START_TEXTS = {
+    es: { title: 'Mi tablero', imported: 'Importado', todo: 'Pendiente', doing: 'En curso', done: 'Hecho', types: ['tarea', 'error', 'mejora'], validations: ['Probado', 'Revisado'] },
+    en: { title: 'My board', imported: 'Imported', todo: 'To do', doing: 'Doing', done: 'Done', types: ['task', 'bug', 'improvement'], validations: ['Tested', 'Reviewed'] },
+  };
+  const SYSTEM_LANG = Intl.DateTimeFormat().resolvedOptions().locale.startsWith('es') ? 'es' : 'en';
+  const startTexts = (lang) => (Object.hasOwn(START_TEXTS, lang ?? '') ? START_TEXTS[lang] : START_TEXTS[SYSTEM_LANG]);
+  const startCatalogs = ({ types, validations }) => ({ types: [...types], sizes: [{ id: 'S', hours: 2 }, { id: 'M', hours: 8 }, { id: 'L', hours: 24 }], validations: [...validations] });
+  // Lo que cambia en cada escritura y no cuenta para saber si una tarjeta es la misma.
+  const META = ['version', 'updatedAt', 'updatedBy'];
+
+  function httpError(message, status = 400, extra = {}) {
+    return Object.assign(new Error(message), { status, extra });
+  }
+
+  // T-12 → 12.
+  function idNumber(id) {
+    return Number(String(id ?? '').split('-')[1]) || 0;
+  }
+
+  function newBoard(title, lang) {
+    const texts = startTexts(lang);
+    return {
+      id: crypto.randomUUID(),
+      title: title ?? texts.title,
+      mode: 'private',
+      archiveAfterH: ARCHIVE_AFTER_H,
+      package: '',
+      extensions: {},
+      ext: {},
+      next: { T: 1, E: 1 },
+      columns: [
+        { id: 'todo', name: texts.todo, role: 'todo', color: '' },
+        { id: 'doing', name: texts.doing, role: 'doing', color: '' },
+        { id: 'done', name: texts.done, role: 'done', color: '' },
+      ],
+      catalogs: startCatalogs(texts),
+      people: {},
+      epics: [],
+      cards: [],
+    };
+  }
+
+  // Completa los campos que falten en tableros guardados antes de que existieran.
+  function upgrade(board) {
+    const nextId = (list) => Math.max(0, ...list.map((x) => idNumber(x.id))) + 1;
+    board.epics ??= [];
+    board.next ??= { T: nextId(board.cards), E: nextId(board.epics) };
+    board.catalogs ??= startCatalogs(startTexts());
+    board.people ??= {};
+    board.package ??= '';
+    board.extensions ??= {};
+    board.ext ??= {};
+    board.archiveAfterH ??= ARCHIVE_AFTER_H;
+    board.columns = board.columns.map((c) => ({ role: '', color: '', ...c }));
+    board.epics = board.epics.map((e) => ({ ...structuredClone(EPIC_DEFAULTS), version: 1, ...e }));
+    // Una tarjeta hecha de antes toma como llegada a done su última edición.
+    const done = doneColumns(board);
+    board.cards = board.cards.map(({ owner, ...c }) => ({
+      ...structuredClone(CARD_DEFAULTS), owners: owner ? [owner] : [],
+      doneAt: done.has(c.column) ? c.updatedAt || c.createdAt || new Date().toISOString() : '', ...c,
+    }));
+    return board;
+  }
+
+  function doneColumns(board) {
+    return new Set(board.columns.filter((c) => c.role === 'done').map((c) => c.id));
+  }
+
+  // Llegada a done (doneAt) y archivado de las sueltas. En cada escritura: una tarjeta que llega a done o se restaura estando
+  // en done apunta la hora (salvo si la escritura ya trae otra, como la de otro equipo), y una suelta que llega se archiva si
+  // el tablero no tiene plazo. Con sweep (el barrido periódico), se archivan las sueltas que llevan en done el plazo del tablero.
+  function syncCards(board, changes, at, sweep = false) {
+    const done = doneColumns(board);
+    for (const card of board.cards) {
+      const before = changes.find((c) => c.kind === 'card' && c.id === card.id)?.before;
+      const arrived = done.has(card.column) && !card.doneAt;
+      const restored = before?.archived && !card.archived && done.has(card.column) && card.doneAt === before.doneAt;
+      if (arrived || restored || (!done.has(card.column) && card.doneAt)) {
+        touch(board, changes, 'card', card.id);
+        card.doneAt = done.has(card.column) ? at : '';
+      }
+      if (card.epic || card.archived || !card.doneAt) continue;
+      const due = sweep ? board.archiveAfterH > 0 && Date.parse(at) - Date.parse(card.doneAt) >= board.archiveAfterH * 36e5 : arrived && board.archiveAfterH === 0;
+      if (!due) continue;
+      touch(board, changes, 'card', card.id);
+      card.archived = true;
+    }
+  }
+
+  // Una épica con tarjetas, todas en la columna con rol done, se completa y se archiva; si vuelve a tener algo pendiente, se reabre y
+  // sale del archivo: si no, lo pendiente quedaría oculto. Archivar a mano una épica sin completar no cambia aquí.
+  function syncEpics(board, changes) {
+    const done = new Set(board.columns.filter((c) => c.role === 'done').map((c) => c.id));
+    for (const epic of board.epics) {
+      const cards = board.cards.filter((c) => c.epic === epic.id);
+      const completed = cards.length > 0 && cards.every((c) => done.has(c.column));
+      if (completed === epic.completed) continue;
+      touch(board, changes, 'epic', epic.id);
+      epic.completed = completed;
+      epic.archived = completed;
+    }
+  }
+
+  const SETTING_TYPES = { text: (v) => typeof v === 'string', number: (v) => Number.isFinite(v), boolean: (v) => typeof v === 'boolean', list: (v) => Array.isArray(v) && v.every((x) => typeof x === 'string') };
+
+  function fieldDefaults(specs) {
+    return Object.fromEntries(Object.entries(specs).map(([f, s]) => [f, structuredClone(s.default ?? FIELD_TYPES[s.type])]));
+  }
+
+  // Campos de extensión que llegan por la API, según su tipo; los readOnly solo los escribe la propia extensión, salvo al importar
+  // una exportación JSON (exact), que es una copia del tablero.
+  function cleanFields(data, specs, clean, exact = false) {
+    for (const [f, spec] of Object.entries(specs)) {
+      const value = data[f];
+      if ((spec.readOnly && !exact) || value === undefined) continue;
+      if (spec.type === 'text') clean[f] = String(value ?? '').trim();
+      else if (spec.type === 'list') clean[f] = toList(value);
+      else if (spec.type === 'number') {
+        if (value === null || value === '') continue;
+        clean[f] = Number(value);
+        if (!Number.isFinite(clean[f]) || (!spec.signed && clean[f] < 0)) throw httpError(`${f} must be a number${spec.signed ? '' : ' ≥ 0'}`);
+      } else {
+        if (spec.type === 'object' && (typeof value !== 'object' || value === null || Array.isArray(value))) throw httpError(`${f} must be an object`);
+        clean[f] = structuredClone(value);
+      }
+    }
+    return clean;
+  }
+
+  function toList(value) {
+    const list = Array.isArray(value) ? value : String(value ?? '').split(',');
+    return [...new Set(list.map((x) => String(x).trim()).filter(Boolean))];
+  }
+
+  function cleanColor(value) {
+    const color = String(value ?? '').trim();
+    if (color && !COLOR.test(color)) throw httpError(`invalid color: ${color} (use #rrggbb)`);
+    return color;
+  }
+
+  function requireText(clean, field) {
+    if (clean[field] !== undefined && !clean[field]) throw httpError(`${field} cannot be empty`);
+  }
+
+  function cleanCard(data, specs = {}, exact = false) {
+    const clean = cleanFields(data, specs, {}, exact);
+    for (const f of CARD_TEXTS) if (data[f] !== undefined) clean[f] = String(data[f] ?? '').trim();
+    for (const f of CARD_LISTS) if (data[f] !== undefined) clean[f] = toList(data[f]);
+    if (data.priority !== undefined) {
+      if (!PRIORITIES.includes(data.priority)) throw httpError(`priority must be one of ${PRIORITIES.join(', ')}`);
+      clean.priority = data.priority;
+    }
+    for (const f of ['order', 'estimateH']) {
+      if (data[f] === undefined || data[f] === null || data[f] === '') continue;
+      clean[f] = Number(data[f]);
+      if (!Number.isFinite(clean[f]) || (f === 'estimateH' && clean[f] < 0)) throw httpError(`${f} must be a number${f === 'estimateH' ? ' ≥ 0' : ''}`);
+    }
+    if (data.validations !== undefined) {
+      if (!Array.isArray(data.validations)) throw httpError('validations must be a list of {name, ok}');
+      clean.validations = data.validations
+        .filter((v) => String(v?.name ?? '').trim())
+        .map((v) => ({ name: String(v.name).trim(), ok: v.ok === true }));
+    }
+    if (data.archived !== undefined) {
+      if (typeof data.archived !== 'boolean') throw httpError('archived must be true or false');
+      clean.archived = data.archived;
+    }
+    // doneAt lo pone el servidor; solo una copia exacta (JSON) trae el suyo.
+    if (exact && typeof data.doneAt === 'string') clean.doneAt = data.doneAt;
+    requireText(clean, 'title');
+    return clean;
+  }
+
+  function checkCard(board, card) {
+    if (!board.columns.some((c) => c.id === card.column)) throw httpError(`column not found: ${card.column}`);
+    const epic = card.epic ? board.epics.find((e) => e.id === card.epic) : null;
+    if (card.epic && !epic) throw httpError(`epic not found: ${card.epic}`);
+    if (card.group && !epic) throw httpError('a group needs its epic');
+    if (card.group && !epic.groups.some((g) => g.code === card.group)) throw httpError(`epic ${epic.id} has no group ${card.group}`);
+    if (card.type && !board.catalogs.types.includes(card.type)) throw httpError(`type not in the catalog: ${card.type}`);
+    if (card.size && !board.catalogs.sizes.some((s) => s.id === card.size)) throw httpError(`size not in the catalog: ${card.size}`);
+    for (const other of card.dependsOn) {
+      if (other === card.id) throw httpError(`${card.id} cannot depend on itself`);
+      if (!board.cards.some((c) => c.id === other)) throw httpError(`card not found: ${other}`);
+    }
+    for (let p = card.parent; p; p = board.cards.find((c) => c.id === p)?.parent) {
+      if (p === card.id) throw httpError(`${card.id} cannot be a subtask of itself or of its subtasks`);
+      if (!board.cards.some((c) => c.id === p)) throw httpError(`card not found: ${p}`);
+    }
+  }
+
+  function cleanColumn(data) {
+    const clean = {};
+    if (data.name !== undefined) clean.name = String(data.name ?? '').trim();
+    if (data.role !== undefined) {
+      clean.role = String(data.role ?? '').trim();
+      if (clean.role && !ROLE.test(clean.role)) throw httpError(`invalid role: ${clean.role} (lowercase letters, digits and dashes)`);
+    }
+    if (data.color !== undefined) clean.color = cleanColor(data.color);
+    requireText(clean, 'name');
+    return clean;
+  }
+
+  function cleanEpic(data, specs = {}, exact = false) {
+    const clean = cleanFields(data, specs, {}, exact);
+    for (const f of ['title', 'description']) if (data[f] !== undefined) clean[f] = String(data[f] ?? '').trim();
+    if (data.color !== undefined) clean.color = cleanColor(data.color);
+    if (data.archived !== undefined) {
+      if (typeof data.archived !== 'boolean') throw httpError('archived must be true or false');
+      clean.archived = data.archived;
+    }
+    if (data.groups !== undefined) {
+      if (!Array.isArray(data.groups)) throw httpError('groups must be a list of {code, title}');
+      clean.groups = data.groups
+        .map((g) => ({ code: String(g?.code ?? '').trim(), title: String(g?.title ?? '').trim() }))
+        .filter((g) => g.code);
+      if (new Set(clean.groups.map((g) => g.code)).size !== clean.groups.length) throw httpError('repeated group codes');
+    }
+    requireText(clean, 'title');
+    return clean;
+  }
+
+  function cleanCatalogs(data) {
+    const clean = {};
+    for (const f of ['types', 'validations']) if (data[f] !== undefined) clean[f] = toList(data[f]);
+    if (data.sizes !== undefined) {
+      if (!Array.isArray(data.sizes)) throw httpError('sizes must be a list of {id, hours}');
+      clean.sizes = data.sizes.map((s) => ({ id: String(s?.id ?? '').trim(), hours: s?.hours === null || s?.hours === '' ? NaN : Number(s?.hours) }));
+      if (clean.sizes.some((s) => !s.id || !Number.isFinite(s.hours) || s.hours < 0)) throw httpError('each size needs an id and hours ≥ 0');
+      if (new Set(clean.sizes.map((s) => s.id)).size !== clean.sizes.length) throw httpError('repeated size ids');
+    }
+    return clean;
+  }
+
+  // Lo que se pone en las tarjetas en lugar de un tipo, una talla, un grupo o una validación que cambia de nombre o se quita:
+  // {antes: después}, con '' para dejarlas sin él.
+  function cleanRename(map, kept) {
+    const clean = new Map(Object.entries(map ?? {}).map(([from, to]) => [from, String(to ?? '').trim()]));
+    const unknown = [...clean.values()].find((to) => to && !kept.includes(to));
+    if (unknown !== undefined) throw httpError(`rename: ${unknown} is not in the list`);
+    return clean;
+  }
+
+  // Las tarjetas a las que hay que cambiar ese campo. Se niega si alguna se quedaría con uno que ya no está en la lista.
+  function cardsToRename(cards, field, map, kept) {
+    const renames = cleanRename(map, kept);
+    const moves = cards.filter((c) => c[field]).map((card) => ({ card, field, value: renames.get(card[field]) ?? card[field] }));
+    const lost = moves.find(({ value }) => value && !kept.includes(value));
+    if (lost) throw httpError(`${field} ${lost.value} is used by ${lost.card.id}`, 409);
+    return moves.filter(({ card, value }) => value !== card[field]);
+  }
+
+  function setInCards(board, changes, moves) {
+    for (const { card, field, value } of moves) {
+      touch(board, changes, 'card', card.id);
+      card[field] = value;
+    }
+  }
+
+  // Quien escribe manda la versión que leyó: si ya hay otra, 409 con lo actual. Sin versión se acepta.
+  function checkVersion(kind, item, version) {
+    if (version !== undefined && version !== item.version) throw httpError(`${item.id ?? kind} changed since version ${version}`, 409, { [kind]: item });
+  }
+
+  // Las columnas y los catálogos no guardan versión: es una huella de su contenido, que basta para saber si otro los ha cambiado.
+  const stamped = (item) => ({ ...item, version: fingerprint(JSON.stringify(Object.entries(item).sort())) });
+
+  // FNV-1a de 32 bits: solo dice si algo ha cambiado, no protege nada. En el navegador no hay un sha256 que conteste al momento.
+  function fingerprint(text) {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+    return (hash >>> 0).toString(16).padStart(8, '0');
+  }
+
+  // Tarjetas que se pasan a una épica al crearla o editarla (cards: [ids]), p. ej. sueltas que han crecido.
+  function cardsToMove(board, ids) {
+    if (ids === undefined) return [];
+    if (!Array.isArray(ids)) throw httpError('cards must be a list of card ids');
+    const missing = ids.find((id) => !board.cards.some((c) => c.id === id));
+    if (missing !== undefined) throw httpError(`card not found: ${missing}`);
+    return board.cards.filter((c) => ids.includes(c.id));
+  }
+
+  function moveIntoEpic(board, changes, cards, epicId) {
+    for (const card of cards.filter((c) => c.epic !== epicId)) {
+      touch(board, changes, 'card', card.id);
+      Object.assign(card, { epic: epicId, group: '' });
+    }
+  }
+
+  function endOrder(board, column, exceptId) {
+    return Math.max(0, ...board.cards.filter((c) => c.column === column && c.id !== exceptId).map((c) => c.order)) + 1;
+  }
+
+  // Estado de lo que toca una escritura: una tarjeta o épica por id, o las columnas, los catálogos o el título, modo y plazo de archivado.
+  // Los datos de tablero de una extensión van en board.ext[nombre] y su tipo es "ext:<nombre>".
+  function stateOf(board, kind, id) {
+    if (kind === 'card' || kind === 'epic') return board[`${kind}s`].find((x) => x.id === id) ?? null;
+    if (kind === 'board') return { title: board.title, mode: board.mode, archiveAfterH: board.archiveAfterH };
+    if (kind.startsWith('ext:')) return board.ext[kind.slice(4)] ?? null;
+    return board[kind];
+  }
+
+  function setState(board, kind, id, value) {
+    if (kind === 'board') return Object.assign(board, value);
+    if (kind.startsWith('ext:')) {
+      if (value === null) delete board.ext[kind.slice(4)];
+      else board.ext[kind.slice(4)] = value;
+      return;
+    }
+    if (kind !== 'card' && kind !== 'epic') return (board[kind] = value);
+    const list = board[`${kind}s`];
+    const i = list.findIndex((x) => x.id === id);
+    if (value === null) list.splice(i, 1);
+    else if (i >= 0) list[i] = value;
+    else list.push(value);
+  }
+
+  function sameState(a, b) {
+    const strip = (x) => (x && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).filter(([k]) => !META.includes(k))) : x);
+    return JSON.stringify(strip(a)) === JSON.stringify(strip(b));
+  }
+
+  // Guarda el estado previo de lo que se va a cambiar, una sola vez por escritura.
+  // Lo que esa persona puede deshacer y rehacer, en orden: de cada cambio, la última entrada que lo hizo o lo deshizo. Un cambio
+  // propio nuevo cierra el rehacer. Lo que escribe una extensión por su cuenta (via) no cuenta.
+  function undoSteps(entries, userId) {
+    const undo = new Map();
+    const redo = new Map();
+    for (const entry of entries) {
+      if (entry.by !== userId || entry.via) continue;
+      if (entry.undoes) {
+        undo.delete(entry.undoes);
+        redo.set(entry.undoes, entry);
+        continue;
+      }
+      if (entry.redoes) redo.delete(entry.redoes);
+      else redo.clear();
+      undo.set(entry.redoes ?? entry.id, entry);
+    }
+    return { undo, redo };
+  }
+
+  function touch(board, changes, kind, id = null) {
+    if (!changes.some((c) => c.kind === kind && c.id === id)) changes.push({ kind, id, before: structuredClone(stateOf(board, kind, id)) });
+  }
+
+  // El orden es fraccionario (al soltar entre dos, la media); si dos quedan casi pegados, la columna se renumera.
+  function renumber(board, changes, column) {
+    const list = board.cards.filter((c) => c.column === column).sort((a, b) => a.order - b.order);
+    if (list.every((c, i) => i === 0 || c.order - list[i - 1].order >= 1e-6)) return;
+    list.forEach((c, i) => {
+      if (c.order === i + 1) return;
+      touch(board, changes, 'card', c.id);
+      c.order = i + 1;
+    });
+  }
+
+  // Exportar e importar. El formato Markdown está descrito en docs/ia/markdown-format.md.
+  const MD_CARD_FIELDS = ['priority', 'type', 'size', 'estimateH', 'epic', 'group', 'parent', 'dependsOn', 'tags', 'owners', 'creator', 'validations', 'blocked', 'archived'];
+  // De las extensiones activas solo van al Markdown los campos de texto, lista y número que no son readOnly.
+  const MD_EXT_TYPES = ['text', 'list', 'number'];
+
+  function markdownFields(specs) {
+    return Object.entries(specs).filter(([, s]) => MD_EXT_TYPES.includes(s.type) && !s.readOnly).map(([f]) => f);
+  }
+
+  function indent(text) {
+    return text.split('\n').map((line) => (line ? `  ${line}` : ''));
+  }
+
+  function slug(text) {
+    return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'board';
+  }
+
+  // Las sueltas van en su sección y llevan su columna en una línea.
+  function cardToMarkdown(board, card, specs) {
+    const done = board.columns.find((c) => c.id === card.column)?.role === 'done';
+    const lines = [`- [${done ? 'x' : ' '}] ${card.id} ${card.title}`, ...(card.epic ? [] : [`  - column: ${card.column}`])];
+    const defaults = { ...CARD_DEFAULTS, ...fieldDefaults(specs) };
+    for (const f of [...MD_CARD_FIELDS, ...markdownFields(specs)]) {
+      const value = card[f] ?? defaults[f];
+      // owners vacío se escribe: al importar, sin la línea la tarjeta nueva sería de quien importa.
+      if (f !== 'owners' && JSON.stringify(value) === JSON.stringify(defaults[f])) continue;
+      const text = f === 'validations' ? value.map((v) => `[${v.ok ? 'x' : ' '}] ${v.name}`).join(', ') : typeof value === 'boolean' ? (value ? 'yes' : 'no') : [value].flat().join(', ');
+      lines.push(`  - ${f}: ${text}`.trimEnd());
+    }
+    if (card.description) lines.push('', ...indent(card.description));
+    return [...lines, ''];
+  }
+
+  function epicToMarkdown(epic) {
+    const lines = [`### ${epic.id} ${epic.title}`];
+    if (epic.color) lines.push(`- color: ${epic.color}`);
+    lines.push(`- archived: ${epic.archived ? 'yes' : 'no'}`, `- completed: ${epic.completed ? 'yes' : 'no'}`);
+    for (const g of epic.groups) lines.push(`- group: ${g.code} ${g.title}`.trimEnd());
+    if (epic.description) lines.push('', ...indent(epic.description));
+    return [...lines, ''];
+  }
+
+  // Un tablero entero, una épica (sus tarjetas) o una tarjeta (con sus subtareas); siempre con las columnas, los catálogos y las personas.
+  function toMarkdown(board, { epic, card } = {}, specs = {}) {
+    let { cards, epics } = board;
+    let scope = 'board';
+    if (card) {
+      const ids = new Set([card]);
+      for (let grew = true; grew;) {
+        grew = false;
+        for (const c of board.cards) {
+          if (!ids.has(c.parent) || ids.has(c.id)) continue;
+          ids.add(c.id);
+          grew = true;
+        }
+      }
+      cards = cards.filter((c) => ids.has(c.id));
+      epics = epics.filter((e) => cards.some((c) => c.epic === e.id));
+      scope = `card ${card}`;
+    } else if (epic) {
+      cards = cards.filter((c) => c.epic === epic);
+      epics = epics.filter((e) => e.id === epic);
+      scope = `epic ${epic}`;
+    }
+    const { types, sizes, validations } = board.catalogs;
+    const columnIndex = (c) => board.columns.findIndex((col) => col.id === c.column);
+    const loose = cards.filter((c) => !c.epic).sort((a, b) => columnIndex(a) - columnIndex(b) || a.order - b.order);
+    return [
+      '---', 'format: atalaya/1', `board: ${board.id}`, `mode: ${board.mode}`, `scope: ${scope}`, '---', '',
+      `# ${board.title}`, '',
+      '## Catalogs', `- types: ${types.join(', ')}`, `- sizes: ${sizes.map((s) => `${s.id} ${s.hours}`).join(', ')}`, `- validations: ${validations.join(', ')}`, '',
+      '## People', ...Object.entries(board.people).map(([id, p]) => `- ${id}: ${p.name} ${p.color}`), '',
+      '## Epics', '', ...epics.flatMap(epicToMarkdown),
+      '## Columns', '',
+      ...board.columns.flatMap((col) => [
+        `### ${col.name}`, `- id: ${col.id}`, ...(col.role ? [`- role: ${col.role}`] : []), ...(col.color ? [`- color: ${col.color}`] : []), '',
+        ...cards.filter((c) => c.column === col.id && c.epic).sort((a, b) => a.order - b.order).flatMap((c) => cardToMarkdown(board, c, specs)),
+      ]),
+      ...(loose.length ? ['## Loose', '', ...loose.flatMap((c) => cardToMarkdown(board, c, specs))] : []),
+    ].join('\n');
+  }
+
+  // Lee el Markdown a bloques: cabeceras, líneas "- campo: valor" y texto sangrado de dos espacios (la descripción).
+  function fromMarkdown(text, extraFields = []) {
+    const lines = text.replace(/\r\n?/g, '\n').split('\n');
+    const model = { columns: [], epics: [], cards: [] };
+    let start = 0;
+    const end = lines[0].trim() === '---' ? lines.findIndex((line, i) => i > 0 && line.trim() === '---') : -1;
+    if (end > 0) {
+      for (const line of lines.slice(1, end)) {
+        const m = /^mode:\s*(\S+)/.exec(line);
+        if (m) model.mode = m[1];
+      }
+      start = end + 1;
+    }
+    const items = [];
+    let section = '';
+    let item = null;
+    let column = null;
+    for (const line of lines.slice(start)) {
+      let m = /^(#{1,3}) (.*)$/.exec(line);
+      if (m) {
+        const [, level, title] = m;
+        item = null;
+        if (level === '#') model.title = title.trim();
+        else if (level === '##') {
+          section = title.trim().toLowerCase();
+          if (section === 'catalogs' || section === 'people') items.push((item = { kind: section, fields: [], text: [], inFields: true }));
+        } else if (section === 'epics' || section === 'columns') {
+          items.push((item = { kind: section.slice(0, -1), heading: title.trim(), fields: [], text: [], inFields: true }));
+          if (item.kind === 'column') column = item;
+        }
+        continue;
+      }
+      m = /^- \[[ xX]\] (.*)$/.exec(line);
+      if (m) {
+        items.push((item = { kind: 'card', heading: m[1].trim(), column: section === 'columns' ? column : null, fields: [], text: [], inFields: true }));
+        continue;
+      }
+      if (!item) continue;
+      const field = (item.kind === 'card' ? /^ {2}- ([^:\s]+):\s?(.*)$/ : /^- ([^:\s]+):\s?(.*)$/).exec(line);
+      if (item.inFields && field) {
+        item.fields.push([field[1], field[2].trim()]);
+        continue;
+      }
+      item.inFields = false;
+      if (!line.trim()) {
+        if (item.text.length) item.text.push('');
+      } else if (line.startsWith('  ')) item.text.push(line.slice(2));
+      else if (item.kind !== 'card') item.text.push(line);
+    }
+
+    const cardFields = Object.fromEntries([...MD_CARD_FIELDS, 'column', ...extraFields].map((f) => [f.toLowerCase(), f]));
+    const list = (value) => value.split(',').map((x) => x.trim()).filter(Boolean);
+    for (const it of items) {
+      const f = Object.fromEntries(it.fields);
+      const description = it.text.length ? it.text.join('\n').trim() : undefined;
+      if (it.kind === 'catalogs') {
+        model.catalogs = {
+          types: f.types,
+          validations: f.validations,
+          sizes: f.sizes === undefined ? undefined : list(f.sizes).map((s) => ({ id: s.split(/\s+/)[0], hours: Number(s.split(/\s+/)[1] ?? 0) })),
+        };
+      } else if (it.kind === 'people') {
+        model.people = Object.fromEntries(it.fields.map(([id, value]) => {
+          const [, name, color] = /^(.*?)\s*(#[0-9a-f]{6})?$/i.exec(value);
+          return [id, { name: name || id, color }];
+        }));
+      } else if (it.kind === 'epic') {
+        const [, id, title] = /^(?:(E-\d+)\s+)?(.*)$/.exec(it.heading);
+        const groups = it.fields.filter(([k]) => k === 'group').map(([, v]) => ({ code: v.split(/\s+/)[0], title: v.split(/\s+/).slice(1).join(' ') }));
+        model.epics.push({ id, title, color: f.color, archived: f.archived === undefined ? undefined : /^(yes|true)$/i.test(f.archived), groups, description });
+      } else if (it.kind === 'column') {
+        model.columns.push((it.model = { id: f.id, name: it.heading, role: f.role, color: f.color }));
+      } else {
+        const [, id, title] = /^(?:(T-\d+)\s+)?(.*)$/.exec(it.heading);
+        const card = { id, title, description, columnOf: it.column?.model };
+        for (const [key, value] of it.fields) {
+          const name = cardFields[key.toLowerCase()];
+          if (!name) continue;
+          if (name === 'archived') card.archived = /^(yes|true)$/i.test(value);
+          else card[name] = name !== 'validations' ? value : list(value).map((v) => {
+            const check = /^\[([ xX]?)\]\s*(.*)$/.exec(v);
+            return check ? { name: check[2], ok: check[1].toLowerCase() === 'x' } : { name: v, ok: false };
+          });
+        }
+        model.cards.push(card);
+      }
+    }
+    return model;
+  }
+
+  function parseImport(content, specs = {}) {
+    if (typeof content !== 'string' || !content.trim()) throw httpError('content is required: a Markdown or JSON export');
+    if (!content.trim().startsWith('{')) return fromMarkdown(content, markdownFields(specs));
+    let data;
+    try {
+      data = JSON.parse(content);
+    } catch {
+      throw httpError('invalid JSON file');
+    }
+    const b = data.board ?? data;
+    // JSON es la copia exacta: trae también el paquete, las extensiones activas, sus datos y los campos readOnly.
+    const model = {
+      exact: true, title: b.title, mode: b.mode, archiveAfterH: b.archiveAfterH, catalogs: b.catalogs, people: b.people, columns: b.columns ?? [], epics: b.epics ?? [], cards: b.cards ?? [],
+      package: typeof b.package === 'string' ? b.package : '', extensions: b.extensions ?? {}, ext: b.ext ?? {},
+    };
+    if (![model.columns, model.epics, model.cards].every(Array.isArray)) throw httpError('columns, epics and cards must be lists');
+    if ([model.extensions, model.ext].some((x) => typeof x !== 'object' || x === null || Array.isArray(x))) throw httpError('extensions and ext must be objects');
+    return model;
+  }
+
+  // Fusiona lo importado con una copia del tablero y dice qué se crea, cambia o ignora. Lo que falta en el fichero no se toca.
+  // specs son los campos de las extensiones activas, validate sus comprobaciones de tarjeta y active sus nombres: de una exportación
+  // JSON entran también sus campos readOnly y sus datos de tablero (ext).
+  function mergeImport(board, model, userId, specs = { card: {}, epic: {} }, validate = () => {}, active = Object.keys(board.extensions ?? {})) {
+    const next = structuredClone(board);
+    const ignore = [];
+    const seen = new Set();
+    const skip = (kind, id, title, e) => ignore.push({ kind, id: id ?? null, title: title ?? '', reason: e.message });
+
+    if (model.catalogs) {
+      try {
+        const clean = cleanCatalogs(model.catalogs);
+        next.catalogs.types = toList([...next.catalogs.types, ...(clean.types ?? [])]);
+        next.catalogs.validations = toList([...next.catalogs.validations, ...(clean.validations ?? [])]);
+        for (const size of clean.sizes ?? []) {
+          const old = next.catalogs.sizes.find((s) => s.id === size.id);
+          if (old) old.hours = size.hours;
+          else next.catalogs.sizes.push(size);
+        }
+        seen.add('catalogs');
+      } catch (e) {
+        skip('catalogs', null, '', e);
+      }
+    }
+    for (const [id, p] of Object.entries(model.people ?? {})) {
+      if (!next.people[id] && p?.name) next.people[id] = { name: String(p.name), color: COLOR.test(p.color ?? '') ? p.color : '#888888' };
+    }
+
+    for (const col of model.columns) {
+      try {
+        const clean = cleanColumn(col);
+        const id = col.id ? String(col.id) : '';
+        if (id && !/^[\w-]+$/.test(id)) throw httpError(`invalid column id: ${id}`);
+        const old = next.columns.find((c) => (id ? c.id === id : c.name.toLowerCase() === clean.name?.toLowerCase()));
+        if (!old && !clean.name) throw httpError('name is required');
+        const column = { ...(old ?? { id: id || crypto.randomUUID().slice(0, 8), name: '', role: '', color: '' }), ...clean };
+        if (column.role && next.columns.some((c) => c.role === column.role && c.id !== column.id)) throw httpError(`role already used by another column: ${column.role}`);
+        if (old) Object.assign(old, column);
+        else next.columns.push(column);
+        col.resolved = column.id;
+        seen.add(`column ${column.id}`);
+      } catch (e) {
+        skip('column', col.id, col.name, e);
+      }
+    }
+
+    for (const data of model.epics) {
+      try {
+        const { groups = [], ...clean } = cleanEpic(data, specs.epic, model.exact);
+        const id = data.id ? String(data.id) : '';
+        if (id && !/^E-\d+$/.test(id)) throw httpError(`invalid epic id: ${id}`);
+        const old = next.epics.find((e) => (id ? e.id === id : e.title.toLowerCase() === clean.title?.toLowerCase()));
+        if (!old && !clean.title) throw httpError('title is required');
+        const epic = old ?? { id: id || `E-${next.next.E}`, ...structuredClone(EPIC_DEFAULTS), ...fieldDefaults(specs.epic) };
+        Object.assign(epic, clean);
+        for (const group of groups) {
+          const same = epic.groups.find((g) => g.code === group.code);
+          if (same) same.title = group.title;
+          else epic.groups.push(group);
+        }
+        if (!old) next.epics.push(epic);
+        next.next.E = Math.max(next.next.E, idNumber(epic.id) + 1);
+        seen.add(`epic ${epic.id}`);
+      } catch (e) {
+        skip('epic', data.id, data.title, e);
+      }
+    }
+
+    // Los ids nuevos sin número empiezan después de todos los del fichero, para no chocar con uno que venga más abajo.
+    next.next.T = Math.max(next.next.T, ...model.cards.map((c) => (/^T-\d+$/.test(c.id ?? '') ? idNumber(c.id) + 1 : 0)));
+    const now = new Date().toISOString();
+    const imported = [];
+    for (const data of model.cards) {
+      try {
+        const clean = cleanCard(data, specs.card, model.exact);
+        if (data.columnOf) {
+          if (!data.columnOf.resolved) throw httpError(`column ignored: ${data.columnOf.name}`);
+          clean.column = data.columnOf.resolved;
+        }
+        // La épica, por su id o por su título: una nueva del mismo fichero todavía no tiene id que escribir.
+        const named = clean.epic && !next.epics.some((e) => e.id === clean.epic) && next.epics.find((e) => e.title.toLowerCase() === clean.epic.toLowerCase());
+        if (named) clean.epic = named.id;
+        const id = data.id ? String(data.id) : '';
+        if (id && !/^T-\d+$/.test(id)) throw httpError(`invalid card id: ${id}`);
+        const old = id && next.cards.find((c) => c.id === id);
+        const wasIn = Boolean(old) && (clean.column === undefined || clean.column === old.column);
+        let card = old;
+        if (old) Object.assign(old, clean);
+        else {
+          if (!clean.title) throw httpError('title is required');
+          card = {
+            id: id || `T-${next.next.T++}`,
+            ...structuredClone(CARD_DEFAULTS),
+            ...fieldDefaults(specs.card),
+            column: next.columns[0]?.id ?? '',
+            validations: next.catalogs.validations.map((name) => ({ name, ok: false })),
+            creator: String(data.creator ?? '').trim() || userId,
+            owners: [userId],
+            createdAt: typeof data.createdAt === 'string' ? data.createdAt : now,
+            ...clean,
+          };
+          next.cards.push(card);
+        }
+        imported.push({ card, wasIn, hasOrder: clean.order !== undefined });
+        seen.add(`card ${card.id}`);
+      } catch (e) {
+        skip('card', data.id, data.title, e);
+      }
+    }
+
+    // Una tarjeta que no pasa las comprobaciones vuelve a como estaba; se repasa todo porque otra podía depender de ella.
+    for (let i = 0; i < imported.length;) {
+      const { card } = imported[i];
+      try {
+        checkCard(next, card);
+        validate(next, card);
+        i++;
+      } catch (e) {
+        const original = board.cards.find((c) => c.id === card.id);
+        setState(next, 'card', card.id, original ? structuredClone(original) : null);
+        skip('card', card.id, card.title, e);
+        seen.delete(`card ${card.id}`);
+        imported.splice(i, 1);
+        i = 0;
+      }
+    }
+
+    // Sin orden explícito, cuenta la posición en el fichero: se respeta el orden actual mientras coincida y las demás se colocan entre sus vecinas.
+    const byColumn = Map.groupBy(imported.filter((x) => !x.hasOrder), (x) => x.card.column);
+    for (const [column, list] of byColumn) {
+      let last = -Infinity;
+      list.forEach((x, i) => {
+        if (x.wasIn && x.card.order > last) {
+          last = x.card.order;
+          return;
+        }
+        const after = list.slice(i + 1).find((y) => y.wasIn && y.card.order > last)?.card.order;
+        const rest = next.cards.filter((c) => c.column === column && !list.some((y) => y.card === c)).map((c) => c.order);
+        if (after !== undefined) x.card.order = last === -Infinity ? after - 1 : (last + after) / 2;
+        else x.card.order = last === -Infinity ? Math.max(0, ...rest) + 1 : last + 1;
+        last = x.card.order;
+      });
+    }
+    syncEpics(next, []);
+
+    const plan = { create: [], change: [], ignore };
+    next.ext ??= {};
+    for (const name of model.exact ? active : []) {
+      if (model.ext[name] === undefined || JSON.stringify(model.ext[name]) === JSON.stringify(board.ext?.[name])) continue;
+      next.ext[name] = structuredClone(model.ext[name]);
+      plan[board.ext?.[name] === undefined ? 'create' : 'change'].push({ kind: 'ext', id: name, title: name });
+    }
+    const report = (kind, id, title, before, after) => {
+      if (!before) return plan.create.push({ kind, id, title });
+      const fields = Object.keys({ ...before, ...after }).filter((k) => !META.includes(k) && JSON.stringify(before[k]) !== JSON.stringify(after[k]));
+      if (fields.length) plan.change.push({ kind, id, title, fields });
+      else if (seen.has(id ? `${kind} ${id}` : kind)) plan.ignore.push({ kind, id, title, reason: 'unchanged' });
+    };
+    if (seen.has('catalogs')) report('catalogs', null, '', board.catalogs, next.catalogs);
+    for (const c of next.columns) report('column', c.id, c.name, board.columns.find((x) => x.id === c.id), c);
+    for (const e of next.epics) report('epic', e.id, e.title, board.epics.find((x) => x.id === e.id), e);
+    for (const c of next.cards) report('card', c.id, c.title, board.cards.find((x) => x.id === c.id), c);
+    return { next, plan };
+  }
+
+  // Pasa al tablero lo que el plan crea o cambia, con touch para que quede en el historial; el commit lo hace quien llama.
+  function applyImport(board, next, plan, changes) {
+    const items = [...plan.create, ...plan.change];
+    for (const kind of ['columns', 'catalogs']) {
+      if (!items.some((x) => `${x.kind}s` === kind || x.kind === kind)) continue;
+      touch(board, changes, kind);
+      board[kind] = structuredClone(next[kind]);
+    }
+    for (const x of items.filter((i) => i.kind === 'epic' || i.kind === 'card')) {
+      touch(board, changes, x.kind, x.id);
+      setState(board, x.kind, x.id, structuredClone(stateOf(next, x.kind, x.id)));
+    }
+    for (const x of items.filter((i) => i.kind === 'ext')) {
+      touch(board, changes, `ext:${x.id}`);
+      board.ext[x.id] = structuredClone(next.ext[x.id]);
+    }
+    Object.assign(board.next, next.next);
+    Object.assign(board.people, next.people);
+    for (const column of new Set(items.filter((x) => x.kind === 'card').map((x) => stateOf(board, 'card', x.id).column))) renumber(board, changes, column);
+  }
+
+  // Aviso al llevar una tarjeta a la columna con rol doing o más allá mientras depende de tarjetas sin terminar.
+  function dependencyWarnings(board, card) {
+    const doing = board.columns.findIndex((c) => c.role === 'doing');
+    if (board.columns.findIndex((c) => c.id === card.column) < doing) return [];
+    const done = new Set(board.columns.filter((c) => c.role === 'done').map((c) => c.id));
+    const open = card.dependsOn.filter((id) => !done.has(board.cards.find((c) => c.id === id)?.column));
+    return open.length ? [`${card.id} depends on unfinished cards: ${open.join(', ')}`] : [];
+  }
+
+  const api = {
+    META, MODES, CARD_DEFAULTS, FIELD_TYPES, EPIC_DEFAULTS, SYSTEM_LANG, startTexts, httpError, newBoard, upgrade, syncCards,
+    syncEpics, SETTING_TYPES, fieldDefaults, cleanColor, cleanCard, checkCard, cleanColumn, cleanEpic, cleanCatalogs,
+    cleanRename, cardsToRename, setInCards, checkVersion, stamped, cardsToMove, moveIntoEpic, endOrder, stateOf, setState,
+    sameState, undoSteps, touch, renumber, slug, toMarkdown, parseImport, mergeImport, applyImport, dependencyWarnings,
+  };
+  if (typeof module === 'object') module.exports = api;
+  else globalThis.AtalayaRules = api;
+})();
