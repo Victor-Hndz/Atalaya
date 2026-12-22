@@ -18,6 +18,7 @@ It starts its own demo and an Edge or Chrome without a window, goes through the 
 | Heading levels and unique ids | 1.3.1 |
 | Size of what is pressed (24 × 24 px or enough space around) | 2.5.8 |
 | With Tab: focus visible and not covered | 2.4.7, 2.4.11 |
+| Only with `--web`: no text over a drawing or an image, at 12 widths from 320 to 3840 px, also with more space in the text | 1.4.3 |
 
 A new dialog or view goes in its `SCREENS` list. When a check is wrong, fix the check: do not add exceptions by name.
 
@@ -34,7 +35,8 @@ Checked by hand, with keyboard and mouse. Keep it when you change the page:
 - **No information by colour alone (1.4.1)**: priority has a symbol, the epic is written in its lane and in the card, and swatches have names.
 - **Chosen colours stay readable.** As text, their lightness is limited with `--ink-min` and `--ink-max`; as a background, `inkFor` picks black or white, whichever reads better. A colour added to `SWATCHES` (`logic.js`) needs its name in both `swatchNames`.
 - **Muted, not transparent.** To dim something use `--muted`; `opacity` lowers the contrast below the minimum. Borders of fields use `--field`.
-- `prefers-reduced-motion` removes the animations, also the entrance of the first load (`enter()`, and the home page of the web) and the card that grows into its detail (`openFrom`: a View Transition; without support, or with the card out of sight, the detail opens as any other dialog), and `forced-colors` (Windows contrast themes) marks what is chosen with an outline.
+- **No text over a drawing** (web). A drawing grows with the window and slides under the text where nobody looked: it happened on wide screens. In the page the drawing goes after the text, and only the sky, which is a plain background, may be behind it. The check does not read gradients: it measures the text against `--sky-worst` (`web/style.css`), the end of the sky with less contrast. Keep it true if the sky changes.
+- `prefers-reduced-motion` removes the animations, also the entrance of the first load (`enter()`) and the card that grows into its detail (`openFrom`: a View Transition; without support, or with the card out of sight, the detail opens as any other dialog), and `forced-colors` (Windows contrast themes) marks what is chosen with an outline.
 
 ## Known limits
 

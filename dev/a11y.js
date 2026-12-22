@@ -7,7 +7,7 @@
 //
 // Mide: contraste del texto (1.4.3) y de los campos (1.4.11), tamaño de lo que se pulsa (2.5.8), nombres (4.1.2, 2.5.3), títulos y
 // estructura (1.3.1), que nada se salga a 320 px (1.4.10) o con más espacio en el texto (1.4.12), y con el tabulador, que el foco
-// se vea y no quede tapado (2.4.7, 2.4.11). Lo demás de WCAG pide a una persona: docs/ia/accessibility.md dice cómo se ha mirado.
+// se vea y no quede tapado (2.4.7, 2.4.11). En la web, además, que ningún texto vaya encima de un dibujo (1.4.3), a 12 anchos. Lo demás de WCAG pide a una persona: docs/ia/accessibility.md dice cómo se ha mirado.
 
 const fs = require('node:fs');
 const http = require('node:http');
@@ -117,11 +117,28 @@ function audit({ reflow, web }) {
   return [...problems];
 }
 
+// El texto que cae encima de un dibujo o una imagen, donde el contraste no se puede dar por bueno. El cielo, que es el fondo de la
+// página, no cuenta.
+function overDrawing() {
+  const found = new Set();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+    if (!t.data.trim() || t.parentElement.closest('.skip, .sr')) continue;
+    const range = document.createRange();
+    range.selectNodeContents(t);
+    for (const b of range.getClientRects()) for (let x = b.left; x <= b.right; x += 6) for (const y of [b.top + 2, b.top + b.height / 2, b.bottom - 2]) {
+      if (document.elementsFromPoint(x, y).some((n) => n.matches('img, svg *'))) found.add(`1.4.3 texto encima de un dibujo: "${t.data.trim().slice(0, 28)}"`);
+    }
+  }
+  return [...found];
+}
+
+const SPACED = '* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }';
 // Más espacio en el texto (1.4.12): nada que se leyera entero puede quedar cortado.
-function spacing() {
+function spacing(css) {
   const cut = () => new Set([...document.querySelectorAll('body *')].filter((n) => n.checkVisibility() && ['hidden', 'clip'].includes(getComputedStyle(n).overflowX) && getComputedStyle(n).textOverflow !== 'ellipsis' && (n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1) && n.innerText?.trim()));
   const before = cut();
-  const style = Object.assign(document.createElement('style'), { textContent: '* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }' });
+  const style = Object.assign(document.createElement('style'), { textContent: css });
   document.head.append(style);
   const after = [...cut()].filter((n) => !before.has(n)).map((n) => `1.4.12 se corta: ${n.tagName.toLowerCase()}.${n.className} "${n.innerText.trim().slice(0, 28)}"`);
   style.remove();
@@ -223,6 +240,8 @@ const SCREENS = {
   'extensiones, ajustes de Azure': `${EXTENSIONS} board.extensions['azure-prs'] = { organization: 'https://dev.azure.com/acme', projects: ['Web'] }; openExtensions('azure-prs');
     $('extBody').querySelector('details').open = true; $('extBody').scrollTop = 9999;`,
 };
+// Los dibujos crecen con la ventana: también las pantallas muy anchas y los dos lados de cada cambio de diseño.
+const WIDTHS = [320, 375, 640, 820, 821, 1000, 1280, 1600, 1920, 2560, 3440, 3840];
 const SIZES = [{ width: 1440, height: 900 }, { width: 1100, height: 800 }, { width: 375, height: 812 }, { width: 320, height: 640 }, { width: 320, height: 256 }];
 
 // La web pública, servida desde la memoria: solo se contesta con los ficheros que ha creado, nunca con una ruta que llegue de fuera.
@@ -233,7 +252,7 @@ function serveWeb(folder) {
     const file = path.join(f.parentPath, f.name);
     return [`/${path.relative(folder, file).split(path.sep).join('/')}`, fs.readFileSync(file)];
   }));
-  const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
+  const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
   const server = http.createServer((req, res) => {
     const name = req.url.endsWith('/') ? `${req.url}index.html` : req.url;
     if (!files.has(name)) return res.writeHead(404).end();
@@ -278,7 +297,19 @@ async function main() {
         note(screen, await page.run(`(${audit})(${JSON.stringify({ reflow: size.width <= 375, web })})`));
         const names = await page.send('Accessibility.getFullAXTree');
         note(screen, names.nodes.filter((n) => !n.ignored && ['button', 'link', 'textbox', 'searchbox', 'combobox', 'checkbox', 'spinbutton', 'dialog', 'img', 'heading', 'ColorWell', 'Date'].includes(n.role?.value) && !n.name?.value?.trim()).map((n) => `4.1.2 sin nombre: ${n.role.value}`));
-        if (size.width === 1440 && theme === 'light') note(screen, await page.run(`(${spacing})()`));
+        if (size.width === 1440 && theme === 'light') note(screen, await page.run(`(${spacing})(${JSON.stringify(SPACED)})`));
+        if (web && size.width === 1440 && theme === 'light') {
+          for (const spaced of [false, true]) {
+            if (spaced) await page.run(`document.head.append(Object.assign(document.createElement('style'), { textContent: ${JSON.stringify(SPACED)} }))`);
+            for (const width of WIDTHS) {
+              // Alta, para que quepa entera la parte con dibujos.
+              await page.send('Emulation.setDeviceMetricsOverride', { width, height: 2600, deviceScaleFactor: 1, mobile: false });
+              for (const x of await page.run(`(${overDrawing})()`)) note(`${screen}, a ${width} px de ancho${spaced ? ' y con más espacio en el texto' : ''}`, [x]);
+            }
+          }
+          await page.send('Emulation.setDeviceMetricsOverride', { ...size, deviceScaleFactor: 1, mobile: false });
+          await page.go(url + steps);
+        }
         // El recorrido del tabulador, en un tamaño grande y en uno pequeño.
         if (theme === 'light' && [1440, 375].includes(size.width)) {
           const seen = new Set();

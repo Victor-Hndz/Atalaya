@@ -5,13 +5,15 @@
 //
 //   node web/build.js [--out dist/web]
 //
-// En una página: la primera línea es <!-- título | descripción -->; {{version}}, {{repo}}, {{filter}}, {{catalog}}, {{community}} y {{releases}} se rellenan.
+// En una página: la primera línea es <!-- título | descripción -->; {{version}}, {{repo}}, {{filter}}, {{catalog}}, {{community}}, {{releases}}, {{land}} y {{door}}
+// se rellenan. La portada compone sus partes; en las demás, el título y la entradilla van sobre el horizonte.
 
 const fs = require('node:fs');
 const path = require('node:path');
 const { version, repository, homepage } = require('../package.json');
 const { howBlocks } = require('../core/page/logic.js');
 const { versions, notesOf } = require('../app/releases.js');
+const { land, ridge, door } = require('./drawings.js');
 
 const ROOT = path.join(__dirname, '..');
 const LANGS = { es: 'Español', en: 'English' };
@@ -54,7 +56,7 @@ function sheet(lang, { data, usage = '', tools = [], id = '', extra = [], end = 
   const line = [data.kind === 'package' && t.pkg, t.version.replace('{0}', data.version), t.by.replace('{0}', data.author), data.license, data.atalaya && (/^>=\S+$/.test(data.atalaya) ? t.since.replace('{0}', data.atalaya.slice(2)) : t.works.replace('{0}', data.atalaya))].filter(Boolean);
   return `<article class="ext"${id && ` id="${id}"`} data-use="${escape((data.uses ?? []).join(' '))}">
 <h3>${escape(title)}</h3>
-<p class="small">${escape(line.join(' · '))}</p>
+<p class="small facts">${line.map((x) => `<span>${escape(x)}</span>`).join(' ')}</p>
 <p>${escape(text)}</p>
 ${facts && `<dl>${facts}</dl>`}
 ${usage && `<details><summary>${t.how}<span class="sr">: ${escape(title)}</span></summary>\n${usage}\n</details>`}
@@ -92,6 +94,9 @@ function community(lang, list = JSON.parse(read('community.json'))) {
 
 // Lo que cuenta cada versión: docs/releases (app/releases.js).
 const releases = (lang) => versions().map((v) => `<h2 id="v${v}">${T[lang].version.replace('{0}', v)}</h2>\n${how(notesOf(v)[lang], 'h3')}`).join('\n');
+
+// El título y la entradilla, y debajo el horizonte.
+const inner = (body) => `${body.replace(/^<h1>.*<\/h1>\n<p class="lead">.*<\/p>/, (top) => `<div class="top">\n<div>\n${top}\n</div>\n${ridge()}\n</div>\n<div class="page">`)}\n</div>`;
 
 function layout(lang, page, { title, description, body }) {
   const t = T[lang];
@@ -145,15 +150,15 @@ function build(out) {
     for (const page of Object.keys(PAGES)) {
       const text = read('pages', lang, `${page}.html`);
       const [, title, description] = /^<!-- (.+?) \| (.+?) -->/.exec(text);
-      const fill = { version, repo: repository.url, filter: () => filter(lang), catalog: () => catalog(lang), community: () => community(lang), releases: () => releases(lang) };
+      const fill = { version, repo: repository.url, filter: () => filter(lang), catalog: () => catalog(lang), community: () => community(lang), releases: () => releases(lang), land, door };
       const body = text.slice(text.indexOf('-->') + 3).trim().replace(/\{\{(\w+)\}\}/g, (_, key) => (typeof fill[key] === 'function' ? fill[key]() : fill[key]));
       // Un trozo de código que se mueve en horizontal se tiene que poder alcanzar con el teclado (WCAG 2.1.1), y decir qué es.
       const named = body.replaceAll('<pre>', `<pre tabindex="0" role="group" aria-label="${T[lang].sample}">`);
-      fs.writeFileSync(path.join(out, lang, `${page}.html`), layout(lang, page, { title, description, body: named }));
+      fs.writeFileSync(path.join(out, lang, `${page}.html`), layout(lang, page, { title, description, body: page === 'index' ? named : inner(named) }));
     }
   }
-  fs.mkdirSync(path.join(out, 'img'));
-  for (const file of fs.readdirSync(path.join(ROOT, 'docs', 'img'))) fs.copyFileSync(path.join(ROOT, 'docs', 'img', file), path.join(out, 'img', file));
+  for (const folder of ['img', 'fonts']) fs.cpSync(path.join(__dirname, folder), path.join(out, folder), { recursive: true });
+  for (const file of ['logo.svg', 'social.png']) fs.copyFileSync(path.join(ROOT, 'docs', 'img', file), path.join(out, 'img', file));
   for (const file of ['style.css', 'index.html']) fs.copyFileSync(path.join(__dirname, file), path.join(out, file));
   return out;
 }

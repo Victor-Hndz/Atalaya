@@ -42,6 +42,15 @@ test('every link to a page, a section, an image or a file of the repository exis
   }
 });
 
+test('the web loads nothing from other servers, and each font comes with its license', () => {
+  const css = html('style.css');
+  const files = all(css, /url\(["']?([^"')]+)/g);
+  assert.ok(files.length);
+  for (const file of files) assert.ok(!/^(https?:)?\/\//.test(file) && fs.existsSync(path.join(out, file)), file);
+  for (const font of files.filter((f) => f.startsWith('fonts/'))) assert.match(html(font.replace('.woff2', '-OFL.txt')), /SIL Open Font License/, font);
+  for (const lang of Object.keys(LANGS)) for (const page of Object.keys(PAGES)) assert.doesNotMatch(html(`${lang}/${page}.html`), /<script|<link rel="stylesheet" href="http|<img src="http/, page);
+});
+
 test('every link of the application to the web leads to one of its sections', () => {
   const root = path.join(__dirname, '..');
   const files = ['core/page/index.html', 'core/page/guide.js', ...bundled().map((name) => `extensions/${name}/page.js`)];
