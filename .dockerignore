@@ -6,4 +6,5 @@
 !extensions
 !mcp
 !docs/ia
+!docs/releases
 **/*.test.js

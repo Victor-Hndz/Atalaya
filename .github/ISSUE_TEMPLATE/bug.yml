@@ -35,5 +35,5 @@ body:
     id: log
     attributes:
       label: Error message or log / Mensaje de error o registro
-      description: The server writes to `~/.atalaya/atalaya.log` / El servidor escribe en `~/.atalaya/atalaya.log`
+      description: Paste here the report of "Guide and help", "On your computer", "Check-up": it has no private data. The server writes to `~/.atalaya/atalaya.log` / Pega aquí el informe de «Guía y ayuda», «En tu equipo», «Diagnóstico»: no lleva datos privados. El servidor escribe en `~/.atalaya/atalaya.log`
       render: text

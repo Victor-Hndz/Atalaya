@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFile, spawn } = require('node:child_process');
+const { readBody } = require('./releases.js');
 
 const ROOT = path.join(__dirname, '..');
 const DAY = 24 * 3600 * 1000;
@@ -83,7 +84,7 @@ function createUpdater({ repository, container, request = fetch, extract: open =
 
   const state = () => ({
     kind, version, checked, busy, error, repo: repo ?? '',
-    latest: latest && newer(latest.version, version) ? { version: latest.version, url: latest.url, size: latest.asset?.size ?? 0 } : null,
+    latest: latest && newer(latest.version, version) ? { version: latest.version, url: latest.url, notes: latest.notes, size: latest.asset?.size ?? 0 } : null,
     canInstall: kind === 'portable' && Boolean(latest?.asset),
   });
   const during = (what, work) => async (...args) => {
@@ -106,7 +107,7 @@ function createUpdater({ repository, container, request = fetch, extract: open =
     if (!res.ok && res.status !== 404) throw fail(`GitHub answered ${res.status}: try again later`);
     const release = res.ok ? await res.json() : null;
     const asset = release?.assets?.find((a) => a.name === fileOf(release.tag_name.replace(/^v/, ''), platform, arch) && a.browser_download_url.startsWith(`https://github.com/${repo}/releases/download/`));
-    latest = release && { version: release.tag_name.replace(/^v/, ''), url: release.html_url, asset };
+    latest = release && { version: release.tag_name.replace(/^v/, ''), url: release.html_url, notes: readBody(release.body), asset };
     checked = new Date().toISOString();
     return state();
   });

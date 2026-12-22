@@ -46,13 +46,14 @@ All green before handing back, and `node dev/a11y.js` too when the page changes 
 | `core/page/guide.js` | Welcome and help (guide tabs, shortcut, AI connection), the Extensions section (list and detail of each one, with its settings) and the guided tour, served at `/guide.js` |
 | `core/page/icons.js` | Icons, languages and their flags, served at `/icons.js` |
 | `core/page/logic.js` | Pure page logic (filters, columns, lanes, Loose and Archive views, header summary, copy texts, history lines), served at `/logic.js`; tests in `test/page.test.js` |
-| `app/` | Atalaya as an app on the computer: `launch.js` (start if needed and open the browser), `docker.js` (environments in Docker), `desktop.js` (shortcut and start with the computer on each system), `connect.js` + `ai-clients.json` (add the MCP server to the settings of each AI), `update.js` (new versions, only if the user wants), `install.js` (extensions and packages, from GitHub, a folder or a `.zip`), `sign.js` (their signature), icon |
+| `app/` | Atalaya as an app on the computer: `launch.js` (start if needed and open the browser), `docker.js` (environments in Docker), `desktop.js` (shortcut and start with the computer on each system), `connect.js` + `ai-clients.json` (add the MCP server to the settings of each AI), `update.js` (new versions, only if the user wants), `install.js` (extensions and packages, from GitHub, a folder or a `.zip`), `releases.js` (what each version says), `diagnose.js` (the check-up and its report), `sign.js` (their signature), icon |
 | `mcp/atalaya-mcp.js` | MCP server (stdio), a client of the HTTP API; adds the tools of the extensions |
 | `extensions/` | Generic extensions (`git`, `github`, `hours`, `azure-prs` with "Search Azure", `share`, `docker`), each with its tests |
 | `web/` | The public web (GitHub Pages): pages in Spanish and English, the catalog of extensions, `build.js` and `community.js` (adds and checks those of other people) |
 | `dev/` | Demo (`demo.js`), the accessibility check (`a11y.js`), the portable folder of each system (`build-portable.js`) and the OneDrive measuring script |
 | `test/` | `node:test` suites |
 | `docs/ia/` | Docs for AI agents |
+| `docs/releases/` | What each version changes and asks for, in both languages: no release without it |
 | `docs/img/` | Logo, screenshots of the README (the demo in each language, light and dark) and `social.png`, the image GitHub shows when the repo is shared |
 | `README.md`, `README.es.md` | For people, in English and Spanish: change both |
 | `Dockerfile`, `compose.yaml` | Atalaya in Docker |

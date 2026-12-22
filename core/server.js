@@ -18,6 +18,8 @@ const { createConnector } = require('../app/connect.js');
 const { createDesktop } = require('../app/desktop.js');
 const { createUpdater, relaunch, clean } = require('../app/update.js');
 const { createInstaller, readOrigin, isPrivate } = require('../app/install.js');
+const { notesOf } = require('../app/releases.js');
+const { diagnose, dataOf } = require('../app/diagnose.js');
 
 const DEFAULT_PORT = 6431;
 const DEFAULT_DATA = path.join(os.homedir(), '.atalaya');
@@ -1804,6 +1806,14 @@ function createServer(dataDir, options = {}) {
     const route = `${req.method} ${[what, id && ':'].filter(Boolean).join('/')}`;
     if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, homepage: HOMEPAGE, repository: REPOSITORY?.url, bugs: BUGS?.url, dataDir, canStop: Boolean(options.onStop), environment: options.environment ?? null, update: updater.state().latest?.version ?? '' });
     if (route === 'GET setup') return reply(res, 200, await setup());
+    if (route === 'GET notes') return reply(res, 200, { version: VERSION, notes: notesOf(VERSION) });
+    if (route === 'GET diagnosis') {
+      const [ext, pkg] = [read('extensions'), read('packages')];
+      return reply(res, 200, diagnose({
+        version: VERSION, lang: prefs.lang || SYSTEM_LANG, updates: prefs.updates ?? 'off', boards: [...boards.values()], data: dataOf(dataDir), setup: await setup(),
+        extensions: ext.extensions, packages: pkg.packages, broken: [...ext.broken, ...pkg.broken],
+      }));
+    }
     const body = req.method === 'GET' ? {} : await readJson(req);
     if (route === 'PUT shortcuts/:') {
       await desktop.set(id, body.on === true);

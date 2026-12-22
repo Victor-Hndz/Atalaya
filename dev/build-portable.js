@@ -104,7 +104,7 @@ try {
 fs.rmSync(folder, { recursive: true, force: true });
 fs.rmSync(file, { force: true });
 fs.mkdirSync(path.join(folder, 'runtime'), { recursive: true });
-for (const dir of ['app', 'core', 'extensions', 'mcp', path.join('docs', 'ia')]) {
+for (const dir of ['app', 'core', 'extensions', 'mcp', path.join('docs', 'ia'), path.join('docs', 'releases')]) {
   fs.cpSync(path.join(root, dir), path.join(folder, dir), { recursive: true, filter: (file) => !file.endsWith('.test.js') });
 }
 // Con los tres últimos se crean entornos en Docker desde la propia carpeta (app/docker.js).

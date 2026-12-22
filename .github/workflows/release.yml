@@ -30,6 +30,8 @@ jobs:
           node-version: 24
       - name: La etiqueta es la versión de package.json
         run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - name: Las novedades de esta versión están escritas
+        run: node app/releases.js > /dev/null
       - run: npm test
         env:
           TMPDIR: ${{ runner.temp }}
@@ -65,7 +67,7 @@ jobs:
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: dist/*
-      - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes
+      - run: node app/releases.js > notes.md && gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --notes-file notes.md --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
 

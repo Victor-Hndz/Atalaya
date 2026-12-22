@@ -34,7 +34,14 @@ const GUIDE_TEXTS = {
     gInstallText: 'De {0}, versión {1}, {2}.', gCommit: 'commit {0}', gPrint: 'huella {0}', gInstallBrings: 'Trae estas extensiones: {0}.', gInstallTrust: 'Una extensión es un programa: puede leer y cambiar tus tableros y los ficheros de tu usuario. Sigue solo si te fías de quien la publica.', gInstallOther: 'Sustituye a la que tienes, que es de {0}.', gSigned: 'Firmada con la clave {0}.', gSignedSame: 'Firmada con la misma clave que la que tienes.', gPublisher: 'Cuidado: la que tienes la publicó otra persona. Puede haber cambiado de manos o que alguien se haga pasar por ella. Pregunta a quien te la dio antes de seguir.', xKey: 'Firma {0}',
     gInstallOk: 'Instalar', gInstalled: '«{0}» está instalada: actívala aquí cuando quieras.', pInstalled: '«{0}» está instalado: crea un tablero con él o añádelo a este.', gUpToDateExt: 'Ya tienes lo último de «{0}».', gFrom: 'De {0} · {1}', gFromFolder: 'Puesta a mano en la carpeta de extensiones', gExtUpdate: 'Buscar cambios', gExtRemove: 'Desinstalar', gExtRemoveTitle: '¿Desinstalar «{0}»?', gExtRemoveText: 'Lo que haya guardado en tus tableros se conserva, por si la instalas otra vez.',
     gUpdates: 'Actualizaciones', gUpdatesHelp: 'Si quieres, una vez al día pregunta a GitHub cuál es la última versión. No envía nada tuyo.', gUpdatesMode: 'Versiones nuevas', gUpdatesOff: 'No buscarlas', gUpdatesNotify: 'Avisarme', gUpdatesAuto: 'Instalarlas solas, con Atalaya cerrada en el navegador',
-    gUpdatesCheck: 'Buscar ahora', gUpdatesNow: 'Actualizar ahora', gUpdatesWait: 'Actualizando: la página se recargará sola…', gUpdatesNews: 'Qué cambia', gUpToDate: 'Tienes la última versión', gUpdatesGit: 'Esta copia es un clon del repositorio. Se actualiza en su carpeta con:', gUpdatesDocker: 'Se actualiza en la carpeta de compose.yaml con:', gUpdatesEnv: 'Este entorno se actualiza desde tu Atalaya de siempre, en «Entornos».', gUpdatesOther: 'Descárgala y cambia la carpeta de Atalaya por la nueva.', gCopied: 'Copiado',
+    gUpdatesCheck: 'Buscar ahora', gUpdatesNow: 'Actualizar ahora', gUpdatesWait: 'Actualizando: la página se recargará sola…', gUpdatesNews: 'Verla en GitHub', gNews: 'Novedades de esta versión', gNewsTitle: 'Novedades de la {0}', gNewsAll: 'Las de todas las versiones',
+    dTitle: 'Diagnóstico', dHelp: 'Revisa tus datos, la versión, las extensiones, los programas que necesitan y la conexión con las IA, y te dice qué hacer. No cambia nada.', dRun: 'Revisar ahora', dOk: 'Bien', dWarn: 'Atención', dBad: 'Falla', dNone: 'Todo está bien.', dSome: 'Cosas por mirar: {0}.',
+    dReport: 'Informe para avisar de un fallo', dReportHelp: 'Cópialo al avisar de un fallo. No lleva títulos de tarjetas ni de tableros, ni rutas, ni tu nombre, ni las extensiones privadas.', dCopy: 'Copiar el informe',
+    dData: 'Tus datos se leen y se escriben bien. Tableros: {0}; tarjetas: {1}.', dDataLocked: 'No se puede escribir en la carpeta de tus datos: mira sus permisos, o si otro programa la tiene bloqueada. Hasta entonces no se guarda nada.', dDataSpace: 'Quedan {0} MB libres en el disco de tus datos: libera espacio.',
+    dVersion: 'Tienes la última versión, la {0}.', dVersionUnknown: 'Tienes la versión {0}. No se ha mirado si hay otra: puedes hacerlo en «Actualizaciones».', dVersionOld: 'Tienes la {0} y ya está la {1}: actualiza en «Actualizaciones».', dUpdateError: 'La última vez no se pudo actualizar: {0}.',
+    dExt: 'Las extensiones funcionan. Disponibles: {0}.', dExtBroken: '«{0}» no funciona: {1}. Busca una versión nueva o desinstálala en «Extensiones».', dExtOld: '«{0}» está obsoleta: su ficha, en «Extensiones», dice qué usar.', dExtMissing: 'Un tablero usa «{0}», que no está en este equipo: instálala, o quítala en los ajustes del tablero.',
+    dProgram: 'Falta «{0}», que necesita la extensión «{1}»: instálalo y vuelve a abrir Atalaya.', dPrograms: 'Están los programas que piden tus extensiones: {0}.', dAi: 'Conectada con: {0}.', dAiNone: 'No hay ninguna IA conectada. Es opcional: se hace en «Conectar una IA».', dAiOther: '{0} está conectada a otra copia de Atalaya: en «Conectar una IA», pulsa «Usar esta».', dAiUnreadable: 'No se entiende el fichero de configuración de {0}: añade Atalaya a mano, desde «Conectar una IA».',
+    dShortcut: 'Un acceso directo abre otra copia de Atalaya: en «En tu equipo», pulsa «Usar esta».', dLookNews: 'Buscar extensiones nuevas', dNoNews: 'Ninguna tiene cambios.', dHasNews: '{0}: hay cambios (versión {1})', dNoAnswer: '{0}: no se ha podido mirar', gUpToDate: 'Tienes la última versión', gUpdatesGit: 'Esta copia es un clon del repositorio. Se actualiza en su carpeta con:', gUpdatesDocker: 'Se actualiza en la carpeta de compose.yaml con:', gUpdatesEnv: 'Este entorno se actualiza desde tu Atalaya de siempre, en «Entornos».', gUpdatesOther: 'Descárgala y cambia la carpeta de Atalaya por la nueva.', gCopied: 'Copiado',
     closeApp: 'Cerrar Atalaya', closeAppHelp: 'Atalaya sigue en marcha aunque cierres el navegador. Con esto se apaga del todo.', closeAppText: 'Se apaga en este equipo. Tus datos están guardados. Para volver a abrirla, haz doble clic en su acceso directo.', closedTitle: 'Atalaya está cerrada', closedText: 'Tus datos están guardados. Ya puedes cerrar esta pestaña. Si vuelves a abrir Atalaya, esta página sigue donde estaba.',
     gAiLead: 'Conecta tu IA y podrás pedirle cosas como «¿qué tengo pendiente?» o «crea una tarjeta para revisar el informe». Verá y cambiará tus tableros, y todo lo que haga quedará en el historial.', gAiPrivacy: 'Qué llega a la IA',
     gAiHere: 'En este equipo', gConnect: 'Conectar', gPrepare: 'Dejar preparada', gDisconnect: 'Desconectar', gConnected: 'Conectada', gNotSeen: 'No la veo en este equipo', gUnreadable: 'Su configuración hay que cambiarla a mano',
@@ -90,7 +97,14 @@ const GUIDE_TEXTS = {
     gInstallText: 'From {0}, version {1}, {2}.', gCommit: 'commit {0}', gPrint: 'fingerprint {0}', gInstallBrings: 'It brings these extensions: {0}.', gInstallTrust: 'An extension is a program: it can read and change your boards and the files of your user. Go on only if you trust whoever publishes it.', gInstallOther: 'It replaces the one you have, which is from {0}.', gSigned: 'Signed with the key {0}.', gSignedSame: 'Signed with the same key as the one you have.', gPublisher: 'Careful: the one you have was published by someone else. It may have changed hands, or someone may be posing as them. Ask whoever gave it to you before going on.', xKey: 'Signature {0}',
     gInstallOk: 'Install', gInstalled: '"{0}" is installed: turn it on here when you want.', pInstalled: '"{0}" is installed: make a board with it or add it to this one.', gUpToDateExt: 'You already have the latest of "{0}".', gFrom: 'From {0} · {1}', gFromFolder: 'Put by hand in the extensions folder', gExtUpdate: 'Look for changes', gExtRemove: 'Uninstall', gExtRemoveTitle: 'Uninstall "{0}"?', gExtRemoveText: 'What it has saved in your boards is kept, in case you install it again.',
     gUpdates: 'Updates', gUpdatesHelp: 'If you want, once a day it asks GitHub which is the latest version. It sends nothing of yours.', gUpdatesMode: 'New versions', gUpdatesOff: 'Do not look for them', gUpdatesNotify: 'Tell me', gUpdatesAuto: 'Install them on their own, while Atalaya is closed in the browser',
-    gUpdatesCheck: 'Look now', gUpdatesNow: 'Update now', gUpdatesWait: 'Updating: the page will reload on its own…', gUpdatesNews: 'What changes', gUpToDate: 'You have the latest version', gUpdatesGit: 'This copy is a clone of the repository. Update it in its folder with:', gUpdatesDocker: 'Update it in the folder of compose.yaml with:', gUpdatesEnv: 'This environment is updated from your usual Atalaya, in "Environments".', gUpdatesOther: 'Download it and replace the Atalaya folder with the new one.', gCopied: 'Copied',
+    gUpdatesCheck: 'Look now', gUpdatesNow: 'Update now', gUpdatesWait: 'Updating: the page will reload on its own…', gUpdatesNews: 'See it on GitHub', gNews: 'What is new in this version', gNewsTitle: 'What is new in {0}', gNewsAll: 'All the versions',
+    dTitle: 'Check-up', dHelp: 'It looks at your data, the version, the extensions, the programs they need and the connection with AI apps, and tells you what to do. It changes nothing.', dRun: 'Check now', dOk: 'Fine', dWarn: 'Attention', dBad: 'Fails', dNone: 'Everything is fine.', dSome: 'Things to look at: {0}.',
+    dReport: 'Report for telling us about a problem', dReportHelp: 'Copy it when you report a problem. It has no titles of cards or boards, no paths, no name of yours and no private extensions.', dCopy: 'Copy the report',
+    dData: 'Your data is read and written well. Boards: {0}; cards: {1}.', dDataLocked: 'The folder of your data cannot be written: look at its permissions, or whether another program has it locked. Until then nothing is saved.', dDataSpace: '{0} MB are left on the disk of your data: free some space.',
+    dVersion: 'You have the latest version, {0}.', dVersionUnknown: 'You have version {0}. Nobody has looked for a newer one: you can, in "Updates".', dVersionOld: 'You have {0} and {1} is out: update in "Updates".', dUpdateError: 'The last update could not be done: {0}.',
+    dExt: 'The extensions work. Available: {0}.', dExtBroken: '"{0}" does not work: {1}. Look for a newer version or uninstall it in "Extensions".', dExtOld: '"{0}" is obsolete: its page, in "Extensions", says what to use.', dExtMissing: 'A board uses "{0}", which is not on this computer: install it, or remove it in the board settings.',
+    dProgram: '"{0}" is missing, and the extension "{1}" needs it: install it and open Atalaya again.', dPrograms: 'The programs your extensions ask for are here: {0}.', dAi: 'Connected with: {0}.', dAiNone: 'No AI is connected. It is optional: do it in "Connect an AI".', dAiOther: '{0} is connected to another copy of Atalaya: in "Connect an AI", press "Use this one".', dAiUnreadable: 'The settings file of {0} cannot be understood: add Atalaya by hand, from "Connect an AI".',
+    dShortcut: 'A shortcut opens another copy of Atalaya: in "On your computer", press "Use this one".', dLookNews: 'Look for newer extensions', dNoNews: 'None has changes.', dHasNews: '{0}: there are changes (version {1})', dNoAnswer: '{0}: it could not be checked', gUpToDate: 'You have the latest version', gUpdatesGit: 'This copy is a clone of the repository. Update it in its folder with:', gUpdatesDocker: 'Update it in the folder of compose.yaml with:', gUpdatesEnv: 'This environment is updated from your usual Atalaya, in "Environments".', gUpdatesOther: 'Download it and replace the Atalaya folder with the new one.', gCopied: 'Copied',
     closeApp: 'Close Atalaya', closeAppHelp: 'Atalaya keeps running even if you close the browser. This turns it off completely.', closeAppText: 'It is turned off on this computer. Your data is saved. To open it again, double-click its shortcut.', closedTitle: 'Atalaya is closed', closedText: 'Your data is saved. You can close this tab now. If you open Atalaya again, this page goes on where it was.',
     gAiLead: 'Connect your AI and ask it things like "what do I have pending?" or "create a card to review the report". It will see and change your boards, and everything it does is kept in the history.', gAiPrivacy: 'What reaches the AI',
     gAiHere: 'On this computer', gConnect: 'Connect', gPrepare: 'Get it ready', gDisconnect: 'Disconnect', gConnected: 'Connected', gNotSeen: 'Not found on this computer', gUnreadable: 'Its settings have to be changed by hand',
@@ -401,7 +415,8 @@ async function addPackage(p) {
 }
 
 // El texto de how.<idioma>.md, siempre como texto. Los enlaces a la web de Atalaya van a la página de este idioma.
-function howNodes(text) {
+// heading: el nivel que toca donde se pinta.
+function howNodes(text, heading = 'h4') {
   const inline = (parts) => parts.map((p) => {
     if (p.strong) return el('strong', '', p.strong);
     if (p.code) return el('code', '', p.code);
@@ -410,7 +425,7 @@ function howNodes(text) {
     return Object.assign(el('a', '', `${p.text} ↗`), { href: p.href, target: '_blank', rel: 'noopener noreferrer', title: t('newTab') });
   });
   return L.howBlocks(text).map((b) => {
-    if (b.kind === 'p') { const node = el('p'); node.append(...inline(b.items[0])); return node; }
+    if (b.kind === 'p' || b.kind === 'h') { const node = el(b.kind === 'h' ? heading : 'p'); node.append(...inline(b.items[0])); return node; }
     const list = el(b.kind, 'steps');
     list.append(...b.items.map((parts) => { const li = el('li'); li.append(...inline(parts)); return li; }));
     return list;
@@ -540,8 +555,75 @@ function guideComputer() {
     updatesPanel(guideSetup.update),
     guidePanel(t('gData'), t('gDataHelp', guideSetup.dataDir), button(t('gCopyPath'), () => copy(guideSetup.dataDir, t('gCopied')))),
   );
+  grid.append(guidePanel(t('dTitle'), t('dHelp'), button(t('dRun'), () => run(openDiagnosis()))));
   if (!$('closeBtn').hidden) grid.append(guidePanel(t('closeApp'), t('closeAppHelp'), button(t('closeApp'), () => run(closeApp()))));
   return [paragraph(t('gComputerLead')), grid, ...(guideSetup.shortcuts ? [paragraph(t('gMove'), 'muted')] : [])];
+}
+
+// Las novedades de la versión que está en marcha: a mano desde «En tu equipo», y solas la primera vez que se abre tras actualizar.
+async function openNews() {
+  const { version, notes } = await api('GET', '/api/app/notes');
+  const body = el('div', 'stack plan');
+  body.append(...howNodes(notes[lang], 'h3'), docsLink('releases', t('gNewsAll')));
+  openView(t('gNewsTitle', version), body);
+}
+
+function newsAfterUpdate(version) {
+  if (!savedPrefs || !version || prefs.seenVersion === version || stack.length) return;
+  const before = prefs.seenVersion;
+  prefs.seenVersion = version;
+  savePrefs();
+  // La primera vez no hay nada anterior con lo que comparar, y al volver a una versión más vieja no hay novedades.
+  if (before && before.localeCompare(version, 'en', { numeric: true }) < 0) run(openNews());
+}
+
+// ---------- Diagnóstico ----------
+async function openDiagnosis() {
+  const { checks, report } = await api('GET', '/api/app/diagnosis');
+  const tones = { ok: ['ok', '✓', 'dOk'], warn: ['warn', '!', 'dWarn'], bad: ['bad', '✕', 'dBad'] };
+  const list = el('ul', 'list');
+  const line = ({ level, id, args }) => {
+    const [tone, mark, word] = tones[level];
+    const item = el('li');
+    // Un dato puede ser el nombre de una extensión, que se dice por su título, o un mensaje del servidor.
+    const say = (x) => (catalog[x] ? aboutExtension(catalog[x]).title : fromServer(String(x)));
+    item.append(el('span', `chip tone-${tone}`, `${mark} ${t(word)}`), el('span', '', t(id, ...args.map(say))));
+    return item;
+  };
+  const order = Object.keys(tones).reverse();
+  list.append(...[...checks].sort((a, b) => order.indexOf(a.level) - order.indexOf(b.level)).map(line));
+  const wrong = checks.filter((c) => c.level !== 'ok').length;
+  const text = `${report}\nBrowser: ${navigator.userAgent}`;
+  const more = el('details', 'box');
+  more.append(el('summary', '', t('dReport')), paragraph(t('dReportHelp'), 'muted'), Object.assign(el('pre', 'code', text), { tabIndex: 0 }), button(t('dCopy'), () => copy(text, t('gCopied'))));
+  more.querySelector('pre').setAttribute('role', 'group');
+  more.querySelector('pre').setAttribute('aria-label', t('dReport'));
+  const body = el('div', 'stack');
+  body.append(paragraph(t(wrong ? 'dSome' : 'dNone', wrong)), list, ...newsOfExtensions(), more);
+  openView(t('dTitle'), body);
+}
+
+// Las instaladas desde una dirección pueden tener cambios. Mirarlo sale a internet, así que se pide aparte.
+function newsOfExtensions() {
+  const installed = Object.values(catalog).filter((x) => x.origin?.source && x.origin.repo);
+  if (!installed.length) return [];
+  const result = paragraph('', 'muted');
+  result.setAttribute('role', 'status');
+  const ask = button(t('dLookNews'), async () => {
+    ask.disabled = true;
+    result.textContent = t('gLoading');
+    const names = [];
+    for (const x of installed) {
+      const found = await api('POST', '/api/app/extensions', { source: x.origin.source }).catch(() => null);
+      if (!found) names.push(t('dNoAnswer', aboutExtension(x).title));
+      else if (found.commit !== x.origin.commit) names.push(t('dHasNews', aboutExtension(x).title, found.version));
+    }
+    result.textContent = names.join(' · ') || t('dNoNews');
+    ask.disabled = false;
+  });
+  const row = el('div', 'row');
+  row.append(ask, result);
+  return [row];
 }
 
 function updatesPanel({ kind, latest, checked, canInstall }) {
@@ -561,6 +643,12 @@ function updatesPanel({ kind, latest, checked, canInstall }) {
     ? [el('span', 'chip t3', t('newVersion', latest.version)), news, ...(canInstall ? [button(t('gUpdatesNow'), ask(true), 'primary')] : [])]
     : [...(checked ? [el('span', 'chip t2', `✓ ${t('gUpToDate')}`)] : []), button(t('gUpdatesCheck'), ask(false))]));
   panel.lastElementChild.before(label);
+  panel.lastElementChild.append(button(t('gNews'), () => run(openNews()), 'ghost'));
+  if (latest?.notes?.[lang]) {
+    const box = el('details', 'box');
+    box.append(el('summary', '', t('gNewsTitle', latest.version)), ...howNodes(latest.notes[lang]));
+    panel.append(box);
+  }
   if (latest && how) panel.append(paragraph(t(how[0]), 'muted'), ...(how[1] ? [el('pre', 'code', how[1])] : []));
   return panel;
 }

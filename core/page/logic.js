@@ -223,7 +223,7 @@
     };
   }
 
-  // El «cómo se usa» de una extensión (how.<idioma>.md): párrafos y listas («1.» o «-»), y dentro **negrita**, `código` y
+  // El «cómo se usa» de una extensión (how.<idioma>.md) y las novedades de una versión: títulos («## »), párrafos y listas («1.» o «-»), y dentro **negrita**, `código` y
   // [enlaces](https://…). Devuelve bloques para pintar como texto: el de una extensión de otra persona nunca es HTML.
   function howBlocks(text) {
     const inline = (line) => line.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))/).filter(Boolean).map((part) => {
@@ -234,7 +234,8 @@
       if (link && /^(https:\/\/|[a-z-]+\.html(#[\w-]*)?$)/.test(link[2])) return { text: link[1], href: link[2] };
       return { text: part };
     });
-    return String(text ?? '').replace(/\r/g, '').split(/\n\s*\n/).map((chunk) => chunk.split('\n').map((l) => l.trim()).filter(Boolean)).filter((lines) => lines.length).map((lines) => {
+    return String(text ?? '').replace(/\r/g, '').replace(/^(#{2,4} .+)$/gm, '\n$1\n').split(/\n\s*\n/).map((chunk) => chunk.split('\n').map((l) => l.trim()).filter(Boolean)).filter((lines) => lines.length).map((lines) => {
+      if (/^#{2,4} /.test(lines[0])) return { kind: 'h', items: [inline(lines[0].replace(/^#+ /, ''))] };
       const kind = /^\d+\.\s/.test(lines[0]) ? 'ol' : /^[-*]\s/.test(lines[0]) ? 'ul' : 'p';
       if (kind === 'p') return { kind, items: [inline(lines.join(' '))] };
       const items = [];

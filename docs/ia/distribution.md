@@ -8,6 +8,16 @@ Pushing the tag `v<version of package.json>` runs `release.yml`: on each system,
 
 One release with one file per system, never one release per system: Atalaya updates from `releases/latest` and takes from it its own file. `fileOf` in `app/update.js` gives the names, for who builds and for who looks for them: `Atalaya-<version>-win-x64.zip`, `-mac-arm64.tar.gz`, `-mac-x64.tar.gz` and `-linux-x64.tar.gz`. The release is made at once, when all of them are ready.
 
+### What each version says
+
+`docs/releases/<version>.es.md` and `.en.md`, with three sections that must say something, even if it is "Nothing": what changes, what the user has to do and what those who publish extensions have to do (`SECTIONS` in `app/releases.js`). Write them in the change that raises `version`: without them the tests fail and `release.yml` does not publish. They are shown:
+
+- in the note of the GitHub release (`node app/releases.js`), before the list of pull requests that GitHub adds;
+- on the web, `releases.html`;
+- in the page, before updating (read from the note of the release, only the language of the page) and once after it (`GET /api/app/notes`, `prefs.seenVersion`).
+
+Write them for the person who uses Atalaya: what they notice and what they have to do, not what changed in the code.
+
 ## The portable folder
 
 `node dev/build-portable.js` makes the one of the system it runs on, with the Node that runs it (`runtime/`), so each one is built on its system.
