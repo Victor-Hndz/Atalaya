@@ -147,8 +147,9 @@ function focused() {
 // Un paquete y una extensión privados, solo en la página.
 const PACKAGE = `packages = [{ name: 'obras', title: 'Obras', version: '1.2.0', author: 'Oficina técnica', description: 'El tablero de las obras.', extensions: ['hours'], own: ['obra'], columns: ['Pendiente', 'En obra'], types: ['Obra'], sizes: ['S'], validations: [], boards: 1, private: true, compatible: true, origin: { source: 'C:/Empresa/Extensiones/Atalaya/obras.zip', repo: '', commit: 'a1b2c3d4' } }];`;
 // Un Docker de mentira: la comprobación no depende del de este equipo.
-const DOCKER = (environments, problem = '') => `await api('PUT', boardUrl('/extensions'), { docker: {} }); await load(); await w(200); const real = api; api = async (method, url, body) => (url.endsWith('/docker/environments') ? { version: '2.1.0', inside: false, problem: '${problem}', environments: ${JSON.stringify(environments)} } : real(method, url, body)); [...document.querySelectorAll('#extHeader button')].at(-1).click(); while (!document.querySelector('#viewBody .stack > *')) await w(50);`;
-const EXTENSIONS = "await api('PUT', boardUrl('/extensions'), { git: {}, github: {}, hours: {}, share: {} }); await load(); await w(200);";
+// Todas las pantallas con extensiones activan las mismas: las pestañas comparten el tablero, y una no puede quitarle a otra la suya.
+const EXTENSIONS = "await api('PUT', boardUrl('/extensions'), { git: {}, github: {}, hours: {}, docker: {}, share: {} }); await load(); await w(200);";
+const DOCKER = (environments, problem = '') => `${EXTENSIONS} const real = api; api = async (method, url, body) => (url.endsWith('/docker/environments') ? { version: '2.1.0', inside: false, problem: '${problem}', environments: ${JSON.stringify(environments)} } : real(method, url, body)); hooks.docker.header(extContext('docker'))[0].click(); while (!document.querySelector('#viewBody .stack > *')) await w(50);`;
 const SCREENS = {
   tablero: '',
   'una línea por tarjeta': 'prefs.compact = true; render();',
