@@ -22,7 +22,7 @@ jobs:
           - { os: ubuntu-latest, node: 22 }
           # Los tests de ficheros bloqueados por otro proceso solo corren en Windows.
           - { os: windows-latest, node: 24 }
-          - { os: macos-latest, node: 24 }
+          # macOS va en su propio flujo, macos.yml.
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -32,29 +32,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
-      # En macOS la carpeta temporal de siempre es tan larga que el cerrojo de los datos (un socket) no cabe en su límite de 104 letras.
-      - run: npm test
-        env:
-          TMPDIR: ${{ runner.temp }}
+      - uses: ./.github/test
       # Las extensiones de otras personas: cada una en el commit que se revisó.
       - if: runner.os == 'Linux'
         run: node web/community.js
-      # Que la carpeta portátil se pueda crear se sabe aquí, no al publicar.
-      - run: npm run portable
-      - name: La carpeta portátil arranca, contesta y se cierra
-        shell: bash
-        run: |
-          dir="$RUNNER_TEMP/con espacio"
-          mkdir "$dir"
-          if [ "$RUNNER_OS" = Windows ]; then
-            "$SYSTEMROOT/System32/tar.exe" -xf dist/*.zip -C "$dir"
-            "$dir/Atalaya/runtime/node.exe" "$dir/Atalaya/app/launch.js" --no-open --port 6455 --data "$RUNNER_TEMP/datos"
-          else
-            tar -xzf dist/*.tar.gz -C "$dir"
-            "$dir/Atalaya/$(ls "$dir/Atalaya" | grep -E '\.(command|sh)$')" --no-open --port 6455 --data "$RUNNER_TEMP/datos"
-          fi
-          curl -fsS http://127.0.0.1:6455/api/app/setup | grep '"kind":"portable"'
-          curl -fsS -X POST -H 'content-type: application/json' -d '{}' http://127.0.0.1:6455/api/app/stop
 
   docker:
     runs-on: ubuntu-latest
