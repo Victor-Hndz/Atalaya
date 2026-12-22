@@ -2,7 +2,7 @@
 
 [Español](#español)
 
-**Do not open a public issue for a security problem.** Report it privately with [Report a vulnerability](https://github.com/Victor-Hndz/atalaya/security/advisories/new), in English or Spanish. Say what you did, what happened and which version you use (it is at the bottom of the page).
+**Do not open a public issue for a security problem.** Report it privately with [Report a vulnerability](https://github.com/Victor-Hndz/atalaya/security/advisories/new), in English or Spanish. Say what you did, what happened and which version you use (it is at the bottom of the page). You get an answer within 14 days.
 
 Only the latest version gets security fixes.
 
@@ -18,7 +18,7 @@ Out of scope: whoever can already run programs as your user on your computer, an
 
 ## Español
 
-**No abras una incidencia pública para un problema de seguridad.** Avisa en privado con [Report a vulnerability](https://github.com/Victor-Hndz/atalaya/security/advisories/new), en español o en inglés. Cuenta qué hiciste, qué pasó y qué versión usas (sale al pie de la página).
+**No abras una incidencia pública para un problema de seguridad.** Avisa en privado con [Report a vulnerability](https://github.com/Victor-Hndz/atalaya/security/advisories/new), en español o en inglés. Cuenta qué hiciste, qué pasó y qué versión usas (sale al pie de la página). Tendrás respuesta en 14 días como máximo.
 
 Solo la última versión recibe arreglos de seguridad.
 

@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 'use strict';
 // Crea la carpeta portátil para Windows: Atalaya con el node.exe que ejecuta este script, para usarla sin instalar nada y sin ser
-// administrador. Deja dist/Atalaya/ y dist/Atalaya-<versión>-win-<arquitectura>.zip.
+// administrador. Deja dist/Atalaya/, dist/Atalaya-<versión>-win-<arquitectura>.zip y, al lado, la lista de lo que lleva dentro
+// (.cdx.json), para saber si un fallo conocido de Node o de sus bibliotecas afecta a esa versión.
 //
 //   node dev/build-portable.js [--out dist]
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
@@ -20,6 +22,7 @@ const args = process.argv.slice(2);
 const out = path.resolve(args.includes('--out') ? args[args.indexOf('--out') + 1] : path.join(root, 'dist'));
 const folder = path.join(out, 'Atalaya');
 const zip = path.join(out, `Atalaya-${version}-win-${process.arch}.zip`);
+const list = zip.replace(/\.zip$/, '.cdx.json');
 const license = path.join(path.dirname(process.execPath), 'LICENSE');
 if (!fs.existsSync(license)) {
   console.error(`Falta ${license}: la licencia de Node tiene que ir con node.exe. Usa un Node instalado desde nodejs.org.`);
@@ -64,6 +67,23 @@ Your data is not here but in the .atalaya folder of your user.
 To remove it: in "Guide and help" remove the shortcut and the start with Windows, close it and delete this folder.
 `;
 
+// Lo que lleva el zip, en formato CycloneDX: Atalaya no tiene dependencias, así que es ella, Node y las bibliotecas de Node.
+function bom() {
+  const { node, modules, napi, ...libraries } = process.versions;
+  const part = (name, number, extra = {}) => ({ type: 'library', 'bom-ref': `${name}@${number}`, name, version: number, purl: `pkg:generic/${name}@${encodeURIComponent(number)}`, ...extra });
+  const licenses = [{ license: { id: 'MIT' } }];
+  const atalaya = part('atalaya', version, { type: 'application', purl: `pkg:github/victor-hndz/atalaya@v${version}`, licenses });
+  const runtime = part('node', node, { type: 'platform', cpe: `cpe:2.3:a:nodejs:node.js:${node}:*:*:*:lts:*:*:*`, licenses });
+  const inside = Object.entries(libraries).filter(([, number]) => number).map(([name, number]) => part(name, number));
+  const ref = (item) => item['bom-ref'];
+  return {
+    bomFormat: 'CycloneDX', specVersion: '1.6', serialNumber: `urn:uuid:${crypto.randomUUID()}`, version: 1,
+    metadata: { timestamp: new Date().toISOString(), component: atalaya },
+    components: [runtime, ...inside],
+    dependencies: [{ ref: ref(atalaya), dependsOn: [ref(runtime)] }, { ref: ref(runtime), dependsOn: inside.map(ref) }],
+  };
+}
+
 // Windows no deja borrar un programa en marcha: se prueba primero con node.exe para no dejar la carpeta a medias.
 try {
   fs.rmSync(path.join(folder, 'runtime', 'node.exe'), { force: true });
@@ -72,7 +92,7 @@ try {
   process.exit(1);
 }
 fs.rmSync(folder, { recursive: true, force: true });
-fs.rmSync(zip, { force: true });
+for (const file of [zip, list]) fs.rmSync(file, { force: true });
 fs.mkdirSync(path.join(folder, 'runtime'), { recursive: true });
 for (const dir of ['app', 'core', 'extensions', 'mcp', path.join('docs', 'ia')]) {
   fs.cpSync(path.join(root, dir), path.join(folder, dir), { recursive: true, filter: (file) => !file.endsWith('.test.js') });
@@ -84,4 +104,5 @@ fs.writeFileSync(path.join(folder, 'Atalaya.cmd'), START.replace(/\n/g, '\r\n'))
 fs.writeFileSync(path.join(folder, 'LEEME - README.txt'), `\uFEFF${README.replace(/\n/g, '\r\n')}`);
 // El tar de Windows también hace zip; el de Git no.
 execFileSync(path.join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-a', '-c', '-f', zip, '-C', out, 'Atalaya']);
+fs.writeFileSync(list, `${JSON.stringify(bom(), null, 2)}\n`);
 console.log(`${folder}\n${zip} (${Math.round(fs.statSync(zip).size / 1e6)} MB, Node ${process.version})`);
