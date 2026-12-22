@@ -1,6 +1,7 @@
 # Atalaya en un contenedor. Se usa con compose.yaml, que publica el puerto solo en este equipo.
 # Sin RUN: la imagen de arm64 se crea en cualquier equipo sin emular nada.
-FROM node:24-alpine
+# La imagen de Node va fijada por su resumen, para que siempre sea la misma: Dependabot propone la nueva cada semana.
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
 WORKDIR /app
 COPY package.json LICENSE ./
 COPY app ./app
