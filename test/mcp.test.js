@@ -27,7 +27,7 @@ async function fakeAz(args) {
 
 function rpc(method, params) {
   const id = nextId++;
-  mcp.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+  mcp.stdin.write(`${id === 1 ? '\uFEFF' : ''}${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
   return new Promise((ok) => pending.set(id, ok));
 }
 

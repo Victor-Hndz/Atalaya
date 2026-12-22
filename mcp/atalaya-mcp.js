@@ -465,7 +465,8 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
   if (!line.trim()) return;
   let msg;
   try {
-    msg = JSON.parse(line);
+    // trim quita también la marca BOM con la que empiezan a escribir los clientes de .NET y Windows PowerShell.
+    msg = JSON.parse(line.trim());
   } catch {
     return send({ id: null, error: { code: -32700, message: 'parse error' } });
   }
