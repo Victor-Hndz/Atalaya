@@ -25,7 +25,7 @@ try {
     $signed = Join-Path ([IO.Path]::GetTempPath()) 'atalaya-signed.msix'
     Copy-Item $msix $signed -Force
     $cert = New-SelfSignedCertificate -Type Custom -Subject $identity.publisher -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -TextExtension '2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}'
-    Export-Certificate $cert "$signed.cer" | Out-Null
+    Export-Certificate -Cert $cert -FilePath "$signed.cer" | Out-Null
     Import-Certificate "$signed.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
     $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
     & $signtool.FullName sign /fd SHA256 /sha1 $cert.Thumbprint $signed

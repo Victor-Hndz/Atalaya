@@ -179,7 +179,7 @@ function zipOf(files) {
   let at = 0;
   for (const [name, text] of Object.entries(files)) {
     const [raw, id] = [Buffer.from(typeof text === 'string' ? text : JSON.stringify(text)), Buffer.from(name)];
-    const data = zlib.deflateRawSync(raw);
+    const data = zlib.deflateRawSync(raw, { level: 0 }); // Comprimir bloquea el proceso, y a los 5 s el servidor cierra las conexiones en espera.
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50); local.writeUInt16LE(8, 8); local.writeUInt16LE(id.length, 26);
     const entry = Buffer.alloc(46);
@@ -242,7 +242,7 @@ test('a .zip chosen on the page: its content travels in the request, and there i
   assert.deepEqual([(await listed('subida')).private, (await listed('subida')).origin.source], [true, '']);
   assert.match((await send({ file: { name: 'x.zip', data: Buffer.from('no es un zip, aunque lo parezca').toString('base64') } })).body.error, /damaged/);
   assert.equal((await send({ file: { name: 'x.zip' } })).status, 400);
-  assert.equal((await send({ file: file({ 'extension.json': { name: 'grande' }, 'relleno.txt': require('node:crypto').randomBytes(4e6).toString('hex') }) })).status, 200, 'more than the usual body, up to 20 MB');
+  assert.equal((await send({ file: file({ 'extension.json': { name: 'grande' }, 'relleno.txt': 'x'.repeat(4e6) }) })).status, 200, 'more than the usual body, up to 20 MB');
   assert.equal((await api('DELETE', '/api/app/extensions/subida', {})).status, 200);
 });
 
