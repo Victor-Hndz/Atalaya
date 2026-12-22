@@ -24,7 +24,7 @@
 - **Nothing to install.** On Windows, unzip it and double-click. No administrator rights.
 - **Made for AI too.** An MCP server gives Claude, Gemini, GitHub Copilot, Cursor and others the same board you see, and everything they do is in the history.
 - **Undo without fear.** Every change is kept with its author; `Ctrl+Z` undoes yours and `Ctrl+Y` redoes them.
-- **Shared without a server.** Several people on the same board through a folder you all have, such as OneDrive. Atalaya finds yours and writes the invitation.
+- **Shared without a server.** Several people on the same board through a folder you all have, such as OneDrive. The board is encrypted there: only whoever has your invitation, which Atalaya writes for you, can open it.
 - **In English and Spanish**, with light and dark mode.
 
 ## Get started on Windows

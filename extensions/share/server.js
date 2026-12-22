@@ -1,6 +1,6 @@
 'use strict';
 // Compartir un tablero o una épica por una carpeta compartida (OneDrive, SharePoint, una unidad de red). Cada equipo escribe
-// solo su diario (journal-<usuario>-<equipo>.jsonl) y su presencia (presence-<usuario>-<equipo>.json), lee los de los demás y
+// solo su diario (journal-<nodo>.jsonl) y su presencia (presence-<nodo>.json), cifrados (seal.js), lee los de los demás y
 // reconstruye el tablero reproduciéndolos todos en orden de reloj; el tablero local queda como caché. El diario propio se
 // escribe primero en <datos>/ext/share/<id>/ y se copia a la carpeta compartida: si OneDrive lo pierde o lo retiene, se
 // rehace. Formato en docs/ia/sharing.md.
@@ -11,6 +11,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const J = require('./journal.js');
 const { findPlaces, showFolder, folderName } = require('./places.js');
+const { FORMAT, PLAIN, newKey, codeOf, readCode, boxOf } = require('./seal.js');
 const { isVersionable } = require('../../core/server.js');
 
 // Segundos que dura la presencia sin renovarla, cada cuánto se renueva, el mínimo entre dos escrituras (OneDrive no llega a
@@ -34,8 +35,16 @@ function withoutMeta(card) {
   return Object.fromEntries(Object.entries(card).filter(([k]) => !['version', 'updatedAt', 'updatedBy'].includes(k)));
 }
 
-function nodeOf(ctx) {
-  return `${ctx.user.id}-${ctx.services.hostname ?? os.hostname()}`.toLowerCase().replace(/[^a-z0-9._-]+/g, '-');
+// La clave de un tablero vive en este equipo, fuera del tablero: así no sale en una copia JSON, en el historial ni en lo que lee una IA.
+const keyFile = (ctx, id) => path.join(ctx.dir, id, 'key');
+
+function readKey(ctx, id) {
+  try { return fs.readFileSync(keyFile(ctx, id), 'utf8').trim(); } catch { return ''; }
+}
+
+function saveKey(ctx, id, key) {
+  fs.mkdirSync(path.dirname(keyFile(ctx, id)), { recursive: true });
+  fs.writeFileSync(keyFile(ctx, id), key, { mode: 0o600 });
 }
 
 function shareDir(rt) {
@@ -87,7 +96,7 @@ function readJournal(rt, file, own) {
   if (size === offset) return 0;
   let read;
   try {
-    read = J.parseLines(readRange(file, offset, size));
+    read = J.parseLines(readRange(file, offset, size), (line) => rt.box.open('journal', line));
   } catch {
     return 0;
   }
@@ -105,7 +114,7 @@ function readJournal(rt, file, own) {
 
 // Todos los diarios de la carpeta (también las copias en conflicto que haga OneDrive: las entradas repetidas cuentan una vez).
 function readJournals(rt) {
-  rt.online = fs.existsSync(rt.folder);
+  rt.online = !rt.locked && fs.existsSync(rt.folder);
   if (!rt.online) return 0;
   const dir = shareDir(rt);
   const names = new Set([journalName(rt.node), ...(fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^journal-.+\.jsonl$/.test(f)) : [])]);
@@ -119,20 +128,23 @@ function mirror(ctx, rt) {
   if (!rt.online) return;
   const missing = [...rt.entries.values()].filter((e) => e.hlc.endsWith(`/${rt.node}`) && !rt.mirrored.has(e.hlc)).sort((a, b) => (a.hlc < b.hlc ? -1 : 1));
   if (!missing.length) return;
-  appendLines(ctx, path.join(shareDir(rt), journalName(rt.node)), missing.map((e) => `${JSON.stringify(e)}\n`));
+  appendLines(ctx, path.join(shareDir(rt), journalName(rt.node)), missing.map((e) => `${JSON.stringify(rt.box.seal('journal', e))}\n`));
   for (const entry of missing) rt.mirrored.add(entry.hlc);
 }
 
 // El estado de un tablero compartido; al crearlo lee el diario propio y los de la carpeta, para que la primera escritura
 // local ya sepa qué tarjetas existen y cuándo nacieron.
 function runtimeOf(ctx) {
-  const { folder, id, epic = '' } = ctx.board.extensions.share ?? {};
+  const { folder, id, epic = '', encrypted } = ctx.board.extensions.share ?? {};
   if (!folder || !id) return null;
   const known = runtimes.get(ctx.board);
   if (known?.id === id && known.folder === folder) return known;
-  const node = nodeOf(ctx);
+  const key = readKey(ctx, id);
+  const box = key ? boxOf(id, key) : PLAIN;
+  const node = box.node(ctx.user.id, ctx.services.hostname ?? os.hostname());
   const rt = {
-    id, folder, epic, node, online: true, fresh: true, wrote: 0,
+    // locked: va cifrado y falta la clave. No se lee ni se escribe nada; sobre todo, nada sin cifrar.
+    id, folder, epic, node, key, box, locked: Boolean(encrypted) && !key, online: true, fresh: true, wrote: 0,
     master: path.join(ctx.dir, id, journalName(node)),
     entries: new Map(), offsets: new Map(), mirrored: new Set(), presence: [], recent: new Map(), mine: { card: '', field: '', until: 0 },
   };
@@ -299,11 +311,11 @@ function writePresence(ctx, rt) {
   if (!rt.online) return;
   const now = ctx.now().getTime();
   const editing = rt.mine.until > now;
-  ctx.writeJson(path.join(shareDir(rt), `presence-${rt.node}.json`), {
+  ctx.writeJson(path.join(shareDir(rt), `presence-${rt.node}.json`), rt.box.seal('presence', {
     node: rt.node, by: ctx.user.id, name: ctx.user.name, color: ctx.user.color,
     card: editing ? rt.mine.card : '', field: editing ? rt.mine.field : '',
     at: new Date(now).toISOString(), until: new Date(now + PRESENCE_S * 1000).toISOString(),
-  });
+  }));
   rt.wrote = now;
   rt.presenceDue = false;
 }
@@ -323,7 +335,7 @@ function readPresence(rt, now) {
     .filter((f) => /^presence-.+\.json$/.test(f) && f !== `presence-${rt.node}.json`)
     .flatMap((f) => {
       try {
-        const p = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+        const p = rt.box.open('presence', JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')));
         return Date.parse(p.until) > now ? [{ by: p.by, name: p.name, color: p.color, card: p.card ?? '', field: p.field ?? '', at: p.at }] : [];
       } catch {
         return [];
@@ -345,7 +357,7 @@ function syncPresence(ctx, rt) {
 // Cada pocos segundos: lee lo nuevo de los diarios, copia el propio si falta algo y, si llegó algo, reproduce y aplica.
 function syncBoard(ctx) {
   const rt = runtimeOf(ctx);
-  if (!rt) return;
+  if (!rt || rt.locked) return;
   const fresh = readJournals(rt);
   mirror(ctx, rt);
   if (fresh || rt.fresh) {
@@ -364,20 +376,30 @@ function checkFolder(ctx, value) {
   return path.resolve(folder);
 }
 
-// Los tableros compartidos que hay directamente en una carpeta. here: el tablero de este Atalaya que ya está unido a él.
+// Los tableros compartidos que hay directamente en una carpeta. here: el tablero de este Atalaya que ya está unido a él. De uno cifrado
+// solo se sabe el nombre de su carpeta: para entrar hace falta la invitación.
 function sharedIn(ctx, folder) {
   let names = [];
   try { names = fs.readdirSync(folder, { withFileTypes: true }).filter((d) => d.isDirectory() || d.isSymbolicLink()).map((d) => d.name); } catch { /* sin permiso o ya no está */ }
   const mine = [{ id: ctx.board.id, config: ctx.config }, ...ctx.others()];
   const boards = names.filter((name) => fs.existsSync(path.join(folder, name, 'share.json'))).flatMap((name) => {
     try {
-      const { id, title, epic = '', epicTitle = '', by, name: person, createdAt } = JSON.parse(fs.readFileSync(path.join(folder, name, 'share.json'), 'utf8'));
-      return id === name ? [{ id, title, epic, epicTitle, by, name: person, createdAt, folder, here: mine.find((b) => b.config.id === id)?.id ?? '' }] : [];
+      const { id, title = path.basename(folder), epic = '', epicTitle = '', by = '', name: person = '', createdAt, box } = JSON.parse(fs.readFileSync(path.join(folder, name, 'share.json'), 'utf8'));
+      return id === name ? [{ id, title, epic, epicTitle, by, name: person, createdAt, folder, encrypted: Boolean(box), here: mine.find((b) => b.config.id === id)?.id ?? '' }] : [];
     } catch {
       return [];
     }
   });
   return { names, boards };
+}
+
+// La carpeta en la que está un tablero compartido: una de las que se dan o una de sus carpetas directas (así llega a OneDrive la que
+// comparte otra persona).
+function findShare(roots, id) {
+  const dirs = roots.flatMap((root) => {
+    try { return [root, ...fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory() || d.isSymbolicLink()).map((d) => path.join(root, d.name))]; } catch { return []; }
+  });
+  return dirs.find((dir) => fs.existsSync(path.join(dir, id, 'share.json')));
 }
 
 const names = (value) => (Array.isArray(value) ? value.filter((x) => typeof x === 'string') : []);
@@ -404,7 +426,7 @@ module.exports = {
   },
   onCommit(entry, ctx) {
     const rt = runtimeOf(ctx);
-    if (!rt || entry.via === 'share') return;
+    if (!rt || rt.locked || entry.via === 'share') return;
     const hlc = J.tick(rt.state.clock, ctx.now().getTime(), rt.node);
     const unshared = unsharedOf(ctx, rt);
     const ops = entry.changes.flatMap((change) => {
@@ -422,7 +444,7 @@ module.exports = {
     if (!rt) return { shared: false, private: ctx.unshared().extensions.map((e) => e.name) };
     const now = ctx.now().getTime();
     return {
-      shared: true, id: rt.id, folder: rt.folder, epic: rt.epic, node: rt.node, online: rt.online, entries: rt.entries.size, presence: rt.presence,
+      shared: true, id: rt.id, folder: rt.folder, epic: rt.epic, node: rt.node, encrypted: rt.box !== PLAIN || rt.locked, locked: rt.locked, online: rt.online, entries: rt.entries.size, presence: rt.presence,
       private: unsharedOf(ctx, rt).names,
       recent: Object.fromEntries([...rt.recent].map(([id, mark]) => [id, { by: mark.by, seconds: Math.max(0, RECENT_S - Math.round((now - mark.at) / 1000)) }])),
     };
@@ -459,8 +481,11 @@ module.exports = {
       if (epicTitle === undefined) throw ctx.error(`epic not found: ${epic}`);
       if (ctx.body.create === true) folder = path.join(folder, folderName(ctx.board.title));
       const id = crypto.randomUUID();
-      ctx.writeJson(path.join(folder, id, 'share.json'), { format: J.FORMAT, id, title: ctx.board.title, epic, epicTitle, by: ctx.user.id, name: ctx.user.name, createdAt: ctx.now().toISOString() });
-      setShare(ctx, { folder, id, epic, private: names(ctx.body.private) });
+      const key = newKey();
+      saveKey(ctx, id, key);
+      const info = boxOf(id, key).seal('share', { title: ctx.board.title, epic, epicTitle, by: ctx.user.id, name: ctx.user.name });
+      ctx.writeJson(path.join(folder, id, 'share.json'), { format: FORMAT, id, createdAt: ctx.now().toISOString(), ...info });
+      setShare(ctx, { folder, id, epic, encrypted: true, private: names(ctx.body.private) });
       const rt = runtimeOf(ctx);
       const hlc = J.tick(rt.state.clock, ctx.now().getTime(), rt.node);
       record(ctx, rt, hlc, snapshotOps(ctx, rt, hlc), { snapshot: true });
@@ -468,19 +493,36 @@ module.exports = {
       writePresence(ctx, rt);
       return { share: ctx.board.extensions.share };
     },
-    // Unirse desde un tablero vacío a uno compartido de la carpeta.
-    'POST join': (ctx) => {
+    // El código de la invitación, para dársela a otra persona: con él y la carpeta se lee y se cambia todo. Vacío si no va cifrado.
+    'GET invite': (ctx) => {
+      const rt = sharedRuntime(ctx);
+      return { code: rt.key ? codeOf(rt.id, rt.key) : '' };
+    },
+    // Unirse desde un tablero vacío: con la invitación (busca sola la carpeta, salvo que se diga cuál) o, a uno sin cifrar de una
+    // versión anterior, con su carpeta y su id.
+    'POST join': async (ctx) => {
+      const invited = ctx.body.invite !== undefined;
+      const code = invited ? readCode(ctx.body.invite) : null;
+      if (invited && !code) throw ctx.error('that is not an invitation: paste it whole');
+      const id = code?.id ?? String(ctx.body.id ?? '');
+      const roots = !invited ? [] : ctx.body.folder ? [checkFolder(ctx, ctx.body.folder)] : (await (ctx.services.places ?? findPlaces)()).map((p) => p.path);
+      const found = invited ? findShare(roots, id) : ctx.body.folder;
+      if (invited && !found) throw ctx.error('that shared board is not in the folders of this computer yet: wait for it to sync, or say in which folder it is', 404);
       if (runtimeOf(ctx)) throw ctx.error('this board is already shared', 409);
       if (ctx.board.cards.length || ctx.board.epics.length) throw ctx.error('join from an empty board: this one has cards or epics', 409);
-      const folder = checkFolder(ctx, ctx.body.folder);
-      const id = String(ctx.body.id ?? '');
+      const folder = checkFolder(ctx, found);
       // Dos tableros unidos al mismo escribirían a la vez el diario de este equipo.
       const twin = ctx.others().find((b) => b.config.id === id);
       if (id && twin) throw ctx.error(`already joined in the board ${twin.title}`, 409);
       const file = path.join(folder, id, 'share.json');
       if (!ID.test(id) || !fs.existsSync(file)) throw ctx.error(`shared board not found: ${id}`, 404);
-      const info = JSON.parse(fs.readFileSync(file, 'utf8'));
-      setShare(ctx, { folder, id, epic: info.epic ?? '', private: [] }, info.title || ctx.board.title);
+      let info = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (info.box && !code) throw ctx.error('this board is encrypted: join with its invitation');
+      if (code) {
+        try { info = boxOf(id, code.key).open('share', info); } catch { throw ctx.error('the invitation does not open that board: ask for it again'); }
+        saveKey(ctx, id, code.key);
+      }
+      setShare(ctx, { folder, id, epic: info.epic ?? '', ...(code && { encrypted: true }), private: [] }, info.title || ctx.board.title);
       syncBoard(ctx);
       return { share: ctx.board.extensions.share };
     },

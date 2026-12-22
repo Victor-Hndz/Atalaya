@@ -61,9 +61,9 @@ before(async () => {
   await start('ana', 'Ana', 'pc1');
   await start('luis', 'Luis', 'pc2');
   anaBoard = await newSharedBoard('ana');
-  const { share } = await api('ana', 'POST', `/api/boards/${anaBoard}/ext/share/start`, { folder });
+  await api('ana', 'POST', `/api/boards/${anaBoard}/ext/share/start`, { folder });
   luisBoard = await newSharedBoard('luis');
-  await api('luis', 'POST', `/api/boards/${luisBoard}/ext/share/join`, { folder, id: share.id });
+  await api('luis', 'POST', `/api/boards/${luisBoard}/ext/share/join`, { folder, invite: (await api('ana', 'GET', `/api/boards/${anaBoard}/ext/share/invite`)).code });
   mcp = spawn(process.execPath, [path.join(__dirname, '..', 'mcp', 'atalaya-mcp.js')], { env: { ...process.env, ATALAYA_URL: people.luis.base } });
   readline.createInterface({ input: mcp.stdout }).on('line', (line) => {
     const msg = JSON.parse(line);
@@ -84,6 +84,7 @@ test('the MCP shows a clash on a shared board and resolve_conflict clears it on 
   const seen = await cardOf('luis', luisBoard, created.id);
   clock += 1000;
   await api('ana', 'PATCH', `/api/boards/${anaBoard}/cards/${created.id}`, { priority: 'high', version: created.version });
+  clock += 1;
   await api('luis', 'PATCH', `/api/boards/${luisBoard}/cards/${created.id}`, { priority: 'low', version: seen.version });
   await sync('ana', 'luis');
 

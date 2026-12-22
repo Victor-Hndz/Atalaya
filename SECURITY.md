@@ -13,8 +13,9 @@ What Atalaya promises, so breaking any of it is a security problem:
 - It sends nothing of yours to the internet, and by default it does not go out at all. If you turn on the updates, it asks GitHub for the latest version, and it only installs the file published in this repository. The Azure DevOps and GitHub extensions, if you enable them, read with your own `az` or `gh` session.
 - It changes the settings of an AI app only when you press the button, and only its own entry.
 - It installs an extension or a package only when you accept it, and exactly what you were shown: that commit or, from a folder or a `.zip`, those files. For a private repository it uses your own `gh` session and keeps no credentials. It warns you if the next version is published by someone else. An extension is a program with your permissions: what it does is up to whoever publishes it.
+- A shared board is encrypted in the folder: whoever sees it without the invitation cannot read it, nor write anything the others accept. Boards shared by earlier versions are not encrypted, and the page says so.
 
-Out of scope: whoever can already run programs as your user on your computer, and who you give access to a shared folder.
+Out of scope: whoever can already run programs as your user on your computer, and whoever has both the invitation to a shared board and access to its folder: they can read it whole and change it, also as another person.
 
 ## Español
 
@@ -29,5 +30,6 @@ Lo que Atalaya promete, así que romperlo es un problema de seguridad:
 - No manda nada tuyo a internet y, de entrada, no sale para nada. Si activas las actualizaciones, pregunta a GitHub cuál es la última versión y solo instala el fichero publicado en este repositorio. Las extensiones de Azure DevOps y GitHub, si las activas, leen con tu propia sesión de `az` o `gh`.
 - Solo cambia la configuración de una IA cuando pulsas el botón, y solo su propia entrada.
 - Solo instala una extensión o un paquete cuando lo aceptas, y justo lo que se te enseñó: ese commit o, desde una carpeta o un `.zip`, esos ficheros. Con un repositorio privado usa tu propia sesión de `gh` y no guarda credenciales. Te avisa si la siguiente versión la publica otra persona. Una extensión es un programa con tus permisos: lo que haga depende de quien la publica.
+- Un tablero compartido va cifrado en la carpeta: quien la vea sin la invitación no puede leerlo ni escribir nada que los demás acepten. Los compartidos con versiones anteriores no van cifrados, y la página lo dice.
 
-Queda fuera quien ya puede ejecutar programas con tu usuario en tu equipo, y a quién das acceso a una carpeta compartida.
+Queda fuera quien ya puede ejecutar programas con tu usuario en tu equipo, y quien tiene a la vez la invitación a un tablero compartido y acceso a su carpeta: puede leerlo entero y cambiarlo, también como si fuera otra persona.

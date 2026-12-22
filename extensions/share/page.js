@@ -10,18 +10,21 @@
       folder: 'Ruta de la carpeta', folderHelp: 'En el Explorador de archivos, entra en ella, haz clic en la barra de direcciones y copia la ruta.',
       looking: 'Buscando las carpetas que sincroniza este equipo…', where_: 'Dónde se comparte', willCreate: 'Se creará dentro la carpeta «{0}», solo para este tablero.', notReady: '{0} no parece tener la sesión iniciada en este equipo: iníciala antes, o los cambios no llegarán a nadie.',
       noPlaces: 'No he encontrado ninguna carpeta sincronizada en este equipo. Sirve cualquiera que veáis todos: OneDrive, SharePoint, Dropbox, Google Drive o una unidad de red.', otherFolder: 'Otra carpeta', otherFolderHelp: 'Por ejemplo, una de la red.',
-      invite: 'Invitar a otras personas', giveAccess: 'Da acceso a la carpeta «{0}», con permiso para editar. En OneDrive: botón derecho sobre ella y «Compartir». Si es una biblioteca de SharePoint de tu equipo, ya lo tienen.', showFolder: 'Ver la carpeta', sendInvite: 'Envíales la invitación, con los pasos para unirse.', copyInvite: 'Copiar la invitación', inviteCopied: 'Invitación copiada: pégala en un correo o un chat',
-      invitation: 'Te invito al tablero «{0}» de Atalaya.\n\n1. Te he compartido la carpeta «{1}». Si es de OneDrive, ábrela en la web y pulsa «Agregar acceso directo a Mis archivos»; si no, haz que se sincronice con tu equipo.\n2. Si no tienes Atalaya, descárgala de {2}\n3. En Atalaya, abre «Extensiones», en el menú de la izquierda, y activa «Compartir tableros».\n4. Pulsa «Unirme a un tablero»: «{0}» aparecerá en la lista. Si acabas de añadir la carpeta, puede tardar un minuto.',
+      invite: 'Invitar a otras personas', giveAccess: 'Da acceso a la carpeta «{0}», con permiso para editar. En OneDrive: botón derecho sobre ella y «Compartir». Si es una biblioteca de SharePoint de tu equipo, ya lo tienen.', showFolder: 'Ver la carpeta', sendInvite: 'Envíales la invitación, con los pasos y el código que abre el tablero. Mejor por un chat o un correo que dejarla en la misma carpeta.', copyInvite: 'Copiar la invitación', inviteCopied: 'Invitación copiada: pégala en un correo o un chat',
+      invitation: 'Te invito al tablero «{0}» de Atalaya.\n\n1. Te he compartido la carpeta «{1}». Si es de OneDrive, ábrela en la web y pulsa «Agregar acceso directo a Mis archivos»; si no, haz que se sincronice con tu equipo.\n2. Si no tienes Atalaya, descárgala de {2}\n3. En Atalaya, abre «Extensiones», en el menú de la izquierda, y activa «Compartir tableros».\n4. Pulsa «Unirme a un tablero» y pega este mensaje entero. Si acabas de añadir la carpeta, puede tardar un minuto en llegar.\n\nCódigo: {3}\n\nEl tablero va cifrado y este código lo abre: no lo publiques.', invitationPlain: 'Te invito al tablero «{0}» de Atalaya.\n\n1. Te he compartido la carpeta «{1}». Si es de OneDrive, ábrela en la web y pulsa «Agregar acceso directo a Mis archivos»; si no, haz que se sincronice con tu equipo.\n2. Si no tienes Atalaya, descárgala de {2}\n3. En Atalaya, abre «Extensiones», en el menú de la izquierda, y activa «Compartir tableros».\n4. Pulsa «Unirme a un tablero»: «{0}» aparecerá en la lista. Si acabas de añadir la carpeta, puede tardar un minuto.',
+      paste: 'Pega aquí la invitación', pasteHelp: 'El mensaje entero, o solo su código. Atalaya busca la carpeta en este equipo.', needsInvite: 'Cifrado: pega su invitación para entrar', folderIf: 'Ruta de la carpeta, si no la encuentra', others: 'Los que hay en tus carpetas',
+      sealed: 'Va cifrado: quien vea la carpeta sin la invitación no puede leerlo ni cambiarlo. Sí se ven el nombre de la carpeta y cuándo cambia.', plain: 'Va sin cifrar: se compartió con una versión anterior y lo lee quien vea la carpeta. Para cifrarlo, deja de compartirlo, compártelo otra vez, envía la invitación nueva y borra la carpeta de antes.', locked: 'Falta la clave de este tablero en este equipo, así que no se lee ni se envía nada. Pide la invitación a otra persona y únete otra vez desde un tablero nuevo.',
+      outTitle: 'Quitar a una persona', out: 'Quítale el acceso a la carpeta. Si además puede haber guardado una copia de la invitación y volver a ver la carpeta, comparte el tablero de nuevo: tendrá otra clave.',
       extGo: 'Con el tablero van las extensiones que tiene activas, con sus ajustes: {0}.', extPrivate: 'Extensiones privadas', extPrivateHelp: 'Si no la marcas, su nombre, sus ajustes y sus datos se quedan en este equipo.',
       extKept: 'Se quedan en este equipo', extSend: 'Compartir también', extSendConfirm: 'Su nombre, sus ajustes y sus datos en las tarjetas irán a la carpeta. No se puede quitar después: los demás ya lo tendrán.', extSent: '«{0}» ya se comparte',
       scope: 'Qué se comparte', whole: 'El tablero entero', epic: 'Solo la épica {0}', start: 'Compartir', started: 'Tablero compartido',
-      join: 'Unirse a un tablero compartido', openIt: 'Abrirlo', noneYet: 'Todavía no hay ninguno en las carpetas de este equipo. Si te acaban de dar acceso, espera a que se sincronice.', elsewhere: 'Buscar en otra carpeta',
+      join: 'Unirse a un tablero compartido', openIt: 'Abrirlo', elsewhere: 'No tengo invitación: buscar en una carpeta',
       search: 'Buscar', none: 'No hay tableros compartidos en esa carpeta.', joinOne: 'Unirme', joined: 'Unido al tablero compartido',
       guideTitle: 'Compartir tableros', guideLead: 'Varias personas usan el mismo tablero, cada una desde su Atalaya. No hace falta ningún servidor: basta una carpeta que todas tengáis sincronizada, como una de OneDrive, SharePoint o la red.',
-      guideFirst: 'Si el tablero es tuyo', guideFirstSteps: ['Pulsa «Compartir este tablero» y elige dónde: Atalaya encuentra tus carpetas de OneDrive o SharePoint y crea dentro una para el tablero.', 'Da acceso a esa carpeta a tu equipo, con permiso para editar.', 'Copia la invitación y envíasela: lleva los pasos para unirse.'],
-      guideOthers: 'Si te han invitado', guideOthersSteps: ['Añade a tu OneDrive la carpeta que te han compartido («Agregar acceso directo a Mis archivos»), o haz que se sincronice con tu equipo.', 'Pulsa «Unirme a un tablero»: los que haya en tus carpetas salen en la lista.', 'Se abre como un tablero más; los tuyos no cambian.'],
+      guideFirst: 'Si el tablero es tuyo', guideFirstSteps: ['Pulsa «Compartir este tablero» y elige dónde: Atalaya encuentra tus carpetas de OneDrive o SharePoint y crea dentro una para el tablero.', 'Da acceso a esa carpeta a tu equipo, con permiso para editar.', 'Copia la invitación y envíasela: lleva los pasos y el código que abre el tablero, que va cifrado.'],
+      guideOthers: 'Si te han invitado', guideOthersSteps: ['Añade a tu OneDrive la carpeta que te han compartido («Agregar acceso directo a Mis archivos»), o haz que se sincronice con tu equipo.', 'Pulsa «Unirme a un tablero» y pega la invitación entera.', 'Se abre como un tablero más; los tuyos no cambian.'],
       guideShare: 'Compartir este tablero', guideJoin: 'Unirme a un tablero', guideStatus: 'Ver cómo está compartido',
-      by: 'de {0}', onlyEpic: 'épica {0}', where: 'Carpeta: {0}', what: 'Se comparte: {0}', node: 'Este equipo: {0} · {1} entradas en los diarios',
+      by: 'de {0}', onlyEpic: 'épica {0}', where: 'Carpeta: {0}', what: 'Se comparte: {0}', count: 'Cambios en los diarios: {0}',
       people: 'Conectados ahora', nobody: 'Nadie más conectado.', editing: 'editando {0}', editingField: 'editando {0} ({1})', online: 'conectado',
       stop: 'Dejar de compartir', stopConfirm: 'Este tablero se queda como está ahora y deja de sincronizarse. Los demás siguen con el compartido. ¿Seguir?', stopped: 'El tablero ya no se comparte',
       busy: '{0} está editando esta tarjeta', busyField: '{0} está editando esta tarjeta ({1})', changedBy: 'Cambiado por {0}',
@@ -42,18 +45,21 @@
       folder: 'Path of the folder', folderHelp: 'In File Explorer, open it, click the address bar and copy the path.',
       looking: 'Looking for the folders this computer syncs…', where_: 'Where to share it', willCreate: 'The folder "{0}" will be created inside, only for this board.', notReady: '{0} does not seem to be signed in on this computer: sign in first, or the changes will not reach anyone.',
       noPlaces: 'I found no synced folder on this computer. Any folder you can all see works: OneDrive, SharePoint, Dropbox, Google Drive or a network drive.', otherFolder: 'Another folder', otherFolderHelp: 'For example, one on the network.',
-      invite: 'Invite other people', giveAccess: 'Give access to the folder "{0}", with permission to edit. In OneDrive: right-click it and choose "Share". If it is a SharePoint library of your team, they already have it.', showFolder: 'See the folder', sendInvite: 'Send them the invitation, with the steps to join.', copyInvite: 'Copy the invitation', inviteCopied: 'Invitation copied: paste it in an email or a chat',
-      invitation: 'I invite you to the board "{0}" in Atalaya.\n\n1. I have shared the folder "{1}" with you. If it is in OneDrive, open it on the web and choose "Add shortcut to My files"; if not, make it sync to your computer.\n2. If you do not have Atalaya, download it from {2}\n3. In Atalaya, open "Extensions", in the menu on the left, and turn on "Share boards".\n4. Press "Join a board": "{0}" will be in the list. If you have just added the folder, it may take a minute.',
+      invite: 'Invite other people', giveAccess: 'Give access to the folder "{0}", with permission to edit. In OneDrive: right-click it and choose "Share". If it is a SharePoint library of your team, they already have it.', showFolder: 'See the folder', sendInvite: 'Send them the invitation, with the steps and the code that opens the board. A chat or an email is better than leaving it in the same folder.', copyInvite: 'Copy the invitation', inviteCopied: 'Invitation copied: paste it in an email or a chat',
+      invitation: 'I invite you to the board "{0}" in Atalaya.\n\n1. I have shared the folder "{1}" with you. If it is in OneDrive, open it on the web and choose "Add shortcut to My files"; if not, make it sync to your computer.\n2. If you do not have Atalaya, download it from {2}\n3. In Atalaya, open "Extensions", in the menu on the left, and turn on "Share boards".\n4. Press "Join a board" and paste this whole message. If you have just added the folder, it may take a minute to arrive.\n\nCode: {3}\n\nThe board is encrypted and this code opens it: do not publish it.', invitationPlain: 'I invite you to the board "{0}" in Atalaya.\n\n1. I have shared the folder "{1}" with you. If it is in OneDrive, open it on the web and choose "Add shortcut to My files"; if not, make it sync to your computer.\n2. If you do not have Atalaya, download it from {2}\n3. In Atalaya, open "Extensions", in the menu on the left, and turn on "Share boards".\n4. Press "Join a board": "{0}" will be in the list. If you have just added the folder, it may take a minute.',
+      paste: 'Paste the invitation here', pasteHelp: 'The whole message, or only its code. Atalaya looks for the folder on this computer.', needsInvite: 'Encrypted: paste its invitation to join', folderIf: 'Path of the folder, if it does not find it', others: 'The ones in your folders',
+      sealed: 'It is encrypted: whoever sees the folder without the invitation cannot read it or change it. The name of the folder and when it changes can be seen.', plain: 'It is not encrypted: it was shared with an earlier version, and whoever sees the folder can read it. To encrypt it, stop sharing it, share it again, send the new invitation and delete the earlier folder.', locked: 'The key of this board is missing on this computer, so nothing is read or sent. Ask someone else for the invitation and join again from a new board.',
+      outTitle: 'Remove a person', out: 'Take away their access to the folder. If they may also have kept a copy of the invitation and see the folder again, share the board once more: it will have another key.',
       extGo: 'The extensions turned on in the board go with it, with their settings: {0}.', extPrivate: 'Private extensions', extPrivateHelp: 'If you do not tick it, its name, settings and data stay on this computer.',
       extKept: 'They stay on this computer', extSend: 'Share it too', extSendConfirm: 'Its name, its settings and its data in the cards will go to the folder. It cannot be taken back later: the others will already have it.', extSent: '"{0}" is now shared',
       scope: 'What is shared', whole: 'The whole board', epic: 'Only the epic {0}', start: 'Share', started: 'Board shared',
-      join: 'Join a shared board', openIt: 'Open it', noneYet: 'There is none yet in the folders of this computer. If you have just been given access, wait for it to sync.', elsewhere: 'Look in another folder',
+      join: 'Join a shared board', openIt: 'Open it', elsewhere: 'I have no invitation: look in a folder',
       search: 'Search', none: 'No shared boards in that folder.', joinOne: 'Join', joined: 'Joined the shared board',
       guideTitle: 'Share boards', guideLead: 'Several people use the same board, each from their own Atalaya. No server is needed: a folder you all have in sync is enough, such as one in OneDrive, SharePoint or the network.',
-      guideFirst: 'If the board is yours', guideFirstSteps: ['Press "Share this board" and choose where: Atalaya finds your OneDrive or SharePoint folders and creates one inside for the board.', 'Give your team access to that folder, with permission to edit.', 'Copy the invitation and send it: it has the steps to join.'],
-      guideOthers: 'If you were invited', guideOthersSteps: ['Add the folder shared with you to your OneDrive ("Add shortcut to My files"), or make it sync to your computer.', 'Press "Join a board": the ones in your folders are in the list.', 'It opens as one more board; yours do not change.'],
+      guideFirst: 'If the board is yours', guideFirstSteps: ['Press "Share this board" and choose where: Atalaya finds your OneDrive or SharePoint folders and creates one inside for the board.', 'Give your team access to that folder, with permission to edit.', 'Copy the invitation and send it: it has the steps and the code that opens the board, which is encrypted.'],
+      guideOthers: 'If you were invited', guideOthersSteps: ['Add the folder shared with you to your OneDrive ("Add shortcut to My files"), or make it sync to your computer.', 'Press "Join a board" and paste the whole invitation.', 'It opens as one more board; yours do not change.'],
       guideShare: 'Share this board', guideJoin: 'Join a board', guideStatus: 'See how it is shared',
-      by: 'by {0}', onlyEpic: 'epic {0}', where: 'Folder: {0}', what: 'Shared: {0}', node: 'This computer: {0} · {1} journal entries',
+      by: 'by {0}', onlyEpic: 'epic {0}', where: 'Folder: {0}', what: 'Shared: {0}', count: 'Changes in the journals: {0}',
       people: 'Connected now', nobody: 'Nobody else connected.', editing: 'editing {0}', editingField: 'editing {0} ({1})', online: 'connected',
       stop: 'Stop sharing', stopConfirm: 'This board stays as it is now and stops syncing. The others go on with the shared one. Go on?', stopped: 'The board is no longer shared',
       busy: '{0} is editing this card', busyField: '{0} is editing this card ({1})', changedBy: 'Changed by {0}',
@@ -102,15 +108,16 @@
   }
 
   // Un tablero ya unido a otro compartido, o con tarjetas suyas, no se toca: se entra desde uno nuevo.
+  // b: { invite, folder } o, sin cifrar, { folder, id, title }.
   async function joinBoard(ctx, b) {
     const empty = !ctx.view.shared && !ctx.board.cards.length && !ctx.board.epics.length;
     let { id } = ctx.board;
     if (!empty) {
-      ({ board: { id } } = await ctx.api('POST', '/api/boards', { title: b.title, lang: ctx.lang }));
+      ({ board: { id } } = await ctx.api('POST', '/api/boards', { title: b.title ?? tx(ctx, 'join'), lang: ctx.lang }));
       await ctx.api('PUT', `/api/boards/${id}/extensions`, { share: {} });
     }
     try {
-      await ctx.api('POST', `/api/boards/${id}/ext/share/join`, { folder: b.folder, id: b.id });
+      await ctx.api('POST', `/api/boards/${id}/ext/share/join`, b.invite ? { invite: b.invite, folder: b.folder } : { folder: b.folder, id: b.id });
     } catch (e) {
       // El que se había creado para unirse no se queda vacío.
       if (!empty) await ctx.api('DELETE', `/api/boards/${id}`);
@@ -126,12 +133,12 @@
     for (const b of boards) {
       const item = ctx.el('li', 'row');
       const text = ctx.el('span', '', b.title);
-      text.append(ctx.el('span', 'sub', [b.epic && tx(ctx, 'onlyEpic', `${b.epic} ${b.epicTitle}`), tx(ctx, 'by', b.name || b.by)].filter(Boolean).join(' · ')));
+      text.append(ctx.el('span', 'sub', b.encrypted ? tx(ctx, 'needsInvite') : [b.epic && tx(ctx, 'onlyEpic', `${b.epic} ${b.epicTitle}`), tx(ctx, 'by', b.name || b.by)].filter(Boolean).join(' · ')));
       const go = b.here
         ? ctx.button(tx(ctx, 'openIt'), () => { ctx.closeView(); ctx.showBoard(b.here); })
         : ctx.button(tx(ctx, 'joinOne'), () => { go.disabled = true; ctx.run(joinBoard(ctx, b)).finally(() => { go.disabled = false; }); }, 'primary');
       go.setAttribute('aria-label', `${go.textContent}: ${b.title}`);
-      item.append(text, ctx.el('span', 'spacer'), go);
+      item.append(text, ctx.el('span', 'spacer'), ...(b.encrypted && !b.here ? [] : [go]));
       list.append(item);
     }
     return list;
@@ -177,7 +184,17 @@
       .then(({ boards }) => results.replaceChildren(boards.length ? joinList(ctx, boards) : ctx.el('p', 'muted', tx(ctx, 'none'))))));
     const elsewhere = ctx.el('details');
     elsewhere.append(ctx.el('summary', '', tx(ctx, 'elsewhere')), field(ctx, tx(ctx, 'folder'), path, tx(ctx, 'folderHelp')), search, results);
-    join.append(ctx.el('summary', '', tx(ctx, 'join')), ...(found.boards.length ? [joinList(ctx, found.boards)] : [ctx.el('p', 'muted', tx(ctx, 'noneYet'))]), elsewhere);
+    // Con la invitación basta: lleva el código, y la carpeta se busca sola.
+    const invite = Object.assign(ctx.el('textarea'), { rows: 3, spellcheck: false });
+    const where = Object.assign(ctx.el('input'), { placeholder: 'C:\\Users\\…', spellcheck: false });
+    const enter = ctx.button(tx(ctx, 'joinOne'), () => {
+      enter.disabled = true;
+      ctx.run(joinBoard(ctx, { invite: invite.value || '-', folder: where.value.trim() })).finally(() => { enter.disabled = false; });
+    }, 'primary');
+    const enterRow = ctx.el('div', 'row');
+    enterRow.append(ctx.el('span', 'spacer'), enter);
+    join.append(ctx.el('summary', '', tx(ctx, 'join')), field(ctx, tx(ctx, 'paste'), invite, tx(ctx, 'pasteHelp')), field(ctx, tx(ctx, 'folderIf'), where, tx(ctx, 'folderHelp')), enterRow,
+      ...(found.boards.length ? [ctx.el('h3', '', tx(ctx, 'others')), joinList(ctx, found.boards)] : []), elsewhere);
     if (joining) return panel.replaceChildren(join);
 
     const place = placeChoice(ctx, found);
@@ -212,7 +229,12 @@
     const steps = ctx.el('ol', 'steps');
     const step = (text, button) => { const li = ctx.el('li', '', text); const row = ctx.el('div', 'row'); row.append(button); li.append(row); steps.append(li); };
     step(tx(ctx, 'giveAccess', name), ctx.button(tx(ctx, 'showFolder'), () => ctx.run(ctx.api('POST', ctx.url('show'), {}))));
-    step(tx(ctx, 'sendInvite'), ctx.button(tx(ctx, 'copyInvite'), () => ctx.copy(tx(ctx, 'invitation', ctx.board.title, name, ctx.homepage), tx(ctx, 'inviteCopied'))));
+    // El código se pide antes de pulsar: el navegador solo deja copiar justo al hacerlo.
+    let code = '';
+    const copy = ctx.button(tx(ctx, 'copyInvite'), () => ctx.copy(tx(ctx, code ? 'invitation' : 'invitationPlain', ctx.board.title, name, ctx.homepage, code), tx(ctx, 'inviteCopied')));
+    copy.disabled = true;
+    ctx.api('GET', ctx.url('invite')).then((found) => { ({ code } = found); copy.disabled = false; }).catch(() => {});
+    step(tx(ctx, 'sendInvite'), copy);
     box.append(ctx.el('summary', '', tx(ctx, 'invite')), steps);
     return box;
   }
@@ -272,7 +294,8 @@
     panel.append(
       ctx.el('div', 'subline', tx(ctx, 'where', v.folder)),
       ctx.el('div', 'subline', tx(ctx, 'what', v.epic ? tx(ctx, 'epic', `${v.epic} ${epic?.title ?? ''}`) : tx(ctx, 'whole'))),
-      ctx.el('div', 'subline', tx(ctx, 'node', v.node, v.entries)),
+      ctx.el('div', 'subline', tx(ctx, 'count', v.entries)),
+      ctx.el('p', v.locked ? 'note tone-bad' : v.encrypted ? 'muted' : 'note tone-warn', tx(ctx, v.locked ? 'locked' : v.encrypted ? 'sealed' : 'plain')),
       ...(v.online ? [inviteBox(ctx)] : []),
       ...(v.private?.length ? [ctx.el('h3', '', tx(ctx, 'extKept')), privateList(ctx, v.private)] : []),
       ctx.el('h3', '', tx(ctx, 'people')),
@@ -282,6 +305,11 @@
       list.append(...v.presence.map((p) => presenceLine(ctx, p)));
       panel.append(list);
     } else panel.append(ctx.el('p', 'muted', tx(ctx, 'nobody')));
+    if (v.encrypted && !v.locked) {
+      const out = ctx.el('details', 'box');
+      out.append(ctx.el('summary', '', tx(ctx, 'outTitle')), ctx.el('p', '', tx(ctx, 'out')));
+      panel.append(out);
+    }
     const foot = ctx.el('div', 'row');
     foot.append(ctx.el('span', 'spacer'), ctx.button(tx(ctx, 'stop'), async () => {
       if (!(await ctx.ask({ title: tx(ctx, 'stop'), text: tx(ctx, 'stopConfirm'), ok: tx(ctx, 'stop'), danger: true }))) return;
@@ -394,6 +422,8 @@
     errors: { es: [
       [/^folder must be an absolute path$/, 'escribe la ruta entera de la carpeta, como C:\\Users\\…'], [/^folder not found: (.+)$/, 'no existe la carpeta $1'],
       [/^the folder is inside a git repository .+$/, 'la carpeta está dentro de un repositorio de git que no la ignora: elige otra'],
+      [/^that is not an invitation: .+$/, 'eso no es una invitación: pega el mensaje entero, con su código'], [/^that shared board is not in the folders .+$/, 'ese tablero no está todavía en las carpetas de este equipo: espera a que se sincronice o escribe la ruta de su carpeta'],
+      [/^the invitation does not open that board: .+$/, 'esa invitación no abre el tablero: pide otra a quien te invitó'], [/^this board is encrypted: .+$/, 'ese tablero va cifrado: hace falta su invitación'],
       [/^already joined in the board (.+)$/, 'ya estás en ese tablero compartido, en «$1»'], [/^this board is already shared$/, 'este tablero ya está compartido'], [/^this board is not shared$/, 'este tablero no está compartido'],
       [/^join from an empty board: .+$/, 'únete desde un tablero vacío: este ya tiene tarjetas o épicas'], [/^shared board not found: .+$/, 'en esa carpeta no está ese tablero compartido'],
       [/^no conflict on (\S+) of (\S+)$/, 'ese conflicto de $2 ya está resuelto'], [/^value must be one of the values in conflict.*$/, 'elige uno de los valores en conflicto'],

@@ -24,7 +24,7 @@
 - **Sin instalar nada.** En Windows, extrae el zip y haz doble clic. No hacen falta permisos de administrador.
 - **Hecho también para la IA.** Un servidor MCP da a Claude, Gemini, GitHub Copilot, Cursor y otras el mismo tablero que ves tú, y todo lo que hacen queda en el historial.
 - **Deshacer sin miedo.** Cada cambio se guarda con su autor; `Ctrl+Z` deshace los tuyos y `Ctrl+Y` los rehace.
-- **Compartido sin servidor.** Varias personas en el mismo tablero por una carpeta que todas tengáis, como una de OneDrive. Atalaya encuentra las tuyas y redacta la invitación.
+- **Compartido sin servidor.** Varias personas en el mismo tablero por una carpeta que todas tengáis, como una de OneDrive. El tablero va cifrado en ella: solo lo abre quien tenga tu invitación, que Atalaya redacta por ti.
 - **En español e inglés**, con modo claro y oscuro.
 
 ## Empezar en Windows
