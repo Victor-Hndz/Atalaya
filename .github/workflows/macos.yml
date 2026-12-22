@@ -1,0 +1,27 @@
+name: macOS
+
+# Aparte de la CI: a veces GitHub no tiene un Mac libre, cancela el trabajo a los 15 minutos y dejaba la CI en rojo sin que
+# hubiera nada roto. Se prueba en cada PR y, antes de publicar una versión, en release.yml; en main no se repite.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: ./.github/test
