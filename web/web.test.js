@@ -42,6 +42,37 @@ test('every link to a page, a section, an image or a file of the repository exis
   }
 });
 
+test('the demo of the web is the page of Atalaya with the rules of the board, and nothing of a server', async () => {
+  const vm = require('node:vm');
+  for (const lang of Object.keys(LANGS)) {
+    const page = html(`${lang}/demo/index.html`);
+    const scripts = [...page.matchAll(/<script src="([^"]+)"([^>]*)>/g)];
+    for (const [, src] of scripts) assert.ok(fs.existsSync(path.join(out, lang, 'demo', src)), src);
+    assert.doesNotMatch(page, /(?:src|href)="\//, 'an address from the root would not work under /Atalaya/');
+    // Lo que se carga antes de la página, en un navegador de mentira: contesta a la API como el servidor.
+    const at = scripts.findIndex(([, src]) => src.endsWith('/demo.js'));
+    const data = Object.fromEntries([...scripts[at][2].matchAll(/data-(\w+)="([^"]*)"/g)].map(([, k, v]) => [k, v]));
+    const world = vm.createContext({ crypto, structuredClone, URL, URLSearchParams, Response, setTimeout, console, Intl, location: { href: `https://example.com/Atalaya/${lang}/demo/` }, localStorage: { removeItem() {} }, document: { currentScript: { dataset: data } }, fetch: () => assert.fail('it goes out of the tab') });
+    for (const [, src] of scripts.slice(0, at + 1)) vm.runInContext(fs.readFileSync(path.join(out, lang, 'demo', src), 'utf8'), world);
+    const api = async (method, url, body) => { const res = await world.fetch(url, { method, body: body && JSON.stringify(body) }); return { status: res.status, body: await res.json() }; };
+    const told = new Promise((ok) => { const events = new world.EventSource('/api/events'); events.onmessage = ok; });
+
+    const { body: { boards } } = await api('GET', '/api/boards');
+    assert.equal(boards.length, 2);
+    const url = `/api/boards/${boards[0].id}`;
+    const { status, body: { card } } = await api('POST', `${url}/cards`, { title: 'x' });
+    assert.equal(status, 201);
+    assert.deepEqual(JSON.parse((await told).data), { board: boards[0].id });
+    assert.equal((await api('PATCH', `${url}/cards/${card.id}`, { title: 'y', version: card.version })).body.card.title, 'y');
+    assert.equal((await api('PATCH', `${url}/cards/${card.id}`, { title: 'z', version: card.version })).status, 409);
+    await api('POST', `${url}/undo`, {});
+    assert.equal((await api('GET', url)).body.board.cards.find((c) => c.id === card.id).title, 'x');
+    assert.equal((await api('GET', `${url}/history`)).body.entries.length, 3);
+    assert.equal((await api('GET', '/api/app')).body.environment.demo, true);
+    assert.equal((await api('GET', '/api/app/setup')).status, 404);
+  }
+});
+
 test('the web loads nothing from other servers, and each font comes with its license', () => {
   const css = html('style.css');
   const files = all(css, /url\(["']?([^"')]+)/g);

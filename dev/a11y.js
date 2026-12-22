@@ -252,7 +252,7 @@ function serveWeb(folder) {
     const file = path.join(f.parentPath, f.name);
     return [`/${path.relative(folder, file).split(path.sep).join('/')}`, fs.readFileSync(file)];
   }));
-  const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
+  const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
   const server = http.createServer((req, res) => {
     const name = req.url.endsWith('/') ? `${req.url}index.html` : req.url;
     if (!files.has(name)) return res.writeHead(404).end();
@@ -279,6 +279,8 @@ async function main() {
     const runs = [...SIZES.map((size) => ({ size, theme: 'light' })), { size: SIZES[0], theme: 'dark' }, { size: SIZES[2], theme: 'dark' }];
     // Todas las de la web: una página nueva se comprueba sin apuntarla aquí.
     const pages = Object.fromEntries(Object.keys(require('../web/build.js').PAGES).map((name) => [name, `${lang}/${name}.html`]));
+    // La demo es la página de siempre, que ya se repasa sin --web: aquí, lo que solo tiene ella.
+    if (web) pages.demo = `${lang}/demo/index.html`;
     const screens = Object.entries(web ? pages : SCREENS).filter(([name]) => name.includes(only));
     const found = new Map();
     let checks = 0;
@@ -298,7 +300,8 @@ async function main() {
         const names = await page.send('Accessibility.getFullAXTree');
         note(screen, names.nodes.filter((n) => !n.ignored && ['button', 'link', 'textbox', 'searchbox', 'combobox', 'checkbox', 'spinbutton', 'dialog', 'img', 'heading', 'ColorWell', 'Date'].includes(n.role?.value) && !n.name?.value?.trim()).map((n) => `4.1.2 sin nombre: ${n.role.value}`));
         if (size.width === 1440 && theme === 'light') note(screen, await page.run(`(${spacing})(${JSON.stringify(SPACED)})`));
-        if (web && size.width === 1440 && theme === 'light') {
+        // Los iconos de la aplicación, que la demo enseña, no son los dibujos de la web.
+        if (web && screen !== 'demo' && size.width === 1440 && theme === 'light') {
           for (const spaced of [false, true]) {
             if (spaced) await page.run(`document.head.append(Object.assign(document.createElement('style'), { textContent: ${JSON.stringify(SPACED)} }))`);
             for (const width of WIDTHS) {

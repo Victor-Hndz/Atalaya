@@ -147,8 +147,10 @@ function guidePanel(title, text, ...actions) {
 
 // ---------- Pestañas ----------
 function guideTabs() {
+  const welcome = { id: 'welcome', title: t('gWelcome'), body: guideWelcome, docs: 'guide' };
+  if (environment?.demo) return [welcome];
   return [
-    { id: 'welcome', title: t('gWelcome'), body: guideWelcome, docs: 'guide' },
+    welcome,
     { id: 'computer', title: t('gComputer'), body: guideComputer, docs: 'start#update' },
     { id: 'ai', title: t('gAi'), body: guideAi, docs: 'guide#ai' },
   ];
@@ -192,7 +194,7 @@ async function openGuide(tab = 'welcome') {
   guideTab = tab;
   renderGuide();
   openDialog($('guideDialog'), $('guideNext'));
-  await loadGuideSetup();
+  if (!environment?.demo) await loadGuideSetup();
 }
 
 // Lo de este equipo tarda un momento: al llegar se pinta, sin tocar la pestaña que se está leyendo salvo que dependa de ello.
@@ -205,7 +207,8 @@ async function loadGuideSetup(request = api('GET', '/api/app/setup')) {
 function guideWelcome() {
   const facts = el('ul', 'facts');
   facts.append(...['gFact1', 'gFact2', 'gFact3'].map((key) => el('li', '', t(key))));
-  facts.children[1].append(' ', docsLink('privacy', t('gPrivacy')));
+  if (environment?.demo) facts.children[1].remove();
+  else facts.children[1].append(' ', docsLink('privacy', t('gPrivacy')));
   const saveMe = (patch) => run(api('PATCH', '/api/me', patch).then(({ user }) => { me = user; render(); }));
   const name = Object.assign(el('input'), { value: me.name, autocomplete: 'name' });
   name.addEventListener('change', () => {
@@ -233,7 +236,7 @@ function guideWelcome() {
   fields.append(field(t('name'), name), field(t('language'), langPicker(), 'div'), field(t('color'), colors, 'div'), field(t('gTheme'), theme, 'div'));
   about.append(el('h3', '', t('gAbout')), fields, paragraph(t('gAboutHelp'), 'muted'));
   const more = guidePanel(t('extensions'), t('gExtLead'), button(t('xOpen'), () => openExtensions()));
-  return [paragraph(t('gLead'), 'big'), facts, about, more];
+  return [paragraph(t('gLead'), 'big'), facts, about, ...(environment?.demo ? [] : [more])];
 }
 
 // Lo que le falta a un tablero para poder activar una extensión, dicho para una persona; vacío si no falta nada.
@@ -713,7 +716,7 @@ async function startTour() {
   if ($('guideDialog').open) $('guideDialog').close();
   // La vista de todas las tarjetas: en el Archivo no hay columnas que enseñar.
   if (currentView()) setView('');
-  tour = { steps: TOUR.filter((s) => s.card || document.querySelector(s.target)), at: 0, frame: 0 };
+  tour = { steps: TOUR.filter((s) => s.card || document.querySelector(`${s.target}:not([hidden])`)), at: 0, frame: 0 };
   await tourGo(0);
 }
 

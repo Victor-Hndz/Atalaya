@@ -11,7 +11,7 @@
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![WCAG 2.2 AA, self-assessed](https://img.shields.io/badge/WCAG_2.2-AA_self--assessed-047857)](#accessibility)
 
-**English** · [Web and guide](https://victor-hndz.github.io/Atalaya/en/) · [Español](README.es.md)
+**English** · [Try it in your browser](https://victor-hndz.github.io/Atalaya/en/demo/) · [Web and guide](https://victor-hndz.github.io/Atalaya/en/) · [Español](README.es.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/board.en.dark.png">
