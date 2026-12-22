@@ -8,7 +8,7 @@ Goal: [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA, in Spanish and English
 node dev/a11y.js [--lang es|en] [--only <part of a screen's name>] [--port 6471] [--web]
 ```
 
-It starts its own demo and an Edge or Chrome without a window, goes through 45 screens and dialogs in 7 sizes and themes, and exits with an error if something fails. It takes about half a minute. CI runs it too (job `accessibility`, not required to merge, because a new browser version could change a measurement).
+It starts its own demo and an Edge or Chrome without a window, goes through the screens and dialogs of its `SCREENS` list in 7 sizes and themes, and exits with an error if something fails. It takes about half a minute. CI runs it too (job `accessibility`, not required to merge, because a new browser version could change a measurement).
 
 | It measures | Criterion |
 |---|---|
@@ -32,7 +32,7 @@ Checked by hand, with keyboard and mouse. Keep it when you change the page:
 - **Single-key shortcuts can be turned off (2.1.4)** in "Keyboard shortcuts" (`prefs.keysOff`). A new one, also from an extension, goes after that check.
 - **Escape hides the buttons that appear over a card (1.4.13).**
 - **No information by colour alone (1.4.1)**: priority has a symbol, the epic is written in its lane and in the card, and swatches have names.
-- **Chosen colours stay readable.** As text, their lightness is limited with `--ink-min` and `--ink-max`.
+- **Chosen colours stay readable.** As text, their lightness is limited with `--ink-min` and `--ink-max`; as a background, `inkFor` picks black or white, whichever reads better. A colour added to `SWATCHES` (`logic.js`) needs its name in both `swatchNames`.
 - **Muted, not transparent.** To dim something use `--muted`; `opacity` lowers the contrast below the minimum. Borders of fields use `--field`.
 - `prefers-reduced-motion` removes the animations and `forced-colors` (Windows contrast themes) marks what is chosen with an outline.
 

@@ -68,7 +68,7 @@ Exports an object; every member is optional:
 module.exports = {
   validateCard(card, input, ctx) {},   // after the core checks, before saving; throw ctx.error(msg, status) to refuse
   validateEpic(epic, input, ctx) {},
-  onChange(changes, ctx) {},           // inside every board write (not undo, not foreign), may touch and change more; if it throws, the write is refused
+  onChange(changes, ctx) {},           // inside every board write (not undo or redo, not foreign), may touch and change more; if it throws, the write is refused
   onCommit(entry, ctx) {},             // after every saved write (its history entry), outside the write; errors are only logged
   view(ctx) { return {}; },            // computed on GET /api/boards/:id → views[name]
   routes: { 'GET summary': (ctx) => ({}), 'DELETE prs/:key': (ctx) => [200, {}] },
