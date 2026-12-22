@@ -537,6 +537,7 @@ details.advanced[open] { display: grid; gap: 6px; }
       <div class="actions">
         <span id="extHeader" class="row"></span>
         <button type="button" id="undoBtn" data-tt="undoHint"><span class="ico" data-i="undo"></span><span data-t="undo"></span></button>
+        <button type="button" class="icon" id="redoBtn" data-i="redo" data-tl="redo" hidden></button>
         <button type="button" id="editEpicBtn" hidden data-t="editEpic"></button>
         <button type="button" id="toEpicBtn" hidden data-t="toEpic"></button>
         <button type="button" class="primary" id="newCardBtn"><span data-i="plus"></span><span data-t="newCardTitle"></span></button>
@@ -840,7 +841,7 @@ const TEXTS = {
   es: {
     board: 'Tablero', private: 'Privado', shared: 'Compartido', error: 'Error', sideLabel: 'Épicas y ajustes',
     boardSettings: 'Ajustes del tablero', newBoard: 'Nuevo tablero', newBoardTitle: 'Título del nuevo tablero', epics: 'Épicas', catalogs: 'Catálogos',
-    history: 'Historial', undo: 'Deshacer', undoHint: 'Deshace tu último cambio en este tablero (Ctrl+Z)', undone: 'Cambio deshecho', nothingToUndo: 'No hay nada tuyo que deshacer', types: 'los tipos', sizes: 'las tallas', alreadyUndone: 'Ese cambio ya estaba deshecho', deleted: '{0} se ha borrado',
+    history: 'Historial', undo: 'Deshacer', undoHint: 'Deshace tu último cambio en este tablero (Ctrl+Z)', undoStep: 'Deshacer: {0} (Ctrl+Z)', undone: 'Deshecho: {0}', redo: 'Rehacer', redoStep: 'Rehacer: {0} (Ctrl+Y)', redone: 'Rehecho: {0}', nothingToRedo: 'No hay nada que rehacer', andMore: '{0} y {1} más', nothingToUndo: 'No hay nada tuyo que deshacer', types: 'los tipos', sizes: 'las tallas', alreadyUndone: 'Ese cambio ya estaba deshecho', deleted: '{0} se ha borrado',
     me: 'Mi usuario', name: 'Nombre', color: 'Color', save: 'Guardar', cancel: 'Cancelar', close: 'Cerrar', delete: 'Borrar',
     title: 'Título', mode: 'Modo', modeHelp: 'Para sincronizar un tablero o una épica por una carpeta compartida, activa «Compartir tableros» y usa su botón «Compartir». Ella pone el modo; sin ella, el modo es solo una etiqueta.',
     confirmDeleteBoard: '¿Borrar el tablero «{0}»? Se mueve a la carpeta deleted de los datos.',
@@ -856,7 +857,7 @@ const TEXTS = {
     newEpic: 'Nueva épica', editEpic: 'Editar épica', groupsHelp: 'Grupos: uno por línea, «CÓDIGO Título»', groupsPlaceholder: 'FORM Formulario\nMAIL Correo',
     typesHelp: 'Tipos de tarea (uno por línea)', sizesHelp: 'Tallas: «S 2» (talla y horas)', validationsHelp: 'Validaciones (una por línea)',
     boardHistory: 'Historial del tablero', cardHistory: 'Historial de {0}', noHistory: 'Sin cambios todavía',
-    undoes: 'deshizo un cambio', wasUndone: 'deshecho', columns: 'Columnas', catalogs_: 'los catálogos', board_: 'Tablero', people_: 'las personas',
+    undoes: 'deshizo un cambio', redoes: 'rehízo un cambio', wasUndone: 'deshecho', columns: 'Columnas', catalogs_: 'los catálogos', board_: 'Tablero', people_: 'las personas',
     blocked: 'Depende de tarjetas sin terminar', subtasks: 'subtareas', moveHint: 'Arrastra para mover · Alt+flechas para moverla con el teclado · Intro para abrir',
     // Lo que dice el servidor y se puede ver en la página. Lo que no esté aquí sale como llega.
     server: [
@@ -883,6 +884,7 @@ const TEXTS = {
       [/^the downloaded file is not .+$/, 'lo descargado no es la versión publicada: no se ha instalado nada'], [/^GitHub does not give the fingerprint .+$/, 'GitHub no da la huella del fichero: descárgalo a mano'], [/^an update is already in progress$/, 'ya se está actualizando'],
       [/^the update could not be installed, everything is as it was: (.+)$/, 'no se ha podido actualizar y todo sigue como estaba: $1'], [/^the downloaded file could not be extracted: (.+)$/, 'no se ha podido abrir lo descargado: $1'], [/^there is nothing to install$/, 'no hay nada que instalar'],
       [/^a group needs its epic$/, 'el grupo necesita su épica'], [/^nothing to undo$/, 'no hay nada que deshacer'], [/^(.+) changed afterwards: undo it by hand$/, '$1 ha cambiado después: deshazlo a mano'],
+      [/^nothing to redo$/, 'no hay nada que rehacer'], [/^(.+) changed afterwards: redo it by hand$/, '$1 ha cambiado después: rehazlo a mano'],
       [/^invalid JSON file$/, 'el fichero JSON no es válido'], [/^the import has no columns$/, 'lo importado no tiene columnas'], [/^content is required: .+$/, 'falta el contenido: un fichero Markdown o JSON exportado'],
       [/^extension (\S+) needs columns with roles: (.+)$/, 'la extensión $1 necesita columnas con estos roles: $2'], [/^extension (\S+) needs the extensions: (.+)$/, 'la extensión $1 necesita estas extensiones: $2'],
       [/^(title|name) (is required|cannot be empty)$/, 'falta el nombre'], [/^body too large$/, 'es demasiado grande'],
@@ -916,9 +918,9 @@ const TEXTS = {
     unsavedTitle: 'Cambios sin guardar', unsavedText: 'Hay cambios sin guardar. ¿Salir sin guardarlos?', discard: 'Salir sin guardar',
     themeDark: 'Pasar a modo oscuro', themeLight: 'Pasar a modo claro', menu: 'Mostrar el menú (M)', hideSide: 'Ocultar el menú (M)', language: 'Idioma', fold: 'Plegar', unfold: 'Desplegar',
     newInLane: 'Nueva tarjeta en este carril', quickAdd: '＋ Añadir', quickAddLabel: 'Título de la nueva tarjeta en {0}',
-    hCreated: 'creó {0} «{1}»', hDeleted: 'borró {0} «{1}»', hMoved: 'de «{0}» a «{1}»', hReordered: 'reordenó {0}', hExt: 'cambió los datos de {0}', hChanged: 'cambió {0}',
+    hCreated: 'creó {0} «{1}»', hDeleted: 'borró {0} «{1}»', hMoved: 'de «{0}» a «{1}»', hReordered: 'reordenó {0}', hExt: 'cambió los datos de {0}', hChanged: 'cambió {0}', sCreated: 'crear {0} «{1}»', sDeleted: 'borrar {0} «{1}»', sReordered: 'reordenar {0}', sExt: 'cambiar los datos de {0}', sChanged: 'cambiar {0}',
     online: 'En marcha en este equipo', offline: 'Sin conexión con Atalaya. Reintentando…', sourceCode: 'Código fuente',
-    keys: 'Atajos de teclado', keyNew: 'Nueva tarjeta', keySearch: 'Buscar', keyCompact: 'Una línea por tarjeta', keySide: 'Mostrar u ocultar el menú', keyKeys: 'Ver estos atajos', keyUndo: 'Deshacer tu último cambio', keyMove: 'Subir o bajar la tarjeta que tiene el foco', keyColumn: 'Llevarla a otra columna', keySave: 'Guardar lo que estás editando', keyClose: 'Cerrar lo que está abierto',
+    keys: 'Atajos de teclado', keyNew: 'Nueva tarjeta', keySearch: 'Buscar', keyCompact: 'Una línea por tarjeta', keySide: 'Mostrar u ocultar el menú', keyKeys: 'Ver estos atajos', keyUndo: 'Deshacer tu último cambio', keyRedo: 'Rehacer lo deshecho', keyMove: 'Subir o bajar la tarjeta que tiene el foco', keyColumn: 'Llevarla a otra columna', keySave: 'Guardar lo que estás editando', keyClose: 'Cerrar lo que está abierto',
     today: 'Hoy', yesterday: 'Ayer', parentLink: '↑ Subtarea de {0} · {1}', depOpen: 'sin terminar', depDone: 'terminada',
     validationsCount: 'Validaciones · {0}/{1}', groups: 'Grupos', order: 'Orden', mode_: 'Modo', via: 'vía {0}',
     loose: 'Sueltas', looseHint: 'Tarjetas sin épica', archive: 'Archivo', archiveHint: 'Épicas y tarjetas archivadas', archiveEpics: 'Épicas', archiveLoose: 'Sueltas', archiveAll: 'Todas',
@@ -932,7 +934,7 @@ const TEXTS = {
   en: {
     board: 'Board', private: 'Private', shared: 'Shared', error: 'Error', sideLabel: 'Epics and settings',
     boardSettings: 'Board settings', newBoard: 'New board', newBoardTitle: 'Title of the new board', epics: 'Epics', catalogs: 'Catalogs',
-    history: 'History', undo: 'Undo', undoHint: 'Undo your last change on this board (Ctrl+Z)', undone: 'Change undone', nothingToUndo: 'Nothing of yours to undo', types: 'the types', sizes: 'the sizes', alreadyUndone: 'That change was already undone', deleted: '{0} deleted',
+    history: 'History', undo: 'Undo', undoHint: 'Undo your last change on this board (Ctrl+Z)', undoStep: 'Undo: {0} (Ctrl+Z)', undone: 'Undone: {0}', redo: 'Redo', redoStep: 'Redo: {0} (Ctrl+Y)', redone: 'Redone: {0}', nothingToRedo: 'Nothing to redo', andMore: '{0} and {1} more', nothingToUndo: 'Nothing of yours to undo', types: 'the types', sizes: 'the sizes', alreadyUndone: 'That change was already undone', deleted: '{0} deleted',
     me: 'My user', name: 'Name', color: 'Color', save: 'Save', cancel: 'Cancel', close: 'Close', delete: 'Delete',
     title: 'Title', mode: 'Mode', modeHelp: 'To sync a board or an epic through a shared folder, enable "Share boards" and use its "Share" button. It sets the mode; without it, the mode is only a label.',
     confirmDeleteBoard: 'Delete the board "{0}"? It is moved to the deleted folder of the data.',
@@ -948,7 +950,7 @@ const TEXTS = {
     newEpic: 'New epic', editEpic: 'Edit epic', groupsHelp: 'Groups: one per line, "CODE Title"', groupsPlaceholder: 'FORM Form\nMAIL Email',
     typesHelp: 'Task types (one per line)', sizesHelp: 'Sizes: "S 2" (size and hours)', validationsHelp: 'Validations (one per line)',
     boardHistory: 'Board history', cardHistory: 'History of {0}', noHistory: 'No changes yet',
-    undoes: 'undid a change', wasUndone: 'undone', columns: 'Columns', catalogs_: 'the catalogs', board_: 'Board', people_: 'the people',
+    undoes: 'undid a change', redoes: 'redid a change', wasUndone: 'undone', columns: 'Columns', catalogs_: 'the catalogs', board_: 'Board', people_: 'the people',
     blocked: 'Depends on unfinished cards', subtasks: 'subtasks', moveHint: 'Drag to move · Alt+arrows to move it with the keyboard · Enter to open',
     moreOnWeb: 'More on the web ↗', newVersion: 'Version {0} available', updatedReload: 'Atalaya has been updated: save what you are doing and reload the page',
     cardMenu: 'Move and more', moveTo: 'Move {0} to', moveUp: 'Move up', moveDown: 'Move down', movedTo: '{0} moved to "{1}"', movedIn: '{0}: place {1} of {2}', skip: 'Skip to the board', newTab: 'Opens in a new tab',
@@ -979,9 +981,9 @@ const TEXTS = {
     unsavedTitle: 'Unsaved changes', unsavedText: 'There are unsaved changes. Leave without saving them?', discard: 'Leave without saving',
     themeDark: 'Switch to dark mode', themeLight: 'Switch to light mode', menu: 'Show the menu (M)', hideSide: 'Hide the menu (M)', language: 'Language', fold: 'Fold', unfold: 'Unfold',
     newInLane: 'New card in this lane', quickAdd: '＋ Add', quickAddLabel: 'Title of the new card in {0}',
-    hCreated: 'created {0} "{1}"', hDeleted: 'deleted {0} "{1}"', hMoved: 'from "{0}" to "{1}"', hReordered: 'reordered {0}', hExt: 'changed the data of {0}', hChanged: 'changed {0}',
+    hCreated: 'created {0} "{1}"', hDeleted: 'deleted {0} "{1}"', hMoved: 'from "{0}" to "{1}"', hReordered: 'reordered {0}', hExt: 'changed the data of {0}', hChanged: 'changed {0}', sCreated: 'create {0} "{1}"', sDeleted: 'delete {0} "{1}"', sReordered: 'reorder {0}', sExt: 'change the data of {0}', sChanged: 'change {0}',
     online: 'Running on this computer', offline: 'No connection with Atalaya. Retrying…', sourceCode: 'Source code',
-    keys: 'Keyboard shortcuts', keyNew: 'New card', keySearch: 'Search', keyCompact: 'One line per card', keySide: 'Show or hide the menu', keyKeys: 'Show these shortcuts', keyUndo: 'Undo your last change', keyMove: 'Move the focused card up or down', keyColumn: 'Take it to another column', keySave: 'Save what you are editing', keyClose: 'Close what is open',
+    keys: 'Keyboard shortcuts', keyNew: 'New card', keySearch: 'Search', keyCompact: 'One line per card', keySide: 'Show or hide the menu', keyKeys: 'Show these shortcuts', keyUndo: 'Undo your last change', keyRedo: 'Redo what was undone', keyMove: 'Move the focused card up or down', keyColumn: 'Take it to another column', keySave: 'Save what you are editing', keyClose: 'Close what is open',
     today: 'Today', yesterday: 'Yesterday', parentLink: '↑ Subtask of {0} · {1}', depOpen: 'not done', depDone: 'done',
     validationsCount: 'Validations · {0}/{1}', groups: 'Groups', order: 'Order', mode_: 'Mode', via: 'via {0}',
     loose: 'Loose', looseHint: 'Cards without epic', archive: 'Archive', archiveHint: 'Archived epics and cards', archiveEpics: 'Epics', archiveLoose: 'Loose', archiveAll: 'All',
@@ -1009,6 +1011,7 @@ let savingPrefs = Promise.resolve();
 const browserLang = navigator.language.startsWith('es') ? 'es' : 'en';
 let lang = prefs.lang || browserLang;
 let board = null;
+let steps = {}; // lo próximo que se puede deshacer (undo) y rehacer (redo)
 let me = null;
 let editing = null;
 let editingColumn = null;
@@ -1074,10 +1077,10 @@ function say(message) {
   setTimeout(() => { live.textContent = message; }, 80);
 }
 
-// Con change (lo que apunta en el historial una escritura), el aviso deja deshacer justo ese cambio.
-function toast(message, change = '') {
+// Con change (lo que apunta en el historial una escritura), el aviso deja deshacer (o rehacer) justo ese cambio.
+function toast(message, change = '', kind = 'undo') {
   const node = el('div', 'toast', message);
-  if (change) node.append(button(t('undo'), () => { node.remove(); $('undoBtn').focus({ preventScroll: true }); undo(change); }));
+  if (change) node.append(button(t(kind), () => { node.remove(); $('undoBtn').focus({ preventScroll: true }); undo(change, kind); }));
   say(message);
   while ($('toasts').childElementCount > 2) $('toasts').firstElementChild.remove();
   $('toasts').append(node);
@@ -1454,7 +1457,7 @@ async function load() {
   $('board').replaceChildren(...boards.map((b) => new Option(b.title, b.id, false, b.id === selected)));
   const before = board?.id === selected ? board.epics : [];
   if (board?.id !== selected) lastColumns = null;
-  ({ board, views } = await api('GET', `/api/boards/${encodeURIComponent(selected)}`));
+  ({ board, views, ...steps } = await api('GET', `/api/boards/${encodeURIComponent(selected)}`));
   await loadScripts();
   // Aviso cuando una épica se completa sola o deja de estarlo.
   const notes = board.epics
@@ -1555,6 +1558,10 @@ function renderHead() {
   $('crumb').replaceChildren(el('span', '', board.title), el('span', 'chip', t(board.mode)), ...(epic ? [el('span', '', `· ${epic.id}`)] : []));
   $('viewDesc').textContent = epic?.description ?? '';
   $('viewDesc').hidden = !epic?.description;
+  $('undoBtn').title = steps.undo ? t('undoStep', describeStep(steps.undo)) : t('undoHint');
+  if (steps.redo) $('redoBtn').title = t('redoStep', describeStep(steps.redo));
+  else if (document.activeElement === $('redoBtn')) $('undoBtn').focus({ preventScroll: true });
+  $('redoBtn').hidden = !steps.redo;
   $('editEpicBtn').hidden = !epic;
   $('toEpicBtn').hidden = view !== L.LOOSE;
   $('newCardBtn').hidden = view === L.ARCHIVE;
@@ -2530,10 +2537,13 @@ function dayLabel(iso) {
   return new Date(iso).toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
+const historyCtx = () => ({ t, board, person, label: fieldLabel, skip: skipInHistory });
+const describeStep = (step) => L.describeStep(step, historyCtx());
+
 async function openHistory(cardId) {
   const { entries } = await api('GET', boardUrl(`/history${cardId ? `?card=${encodeURIComponent(cardId)}` : ''}`));
-  const undone = new Set(entries.map((e) => e.undoes).filter(Boolean));
-  const ctx = { t, board, person, label: fieldLabel, skip: skipInHistory };
+  const undone = L.undoneIds(entries);
+  const ctx = historyCtx();
   $('historyHeading').textContent = cardId ? t('cardHistory', cardId) : t('boardHistory');
   const items = [];
   let lastDay = '';
@@ -2545,7 +2555,7 @@ async function openHistory(cardId) {
     const who = el('div', 'who');
     who.append(el('b', '', person(entry.by).name), new Date(entry.at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }));
     if (entry.via) who.append(el('span', 'chip', entry.via === 'auto-archive' ? t('via_auto_archive') : t('via', entry.via)));
-    if (entry.undoes) who.append(el('span', 'chip t3', t('undoes')));
+    if (entry.undoes || entry.redoes) who.append(el('span', 'chip t3', t(entry.undoes ? 'undoes' : 'redoes')));
     if (undone.has(entry.id)) who.append(el('span', 'chip', t('wasUndone')));
     item.title = new Date(entry.at).toLocaleString(lang);
     item.append(who, ...entry.changes.map((c) => L.describeChange(c, ctx)).filter(Boolean).map((text) => el('div', 'change', text)));
@@ -2555,12 +2565,14 @@ async function openHistory(cardId) {
   openDialog($('historyDialog'), $('historyDialog').querySelector('[data-close]'));
 }
 
-async function undo(change) {
+// Deshace (o rehace) el último cambio, o el que se pida, y dice cuál, con el botón para volver atrás.
+async function undo(change, kind = 'undo') {
+  const back = kind === 'undo';
   try {
-    await api('POST', boardUrl('/undo'), change ? { change } : {});
-    toast(t('undone'));
+    const { entry: { changes, undoes, redoes } } = await api('POST', boardUrl(`/${kind}`), change ? { change } : {});
+    toast(t(back ? 'undone' : 'redone', describeStep({ change: back ? L.reverse(changes[0]) : changes[0], count: changes.length })), undoes ?? redoes, back ? 'redo' : 'undo');
   } catch (e) {
-    toast(e.status === 404 ? t(change ? 'alreadyUndone' : 'nothingToUndo') : `${t('error')}: ${fromServer(e.message)}`);
+    toast(e.status === 404 ? t(!back ? 'nothingToRedo' : change ? 'alreadyUndone' : 'nothingToUndo') : `${t('error')}: ${fromServer(e.message)}`);
   }
 }
 
@@ -2677,7 +2689,7 @@ function closeSide() {
 
 function openKeys() {
   const list = el('dl', 'keys');
-  for (const [keys, text] of [[['N'], 'keyNew'], [['/'], 'keySearch'], [['C'], 'keyCompact'], [['M'], 'keySide'], [['?'], 'keyKeys'], [['Ctrl', 'Z'], 'keyUndo'], [['Alt', '↑ ↓'], 'keyMove'], [['Alt', '← →'], 'keyColumn'], [['Ctrl', 'S'], 'keySave'], [['Esc'], 'keyClose']]) {
+  for (const [keys, text] of [[['N'], 'keyNew'], [['/'], 'keySearch'], [['C'], 'keyCompact'], [['M'], 'keySide'], [['?'], 'keyKeys'], [['Ctrl', 'Z'], 'keyUndo'], [['Ctrl', 'Y'], 'keyRedo'], [['Alt', '↑ ↓'], 'keyMove'], [['Alt', '← →'], 'keyColumn'], [['Ctrl', 'S'], 'keySave'], [['Esc'], 'keyClose']]) {
     const dt = el('dt');
     dt.append(...keys.map((k) => el('kbd', '', k)));
     list.append(dt, el('dd', '', t(text)));
@@ -2733,6 +2745,7 @@ $('catalogsBtn').addEventListener('click', openCatalogs);
 $('historyBtn').addEventListener('click', () => run(openHistory()));
 $('meBtn').addEventListener('click', openMe);
 $('undoBtn').addEventListener('click', () => undo());
+$('redoBtn').addEventListener('click', () => undo('', 'redo'));
 $('menuBtn').addEventListener('click', () => showSide(true));
 $('hideSideBtn').addEventListener('click', () => showSide(false));
 $('keysBtn').addEventListener('click', openKeys);
@@ -2884,7 +2897,8 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (top || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
-  if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); undo(); return; }
+  const letter = e.ctrlKey || e.metaKey ? e.key.toLowerCase() : '';
+  if (letter === 'z' || letter === 'y') { e.preventDefault(); undo('', letter === 'y' || e.shiftKey ? 'redo' : 'undo'); return; }
   if (e.ctrlKey || e.metaKey || e.altKey || prefs.keysOff) return;
   if (e.key === '/') { e.preventDefault(); $('fText').focus(); return; }
   if (e.key === 'n') { e.preventDefault(); openCard(null); return; }

@@ -436,6 +436,44 @@ test('undo reverts the last own change, one at a time', async () => {
   assert.equal(await card(c.id), undefined);
 });
 
+test('redo does again what was undone, one at a time, until there is another own change', async () => {
+  const undo = (body) => api('POST', `/api/boards/${boardId}/undo`, body);
+  const redo = (body) => api('POST', `/api/boards/${boardId}/redo`, body);
+  const next = async () => { const { undo: u, redo: r } = (await api('GET', `/api/boards/${boardId}`)).body; return [u, r].map((s) => s && [s.change.id, s.change.before?.title ?? null, s.change.after?.title ?? null, s.count]); };
+  const c = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'Uno' })).body.card;
+  const { change } = (await api('PATCH', `/api/boards/${boardId}/cards/${c.id}`, { title: 'Dos' })).body;
+  assert.equal((await redo()).status, 404);
+  assert.deepEqual(await next(), [[c.id, 'Uno', 'Dos', 1], null]);
+  const undone = (await undo()).body.entry;
+  assert.equal(undone.undoes, change);
+  await undo();
+  assert.equal(await card(c.id), undefined);
+  assert.deepEqual((await next())[1], [c.id, null, 'Uno', 1], 'the last one undone goes first');
+  assert.equal((await redo()).status, 200);
+  assert.equal((await card(c.id)).title, 'Uno');
+  assert.deepEqual(await next(), [[c.id, null, 'Uno', 1], [c.id, 'Uno', 'Dos', 1]]);
+  const again = (await redo()).body.entry;
+  assert.deepEqual([again.redoes, again.undoes, (await card(c.id)).title], [change, undefined, 'Dos']);
+  assert.equal((await redo()).status, 404);
+  assert.equal((await redo({ change })).status, 404, 'it is not undone any more');
+  assert.equal((await undo({ change })).status, 200, 'what was redone can be undone again');
+  assert.equal((await redo({ change })).status, 200);
+  await undo();
+  await api('PATCH', `/api/boards/${boardId}/cards/${c.id}`, { priority: 'high' });
+  assert.deepEqual((await next())[1], null);
+  assert.equal((await redo()).status, 404, 'another own change closes the way');
+  assert.equal((await card(c.id)).title, 'Uno');
+});
+
+test('undo and redo refuse to leave a card pointing to something that is gone', async () => {
+  const { epic, change } = (await api('POST', `/api/boards/${boardId}/epics`, { title: 'Pasajera' })).body;
+  const c = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'Dentro', epic: epic.id })).body.card;
+  const refused = await api('POST', `/api/boards/${boardId}/undo`, { change });
+  assert.deepEqual([refused.status, refused.body.error], [409, `${c.id} changed afterwards: undo it by hand`]);
+  const now = await board();
+  assert.ok(now.epics.some((e) => e.id === epic.id), 'everything stays as it was');
+});
+
 test('undo brings back a deleted column with its cards in place', async () => {
   const col = (await api('POST', `/api/boards/${boardId}/columns`, { name: 'Volverá' })).body.column.id;
   const t = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'Dentro', column: col })).body.card;

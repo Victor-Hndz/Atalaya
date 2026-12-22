@@ -172,6 +172,7 @@ const SCREENS = {
   pregunta: "ask({ title: 'Borrar', text: '¿Seguro?', danger: true });",
   'pregunta con texto': "ask({ title: 'Nombre', input: true });",
   aviso: "toast('Un aviso de prueba');",
+  'aviso de rehacer': "toast(t('undone', describeStep({ change: { kind: 'card', id: 'T-2', before: null, after: board.cards[0] }, count: 3 })), 'x', 'redo'); $('redoBtn').hidden = false;",
   'sin conexión': 'setOnline(false);',
   bienvenida: 'await openGuide();',
   'guía: extensiones': "await openGuide('extensions');",

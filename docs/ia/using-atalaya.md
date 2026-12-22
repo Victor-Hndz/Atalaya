@@ -10,7 +10,7 @@ Atalaya is the user's local Kanban board. This guide is for an agent that reads 
 4. **Columns by role, not by name.** Roles (`todo`, `doing`, `done`, `review`…) are stable; names are the user's and can be renamed or translated. The column with role `done` closes cards and epics.
 5. **Many changes at once: Markdown import.** Write the cards in the [Markdown format](markdown-format.md) and call `import_markdown` without `apply`: it returns the plan (`create`, `change`, `ignore` with reasons). Show it to the user, then call again with `apply: true`. The whole import is one history entry, so one `undo` reverts it.
 6. **Do not delete** cards, columns, epics or boards unless the user asked for it. An import never deletes.
-7. **Undo** reverts only the last own change that is not undone yet, one at a time, and refuses if someone changed the same thing afterwards.
+7. **Undo** reverts only the last own change that is not undone yet, one at a time, and refuses if someone changed the same thing afterwards. **Redo** does it again, until there is another own change.
 8. **Keep the user's words.** Titles, descriptions, tag and column names are written in the user's language; do not translate or rename them.
 9. **Conflicts on shared boards are the user's call.** A card with `conflicts` (in `get_card`; `search_cards` lists the fields) was changed by two people at once: the last value is applied and `conflicts[field].values` keeps each one with its author; `conflicts.deleted` means someone deleted it and it came back because it was edited later. Tell the user. Resolve with `resolve_conflict {board, card, field, value}` only when the user asks, with the value they chose (one of the values, or for a free text the text they merged).
 10. **External systems are read only, and linking is the user's call.** `azure_search` (extension `azure-prs`) only reads Azure DevOps: the user's active pull requests and open work items in the projects of the board settings, each with `cards` (the cards that already have it). Show the result. Link (`azure_link`) or create a card (`azure_work_item_card`) only when the user asks, and never create a second card for a work item that already has one (the server refuses it with 409: tell the user which card has it). Nothing is ever written to Azure.
@@ -39,7 +39,7 @@ Atalaya is the user's local Kanban board. This guide is for an agent that reads 
 | "Make an epic of these" | `save_epic {title, cards: ["T-4", "T-9"]}` |
 | "Add these to E-2" | `get_board` → version of E-2 → `save_epic {epic: "E-2", version, cards: ["T-4", "T-9"]}` |
 | "What changed today?" | `history {limit}` |
-| "Undo that" | `undo` |
+| "Undo that", "put it back as it was before undoing" | `undo`, `redo` |
 | "How is the CI?", "Which PRs are open?" (extension `github`) | `github_status`; `github_sync` to read it now |
 | "What do I have in Azure?" | `azure_search` → show PRs and work items per project and which cards have them → link or create only what the user picks |
 
@@ -47,4 +47,4 @@ Atalaya is the user's local Kanban board. This guide is for an agent that reads 
 
 `get_board` gives the columns, catalogs, people and epics with how many cards they have, not the cards; `history` gives only the fields that changed. Both take `full: true` for everything, which can be very long: ask for it only when you need it. An argument a tool does not know is an error, not ignored.
 
-`list_boards`, `get_board`, `get_card`, `search_cards`, `create_card`, `update_card`, `move_card`, `delete_card`, `save_column`, `delete_column`, `save_epic`, `delete_epic`, `set_catalogs`, `save_board`, `enable_extension`, `history`, `undo`, `export_markdown`, `import_markdown`, plus the tools of the extensions that some board uses (for example `azure_search`, `azure_link`, `azure_work_item_card`, `resolve_conflict`). Each one describes its arguments in its `inputSchema`. Errors come back as a result with `isError` and the API message (`409: …`, `404: …`, `400: …`).
+`list_boards`, `get_board`, `get_card`, `search_cards`, `create_card`, `update_card`, `move_card`, `delete_card`, `save_column`, `delete_column`, `save_epic`, `delete_epic`, `set_catalogs`, `save_board`, `enable_extension`, `history`, `undo`, `redo`, `export_markdown`, `import_markdown`, plus the tools of the extensions that some board uses (for example `azure_search`, `azure_link`, `azure_work_item_card`, `resolve_conflict`). Each one describes its arguments in its `inputSchema`. Errors come back as a result with `isError` and the API message (`409: …`, `404: …`, `400: …`).
