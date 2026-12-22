@@ -70,7 +70,7 @@ Browser chats (Microsoft Copilot, Gemini, ChatGPT) cannot reach a program on you
 
 ## Extensions
 
-They are chosen per board, in **Guide and help → Extensions**.
+They are chosen per board, in **Extensions**, in the menu on the left: each one has its page with what it does, what it needs, how it is used and its settings.
 
 | Extension | What it adds |
 |---|---|

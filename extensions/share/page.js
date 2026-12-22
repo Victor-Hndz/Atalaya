@@ -11,7 +11,7 @@
       looking: 'Buscando las carpetas que sincroniza este equipo…', where_: 'Dónde se comparte', willCreate: 'Se creará dentro la carpeta «{0}», solo para este tablero.', notReady: '{0} no parece tener la sesión iniciada en este equipo: iníciala antes, o los cambios no llegarán a nadie.',
       noPlaces: 'No he encontrado ninguna carpeta sincronizada en este equipo. Sirve cualquiera que veáis todos: OneDrive, SharePoint, Dropbox, Google Drive o una unidad de red.', otherFolder: 'Otra carpeta', otherFolderHelp: 'Por ejemplo, una de la red.',
       invite: 'Invitar a otras personas', giveAccess: 'Da acceso a la carpeta «{0}», con permiso para editar. En OneDrive: botón derecho sobre ella y «Compartir». Si es una biblioteca de SharePoint de tu equipo, ya lo tienen.', showFolder: 'Ver la carpeta', sendInvite: 'Envíales la invitación, con los pasos para unirse.', copyInvite: 'Copiar la invitación', inviteCopied: 'Invitación copiada: pégala en un correo o un chat',
-      invitation: 'Te invito al tablero «{0}» de Atalaya.\n\n1. Te he compartido la carpeta «{1}». Si es de OneDrive, ábrela en la web y pulsa «Agregar acceso directo a Mis archivos»; si no, haz que se sincronice con tu equipo.\n2. Si no tienes Atalaya, descárgala de {2}\n3. En Atalaya, abre «Guía y ayuda», pestaña «Extensiones», y activa «Compartir tableros».\n4. Pulsa «Unirme a un tablero»: «{0}» aparecerá en la lista. Si acabas de añadir la carpeta, puede tardar un minuto.',
+      invitation: 'Te invito al tablero «{0}» de Atalaya.\n\n1. Te he compartido la carpeta «{1}». Si es de OneDrive, ábrela en la web y pulsa «Agregar acceso directo a Mis archivos»; si no, haz que se sincronice con tu equipo.\n2. Si no tienes Atalaya, descárgala de {2}\n3. En Atalaya, abre «Extensiones», en el menú de la izquierda, y activa «Compartir tableros».\n4. Pulsa «Unirme a un tablero»: «{0}» aparecerá en la lista. Si acabas de añadir la carpeta, puede tardar un minuto.',
       scope: 'Qué se comparte', whole: 'El tablero entero', epic: 'Solo la épica {0}', start: 'Compartir', started: 'Tablero compartido',
       join: 'Unirse a un tablero compartido', openIt: 'Abrirlo', noneYet: 'Todavía no hay ninguno en las carpetas de este equipo. Si te acaban de dar acceso, espera a que se sincronice.', elsewhere: 'Buscar en otra carpeta',
       search: 'Buscar', none: 'No hay tableros compartidos en esa carpeta.', joinOne: 'Unirme', joined: 'Unido al tablero compartido',
@@ -41,7 +41,7 @@
       looking: 'Looking for the folders this computer syncs…', where_: 'Where to share it', willCreate: 'The folder "{0}" will be created inside, only for this board.', notReady: '{0} does not seem to be signed in on this computer: sign in first, or the changes will not reach anyone.',
       noPlaces: 'I found no synced folder on this computer. Any folder you can all see works: OneDrive, SharePoint, Dropbox, Google Drive or a network drive.', otherFolder: 'Another folder', otherFolderHelp: 'For example, one on the network.',
       invite: 'Invite other people', giveAccess: 'Give access to the folder "{0}", with permission to edit. In OneDrive: right-click it and choose "Share". If it is a SharePoint library of your team, they already have it.', showFolder: 'See the folder', sendInvite: 'Send them the invitation, with the steps to join.', copyInvite: 'Copy the invitation', inviteCopied: 'Invitation copied: paste it in an email or a chat',
-      invitation: 'I invite you to the board "{0}" in Atalaya.\n\n1. I have shared the folder "{1}" with you. If it is in OneDrive, open it on the web and choose "Add shortcut to My files"; if not, make it sync to your computer.\n2. If you do not have Atalaya, download it from {2}\n3. In Atalaya, open "Guide and help", tab "Extensions", and turn on "Share boards".\n4. Press "Join a board": "{0}" will be in the list. If you have just added the folder, it may take a minute.',
+      invitation: 'I invite you to the board "{0}" in Atalaya.\n\n1. I have shared the folder "{1}" with you. If it is in OneDrive, open it on the web and choose "Add shortcut to My files"; if not, make it sync to your computer.\n2. If you do not have Atalaya, download it from {2}\n3. In Atalaya, open "Extensions", in the menu on the left, and turn on "Share boards".\n4. Press "Join a board": "{0}" will be in the list. If you have just added the folder, it may take a minute.',
       scope: 'What is shared', whole: 'The whole board', epic: 'Only the epic {0}', start: 'Share', started: 'Board shared',
       join: 'Join a shared board', openIt: 'Open it', noneYet: 'There is none yet in the folders of this computer. If you have just been given access, wait for it to sync.', elsewhere: 'Look in another folder',
       search: 'Search', none: 'No shared boards in that folder.', joinOne: 'Join', joined: 'Joined the shared board',
@@ -202,7 +202,7 @@
     return box;
   }
 
-  // Pestaña de la guía de la página: aparece al activar la extensión.
+  // Su parte en la ficha de la extensión (sección Extensiones): aparece al activarla.
   function guide(ctx) {
     const texts = TEXTS[ctx.lang] ?? TEXTS.en;
     const list = (tag, className, items) => {

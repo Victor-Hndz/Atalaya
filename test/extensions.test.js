@@ -257,3 +257,22 @@ test('Markdown export and import keep the text, list and number fields of active
   assert.deepEqual(plan.change.map((c) => c.fields), [['ref']]);
   assert.equal((await read()).board.cards.find((c) => c.id === card.id).ref, 'R-8');
 });
+
+test('the list of extensions says what each one needs and how it is used, and declared settings are checked by type', async () => {
+  const { body } = await api('GET', '/api/extensions');
+  const github = body.extensions.find((e) => e.name === 'github');
+  assert.deepEqual(github.programs.map((p) => p.name), ['gh']);
+  assert.equal(typeof github.programs[0].found, 'boolean');
+  assert.match(github.how.es, /^1\. /m);
+  assert.match(github.how.en, /^1\. /m);
+  assert.deepEqual([github.author, github.license, github.atalaya], ['Atalaya', 'MIT', '>=2.1.0']);
+  const azure = body.extensions.find((e) => e.name === 'azure-prs');
+  assert.equal(azure.settings.projects.type, 'list');
+  const { id } = (await api('POST', '/api/boards', { title: 'Ajustes', lang: 'en' })).body.board;
+  await api('POST', `/api/boards/${id}/columns`, { name: 'Review', role: 'in-review' });
+  await api('POST', `/api/boards/${id}/columns`, { name: 'Merged', role: 'merged' });
+  const put = (settings) => api('PUT', `/api/boards/${id}/extensions`, { git: {}, 'azure-prs': settings });
+  assert.match((await put({ projects: 'Web' })).body.error, /setting projects of azure-prs must be a list of texts/);
+  assert.match((await put({ organization: 5 })).body.error, /setting organization of azure-prs must be a text/);
+  assert.equal((await put({ organization: 'https://dev.azure.com/x', projects: ['Web'], typeMap: { Bug: 'fix' } })).status, 200);
+});

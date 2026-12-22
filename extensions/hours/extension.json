@@ -1,10 +1,21 @@
 {
   "name": "hours",
   "version": "1.0.0",
+  "author": "Atalaya",
+  "license": "MIT",
+  "atalaya": ">=2.1.0",
   "description": "Clock in the doing column inside the workday (time slots with a break, special workdays, vacations, holidays), manual adjustment and a summary per period.",
   "about": {
-    "es": { "title": "Horas", "text": "Cuenta sola el tiempo de cada tarjeta mientras está en curso, dentro de tu jornada y con tus vacaciones y festivos. Da resúmenes por periodo." },
-    "en": { "title": "Hours", "text": "Counts the time of each card on its own while it is in progress, within your workday and with your vacations and holidays. Gives summaries per period." }
+    "es": {
+      "title": "Horas",
+      "text": "Cuenta sola el tiempo de cada tarjeta mientras está en curso, dentro de tu jornada y con tus vacaciones y festivos. Da resúmenes por periodo.",
+      "for": "Para quien quiere saber cuánto lleva cada tarea, o tiene que dar sus horas."
+    },
+    "en": {
+      "title": "Hours",
+      "text": "Counts the time of each card on its own while it is in progress, within your workday and with your vacations and holidays. Gives summaries per period.",
+      "for": "For people who want to know how long each task takes, or have to report their hours."
+    }
   },
   "roles": ["doing"],
   "fields": {
@@ -13,8 +24,5 @@
       "steps": { "type": "json", "default": [], "readOnly": true }
     }
   },
-  "labels": {
-    "es": { "adjustH": "Ajuste (h)" },
-    "en": { "adjustH": "Adjustment (h)" }
-  }
+  "labels": { "es": { "adjustH": "Ajuste (h)" }, "en": { "adjustH": "Adjustment (h)" } }
 }

@@ -40,7 +40,7 @@ Everything planned is built and tested:
 7. **App for anyone (Windows):** a portable folder with Node inside, no installation and no administrator rights; desktop shortcut and start with Windows; a welcome that explains the extensions, a tab per extension that has a guide (`share`), a 12-step tour, connection with AI apps in one click and a copy and paste route for browser chats.
 8. **Accessibility:** WCAG 2.2 AA as a self-assessment, with an automatic check of every screen (`dev/a11y.js`, also in CI) and the rest by hand ([docs/ia/accessibility.md](docs/ia/accessibility.md)).
 9. **Repo:** README, contributing, security and conduct guides and forms in English and Spanish; MIT license; CI on Linux and Windows; pushing a `v<version>` tag publishes the release with the Windows zip (`.github/workflows/release.yml`) and the Docker image.
-10. **Extensions from others:** installed from GitHub on the page, at the commit the user accepted, without a restart ([docs/ia/extensions.md](docs/ia/extensions.md)).
+10. **Extensions from others:** installed from GitHub on the page, at the commit the user accepted, without a restart ([docs/ia/extensions.md](docs/ia/extensions.md)). Their own section in the side menu: a list (installed on the computer) and a page for each one (on in this board or not, author, versions of Atalaya it works with, what it needs, how it is used, its settings as a form).
 11. **Distribution:** Docker with `compose.yaml`, updates that the user turns on, and a public web in `web/` that the page links to ([docs/ia/distribution.md](docs/ia/distribution.md)).
 
 ## Version

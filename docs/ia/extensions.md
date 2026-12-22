@@ -11,8 +11,9 @@ A folder named like the extension, in `extensions/` of this repo, in `<package>/
 | `extension.json` | yes | What it is and what it adds |
 | `server.js` | no | Server hooks (`require`d once at start) |
 | `page.js` | no | Page hooks; the only file ever served (`GET /ext/<name>/page.js`); the page loads it only on boards that enable the extension |
+| `how.es.md`, `how.en.md` | no | How it is used, for people: shown in its page in the Extensions section and in the catalog of the web |
 
-Anything else in the folder (tests, docs, `server.js`, `extension.json`) is never served.
+Anything else in the folder (tests, docs, `server.js`, `extension.json`) is never served. `how.<lang>.md` reaches the page as text inside `GET /api/extensions`.
 
 ### extension.json
 
@@ -20,8 +21,13 @@ Anything else in the folder (tests, docs, `server.js`, `extension.json`) is neve
 {
   "name": "hours",
   "version": "1.0.0",
+  "author": "Ana Pérez",
+  "license": "MIT",
+  "atalaya": ">=2.1.0 <3.0.0",
   "description": "…",
-  "about": {"es": {"title": "Horas", "text": "…"}, "en": {"title": "Hours", "text": "…"}},
+  "about": {"es": {"title": "Horas", "text": "…", "for": "Para quien…"}, "en": {"title": "Hours", "text": "…", "for": "For people who…"}},
+  "programs": ["gh"],
+  "settings": {"projects": {"type": "list", "label": {"es": "Proyectos", "en": "Projects"}, "help": {"es": "…", "en": "…"}}},
   "roles": ["doing"],
   "requires": ["git"],
   "fields": {
@@ -33,7 +39,12 @@ Anything else in the folder (tests, docs, `server.js`, `extension.json`) is neve
 ```
 
 - `name` must be the folder name and unique across the repo and all packages.
-- `description` is for agents; `about` is what a person reads in the welcome and in the board settings: what it gives, one or two sentences without jargon. Without it the page shows `name` and `description`.
+- `description` is for agents; `about` is what a person reads in its page of the Extensions section and in the catalog of the web: `title`, `text` (what it gives, one or two sentences without jargon) and `for` (who it is for). Without it the page shows `name` and `description`.
+- `author` (who publishes and maintains it) and `license` are shown in its page.
+- `atalaya`: the versions of Atalaya it works with, conditions separated by spaces (`>=2.1.0 <3.0.0`; `>=`, `>`, `<`, `<=`, `=`). Outside the range it is not installed; one already installed is not loaded, and the section shows it as not working, with the reason, so the user can remove it. A board that had it on keeps its settings.
+- `deprecated`: a text that says it is obsolete and what to use instead. It still works; its page and the install dialog show the text.
+- `programs`: programs of the computer it needs (`gh`, `az`). The section says whether each one is in the `PATH`; nothing is run to check it.
+- `settings`: its settings on a board, painted as a form in its page. Types `text`, `number`, `boolean`, `list` (of texts); options `label` and `help` per language, `placeholder`, and `advanced: true` to put it under "Advanced". The server refuses a declared setting of another type. Settings it does not declare (objects, for instance) go in the JSON of "Advanced". An empty field is removed: the extension uses its default.
 - `roles`: column roles the board must have to enable it. Extensions find columns **by role, never by name or id** (`ctx.column('doing')`).
 - `requires`: other extensions that must be enabled on the same board.
 - `exclusive`: `true` if its settings can only be on one board (`share`: two boards with the same share would write to the same journal). A new board from a JSON copy starts without the extension and `private`.
@@ -118,7 +129,7 @@ Atalaya.register('git', {
 - `detail` adds a part to the card dialog; `read()` returns the fields to send when saving (only changed ones are sent).
 - `filters` adds selects to the filter bar (`label` is the "all" option, `options` are `[value, text]`); `keys` adds shortcuts.
 - `highlight` draws a coloured frame around the card that fades out in `seconds`.
-- `guide` adds a tab to "Guide and help" while the extension is active; it opens by itself when the user enables it in the board settings.
+- `guide` adds a part to its page in the Extensions section while the extension is active on the board (`title` is its heading): what needs code, such as choosing a folder or a repository. How it is used goes in `how.<lang>.md`. `ctx.openGuide()` opens that page.
 - `errors`: the server's messages are in English, also for agents; here goes their text in the other languages of the page. A message without one is shown as it comes.
 - `ctx`: `board`, `view` (its `views[name]`), `data` (`board.ext[name]`), `config`, `me`, `lang`, `el(tag, class, text)`, `api(method, url, body)`, `url(rest)` (its routes on this board), `run(promise)` (shows errors), `toast(text)`, `ask({title, text, input, choices, danger})`, `button(text, onClick, className)`, `copy(text, toastText)`, `avatar(personId)`, `openCard(id)`, `openGuide()` (its guide tab), `showBoard(id)`, `homepage` (the web of Atalaya), `docsLink('guide#share', text)` (a link to one of its sections; see [distribution.md](distribution.md)), `errorText(message)` (a server message in the language of the page), `openView(title, ...nodes)` (a dialog), `closeView()`, `refresh()`.
 - The page already edits text, list and number fields that are not `readOnly` or `hidden`, with their `labels`; a text field with `"multiline": true` gets a textarea.
@@ -127,7 +138,7 @@ Atalaya.register('git', {
 
 ## Install one, and publish yours
 
-In "Guide and help", "Extensions", the user pastes the address of a public GitHub repository, or of a folder in it (`https://github.com/owner/repo/tree/main/folder`). The page shows what the extension is, whose and which commit; only after accepting is that same commit installed in `<data>/extensions/<name>/`, with its origin in `.origin.json`. It works at once, without a restart. "Look for changes" does the same with the latest commit, and "Uninstall" asks to turn it off on every board first (`app/install.js`).
+In "Extensions" (menu on the left), "Install another extension", the user pastes the address of a public GitHub repository, or of a folder in it (`https://github.com/owner/repo/tree/main/folder`). The page shows what the extension is, whose and which commit; only after accepting is that same commit installed in `<data>/extensions/<name>/`, with its origin in `.origin.json`. It works at once, without a restart. "Look for changes" does the same with the latest commit, and "Uninstall" asks to turn it off on every board first (`app/install.js`).
 
 - **It is a program.** `server.js` runs with the user's permissions and `page.js` inside the page: there is no sandbox. That is why nothing is installed or updated on its own, and why the MCP has no tool for it: only the user installs, on the page. The MCP can turn on one that is already installed (`enable_extension`, which shows its `description`: name its settings there), but not write the settings of an `exclusive` one. Never do it for them through the API unless they ask for that extension.
 - An installed extension that clashes or does not start is not installed, and the previous version stays. If it breaks later, it is left out at start with a line in `atalaya.log`, and Atalaya opens without it.
@@ -167,7 +178,7 @@ A folder with `atalaya-package.json`, loaded from `~/.atalaya/config.json` (`{"p
 
 `github`, in detail:
 
-- Setting: `repo` (`owner/name`), chosen in its guide tab (`PUT repo {repo}` checks that it exists; `GET repos` lists the user's).
+- Setting: `repo` (`owner/name`), chosen in its page of the Extensions section (`PUT repo {repo}` checks that it exists; `GET repos` lists the user's).
 - A card is linked by hand (`pulls`: `5`, `#5` or the address), or on its own when the pull request is newer than the card and its branch is the card's `branch` (extension `git`) or its branch or title has the card id (`T-12`). Pull requests from a fork are never linked on their own: in a public repository anyone could move cards with a title.
 - Moves by role, only forward and once per change, so a card moved back by hand stays: draft → `doing`, open → `in-review` (if the board has it), all merged → `merged` or `done`. Blocks with the marker `[#5]` when the CI fails, there are conflicts or it is closed without merging; a block by hand is never touched. Its writes are `via: github`.
 - What it reads stays in memory (`views.github`); the board only keeps the last role applied to each card.

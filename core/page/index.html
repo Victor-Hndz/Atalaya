@@ -379,6 +379,23 @@ details.advanced summary { cursor: pointer; color: var(--muted); font-size: 13px
 details.advanced[open] { display: grid; gap: 6px; }
 
 /* Guía y tour */
+#extDialog { width: min(980px, calc(100vw - 24px)); }
+#extDialog > .box { grid-template-rows: auto auto minmax(0, 1fr) auto; height: min(760px, calc(100vh - 34px)); }
+#extDialog h2 .icon { margin-left: auto; }
+.ext-split { display: grid; grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); gap: 18px; min-height: 0; }
+.ext-split > nav { overflow: auto; border-right: 1px solid var(--border); padding-right: 10px; }
+#extList { list-style: none; margin: 0; padding: 2px; display: grid; gap: 2px; }
+#extList .nav b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#extBody { overflow: auto; display: grid; grid-auto-rows: max-content; gap: 14px; align-content: start; padding: 2px; }
+#extBody h3 { margin: 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+#extBody h3 small { font-weight: 400; font-size: 12px; }
+#extBody h4 { margin: 0; font-size: 13px; }
+#extBody p { margin: 0; max-width: 72ch; overflow-wrap: anywhere; }
+#extBody ul, #extBody ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+#extBody .fields { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
+#extBody details.box { display: grid; gap: 10px; }
+#extBody textarea { width: 100%; font-family: Consolas, ui-monospace, monospace; }
+.note { background: var(--cs, var(--surface-2)); color: var(--c, var(--text)); padding: 8px 12px; border-radius: 10px; }
 #guideDialog { width: min(860px, calc(100vw - 24px)); }
 #guideDialog > .box { grid-template-rows: auto auto minmax(0, 1fr) auto; height: min(720px, calc(100vh - 34px)); }
 #guideDialog h2 .icon { margin-left: auto; }
@@ -453,6 +470,13 @@ details.advanced[open] { display: grid; gap: 6px; }
   .lane-in { max-width: calc(100vw - 40px); }
   dialog.drawer { border-radius: 0; }
 }
+/* La lista de extensiones encima de la ficha, y se mueve el diálogo entero. */
+@media (max-width: 640px) {
+  .ext-split { grid-template-columns: minmax(0, 1fr); }
+  .ext-split > nav { overflow: visible; border-right: 0; border-bottom: 1px solid var(--border); padding: 0 0 12px; }
+  #extBody { overflow: visible; }
+  #extDialog > .box { height: auto; max-height: none; grid-template-rows: none; }
+}
 @media (max-width: 480px) {
   .head-title h1 { font-size: 20px; }
   .actions { width: 100%; }
@@ -477,8 +501,8 @@ details.advanced[open] { display: grid; gap: 6px; }
   main { overflow-y: auto; }
   .scroller { flex: none; }
   dialog.drawer form { height: auto; }
-  .drawer-body, #viewBody, #guideBody { overflow: visible; }
-  #guideDialog > .box, #viewDialog .box { height: auto; max-height: none; grid-template-rows: none; }
+  .drawer-body, #viewBody, #guideBody, #extBody, .ext-split > nav { overflow: visible; }
+  #guideDialog > .box, #viewDialog .box, #extDialog > .box { height: auto; max-height: none; grid-template-rows: none; }
   .timeline, #toEpicCards { max-height: none; }
 }
 /* Contraste alto de Windows: quita fondos y sombras, así que lo elegido se marca con un borde. */
@@ -505,6 +529,7 @@ details.advanced[open] { display: grid; gap: 6px; }
     <label class="check"><input type="checkbox" id="showArchived"><span data-t="showArchived"></span></label>
     <div class="side-foot">
       <button type="button" class="ghost" id="boardBtn"><span class="ico" data-i="sliders"></span><span data-t="boardSettings"></span></button>
+      <button type="button" class="ghost" id="extBtn"><span class="ico" data-i="puzzle"></span><span data-t="extensions"></span></button>
       <button type="button" class="ghost" id="catalogsBtn"><span class="ico" data-i="list"></span><span data-t="catalogs"></span></button>
       <button type="button" class="ghost" id="historyBtn"><span class="ico" data-i="clock"></span><span data-t="history"></span></button>
       <button type="button" class="ghost" id="newBoardBtn"><span class="ico" data-i="plus"></span><span data-t="newBoard"></span></button>
@@ -670,8 +695,8 @@ details.advanced[open] { display: grid; gap: 6px; }
     <p class="meta-line" data-t="modeHelp"></p>
     <div class="section"><h3 data-t="extensions"></h3>
       <p class="meta-line" id="packageLine"></p>
-      <div class="ext-list" id="extChecks"></div>
-      <details class="advanced"><summary data-t="advanced"></summary><textarea name="extensions" rows="6" spellcheck="false" data-tl="extensionsHelp"></textarea><small class="muted" data-t="extensionsHelp"></small></details>
+      <p class="meta-line" id="extLine"></p>
+      <div class="row"><button type="button" id="boardExtBtn" data-t="xOpen"></button></div>
     </div>
     <div class="section"><h3 data-t="importExport"></h3>
       <div class="row">
@@ -798,6 +823,21 @@ details.advanced[open] { display: grid; gap: 6px; }
   </form>
 </dialog>
 
+<dialog id="extDialog" aria-labelledby="extHeading">
+  <div class="box">
+    <h2><span id="extHeading" data-t="extensions"></span><button type="button" class="icon ghost" data-close data-i="close" data-tl="close"></button></h2>
+    <p class="meta-line" data-t="xLead"></p>
+    <div class="ext-split">
+      <nav data-tl="extensions"><ul id="extList"></ul></nav>
+      <div id="extBody"></div>
+    </div>
+    <div class="foot">
+      <a class="docs left" data-docs="extensions" target="_blank" rel="noopener" data-tt="newTab" data-t="moreOnWeb"></a>
+      <button type="button" data-close data-t="close"></button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="guideDialog" aria-labelledby="guideHeading">
   <div class="box">
     <h2><span id="guideHeading" data-t="guide"></span><button type="button" class="icon ghost" data-close data-i="close" data-tl="close"></button></h2>
@@ -899,7 +939,7 @@ const TEXTS = {
     card_: 'tarjeta', column_: 'columna', epic_: 'épica', ext_: 'extensión', extension_: 'extensión', 'stays only on the original board': 'se queda solo en el tablero original', 'extension not installed': 'extensión no instalada aquí', accept: 'Aceptar', yes: 'sí', no: 'no', answer: 'Respuesta',
     conflictTitle: 'Conflicto de edición', keepMine: 'Guardar lo mío', seeTheirs: 'Ver lo nuevo',
     blockedField: 'Bloqueada (motivo)', blockedHint: 'vacío si no lo está', blocked_: 'Bloqueada',
-    extensions: 'Extensiones', importExport: 'Importar y exportar', deleteBoard: 'Borrar el tablero', advanced: 'Configuración de las extensiones (JSON)', extensionsHelp: 'Activas y su configuración: {"nombre": {…}}', none_: 'ninguna',
+    extensions: 'Extensiones', importExport: 'Importar y exportar', deleteBoard: 'Borrar el tablero', none_: 'ninguna',
     package: 'Paquete', noPackage: '(sin paquete)', newBoardPackage: 'Paquete del nuevo tablero',
     allCards: 'Todas las tarjetas', newCardTitle: 'Nueva tarjeta', titlePlaceholder: 'Título de la tarjeta',
     search: 'Buscar…  /', searchLabel: 'Buscar', anyType: 'Tipo: todos', anyPriority: 'Prioridad: todas', anyTag: 'Etiqueta: todas', anyOwner: 'Propietario: todos', noOwner: 'Sin propietario',
@@ -962,7 +1002,7 @@ const TEXTS = {
     card_: 'card', column_: 'column', epic_: 'epic', ext_: 'extension', extension_: 'extension', accept: 'OK', yes: 'yes', no: 'no', answer: 'Answer',
     conflictTitle: 'Edit conflict', keepMine: 'Save mine', seeTheirs: 'See theirs',
     blockedField: 'Blocked (reason)', blockedHint: 'empty if it is not', blocked_: 'Blocked',
-    extensions: 'Extensions', importExport: 'Import and export', deleteBoard: 'Delete the board', advanced: 'Extension settings (JSON)', extensionsHelp: 'Enabled ones and their settings: {"name": {…}}', none_: 'none',
+    extensions: 'Extensions', importExport: 'Import and export', deleteBoard: 'Delete the board', none_: 'none',
     package: 'Package', noPackage: '(no package)', newBoardPackage: 'Package of the new board',
     allCards: 'All cards', newCardTitle: 'New card', titlePlaceholder: 'Card title',
     search: 'Search…  /', searchLabel: 'Search', anyType: 'Type: all', anyPriority: 'Priority: all', anyTag: 'Tag: all', anyOwner: 'Owner: all', noOwner: 'No owner',
@@ -1017,11 +1057,10 @@ let editingDetail = [];
 let showArchived = prefs.showArchived;
 // La bienvenida sale sola hasta que se cierra por primera vez (prefs.welcomed), una vez como mucho por carga de la página.
 let greeted = false;
-// Extensión recién activada en los ajustes del tablero: si trae pestaña de guía, se abre.
-let justEnabled = '';
 let lastColumns = null;
 // Extensiones: lo que declaran (GET /api/extensions), la vista de cada una para el tablero y los ganchos de su page.js.
 let catalog = {};
+let brokenExtensions = [];
 let packages = [];
 let views = {};
 const hooks = {};
@@ -1355,7 +1394,7 @@ function extContext(name) {
     data: board.ext?.[name] ?? {},
     url: (rest = '') => boardUrl(`/ext/${encodeURIComponent(name)}/${rest}`),
     errorText: fromServer,
-    openGuide: () => run(openGuide(`ext.${name}`)),
+    openGuide: () => openExtensions(name),
     showBoard: (id) => { prefs.board = id; savePrefs(); return refresh(); },
     homepage: site, docsLink,
     openView,
@@ -1442,9 +1481,10 @@ function applyTheme() {
 
 async function load() {
   await loadPrefs();
-  const [{ boards }, { user }, { extensions }, pkgs] = await Promise.all([api('GET', '/api/boards'), api('GET', '/api/me'), api('GET', '/api/extensions'), api('GET', '/api/packages')]);
+  const [{ boards }, { user }, { extensions, broken }, pkgs] = await Promise.all([api('GET', '/api/boards'), api('GET', '/api/me'), api('GET', '/api/extensions'), api('GET', '/api/packages')]);
   me = user;
   catalog = Object.fromEntries(extensions.map((e) => [e.name, e]));
+  brokenExtensions = broken ?? [];
   packages = pkgs.packages;
   const current = prefs.board;
   const selected = boards.some((b) => b.id === current) ? current : boards[0].id;
@@ -1460,11 +1500,8 @@ async function load() {
   if (notes.length) toast(notes.join(' · '));
   render();
   if ($('cardDialog').open && editing) renderSubtasks(editing.id);
-  if ($('guideDialog').open && (guideTab === 'extensions' || guideTab.startsWith('ext.'))) renderGuide();
-  const enabled = justEnabled;
-  justEnabled = '';
+  if ($('extDialog').open) renderExtensions();
   if (!prefs.welcomed && !greeted) run(openGuide());
-  else if (hooks[enabled]?.guide) run(openGuide(`ext.${enabled}`));
   greeted = true;
 }
 
@@ -2362,49 +2399,15 @@ function openBoard() {
   form.title.value = board.title;
   form.mode.value = board.mode;
   form.archiveAfterH.value = board.archiveAfterH;
-  form.extensions.value = JSON.stringify(board.extensions ?? {}, null, 2);
   $('packageLine').textContent = `${t('package')}: ${board.package || t('noPackage')}`;
-  renderExtChecks();
+  const on = Object.keys(board.extensions ?? {}).map((name) => aboutExtension(catalog[name] ?? { name }).title);
+  $('extLine').textContent = on.length ? t('xBoardLine', on.join(', ')) : t('xNone');
   openDialog($('boardDialog'), form.title);
-}
-
-// Las casillas de extensiones escriben en el JSON de configuración, que es lo que se guarda.
-function renderExtChecks() {
-  const form = $('boardForm');
-  let config = {};
-  try { config = JSON.parse(form.extensions.value || '{}'); } catch { /* el JSON a medio escribir no cambia las casillas */ }
-  $('extChecks').replaceChildren(...Object.values(catalog).map((x) => {
-    const label = el('label');
-    const box = Object.assign(el('input'), { type: 'checkbox', checked: x.name in config });
-    box.addEventListener('change', () => {
-      let current = {};
-      try { current = JSON.parse(form.extensions.value || '{}'); } catch { current = config; }
-      if (box.checked) current[x.name] = current[x.name] ?? {};
-      else delete current[x.name];
-      form.extensions.value = JSON.stringify(current, null, 2);
-      renderExtChecks();
-      $(`x-${x.name}`).focus();
-    });
-    box.id = `x-${x.name}`;
-    const { title, text } = aboutExtension(x);
-    const name = el('b', '', title);
-    name.append(el('small', 'muted', [x.name, x.package].filter(Boolean).join(' · ')));
-    const needs = extensionNeeds(x, { ...board, extensions: config });
-    label.append(box, name, el('small', '', text));
-    if (needs) label.append(el('small', '', t('gExtNeeds', needs)));
-    return label;
-  }));
-  if (!Object.keys(catalog).length) $('extChecks').append(el('span', 'muted', t('none_')));
 }
 
 async function saveBoard() {
   const form = $('boardForm');
-  const extensions = JSON.parse(form.extensions.value || '{}');
   await api('PATCH', boardUrl(), { title: form.title.value, mode: form.mode.value, archiveAfterH: Number(form.archiveAfterH.value) });
-  if (JSON.stringify(extensions) !== JSON.stringify(board.extensions ?? {})) {
-    await api('PUT', boardUrl('/extensions'), extensions);
-    justEnabled = Object.keys(extensions).find((name) => !(name in board.extensions)) ?? '';
-  }
   refresh();
 }
 
@@ -2727,6 +2730,8 @@ $('toEpicForm').target.addEventListener('change', () => { $('toEpicNameLabel').h
 $('columnForm').role.addEventListener('input', showRoleName);
 $('boardBtn').addEventListener('click', openBoard);
 $('catalogsBtn').addEventListener('click', openCatalogs);
+$('extBtn').addEventListener('click', () => { closeSide(); openExtensions(); });
+$('boardExtBtn').addEventListener('click', () => openExtensions());
 $('historyBtn').addEventListener('click', () => run(openHistory()));
 $('meBtn').addEventListener('click', openMe);
 $('undoBtn').addEventListener('click', () => undo());
@@ -2843,7 +2848,6 @@ $('deleteBoardBtn').addEventListener('click', async () => {
     run(api('DELETE', boardUrl()).then(() => { prefs.board = ''; savePrefs(); snapshots.delete($('boardDialog')); $('boardDialog').close(); refresh(); }));
   }
 });
-$('boardForm').extensions.addEventListener('input', renderExtChecks);
 $('epicForm').id.addEventListener('change', () => openEpics($('epicForm').id.value));
 $('deleteEpicBtn').addEventListener('click', async () => {
   const id = $('epicForm').id.value;

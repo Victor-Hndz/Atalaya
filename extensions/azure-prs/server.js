@@ -489,7 +489,7 @@ module.exports = {
     { name: 'azure_prs_sync', description: 'Read all linked pull requests from Azure DevOps now and apply their moves and blocks. Returns what changed.', route: 'POST sync', inputSchema: { type: 'object', properties: {} } },
     {
       name: 'azure_search',
-      description: 'Search Azure DevOps, read only, in the projects of the board settings: my active pull requests (as creator or reviewer) and my open work items (assigned to me), per project. Each one says whether it is already linked and to which cards (cards). Show the result to the user; link or create cards from it only when the user asks.',
+      description: 'Search Azure DevOps, read only, in the projects of its settings: my active pull requests (as creator or reviewer) and my open work items (assigned to me), per project. Each one says whether it is already linked and to which cards (cards). Show the result to the user; link or create cards from it only when the user asks.',
       route: 'GET search',
       inputSchema: { type: 'object', properties: {} },
     },

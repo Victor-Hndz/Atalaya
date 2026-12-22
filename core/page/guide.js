@@ -1,6 +1,6 @@
 'use strict';
-// Guía de la página: bienvenida, extensiones, este equipo y conexión con las IA, más la pestaña que aporte cada extensión activa
-// (gancho guide de su page.js), y el tour guiado. Se carga antes que el código de index.html, del que usa sus funciones ($, el,
+// Guía de la página: bienvenida, este equipo y conexión con las IA, y el tour guiado. También la sección de extensiones: lista y
+// ficha de cada una, con lo que aporte su page.js (gancho guide) si está activa. Se carga antes que el código de index.html, del que usa sus funciones ($, el,
 // button, t, api…); aquí solo hay textos y funciones.
 const GUIDE_TEXTS = {
   es: {
@@ -11,7 +11,13 @@ const GUIDE_TEXTS = {
     gFact3: 'Cada cambio queda en el historial y se puede deshacer con Ctrl+Z.',
     gAbout: 'Sobre ti', gAboutHelp: 'Se guarda solo. Puedes cambiarlo cuando quieras en tu nombre, abajo a la izquierda.', gTheme: 'Aspecto', gThemeAuto: 'Como el sistema', gThemeLight: 'Claro', gThemeDark: 'Oscuro',
     gExtLead: 'Atalaya viene sencilla. Las extensiones le añaden funciones: activa solo las que necesites. Van por tablero y se pueden quitar cuando quieras.',
-    gExtBoard: 'Tablero: {0}', gExtHow: 'Cómo se usa →', gExtHowWeb: 'Cómo se usa', gExtNeeds: 'Antes hace falta: {0}', gNeedExt: 'activar «{0}»', gNeedRole: 'una columna con el rol «{0}»',
+    xOpen: 'Ver las extensiones', xLead: 'Añaden funciones a Atalaya. Se instalan en este equipo y se activan tablero a tablero.',
+    xHere: 'Activa en este tablero', xNotHere: 'No activa en este tablero', xInstalled: 'Instalada en este equipo', xBoards: 'Activa en {0} de tus tableros', xBroken: 'No funciona',
+    xTurnOn: 'Activar en este tablero', xTurnOff: 'Quitar de este tablero', xBy: 'De {0}', xVersion: 'Versión {0}', xBundled: 'Viene con Atalaya', xPackage: 'Del paquete «{0}»',
+    xFor: 'Para quién', xNeeds: 'Qué necesita', xNothing: 'Nada más: se activa y funciona.', xProgram: 'El programa «{0}»', xFound: 'lo tienes', xMissing: 'no está en este equipo',
+    xHow: 'Cómo se usa', xNoHow: 'Quien la hizo no ha escrito cómo se usa.', xDeprecated: 'Obsoleta: {0}', xIncompatible: 'No funciona con esta versión de Atalaya ({1}): necesita {0}.', xProblem: 'No se ha podido cargar: {0}',
+    xSettings: 'Ajustes en este tablero', xAdvanced: 'Avanzado', xJson: 'Todos sus ajustes, en JSON', xSave: 'Guardar los ajustes', xSaved: 'Ajustes guardados', xListHelp: 'Separados por comas.', xBadJson: 'El JSON no es válido: {0}',
+    xBoardLine: 'Activas en este tablero: {0}.', xNone: 'Ninguna extensión activa en este tablero.', gExtNeeds: 'Antes hace falta: {0}', gNeedExt: 'activar «{0}»', gNeedRole: 'una columna con el rol «{0}»',
     gExtOff: 'Quitarla', gExtOffTitle: '¿Quitar «{0}» de este tablero?', gExtOffText: 'Se pierde su configuración en este tablero. Las tarjetas no se borran.',
     gComputerLead: 'Cómo se abre Atalaya en este equipo, dónde están tus datos y cómo se actualiza.',
     gDesktop: 'Acceso directo en el escritorio', gDesktopHelp: 'Un icono de Atalaya. Al hacer doble clic se pone en marcha, si no lo estaba, y se abre en el navegador.', gCreate: 'Crear acceso directo', gCreated: 'Acceso directo creado',
@@ -42,7 +48,8 @@ const GUIDE_TEXTS = {
     tour_filters: ['Buscar y filtrar', 'Busca con la tecla / y filtra por tipo, prioridad, etiqueta o persona. En «Vista» eliges cómo se agrupan las tarjetas y qué se oculta.'],
     tour_ext: ['Botones de las extensiones', 'Las extensiones que actives ponen aquí sus botones, por ejemplo para compartir el tablero o ver las horas.'],
     tour_undo: ['Deshacer sin miedo', 'Este botón, o Ctrl+Z, deshace tu último cambio. En «Historial» ves quién cambió qué y cuándo.'],
-    tour_settings: ['Ajustes del tablero', 'Cambia el nombre, activa extensiones, importa o exporta. En «Catálogos» defines tus tipos de tarea y tus tallas.'],
+    tour_settings: ['Ajustes del tablero', 'Cambia el nombre, importa o exporta. En «Catálogos» defines tus tipos de tarea y tus tallas.'],
+    tour_extensions: ['Extensiones', 'Añaden funciones, como compartir el tablero o contar horas. Aquí ves cuáles tienes, cómo se usan y las activas en este tablero.'],
     tour_me: ['Tu nombre y tu color', 'Así apareces en las tarjetas. Al lado cambias entre el modo claro y el oscuro, y debajo el idioma.'],
     tour_guide: ['La guía, siempre a mano', 'Aquí vuelves a la bienvenida, al tour y a conectar tu IA. Eso es todo: crea tu primera tarjeta.'],
   },
@@ -54,7 +61,13 @@ const GUIDE_TEXTS = {
     gFact3: 'Every change is kept in the history and can be undone with Ctrl+Z.',
     gAbout: 'About you', gAboutHelp: 'It is saved as you go. Change it any time from your name, at the bottom left.', gTheme: 'Look', gThemeAuto: 'Same as the system', gThemeLight: 'Light', gThemeDark: 'Dark',
     gExtLead: 'Atalaya starts simple. Extensions add features to it: enable only the ones you need. They are chosen per board and you can remove them at any time.',
-    gExtBoard: 'Board: {0}', gExtHow: 'How to use it →', gExtHowWeb: 'How to use it', gExtNeeds: 'First you need: {0}', gNeedExt: 'to enable "{0}"', gNeedRole: 'a column with the role "{0}"',
+    xOpen: 'See the extensions', xLead: 'They add features to Atalaya. They are installed on this computer and turned on board by board.',
+    xHere: 'On in this board', xNotHere: 'Not on in this board', xInstalled: 'Installed on this computer', xBoards: 'On in {0} of your boards', xBroken: 'Does not work',
+    xTurnOn: 'Turn on in this board', xTurnOff: 'Remove from this board', xBy: 'By {0}', xVersion: 'Version {0}', xBundled: 'Comes with Atalaya', xPackage: 'From the package "{0}"',
+    xFor: 'Who it is for', xNeeds: 'What it needs', xNothing: 'Nothing else: turn it on and it works.', xProgram: 'The program "{0}"', xFound: 'you have it', xMissing: 'it is not on this computer',
+    xHow: 'How to use it', xNoHow: 'Whoever made it has not written how to use it.', xDeprecated: 'Obsolete: {0}', xIncompatible: 'It does not work with this version of Atalaya ({1}): it needs {0}.', xProblem: 'It could not be loaded: {0}',
+    xSettings: 'Settings in this board', xAdvanced: 'Advanced', xJson: 'All its settings, in JSON', xSave: 'Save the settings', xSaved: 'Settings saved', xListHelp: 'Separated by commas.', xBadJson: 'The JSON is not valid: {0}',
+    xBoardLine: 'On in this board: {0}.', xNone: 'No extension is on in this board.', gExtNeeds: 'First you need: {0}', gNeedExt: 'to enable "{0}"', gNeedRole: 'a column with the role "{0}"',
     gExtOff: 'Remove it', gExtOffTitle: 'Remove "{0}" from this board?', gExtOffText: 'Its settings on this board are lost. No card is deleted.',
     gComputerLead: 'How Atalaya opens on this computer, where your data is and how it is updated.',
     gDesktop: 'Desktop shortcut', gDesktopHelp: 'An Atalaya icon. A double click starts it, if it was not running, and opens it in the browser.', gCreate: 'Create shortcut', gCreated: 'Shortcut created',
@@ -85,7 +98,8 @@ const GUIDE_TEXTS = {
     tour_filters: ['Search and filter', 'Search with the / key and filter by type, priority, tag or person. In "View" you choose how cards are grouped and what is hidden.'],
     tour_ext: ['Extension buttons', 'The extensions you enable put their buttons here, for example to share the board or see the hours.'],
     tour_undo: ['Undo without fear', 'This button, or Ctrl+Z, undoes your last change. "History" shows who changed what and when.'],
-    tour_settings: ['Board settings', 'Change the name, enable extensions, import or export. In "Catalogs" you define your task types and sizes.'],
+    tour_settings: ['Board settings', 'Change the name, import or export. In "Catalogs" you define your task types and sizes.'],
+    tour_extensions: ['Extensions', 'They add features, such as sharing the board or counting hours. Here you see which ones you have, how they are used, and turn them on in this board.'],
     tour_me: ['Your name and colour', 'This is how you appear on the cards. Next to it you switch between light and dark mode, and below it the language.'],
     tour_guide: ['The guide, always at hand', 'Come back here for the welcome, the tour and to connect your AI. That is all: create your first card.'],
   },
@@ -105,15 +119,10 @@ function guidePanel(title, text, ...actions) {
   return panel;
 }
 
-// Las que trae Atalaya están explicadas en su web; las de un paquete o instaladas, no.
-const isBundled = (name) => !catalog[name]?.package && !catalog[name]?.origin;
-
 // ---------- Pestañas ----------
 function guideTabs() {
   return [
     { id: 'welcome', title: t('gWelcome'), body: guideWelcome, docs: 'guide' },
-    { id: 'extensions', title: t('extensions'), body: guideExtensions, docs: 'extensions' },
-    ...fromHooks('guide').filter(([, part]) => part).map(([name, part]) => ({ id: `ext.${name}`, title: part.title, body: () => part.nodes, docs: name === 'share' ? 'guide#share' : isBundled(name) ? `extensions#${name}` : '' })),
     { id: 'computer', title: t('gComputer'), body: guideComputer, docs: 'start#update' },
     { id: 'ai', title: t('gAi'), body: guideAi, docs: 'guide#ai' },
   ];
@@ -121,7 +130,7 @@ function guideTabs() {
 
 function renderGuideTabs() {
   const tabs = guideTabs();
-  if (!tabs.some((x) => x.id === guideTab)) guideTab = 'extensions';
+  if (!tabs.some((x) => x.id === guideTab)) guideTab = 'welcome';
   const at = tabs.findIndex((x) => x.id === guideTab);
   $('guideTabs').replaceChildren(...tabs.map((x) => {
     const b = button(x.title, () => showGuideTab(x.id));
@@ -197,7 +206,8 @@ function guideWelcome() {
   const fields = el('div', 'fields');
   fields.append(field(t('name'), name), field(t('language'), langPicker(), 'div'), field(t('color'), colors, 'div'), field(t('gTheme'), theme, 'div'));
   about.append(el('h3', '', t('gAbout')), fields, paragraph(t('gAboutHelp'), 'muted'));
-  return [paragraph(t('gLead'), 'big'), facts, about];
+  const more = guidePanel(t('extensions'), t('gExtLead'), button(t('xOpen'), () => openExtensions()));
+  return [paragraph(t('gLead'), 'big'), facts, about, more];
 }
 
 // Lo que le falta a un tablero para poder activar una extensión, dicho para una persona; vacío si no falta nada.
@@ -218,37 +228,167 @@ async function toggleExtension(x, on) {
   await load();
 }
 
-function guideExtensions() {
-  const list = el('ul', 'list');
-  // Primero las activas y las que ya se pueden activar.
-  const later = (x) => !(x.name in board.extensions) && extensionNeeds(x) !== '';
-  list.append(...Object.values(catalog).sort((a, b) => later(a) - later(b)).map((x) => {
-    const { title, text } = aboutExtension(x);
-    const active = x.name in board.extensions;
-    const needs = active ? '' : extensionNeeds(x);
-    const item = el('li');
-    const box = Object.assign(el('input'), { type: 'checkbox', checked: active, disabled: needs !== '', id: `gx-${x.name}` });
-    box.addEventListener('change', () => run(toggleExtension(x, box.checked)).finally(renderGuide));
-    const name = Object.assign(el('label', '', title), { htmlFor: box.id });
-    const how = active && hooks[x.name]?.guide ? button(t('gExtHow'), () => showGuideTab(`ext.${x.name}`), 'link') : isBundled(x.name) ? docsLink(`extensions#${x.name}`, t('gExtHowWeb')) : el('span');
-    item.append(box, name, how, el('span', 'sub', text));
-    if (needs) item.append(el('span', 'sub', t('gExtNeeds', needs)));
-    if (x.origin) {
-      const row = el('span', 'row sub');
-      row.append(
-        el('span', '', x.origin.repo ? t('gFrom', x.origin.repo, x.origin.commit.slice(0, 7)) : t('gFromFolder')),
-        ...(x.origin.source ? [button(t('gExtUpdate'), () => run(installExtension(x.origin.source)))] : []),
-        button(t('gExtRemove'), () => run(removeExtension(x)), 'ghost'),
-      );
-      item.append(row);
-    }
-    return item;
-  }));
-  return [paragraph(t('gExtLead')), el('span', 'chip', t('gExtBoard', board.title)), list, installBox()];
+// ---------- Extensiones: lista y ficha ----------
+// Siempre se distingue instalada en el equipo (todas las de la lista) de activa en este tablero.
+let extSelected = '';
+const INSTALL = '+';
+
+function extensionList() {
+  const here = (x) => x.name in (board.extensions ?? {});
+  const rank = (x) => (x.problem ? 3 : here(x) ? 0 : extensionNeeds(x) ? 2 : 1);
+  return [...Object.values(catalog), ...brokenExtensions].sort((a, b) => rank(a) - rank(b) || aboutExtension(a).title.localeCompare(aboutExtension(b).title));
 }
 
-function installBox() {
-  const box = el('details', 'box');
+function openExtensions(name = extSelected) {
+  extSelected = name;
+  renderExtensions();
+  if (!$('extDialog').open) openDialog($('extDialog'), $('extList').querySelector('[aria-current=true]'));
+}
+
+function renderExtensions() {
+  const list = extensionList();
+  if (extSelected !== INSTALL && !list.some((x) => x.name === extSelected)) extSelected = list[0]?.name ?? INSTALL;
+  const item = (id, title, state) => {
+    const b = button('', () => { extSelected = id; renderExtensions(); $('extBody').scrollTop = 0; $('extList').querySelector('[aria-current=true]').focus(); }, 'nav');
+    b.append(el('b', '', title), ...(state ? [el('small', '', state)] : []));
+    if (id === extSelected) b.setAttribute('aria-current', 'true');
+    const li = el('li');
+    li.append(b);
+    return li;
+  };
+  $('extList').replaceChildren(
+    ...list.map((x) => item(x.name, aboutExtension(x).title, x.problem ? t('xBroken') : x.name in board.extensions ? t('xHere') : '')),
+    item(INSTALL, t('gInstall'), ''),
+  );
+  const x = list.find((e) => e.name === extSelected);
+  const focused = $('extBody').contains(document.activeElement);
+  $('extBody').replaceChildren(...(x ? extensionPane(x) : installPane()));
+  // Lo que tenía el foco se ha vuelto a pintar: pasa al botón principal de la ficha.
+  if (focused && !$('extBody').contains(document.activeElement)) ($('extBody').querySelector('[data-main]') ?? $('extList').querySelector('[aria-current=true]')).focus();
+}
+
+// Su ficha: qué es, si está activa aquí, qué necesita, cómo se usa y, si está activa, lo suyo y sus ajustes.
+function extensionPane(x) {
+  const { title, text, for: who } = aboutExtension(x);
+  const here = x.name in board.extensions;
+  const needs = here || x.problem ? '' : extensionNeeds(x);
+  const head = el('div', 'stack');
+  const h = el('h3', '', title);
+  if (x.version) h.append(el('small', 'muted', t('xVersion', x.version)));
+  const origin = x.origin ? (x.origin.repo ? t('gFrom', x.origin.repo, x.origin.commit.slice(0, 7)) : t('gFromFolder')) : x.package ? t('xPackage', x.package) : t('xBundled');
+  const states = el('div', 'row');
+  states.append(
+    el('span', 'chip tone-ok', t('xInstalled')),
+    el('span', `chip ${here ? 'tone-ok' : ''}`, `${here ? '✓ ' : ''}${t(here ? 'xHere' : 'xNotHere')}`),
+    ...(x.boards > (here ? 1 : 0) ? [el('span', 'chip', t('xBoards', x.boards))] : []),
+  );
+  head.append(h, paragraph([x.author && t('xBy', x.author), x.license, origin].filter(Boolean).join(' · '), 'muted'), states);
+  const notes = [];
+  if (x.problem) notes.push(paragraph(x.compatible ? t('xProblem', x.problem) : t('xIncompatible', x.atalaya, appVersion), 'note tone-bad'));
+  if (x.deprecated) notes.push(paragraph(t('xDeprecated', x.deprecated), 'note tone-warn'));
+  const actions = el('div', 'row');
+  if (!x.problem || here) {
+    const toggle = button(t(here ? 'xTurnOff' : 'xTurnOn'), () => run(toggleExtension(x, !here)), here ? '' : 'primary');
+    toggle.disabled = Boolean(needs);
+    toggle.dataset.main = '';
+    actions.append(toggle);
+  }
+  if (x.origin?.source) actions.append(button(t('gExtUpdate'), () => run(installExtension(x.origin.source))));
+  if (x.origin) actions.append(button(t('gExtRemove'), () => run(removeExtension(x)), 'ghost danger'));
+  if (needs) notes.push(paragraph(t('gExtNeeds', needs), 'muted'));
+  const section = (heading, ...nodes) => {
+    const part = el('section', 'stack');
+    part.append(el('h4', '', heading), ...nodes);
+    return part;
+  };
+  const wants = el('ul');
+  wants.append(
+    ...(x.roles ?? []).map((role) => el('li', '', t('gNeedRole', role))),
+    ...(x.requires ?? []).map((name) => el('li', '', t('gNeedExt', aboutExtension(catalog[name] ?? { name }).title))),
+    ...(x.programs ?? []).map((p) => el('li', '', `${t('xProgram', p.name)}: ${t(p.found ? 'xFound' : 'xMissing')}`)),
+  );
+  const parts = [head, ...notes, actions, paragraph(text), ...(who ? [section(t('xFor'), paragraph(who))] : [])];
+  if (!x.problem || wants.children.length) parts.push(section(t('xNeeds'), wants.children.length ? wants : paragraph(t('xNothing'), 'muted')));
+  const how = x.how?.[lang] ?? x.how?.en;
+  parts.push(section(t('xHow'), ...(how ? howNodes(how) : [paragraph(t('xNoHow'), 'muted')])));
+  if (here && !x.problem) {
+    // Lo que su page.js enseña al estar activa (elegir carpeta, repositorio…).
+    const own = fromHooks('guide').find(([name]) => name === x.name)?.[1];
+    if (own) parts.push(section(own.title, ...own.nodes));
+    parts.push(settingsForm(x));
+  }
+  return parts;
+}
+
+// El texto de how.<idioma>.md, siempre como texto. Los enlaces a la web de Atalaya van a la página de este idioma.
+function howNodes(text) {
+  const inline = (parts) => parts.map((p) => {
+    if (p.strong) return el('strong', '', p.strong);
+    if (p.code) return el('code', '', p.code);
+    if (!p.href) return document.createTextNode(p.text);
+    if (!p.href.startsWith('https://')) return docsLink(p.href.replace('.html', ''), p.text);
+    return Object.assign(el('a', '', `${p.text} ↗`), { href: p.href, target: '_blank', rel: 'noopener noreferrer', title: t('newTab') });
+  });
+  return L.howBlocks(text).map((b) => {
+    if (b.kind === 'p') { const node = el('p'); node.append(...inline(b.items[0])); return node; }
+    const list = el(b.kind, 'steps');
+    list.append(...b.items.map((parts) => { const li = el('li'); li.append(...inline(parts)); return li; }));
+    return list;
+  });
+}
+
+// Los ajustes que declara en extension.json, en un formulario; lo que no declara, en el JSON de «Avanzado».
+function settingsForm(x) {
+  const config = board.extensions[x.name] ?? {};
+  const form = el('form', 'stack');
+  const fields = el('div', 'fields');
+  const more = el('div', 'fields');
+  const inputs = {};
+  for (const [key, spec] of Object.entries(x.settings ?? {})) {
+    const label = el('label', spec.type === 'boolean' ? 'check' : 'field');
+    const value = config[key];
+    const input = spec.type === 'boolean' ? Object.assign(el('input'), { type: 'checkbox', checked: value === true }) : Object.assign(el('input'), { type: spec.type === 'number' ? 'number' : 'text', value: spec.type === 'list' ? (value ?? []).join(', ') : value ?? '', placeholder: spec.placeholder ?? '', spellcheck: false });
+    if (spec.type === 'number') input.step = 'any';
+    inputs[key] = { input, spec };
+    const name = el('span', '', spec.label?.[lang] ?? spec.label?.en ?? key);
+    label.append(...(spec.type === 'boolean' ? [input, name] : [name, input]));
+    const help = [spec.help?.[lang] ?? spec.help?.en, spec.type === 'list' && t('xListHelp')].filter(Boolean).join(' ');
+    if (help) label.append(el('small', 'muted', help));
+    (spec.advanced ? more : fields).append(label);
+  }
+  const json = Object.assign(el('textarea'), { rows: 6, spellcheck: false, value: JSON.stringify(config, null, 2) });
+  const jsonLabel = el('label', 'field');
+  jsonLabel.append(el('span', '', t('xJson')), json);
+  const advanced = el('details', 'box');
+  advanced.append(el('summary', '', t('xAdvanced')), ...(more.children.length ? [more] : []), jsonLabel);
+  const save = Object.assign(el('button', 'primary', t('xSave')), { type: 'submit' });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    let next;
+    if (json.value !== JSON.stringify(config, null, 2)) {
+      try { next = JSON.parse(json.value || '{}'); } catch (err) { return toast(t('xBadJson', err.message)); }
+    } else {
+      next = { ...config };
+      for (const [key, { input, spec }] of Object.entries(inputs)) {
+        const raw = input.value.trim();
+        if (spec.type === 'boolean') next[key] = input.checked;
+        else if (spec.type === 'list') next[key] = raw.split(',').map((v) => v.trim()).filter(Boolean);
+        else if (spec.type === 'number') next[key] = raw === '' ? undefined : Number(raw);
+        else next[key] = raw;
+        // Vacío es «el de siempre»: se quita y la extensión usa el suyo.
+        if (next[key] === undefined || next[key] === '' || (Array.isArray(next[key]) && !next[key].length) || next[key] === false) delete next[key];
+      }
+    }
+    save.disabled = true;
+    run(api('PUT', boardUrl('/extensions'), { ...board.extensions, [x.name]: next }).then(load).then(() => toast(t('xSaved')))).finally(() => { save.disabled = false; });
+  });
+  const row = el('div', 'row');
+  row.append(save);
+  form.append(el('h4', '', t('xSettings')), ...(fields.children.length ? [fields] : []), advanced, row);
+  return form;
+}
+
+function installPane() {
   const form = el('form', 'row');
   const source = Object.assign(el('input'), { type: 'text', required: true, placeholder: 'https://github.com/…', autocomplete: 'off', spellcheck: false });
   source.setAttribute('aria-label', t('gInstallUrl'));
@@ -258,8 +398,7 @@ function installBox() {
     form.lastChild.disabled = true;
     run(installExtension(source.value)).finally(() => { form.lastChild.disabled = false; });
   });
-  box.append(el('summary', '', t('gInstall')), paragraph(t('gInstallHelp'), 'muted'), docsLink('extensions#community', t('gInstallList')), form);
-  return box;
+  return [el('h3', '', t('gInstall')), paragraph(t('gInstallHelp'), 'muted'), form, docsLink('extensions#community', t('gInstallList'))];
 }
 
 // Primero se enseña qué es y de quién; al aceptar se instala ese mismo commit.
@@ -267,19 +406,20 @@ async function installExtension(source) {
   const found = await api('POST', '/api/app/extensions', { source });
   const { title, text } = aboutExtension(found);
   const again = found.installed;
+  if (!found.compatible) return toast(t('xIncompatible', found.atalaya, appVersion));
   if (again?.commit === found.commit) return toast(t('gUpToDateExt', title));
   const other = again?.repo && again.repo !== found.repo ? t('gInstallOther', again.repo) : '';
   const ok = await ask({
     title: t(again ? 'gInstallAgain' : 'gInstallTitle', title), ok: t(again ? 'gUpdatesNow' : 'gInstallOk'),
-    text: [text, [t('gInstallText', found.repo, found.version || '—', found.commit.slice(0, 7)), other].filter(Boolean).join(' '), t('gInstallTrust')].filter(Boolean).join('\n\n'),
+    text: [text, [found.author && t('xBy', found.author), t('gInstallText', found.repo, found.version || '—', found.commit.slice(0, 7)), other].filter(Boolean).join(' '), found.deprecated && t('xDeprecated', found.deprecated), t('gInstallTrust')].filter(Boolean).join('\n\n'),
   });
   if (!ok) return;
   await api('POST', '/api/app/extensions', { source: found.source, commit: found.commit });
   // Su código de la página ya estaba cargado: solo se cambia recargando.
   if (again && loadedScripts.has(found.name)) return location.reload();
+  extSelected = found.name;
   await load();
-  renderGuide();
-  document.getElementById(`gx-${found.name}`)?.focus();
+  $('extList').querySelector('[aria-current=true]')?.focus();
   toast(t('gInstalled', title));
 }
 
@@ -287,9 +427,9 @@ async function removeExtension(x) {
   const { title } = aboutExtension(x);
   if (!(await ask({ title: t('gExtRemoveTitle', title), text: t('gExtRemoveText'), ok: t('gExtRemove'), danger: true }))) return;
   await api('DELETE', `/api/app/extensions/${x.name}`, {});
+  extSelected = '';
   await load();
-  renderGuide();
-  $('guideNext').focus();
+  $('extList').querySelector('[aria-current=true]')?.focus();
 }
 
 function guideComputer() {
@@ -390,7 +530,7 @@ const TOUR = [
   { id: 'board', target: '#board', side: true }, { id: 'columns', target: '#scroller' }, { id: 'newCard', target: '#newCardBtn' },
   { id: 'card', target: '#cardDialog .drawer-body', card: true }, { id: 'epics', target: '#newEpicBtn', side: true }, { id: 'fixed', target: '#fixedList', side: true },
   { id: 'filters', target: '#filters' }, { id: 'ext', target: '#extHeader > *' }, { id: 'undo', target: '#undoBtn' },
-  { id: 'settings', target: '#boardBtn', side: true }, { id: 'me', target: '#meBtn', side: true }, { id: 'guide', target: '#guideBtn', side: true },
+  { id: 'settings', target: '#boardBtn', side: true }, { id: 'extensions', target: '#extBtn', side: true }, { id: 'me', target: '#meBtn', side: true }, { id: 'guide', target: '#guideBtn', side: true },
 ];
 let tour = null;
 

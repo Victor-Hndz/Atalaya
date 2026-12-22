@@ -223,6 +223,29 @@
     };
   }
 
+  // El «cómo se usa» de una extensión (how.<idioma>.md): párrafos y listas («1.» o «-»), y dentro **negrita**, `código` y
+  // [enlaces](https://…). Devuelve bloques para pintar como texto: el de una extensión de otra persona nunca es HTML.
+  function howBlocks(text) {
+    const inline = (line) => line.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))/).filter(Boolean).map((part) => {
+      if (/^\*\*.+\*\*$/.test(part)) return { strong: part.slice(2, -2) };
+      if (/^`.+`$/.test(part)) return { code: part.slice(1, -1) };
+      const link = /^\[(.+)\]\((.+)\)$/.exec(part);
+      // Solo a la web (https) o a una página de la de Atalaya (guide.html#share).
+      if (link && /^(https:\/\/|[a-z-]+\.html(#[\w-]*)?$)/.test(link[2])) return { text: link[1], href: link[2] };
+      return { text: part };
+    });
+    return String(text ?? '').replace(/\r/g, '').split(/\n\s*\n/).map((chunk) => chunk.split('\n').map((l) => l.trim()).filter(Boolean)).filter((lines) => lines.length).map((lines) => {
+      const kind = /^\d+\.\s/.test(lines[0]) ? 'ol' : /^[-*]\s/.test(lines[0]) ? 'ul' : 'p';
+      if (kind === 'p') return { kind, items: [inline(lines.join(' '))] };
+      const items = [];
+      for (const line of lines) {
+        if (/^(\d+\.|[-*])\s/.test(line)) items.push(line.replace(/^(\d+\.|[-*])\s+/, ''));
+        else items[items.length - 1] += ` ${line}`;
+      }
+      return { kind, items: items.map(inline) };
+    });
+  }
+
   // La respuesta de un chat suele traer el Markdown dentro de un bloque de código, con texto alrededor: se queda el bloque.
   function unfence(text) {
     const block = /^(`{3,})[^\n`]*\n([\s\S]*?)\n\1[ \t]*$/m.exec(String(text).replace(/\r\n/g, '\n'));
@@ -249,7 +272,7 @@
     return { side, ring, bubble: { left: clamp(x, bubble.width, view.width), top: clamp(y, bubble.height, view.height) } };
   }
 
-  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, inkFor, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, describeChange, missingFor, unfence, placeBubble };
+  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, inkFor, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, describeChange, missingFor, howBlocks, unfence, placeBubble };
   if (typeof module === 'object') module.exports = api;
   else globalThis.AtalayaLogic = api;
 })();

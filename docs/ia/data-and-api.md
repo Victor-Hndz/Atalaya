@@ -71,16 +71,16 @@ Board:
 | `PUT /api/app/shortcuts/:kind` | `{on}` | The same as `setup`. `kind`: `desktop` or `startup` |
 | `PUT /api/app/ai/:id` | `{on}` | The same as `setup`. Adds or removes only the `atalaya` entry of that AI and keeps the previous file as `<file>.before-atalaya`; 409 if the file is not plain JSON |
 | `POST /api/app/update` | `{install?}` | The same as `setup`. Looks for a newer release now; with `install: true`, installs the one found and opens it (portable folder only). See [distribution.md](distribution.md) |
-| `POST /api/app/extensions` | `{source, commit?}` | `{name, version, about, description, source, repo, commit, runs, installed}`. Without `commit`, only looks at what is there; with it, installs that commit. See [extensions.md](extensions.md) |
+| `POST /api/app/extensions` | `{source, commit?}` | `{name, version, about, description, author, atalaya, deprecated, compatible, source, repo, commit, runs, installed}`. Without `commit`, only looks at what is there; with it, installs that commit (409 if it is not `compatible` with this version). See [extensions.md](extensions.md) |
 | `DELETE /api/app/extensions/:name` | `{}` | `{removed}`; 409 if a board has it on, 404 if the user did not install it |
 | `POST /api/app/stop` | `{}` | `{stopped: true}` and the server ends; 404 when `canStop` is false (tests, demo) |
 | `GET /api/boards` | | `{boards: [{id, title, mode}]}` |
 | `POST /api/boards` | `{title, mode?, package?, lang?}` | 201 `{board}`; with `package`, seeded from it. `lang` (`es` or `en`, by default the language of the system) is the one of the starting columns and catalogs |
 | `POST /api/boards` | `{content, apply?, title?, lang?}` | New board from an export: `{plan}`, or 201 `{board, plan}` with `apply: true` |
 | `GET /api/boards/:id` | | `{board, views}`; `views[extension]` is what each active extension computes for the page |
-| `PUT /api/boards/:id/extensions` | `{name: settings, …}` | `{extensions}`; 400 if an extension misses a column role or a required extension |
+| `PUT /api/boards/:id/extensions` | `{name: settings, …}` | `{extensions}`; 400 if an extension misses a column role or a required extension, or a declared setting has another type. One the board already had and is no longer loaded stays as it was |
 | `METHOD /api/boards/:id/ext/:name/…` | per extension | Routes of an active extension ([extensions.md](extensions.md)) |
-| `GET /api/extensions` | | `{extensions: [{name, package, version, description, about, roles, requires, fields, labels, page, tools, origin, exclusive, active}]}`; `active` says if any board uses it; `origin` is `{source, repo, commit}` for one the user installed, `null` for the rest |
+| `GET /api/extensions` | | `{extensions: [{name, package, version, description, about, author, license, atalaya, deprecated, compatible, roles, requires, programs, settings, how, fields, labels, page, tools, origin, exclusive, active, boards}], broken: [{…, problem}]}`; `active` says if any board uses it and `boards` on how many; `programs` is `[{name, found}]`; `how` is `{es, en}`, the text of `how.<lang>.md`; `origin` is `{source, repo, commit}` for one the user installed, `null` for the rest; `broken` are the installed ones that could not be loaded (another version of Atalaya, a broken `extension.json`) |
 | `GET /api/packages` | | `{packages: [{name, title, version, description, extensions}]}` |
 | `PATCH /api/boards/:id` | `{title?, mode?, archiveAfterH?}` | `{board}`; 400 if `archiveAfterH` is not a number ≥ 0 |
 | `DELETE /api/boards/:id` | | Moves it to `deleted/`; 409 for the last board |

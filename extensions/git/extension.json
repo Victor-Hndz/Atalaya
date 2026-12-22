@@ -1,10 +1,21 @@
 {
   "name": "git",
   "version": "1.0.0",
+  "author": "Atalaya",
+  "license": "MIT",
+  "atalaya": ">=2.1.0",
   "description": "Project, branch, commits and files of a card. A subtask takes the project and branch of its parent.",
   "about": {
-    "es": { "title": "Git", "text": "Apunta en cada tarjeta el proyecto, la rama, los commits y los ficheros. Útil si programas." },
-    "en": { "title": "Git", "text": "Notes the project, branch, commits and files on each card. Useful if you write code." }
+    "es": {
+      "title": "Git",
+      "text": "Apunta en cada tarjeta el proyecto, la rama, los commits y los ficheros. Útil si programas.",
+      "for": "Para quien programa."
+    },
+    "en": {
+      "title": "Git",
+      "text": "Notes the project, branch, commits and files on each card. Useful if you write code.",
+      "for": "For people who write code."
+    }
   },
   "fields": {
     "card": {
@@ -13,9 +24,7 @@
       "commit": { "type": "text" },
       "files": { "type": "list" }
     },
-    "epic": {
-      "project": { "type": "text" }
-    }
+    "epic": { "project": { "type": "text" } }
   },
   "labels": {
     "es": { "project": "Proyecto", "branch": "Rama", "commit": "Commit (uno o varios hashes)", "files": "Ficheros" },

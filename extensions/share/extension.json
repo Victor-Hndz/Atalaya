@@ -1,17 +1,23 @@
 {
   "name": "share",
   "version": "1.2.0",
+  "author": "Atalaya",
+  "license": "MIT",
+  "atalaya": ">=2.1.0",
   "description": "Share a board or one epic through a shared folder (OneDrive, SharePoint, a network drive). Each computer writes only its own journal and rebuilds the board from all of them, merging by field type and marking real clashes. Shows who is editing what and marks changes by others for a while.",
   "about": {
-    "es": { "title": "Compartir tableros", "text": "Varias personas en el mismo tablero, sin servidor: se sincroniza por una carpeta que todas tengáis, como una de OneDrive, SharePoint o la red. Enseña quién edita cada tarjeta y avisa si dos cambian lo mismo." },
-    "en": { "title": "Share boards", "text": "Several people on the same board, with no server: it syncs through a folder you all have, such as one in OneDrive, SharePoint or the network. Shows who is editing each card and warns if two people change the same thing." }
+    "es": {
+      "title": "Compartir tableros",
+      "text": "Varias personas en el mismo tablero, sin servidor: se sincroniza por una carpeta que todas tengáis, como una de OneDrive, SharePoint o la red. Enseña quién edita cada tarjeta y avisa si dos cambian lo mismo.",
+      "for": "Para equipos, o para usar el mismo tablero en varios ordenadores."
+    },
+    "en": {
+      "title": "Share boards",
+      "text": "Several people on the same board, with no server: it syncs through a folder you all have, such as one in OneDrive, SharePoint or the network. Shows who is editing each card and warns if two people change the same thing.",
+      "for": "For teams, or to use the same board on several computers."
+    }
   },
   "exclusive": true,
-  "fields": {
-    "card": {"conflicts": {"type": "object", "readOnly": true, "hidden": true}}
-  },
-  "labels": {
-    "es": {"conflicts": "Conflictos"},
-    "en": {"conflicts": "Conflicts"}
-  }
+  "fields": { "card": { "conflicts": { "type": "object", "readOnly": true, "hidden": true } } },
+  "labels": { "es": { "conflicts": "Conflictos" }, "en": { "conflicts": "Conflicts" } }
 }

@@ -1,22 +1,62 @@
 {
   "name": "azure-prs",
   "version": "1.1.0",
+  "author": "Atalaya",
+  "license": "MIT",
+  "atalaya": ">=2.1.0",
   "description": "Pull requests and work items of Azure DevOps, read only with az: status, policies, votes, pieces and deployments by tag. Moves the linked cards forward by role and blocks them while the PR has a problem. Searches my active PRs and my open work items in the configured projects to link them or create cards. Settings: {organization: 'https://dev.azure.com/name', projects: ['Name']}.",
   "about": {
-    "es": { "title": "Azure DevOps", "text": "Enlaza tarjetas con pull requests y work items de Azure DevOps, enseña cómo van y mueve las tarjetas cuando avanzan. Solo lee. Necesita la herramienta «az» con la sesión iniciada." },
-    "en": { "title": "Azure DevOps", "text": "Links cards with pull requests and work items of Azure DevOps, shows how they are going and moves the cards as they progress. Read only. Needs the 'az' tool, signed in." }
+    "es": {
+      "title": "Azure DevOps",
+      "text": "Enlaza tarjetas con pull requests y work items de Azure DevOps, enseña cómo van y mueve las tarjetas cuando avanzan. Solo lee. Necesita la herramienta «az» con la sesión iniciada.",
+      "for": "Para equipos que trabajan con Azure DevOps."
+    },
+    "en": {
+      "title": "Azure DevOps",
+      "text": "Links cards with pull requests and work items of Azure DevOps, shows how they are going and moves the cards as they progress. Read only. Needs the 'az' tool, signed in.",
+      "for": "For teams that work with Azure DevOps."
+    }
+  },
+  "programs": ["az"],
+  "settings": {
+    "organization": { "type": "text", "label": { "es": "Organización", "en": "Organization" }, "placeholder": "https://dev.azure.com/…" },
+    "projects": {
+      "type": "list",
+      "label": { "es": "Proyectos", "en": "Projects" },
+      "help": { "es": "Donde busca «Buscar en Azure».", "en": "Where \"Search Azure\" looks." }
+    },
+    "user": {
+      "type": "text",
+      "label": { "es": "Tu usuario de Azure", "en": "Your Azure user" },
+      "help": { "es": "Si lo dejas vacío, el de az account show.", "en": "Empty: the one of az account show." }
+    },
+    "doneStates": {
+      "type": "list",
+      "label": { "es": "Estados de un work item cerrado", "en": "States of a closed work item" },
+      "help": { "es": "Si lo dejas vacío: Closed, Done, Removed.", "en": "Empty: Closed, Done, Removed." }
+    },
+    "production": { "type": "text", "label": { "es": "Entorno de producción", "en": "Production environment" }, "placeholder": "prod" },
+    "tagPattern": {
+      "type": "text",
+      "label": { "es": "Patrón de las etiquetas de despliegue", "en": "Pattern of the deployment tags" },
+      "advanced": true
+    },
+    "tagContains": {
+      "type": "text",
+      "label": { "es": "Las etiquetas de una pieza contienen", "en": "The tags of a piece contain" },
+      "advanced": true,
+      "placeholder": "-{piece}-"
+    },
+    "pieceExclude": {
+      "type": "text",
+      "label": { "es": "Piezas que no cuentan", "en": "Pieces that do not count" },
+      "advanced": true,
+      "placeholder": "\\.Tests?$"
+    }
   },
   "roles": ["in-review", "merged", "done"],
   "requires": ["git"],
-  "fields": {
-    "card": {
-      "prs": { "type": "list" },
-      "workItems": { "type": "list" }
-    },
-    "epic": {
-      "pr": { "type": "text" }
-    }
-  },
+  "fields": { "card": { "prs": { "type": "list" }, "workItems": { "type": "list" } }, "epic": { "pr": { "type": "text" } } },
   "labels": {
     "es": { "prs": "PRs (PR-n)", "pr": "PR de la épica (PR-n)", "workItems": "Work items (WI-n)" },
     "en": { "prs": "PRs (PR-n)", "pr": "Epic PR (PR-n)", "workItems": "Work items (WI-n)" }

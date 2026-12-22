@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 // Crea la web pública (GitHub Pages) en dist/web: las páginas de web/pages en cada idioma, con la cabecera y el pie comunes, y el
-// catálogo de extensiones sacado de sus extension.json. Sin dependencias; la publica .github/workflows/pages.yml.
+// catálogo de extensiones sacado de sus extension.json y su how.<idioma>.md. Sin dependencias; la publica .github/workflows/pages.yml.
 //
 //   node web/build.js [--out dist/web]
 //
@@ -10,6 +10,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { version, repository, homepage } = require('../package.json');
+const { howBlocks } = require('../core/page/logic.js');
 
 const ROOT = path.join(__dirname, '..');
 const LANGS = { es: 'Español', en: 'English' };
@@ -18,8 +19,8 @@ const NAV = { index: ['Inicio', 'Home'], start: ['Empezar', 'Get started'], guid
 const FOOT = { accessibility: ['Accesibilidad', 'Accessibility'], privacy: ['Privacidad', 'Privacy'] };
 const PAGES = { ...NAV, ...FOOT };
 const T = {
-  es: { skip: 'Ir al contenido', sample: 'Código', menu: 'Páginas', lang: 'Idioma', code: 'Código fuente', bug: 'Avisar de un fallo', license: 'Licencia MIT', needs: 'Necesita', ai: 'Tu IA puede usar', role: 'una columna con el rol «{0}»', ext: 'la extensión {0}', source: 'Ver su código', install: 'Dirección para instalarla', by: 'De {0}', none: 'Todavía no hay ninguna publicada. La primera puede ser la tuya.' },
-  en: { skip: 'Skip to the content', sample: 'Code', menu: 'Pages', lang: 'Language', code: 'Source code', bug: 'Report a problem', license: 'MIT license', needs: 'Needs', ai: 'Your AI can use', role: 'a column with the role "{0}"', ext: 'the {0} extension', source: 'See its code', install: 'Address to install it', by: 'By {0}', none: 'None has been published yet. The first one can be yours.' },
+  es: { skip: 'Ir al contenido', sample: 'Código', menu: 'Páginas', lang: 'Idioma', code: 'Código fuente', bug: 'Avisar de un fallo', license: 'Licencia MIT', needs: 'Necesita', ai: 'Tu IA puede usar', for: 'Para quién', program: 'el programa {0}', role: 'una columna con el rol «{0}»', ext: 'la extensión {0}', source: 'Ver su código', install: 'Dirección para instalarla', by: 'De {0}', none: 'Todavía no hay ninguna publicada. La primera puede ser la tuya.' },
+  en: { skip: 'Skip to the content', sample: 'Code', menu: 'Pages', lang: 'Language', code: 'Source code', bug: 'Report a problem', license: 'MIT license', needs: 'Needs', ai: 'Your AI can use', for: 'Who it is for', program: 'the program {0}', role: 'a column with the role "{0}"', ext: 'the {0} extension', source: 'See its code', install: 'Address to install it', by: 'By {0}', none: 'None has been published yet. The first one can be yours.' },
 };
 const ORDER = ['share', 'hours', 'git', 'github', 'azure-prs'];
 
@@ -29,19 +30,25 @@ const about = (manifest, lang) => manifest.about?.[lang] ?? manifest.about?.en ?
 const manifestOf = (name) => JSON.parse(fs.readFileSync(path.join(ROOT, 'extensions', name, 'extension.json'), 'utf8'));
 const bundled = () => fs.readdirSync(path.join(ROOT, 'extensions')).filter((n) => fs.existsSync(path.join(ROOT, 'extensions', n, 'extension.json'))).sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
 
+// El «cómo se usa» de una extensión, el mismo texto que enseña la aplicación, como HTML.
+function how(text) {
+  const inline = (parts) => parts.map((p) => (p.strong ? `<strong>${escape(p.strong)}</strong>` : p.code ? `<code>${escape(p.code)}</code>` : p.href ? `<a href="${escape(p.href)}">${escape(p.text)}</a>` : escape(p.text))).join('');
+  return howBlocks(text).map((b) => (b.kind === 'p' ? `<p>${inline(b.items[0])}</p>` : `<${b.kind}>\n${b.items.map((parts) => `<li>${inline(parts)}</li>`).join('\n')}\n</${b.kind}>`)).join('\n');
+}
+
 function catalog(lang) {
   const t = T[lang];
   return bundled().map((name) => {
     const manifest = manifestOf(name);
-    const { title, text } = about(manifest, lang);
-    const needs = [...(manifest.requires ?? []).map((x) => t.ext.replace('{0}', about(manifestOf(x), lang).title)), ...(manifest.roles ?? []).map((x) => t.role.replace('{0}', x))];
+    const { title, text, for: who } = about(manifest, lang);
+    const needs = [...(manifest.requires ?? []).map((x) => t.ext.replace('{0}', about(manifestOf(x), lang).title)), ...(manifest.roles ?? []).map((x) => t.role.replace('{0}', x)), ...(manifest.programs ?? []).map((x) => t.program.replace('{0}', `<code>${escape(x)}</code>`))];
     const server = path.join(ROOT, 'extensions', name, 'server.js');
     const tools = ((fs.existsSync(server) && require(server).tools) || []).map((x) => `<code>${x.name}</code>`);
-    const facts = [[t.needs, needs.join(', ')], [t.ai, tools.join(', ')]].filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+    const facts = [[t.for, who && escape(who)], [t.needs, needs.join(', ')], [t.ai, tools.join(', ')]].filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
     return `<article class="ext" id="${name}">
 <h3>${escape(title)}</h3>
 <p>${escape(text)}</p>
-${read('pages', lang, 'ext', `${name}.html`).trim()}
+${how(fs.readFileSync(path.join(ROOT, 'extensions', name, `how.${lang}.md`), 'utf8'))}
 ${facts && `<dl>${facts}</dl>`}
 <p><a href="${repository.url}/tree/main/extensions/${name}">${t.source}<span class="sr">: ${escape(title)}</span></a></p>
 </article>`;
