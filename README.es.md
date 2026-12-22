@@ -64,6 +64,7 @@ Hace falta Node 22 o posterior, en Windows, macOS o Linux. No hay `npm install` 
 | `npm run demo` | Una demo con datos de ejemplo en http://127.0.0.1:6439. Se borra con Ctrl+C |
 | `npm run portable` | Crea en `dist/` la carpeta del sistema en que lo ejecutes, con Node dentro, y su fichero comprimido |
 | `npm test` | Todos los tests |
+| `npm run types` | Comprueba los tipos. Descarga TypeScript en `dev/types/`: Atalaya no lo necesita |
 | `npm run a11y` | La comprobación de accesibilidad, con el Edge o Chrome que tengas |
 
 Para pasar opciones, llama a Node directamente: `node core/server.js --port 7000`, `node dev/demo.js --lang en`.

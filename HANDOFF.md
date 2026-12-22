@@ -10,7 +10,7 @@ Snapshot of the whole project, enough to keep developing from this folder alone.
 
 ## Requirements
 
-Node 22 or later (the test command uses glob patterns; built and tested with Node 26). No `npm install`: there are no dependencies and no build.
+Node 22 or later (the test command uses glob patterns; built and tested with Node 26). No `npm install`: there are no dependencies and no build. Only `npm run types` downloads something, TypeScript, to check the types.
 
 ## Start
 
@@ -22,6 +22,7 @@ node dev/demo.js --azure-falso                  # "Search Azure" with recorded a
 node app/launch.js [--no-open] [--port 6431] [--data <folder>]   # real use: starts it hidden if needed and opens the browser; data in ~/.atalaya
 node core/server.js [--port 6431] [--data <folder>]   # the same server in this console
 node dev/a11y.js [--lang es|en]                 # accessibility check in a real browser, about 30 s
+npm run types                                   # checks the JSDoc types with TypeScript, also in CI
 node dev/build-portable.js                      # dist/Atalaya + its file for this system, with Node inside
 ```
 
@@ -37,11 +38,11 @@ Everything planned is built and tested:
 4. **Extensions contract** (fields, roles, server hooks, routes, periodic tasks, MCP tools, page hooks) and **packages** (seed columns, catalogs and extension settings).
 5. **Generic extensions:** `git` (project, branch, commit, files), `hours` (clock inside a workday with vacations and holidays, summaries), `github` (pull requests and CI of a repository with `gh`, read only: links, moves and blocks cards), `azure-prs` (read-only pull requests and work items with `az`, automatic forward moves and blocks, "Search Azure"), `share` (sharing through a folder such as OneDrive: one encrypted journal per user and computer, with the key in the invitation, hybrid logical clock, merge by field type, conflict marks resolved by the user, presence), `docker` (other Atalayas in Docker, for tests or separate, with copies of boards between them).
 6. **Page:** own dialogs, moving cards by dragging, with the keyboard or from their menu, filters, a View menu (lanes, one line per card, hide done and empty columns), light and dark theme, a side menu that can be hidden (`M`), a footer with the connection status, the version, help, the keyboard shortcuts (`?`), the bug form and the source, Spanish and English texts. The user's preferences are kept by the server, so they survive restarts, another port or another browser.
-7. **App for anyone:** a portable folder with Node inside for Windows, macOS and Linux, no installation and no administrator rights; shortcut and start with the computer; a welcome that explains the extensions, a tab per extension that has a guide (`share`), a 12-step tour, connection with AI apps in one click and a copy and paste route for browser chats.
+7. **App for anyone:** a portable folder with Node inside for Windows, macOS and Linux, no installation and no administrator rights; shortcut and start with the computer; its own window with Edge or Chrome, if the user wants; a welcome that explains the extensions, a tab per extension that has a guide (`share`), a 12-step tour, connection with AI apps in one click and a copy and paste route for browser chats.
 8. **Accessibility:** WCAG 2.2 AA as a self-assessment, with an automatic check of every screen (`dev/a11y.js`, also in CI) and the rest by hand ([docs/ia/accessibility.md](docs/ia/accessibility.md)).
 9. **Repo:** README, contributing, security and conduct guides and forms in English and Spanish; MIT license; CI on Linux and Windows, and on macOS in its own workflow; pushing a `v<version>` tag publishes the release with one file per system (`.github/workflows/release.yml`) and the Docker image, each with its list of components (SBOM); OpenSSF Scorecard for internal use (`scorecard.yml`).
 10. **Extensions and packages from others:** installed on the page from GitHub (public, or private with the user's `gh`), a folder or a `.zip`, exactly what the user accepted, without a restart; private ones stay out of logs and shared boards; a package makes a new board or adds to one, with a preview; an optional signature (`app/sign.js`), and a warning when someone else publishes the next version ([docs/ia/extensions.md](docs/ia/extensions.md)). Their own section in the side menu: a list (installed on the computer) and a page for each one (on in this board or not, author, versions of Atalaya it works with, what it needs, how it is used, its settings as a form).
-11. **Distribution:** Docker with `compose.yaml`, updates that the user turns on, and a public web in `web/` that the page links to ([docs/ia/distribution.md](docs/ia/distribution.md)).
+11. **Distribution:** Docker with `compose.yaml`, updates that the user turns on, and a public web in `web/` that the page links to, with a demo that runs in the browser ([docs/ia/distribution.md](docs/ia/distribution.md)).
 
 ## Version
 
@@ -50,6 +51,7 @@ It stays at 2.1.0 while it settles, whatever is added. Once the owner says that 
 ## Known gaps and decisions worth revisiting
 
 - Tried with Windows Narrator, not with other screen readers.
+- Its own window (`app/browser.js`): the command has been tried with a headless Edge on Windows, which opens the page. Nobody has looked at the real window yet, nor on macOS or Linux.
 - The portable folder has been used on Windows only. Linux was tried in a container and macOS only in the CI: nobody has double-clicked it on a Mac. It is not signed: Windows and macOS may warn when it comes from the browser. Why, and the way out through the Microsoft Store, in [docs/ia/distribution.md](docs/ia/distribution.md).
 - The check-up (`app/diagnose.js`) does not look at each shared board: its own view says whether the folder answers.
 - Updates are tested with a made-up release: no real one has been published yet. The Docker image is built and checked only in the CI.

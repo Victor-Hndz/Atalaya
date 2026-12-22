@@ -6,7 +6,7 @@
 
 ## How it was tested / Cómo se ha probado
 
-- [ ] `npm test` passes / pasa
+- [ ] `npm test` and / y `npm run types` pass / pasan
 - [ ] Tried with `npm run demo`, if the page changes / Probado con `npm run demo`, si cambia la página
 - [ ] `npm run a11y` finds no problems, if the page changes / no encuentra problemas, si cambia la página
 - [ ] Page texts in English and Spanish / Textos de la página en inglés y español

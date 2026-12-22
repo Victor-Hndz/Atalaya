@@ -4,7 +4,7 @@ Atalaya is a Kanban board that one person runs on their own machine, and that pe
 
 ## Principles
 
-- **Small and boring.** One server file, one page, one MCP file. Plain JS, no framework, no build, no dependencies: `node core/server.js` is the whole install. Before adding code, check whether the standard library, the browser or the existing code already does it.
+- **Small and boring.** One server, one page, one MCP file. Plain JS, no framework, no build, no dependencies: `node core/server.js` is the whole install. Before adding code, check whether the standard library, the browser or the existing code already does it.
 - **The server is the only writer.** The page, the MCP server and any script are clients of the HTTP API. Nobody else writes `~/.atalaya/`. This is what makes the history, the versions and the live refresh trustworthy.
 - **Nothing is lost.** Every write is a history entry with the state before and after; the last own changes can be undone and redone; a stale write is refused (409) instead of overwriting; deleting a board moves it to `deleted/`; an import never deletes.
 - **Data, not code.** Columns, roles, catalogs (types, sizes, validations) are board data the user edits. Code finds columns by **role**, never by name.
@@ -16,10 +16,11 @@ Atalaya is a Kanban board that one person runs on their own machine, and that pe
 
 | Rule | Where it is enforced |
 |---|---|
-| No dependencies, no build step | Review: no `package.json` dependencies, no bundler |
-| Only the server writes the data | `core/server.js` (`saveBoard`, `commit`); MCP and page use HTTP |
+| No dependencies, no build step | Review: no `package.json` dependencies, no bundler. TypeScript only checks, from `dev/types/` |
+| The rules of the board touch neither the disk nor the network: the server and the demo of the web run the same code | `core/rules.js`, `core/boards.js`; `web/web.test.js` runs them without a server |
+| Only the server writes the data | `core/server.js` (`diskStore`) and `commit` in `core/boards.js`; MCP and page use HTTP |
 | Only one server per data folder | `lockData` in `core/server.js`; `test/server.test.js` |
-| Every board write goes through `touch` + `commit` | `core/server.js`; tests check history and versions |
+| Every board write goes through `touch` + `commit` | `core/rules.js`, `core/boards.js`; tests check history and versions |
 | Card and epic writes with an old `version` get 409 with the current one | `checkVersion` in `PATCH` and `DELETE` of cards and epics |
 | `127.0.0.1`, local `Host`, no CORS, JSON writes (415) | `createServer` |
 | Data outside any git repo that does not ignore it | `isVersionable` at start |
@@ -32,6 +33,6 @@ Atalaya is a Kanban board that one person runs on their own machine, and that pe
 | Page dialogs are its own `<dialog>`s: Enter accepts, Escape or a click outside cancels (asking if there are unsaved changes), focus returns to where it was | Browser check |
 | Docs for agents (`AGENTS.md`, `docs/`) are never served | `test/server.test.js` |
 | Of an extension only `page.js` is served, and only for boards that enable it | `test/extensions.test.js`, page `loadScripts` |
-| Extension writes go through the same `touch` + `commit`; periodic ones are marked `via` and not undone | `core/server.js` (`context`), `test/extensions.test.js` |
+| Extension writes go through the same `touch` + `commit`; periodic ones are marked `via` and not undone | `core/boards.js` (`context`), `test/extensions.test.js` |
 | External systems (Azure DevOps, ticket tools) read only | Review; extension tests use recorded responses |
 | Code, API, MCP, export format and agent docs in English; code comments short | Review |

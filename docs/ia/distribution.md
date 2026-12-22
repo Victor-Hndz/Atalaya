@@ -85,10 +85,15 @@ A `.cmd` cannot be signed: the last two need a small `.exe` launcher.
 - **The fonts** are cut to what the web uses: Latin alphabets (Latin-1 and Latin Extended-A), and only the weights of `web/style.css` (Rokkitt at 750, Libre Franklin from 400 to 700). They went from 321 to 44 KB. For another weight or alphabet, take the font again from [google/fonts](https://github.com/google/fonts/tree/main/ofl) and cut it with fonttools, outside the repo: `fonttools varLib.instancer Rokkitt.ttf wght=750` (or `wght=400:700`), then `pyftsubset <file> --unicodes=U+0020-007E,U+00A0-017F,U+2010-2044,U+20AC,U+2122,U+2190-2193,U+2212 --flavor=woff2`.
 - **The logo** is the A of Atalaya as a tower: `docs/img/logo.svg` (READMEs and web), the `favicon` of `core/page/index.html` (also the one in the sidebar), and `app/atalaya.svg` and `app/atalaya.ico` for the shortcuts. `docs/img/social.png` and the screenshots show it too: change all of them together.
 - **The catalog:** the filter by use is only CSS (`:has()`): in a browser without it, everything is shown. "Install in Atalaya" is a link to `http://127.0.0.1:6431/#install=<address>`: it only leaves the address written in "Install another" (any page could link there), and the address is also there to copy, for another port or with Atalaya closed.
+- **The demo** (`/<lang>/demo/`): the page of Atalaya as it is, with nothing to install. `web/build.js` copies `core/page/`, `core/rules.js`, `core/boards.js` and the sample boards of `dev/examples/`, and puts `web/demo.js` before them, which answers `/api/…` and the live events inside the tab. So it is never behind the real one. `environment.demo` in `GET /api/app` tells the page to hide what needs a computer (extensions, shortcuts, AI). Nothing written in it leaves the tab, and reloading starts again. A new route the page calls on load has to be answered there too: `web/web.test.js` and `node dev/a11y.js --web` fail if it does not start.
 - **What it promises:** `privacy.html` says everything Atalaya keeps, where, and every time it goes out to the internet; `accessibility.html` is the accessibility statement. Change them, with their date, in the same change that makes them untrue.
 - **Publishing:** `.github/workflows/pages.yml`, on each push to `main` that touches it. The settings of the repo need Pages → Source → GitHub Actions once.
 - **Links from the page:** `docsLink('guide#keys', text)`, `data-docs="guide#import"`, `docs:` of each guide tab and `ctx.docsLink` in an extension. `web/web.test.js` fails if a section does not exist, if the two languages differ or if an extension of the repo has no explanation.
-- **Accessibility:** `node dev/a11y.js --web --lang es|en`, also in CI. There is no JavaScript, except to choose the language at the root.
+- **Accessibility:** `node dev/a11y.js --web --lang es|en`, also in CI. There is no JavaScript, except to choose the language at the root and in the demo.
+
+## Its own window
+
+`app/browser.js`. Off until the user turns it on (`prefs.ownWindow`, in the guide, "On your computer"). The launcher then opens the page with `--app=<url>` in the Edge or Chrome of the computer: no tabs, no address bar, and nothing to install or update, unlike Electron. Without either of them, or if it does not start, the page opens in the usual browser. Environments in Docker always open in the browser.
 
 ## Updates
 
