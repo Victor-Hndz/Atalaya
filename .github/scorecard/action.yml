@@ -1,0 +1,25 @@
+name: Scorecard
+description: Repasa el repositorio con OpenSSF Scorecard y deja el resultado en results.sarif, sin publicarlo
+# Los mismos nombres y valores que la acción oficial (ossf/scorecard-action): el programa los lee así.
+inputs:
+  repo_token:
+    description: Token de solo lectura
+    default: ${{ github.token }}
+  results_file:
+    description: Fichero del resultado
+    default: results.sarif
+  results_format:
+    description: Formato del resultado
+    default: sarif
+  file_mode:
+    description: Cómo lee los ficheros del repositorio
+    default: archive
+  publish_results:
+    description: Publicar la nota
+    default: "false"
+  fail_on_publish_error:
+    description: Fallar si no se puede publicar
+    default: "false"
+runs:
+  using: docker
+  image: Dockerfile

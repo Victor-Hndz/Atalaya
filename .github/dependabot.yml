@@ -11,7 +11,7 @@ updates:
       actions:
         patterns: ["*"]
   - package-ecosystem: docker
-    directory: /
+    directories: [/, /.github/scorecard]
     schedule:
       interval: weekly
     commit-message:

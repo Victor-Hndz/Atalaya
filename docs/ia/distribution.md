@@ -8,7 +8,7 @@ Pushing the tag `v<version of package.json>` runs `release.yml`: tests, portable
 
 The `Dockerfile` pins `node:24-alpine` by digest: a fix in that image only arrives by merging the pull request that Dependabot opens each week.
 
-`scorecard.yml` runs OpenSSF Scorecard on each push to `main` and every Monday, for internal use: the result is in Security › Code scanning and is not published. The score is not a goal: several checks ask for more than one maintainer or for months of history.
+`scorecard.yml` runs OpenSSF Scorecard on each push to `main` and every Monday, for internal use: the result is in Security › Code scanning and is not published. The score is not a goal: several checks ask for more than one maintainer or for months of history. It runs through an action of this repository (`.github/scorecard/`), because the official one, even pinned to a commit, downloads its program by version number; here it is pinned by digest and Dependabot raises it. Only the actions of GitHub and of this repository are allowed in its settings: one from anybody else does not start.
 
 ## The Windows warning
 
