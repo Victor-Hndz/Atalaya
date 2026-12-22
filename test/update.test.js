@@ -73,6 +73,15 @@ test('each system takes its own file of the release, and none when it is not the
   assert.deepEqual([latest.version, canInstall], ['9.0.0', false], 'it says there is a new one, to download by hand');
 });
 
+test('the copy of Microsoft Store never asks GitHub nor changes itself: Windows updates it', async () => {
+  write(app, { 'AppxManifest.xml': '' });
+  const u = updater();
+  assert.equal(u.due(), false);
+  await assert.rejects(u.check(), /Microsoft Store/);
+  await assert.rejects(u.install(), /nothing to install/);
+  assert.deepEqual([asked, u.state().canInstall], [[], false]);
+});
+
 test('nothing newer, or nothing published yet, is not an error and installs nothing', async () => {
   for (const value of [published('2.1.0'), published('2.0.9'), null]) {
     release = value;
@@ -113,6 +122,9 @@ test('if a piece cannot be put in place, all of them go back', async () => {
 test('only the portable folder updates itself; a clone and a container are told how', () => {
   assert.equal(kindOf(app, false, path.join(app, 'runtime', 'node.exe')), 'portable');
   assert.equal(kindOf(app, true), 'docker');
+  write(app, { 'AppxManifest.xml': '' });
+  assert.equal(kindOf(app, false, path.join(app, 'runtime', 'node.exe')), 'store', 'it carries its own Node too, but its folder is read only');
+  fs.rmSync(path.join(app, 'AppxManifest.xml'));
   assert.equal(kindOf(app, false, '/usr/bin/node'), 'other');
   fs.mkdirSync(path.join(app, '.git'));
   assert.equal(kindOf(app, false, '/usr/bin/node'), 'git');

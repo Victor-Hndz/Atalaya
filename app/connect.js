@@ -6,8 +6,10 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { clients: CLIENTS, chats } = require('./ai-clients.json');
+const { commandOf, fromStore, load } = require('./store.js');
 
-const SERVER = path.join(__dirname, '..', 'mcp', 'atalaya-mcp.js');
+const SCRIPT = 'mcp/atalaya-mcp.js';
+const SERVER = path.join(__dirname, '..', SCRIPT);
 const NAME = 'atalaya';
 // La que usa el servidor MCP si su entrada no dice otra.
 const DEFAULT_URL = 'http://127.0.0.1:6431';
@@ -49,11 +51,11 @@ function readConfig(file) {
 }
 
 // Desde un contenedor (container es su nombre) no se llega a los ficheros de las IA de fuera: solo se da el texto para copiar.
-/** @param {{ home?: string, container?: string }} [options] */
-function createConnector({ home, container = '' } = {}) {
+/** @param {{ home?: string, container?: string, store?: boolean }} [options] */
+function createConnector({ home, container = '', store = fromStore() } = {}) {
   const entryFor = (url) => (container
     ? { command: 'docker', args: ['exec', '-i', container, 'node', SERVER] }
-    : { command: process.execPath, args: [SERVER], env: { ATALAYA_URL: url } });
+    : { ...commandOf(SCRIPT, store), env: { ATALAYA_URL: url } });
   const find = (id) => {
     const client = !container && CLIENTS.find((c) => c.id === id);
     const file = client && configFile(client, home);
@@ -71,8 +73,9 @@ function createConnector({ home, container = '' } = {}) {
     if (!entry) return { state: 'none' };
     const script = String(entry.args?.at?.(-1) ?? '');
     const address = entry.env?.ATALAYA_URL ?? DEFAULT_URL;
-    if (samePath(script, SERVER) && address === url) return { state: 'connected' };
-    const folder = path.basename(script) === path.basename(SERVER) && !samePath(script, SERVER) ? path.resolve(script, '..', '..') : '';
+    const same = store ? script === load(SCRIPT) : samePath(script, SERVER);
+    if (same && address === url) return { state: 'connected' };
+    const folder = !store && script === load(SCRIPT) ? 'Microsoft Store' : path.basename(script) === path.basename(SERVER) && !same ? path.resolve(script, '..', '..') : '';
     return { state: 'other', other: { folder, url: address === url ? '' : address } };
   };
 

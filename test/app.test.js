@@ -12,6 +12,9 @@ const { createServer } = require('../core/server.js');
 const { createDesktop, formats } = require('../app/desktop.js');
 const { launch, showError } = require('../app/launch.js');
 const { openPage } = require('../app/browser.js');
+const { createConnector } = require('../app/connect.js');
+const { ALIAS, commandOf, load } = require('../app/store.js');
+const { manifestOf } = require('../dev/build-store.js');
 
 const MCP = path.join(__dirname, '..', 'mcp', 'atalaya-mcp.js');
 let root;
@@ -112,7 +115,14 @@ test('the shortcuts open this folder with the icon and can be removed', { skip: 
   assert.deepEqual((await api('GET', '/setup')).body.shortcuts, { desktop: 'here', startup: 'here' });
   const [desktop, startup] = Object.values(folders).map((dir) => fs.readFileSync(path.join(dir, 'Atalaya.lnk')));
   const has = (buffer, text) => buffer.includes(Buffer.from(text, 'utf16le'));
-  assert.ok(has(desktop, 'atalaya.ico') && !has(desktop, '--no-open') && has(startup, '--no-open'));
+  // El icono lleva su huella en el nombre: Windows recuerda el antiguo por su ruta.
+  const icon = fs.readdirSync(path.join(root, 'data')).find((name) => /^atalaya-[0-9a-f]{8}\.ico$/.test(name));
+  assert.ok(icon && has(desktop, icon) && !has(desktop, '--no-open') && has(startup, '--no-open'));
+  const link = path.join(folders.desktop, 'Atalaya.lnk');
+  fs.writeFileSync(link, Buffer.from(desktop.toString('latin1').replaceAll(Buffer.from(icon, 'utf16le').toString('latin1'), Buffer.from('atalaya-00000000.ico', 'utf16le').toString('latin1')), 'latin1'));
+  assert.equal((await api('GET', '/setup')).body.shortcuts.desktop, 'old', 'the logo has changed since it was made');
+  await api('PUT', '/shortcuts/desktop', { on: true });
+  assert.equal((await api('GET', '/setup')).body.shortcuts.desktop, 'here');
   await api('PUT', '/shortcuts/desktop', { on: false });
   assert.deepEqual((await api('GET', '/setup')).body.shortcuts, { desktop: 'none', startup: 'here' });
   assert.equal((await api('PUT', '/shortcuts/other', { on: true })).status, 404);
@@ -232,4 +242,44 @@ test('in a container the AI settings of the host are out of reach: only the text
   assert.deepEqual(clients, []);
   assert.deepEqual([config.mcpServers.atalaya.command, ...config.mcpServers.atalaya.args.slice(0, 4)], ['docker', 'exec', '-i', 'atalaya', 'node']);
   assert.throws(() => connector.set('claude-code', true, 'http://127.0.0.1:6431'), /not found/);
+});
+
+test('from Microsoft Store, an AI and the start with the computer go through the alias, which outlives each version', async () => {
+  const url = 'http://127.0.0.1:6431';
+  const other = path.join(root, 'store');
+  fs.mkdirSync(path.join(other, 'Startup'), { recursive: true });
+  const connector = createConnector({ home: other, store: true });
+  connector.set('cursor', true, url);
+  const { command, args } = read(path.join(other, '.cursor', 'mcp.json')).mcpServers.atalaya;
+  assert.deepEqual([path.basename(command), args], [ALIAS, ['-e', load('mcp/atalaya-mcp.js')]]);
+  const cursor = (c) => c.list(url).clients.find((x) => x.id === 'cursor');
+  assert.equal(cursor(connector).state, 'connected');
+  assert.deepEqual(cursor(createConnector({ home: other, store: false })).other, { folder: 'Microsoft Store', url: '' }, 'another copy says whose it is');
+
+  if (process.platform !== 'win32') return;
+  const desktop = createDesktop({ folders: { desktop: other, startup: path.join(other, 'Startup') }, dataDir: other, store: true });
+  await desktop.set('startup', true);
+  assert.deepEqual(await desktop.list(), { startup: 'here' });
+  const link = fs.readFileSync(path.join(other, 'Startup', 'Atalaya.lnk'));
+  assert.ok(link.includes(Buffer.from(`-e "${load('app/launch.js')}" -- --no-open`, 'utf16le')));
+  await assert.rejects(desktop.set('desktop', true), /not found/, 'its icon is already in the Start menu');
+});
+
+test('a script loaded the way of the Store runs, with its options', () => {
+  const copy = path.join(root, 'package dir');
+  for (const dir of ['app', 'core', 'extensions']) fs.cpSync(path.join(__dirname, '..', dir), path.join(copy, dir), { recursive: true });
+  fs.copyFileSync(path.join(__dirname, '..', 'package.json'), path.join(copy, 'package.json'));
+  fs.mkdirSync(path.join(copy, 'runtime'));
+  const node = path.join(copy, 'runtime', path.basename(process.execPath));
+  fs.copyFileSync(process.execPath, node);
+  const { stderr, status } = spawnSync(node, [...commandOf('app/launch.js', true).args, '--', '--port', 'x', '--no-open', '--data', path.join(root, 'none')], { encoding: 'utf8' });
+  assert.equal(status, 1);
+  assert.match(stderr, /NaN/, 'the launcher read the port');
+});
+
+test('the manifest of the Store takes only the versions it admits, and escapes who publishes', () => {
+  const identity = { name: 'A.B', publisher: 'CN="Ana & Cia"', publisherName: 'Ana & <Cia>' };
+  const text = manifestOf(identity, '2.1.0', 'x64');
+  assert.ok(text.includes('Version="2.1.0.0"') && text.includes('Publisher="CN=&quot;Ana &amp; Cia&quot;"') && text.includes('Ana &amp; &lt;Cia&gt;'));
+  for (const bad of ['0.9.0', '2.1', '2.1.0-beta.1']) assert.throws(() => manifestOf(identity, bad, 'x64'), /no admite/);
 });

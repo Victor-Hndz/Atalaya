@@ -33,6 +33,8 @@ const EXTENSIONS = path.join(__dirname, '..', 'extensions');
 // Cada cuánto se miran las sueltas que ya han cumplido el plazo.
 const SWEEP_MINUTES = 10;
 const UPDATE_MINUTES = 10;
+// Un .zip de 20 MB (el límite de app/install.js) en base64.
+const UPLOAD_BYTES = 28e6;
 
 // En Windows, renombrar sobre un fichero o añadirle líneas mientras otro proceso lo tiene abierto (el antivirus, el indexador o
 // OneDrive) falla con EPERM, EBUSY o EACCES hasta que lo suelta, a veces durante segundos. Se reintenta ~300 ms sin soltar el
@@ -357,7 +359,7 @@ function lockData(dataDir) {
   return attempt(false);
 }
 
-async function readJson(req) {
+async function readJson(req, limit = 4e6) {
   if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw httpError('content-type must be application/json', 415);
   // Se juntan los bytes y se decodifica al final: una ñ puede llegar partida entre dos trozos.
   const chunks = [];
@@ -365,7 +367,7 @@ async function readJson(req) {
   for await (const chunk of req) {
     chunks.push(chunk);
     size += chunk.length;
-    if (size > 4e6) throw httpError('body too large', 413);
+    if (size > limit) throw httpError('body too large', 413);
   }
   const body = Buffer.concat(chunks).toString('utf8');
   try {
@@ -386,7 +388,7 @@ function createServer(dataDir, options = {}) {
   const timers = [];
   // home y folders: otras carpetas del usuario, para los tests.
   const connector = createConnector({ home: options.home, container: options.container });
-  const desktop = createDesktop({ folders: options.folders, home: options.home, container: options.container });
+  const desktop = createDesktop({ folders: options.folders, home: options.home, dataDir, container: options.container });
   const updater = createUpdater({ repository: REPOSITORY?.url, container: options.container, ...options.update });
   const reply = (res, status, body) => {
     res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
@@ -528,11 +530,11 @@ function createServer(dataDir, options = {}) {
   const newPublisher = (old, now) => (old?.key ? old.key !== now.key : Boolean(old?.owner) && old.owner !== now.owner);
   // Sin commit solo enseña lo que hay; con él, lo instala.
   let installing = false;
-  const installExtension = async ({ source, commit }) => {
+  const installExtension = async ({ source, commit, file }) => {
     if (installing) throw httpError('another extension is being installed: try again', 409);
     installing = true;
     try {
-      const found = await installer.download(source, commit);
+      const found = await installer.download(source, commit, file);
       const { kind, manifest } = found;
       const { name, version = '', about = {}, title = '', description = '', author = '', atalaya = '', deprecated = '' } = manifest;
       const present = (kind === 'package' ? packages : registry).get(name) ?? skipped.find((x) => x.kind === kind && x.name === name);
@@ -586,7 +588,7 @@ function createServer(dataDir, options = {}) {
         extensions: ext.extensions, packages: pkg.packages, broken: [...ext.broken, ...pkg.broken],
       }));
     }
-    const body = req.method === 'GET' ? {} : await readJson(req);
+    const body = req.method === 'GET' ? {} : await readJson(req, route === 'POST extensions' ? UPLOAD_BYTES : undefined);
     if (route === 'PUT shortcuts/:') {
       await desktop.set(id, body.on === true);
       return reply(res, 200, await setup());

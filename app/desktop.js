@@ -1,15 +1,19 @@
 'use strict';
 // Cómo se abre Atalaya en este equipo: un acceso (en el escritorio; en Linux, en el menú de aplicaciones) y el arranque con la sesión.
 // Todo va en carpetas del propio usuario: no hace falta ser administrador. En Windows son accesos directos; en macOS y Linux, ficheros
-// de texto. Dentro de Docker no hay ninguno.
+// de texto. Dentro de Docker no hay ninguno, y desde Microsoft Store solo el arranque: su icono ya está en el menú Inicio.
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
+const { commandOf, fromStore, load } = require('./store.js');
 
 const LAUNCHER = path.join(__dirname, 'launch.js');
 const ICON = path.join(__dirname, 'atalaya.ico');
+// Windows recuerda cada icono por su ruta y sigue enseñando el antiguo aunque el fichero cambie: el nombre lleva su huella.
+const iconName = () => `atalaya-${crypto.createHash('sha256').update(fs.readFileSync(ICON)).digest('hex').slice(0, 8)}.ico`;
 const notFound = (kind) => Object.assign(new Error(`shortcut not found: ${kind}`), { status: 404 });
 const KINDS = { desktop: { folder: 'Desktop', args: '' }, startup: { folder: 'Startup', args: ' --no-open' } };
 
@@ -85,8 +89,8 @@ function textFiles(formats, folders) {
   };
 }
 
-/** @param {{ folders?: Record<string, string>, home?: string, container?: string | boolean, platform?: NodeJS.Platform }} [options] */
-function createDesktop({ folders, home = os.homedir(), container = false, platform = process.platform } = {}) {
+/** @param {{ folders?: Record<string, string>, home?: string, dataDir?: string, container?: string | boolean, platform?: NodeJS.Platform, store?: boolean }} [options] */
+function createDesktop({ folders, home = os.homedir(), dataDir = path.join(home, '.atalaya'), container = false, platform = process.platform, store = fromStore() } = {}) {
   if (container) return { list: async () => null, set: async (kind) => { throw notFound(kind); } };
   if (platform !== 'win32') return textFiles(FILES[platform] ?? FILES.linux, folders ?? foldersOf(platform, home));
   // El escritorio puede estar en OneDrive: se pregunta a Windows, una vez.
@@ -98,24 +102,32 @@ function createDesktop({ folders, home = os.homedir(), container = false, platfo
     return known;
   };
   const linkOf = async (kind) => path.join((await places())[kind], 'Atalaya.lnk');
-  // here: abre esta carpeta; other: es de otra copia de Atalaya; none: no hay.
+  const { command, args } = commandOf('app/launch.js', store);
+  // Con -e, lo que va detrás de «--» es para Atalaya y no para Node.
+  const line = `${args.map((x) => (x === '-e' ? x : `"${x}"`)).join(' ')}${store ? ' --' : ''}`;
+  const target = store ? load('app/launch.js') : LAUNCHER;
+  // here: abre esta carpeta; old: también, pero con el logo de antes; other: es de otra copia de Atalaya; none: no hay.
   const stateOf = async (kind) => {
     const link = await linkOf(kind);
     if (!fs.existsSync(link)) return 'none';
-    return fs.readFileSync(link).includes(Buffer.from(LAUNCHER, 'utf16le')) ? 'here' : 'other';
+    const has = (text) => fs.readFileSync(link).includes(Buffer.from(text, 'utf16le'));
+    return !has(target) ? 'other' : has(iconName()) ? 'here' : 'old';
   };
 
   return {
-    list: async () => ({ desktop: await stateOf('desktop'), startup: await stateOf('startup') }),
+    list: async () => ({ ...(store ? {} : { desktop: await stateOf('desktop') }), startup: await stateOf('startup') }),
     async set(kind, on) {
-      if (!Object.hasOwn(KINDS, kind)) throw notFound(kind);
+      if (!Object.hasOwn(KINDS, kind) || (store && kind === 'desktop')) throw notFound(kind);
       const link = await linkOf(kind);
       if (!on) return fs.rmSync(link, { force: true });
+      const icon = path.join(dataDir, iconName());
+      fs.mkdirSync(dataDir, { recursive: true });
+      fs.copyFileSync(ICON, icon);
       // WindowStyle 7: la ventana de consola del lanzador, que dura un segundo, sale minimizada.
       await powershell(`$link = (New-Object -ComObject WScript.Shell).CreateShortcut($env:ATALAYA_LINK)
         $link.TargetPath = $env:ATALAYA_NODE; $link.Arguments = $env:ATALAYA_ARGS; $link.WorkingDirectory = $env:ATALAYA_DIR
         $link.IconLocation = $env:ATALAYA_ICON; $link.WindowStyle = 7; $link.Description = 'Atalaya'; $link.Save()`, {
-        ATALAYA_LINK: link, ATALAYA_NODE: process.execPath, ATALAYA_ARGS: `"${LAUNCHER}"${KINDS[kind].args}`, ATALAYA_DIR: path.dirname(__dirname), ATALAYA_ICON: `${ICON},0`,
+        ATALAYA_LINK: link, ATALAYA_NODE: command, ATALAYA_ARGS: `${line}${KINDS[kind].args}`, ATALAYA_DIR: store ? home : path.dirname(__dirname), ATALAYA_ICON: `${icon},0`,
       });
     },
   };

@@ -82,8 +82,9 @@ function showError(message, open) {
 
 module.exports = { launch, showError };
 
-if (require.main === module) {
-  const args = process.argv.slice(2);
+// Desde Microsoft Store se abre con node -e (store.js), y entonces no hay módulo principal.
+if (require.main === module || !require.main) {
+  const args = process.argv.slice(1);
   const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
   const open = args.includes('--no-open') ? () => {} : undefined;
   // Sin nombre, o con otra opción detrás, es el de compose.yaml a secas.
