@@ -7,7 +7,9 @@ const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const { createServer } = require('../core/server.js');
+const { createDesktop, formats } = require('../app/desktop.js');
 const { launch, showError } = require('../app/launch.js');
 
 const MCP = path.join(__dirname, '..', 'mcp', 'atalaya-mcp.js');
@@ -105,6 +107,34 @@ test('the shortcuts open this folder with the icon and can be removed', { skip: 
   await api('PUT', '/shortcuts/desktop', { on: false });
   assert.deepEqual((await api('GET', '/setup')).body.shortcuts, { desktop: 'none', startup: 'here' });
   assert.equal((await api('PUT', '/shortcuts/other', { on: true })).status, 404);
+});
+
+test('on macOS and Linux the shortcuts are files of the user, and a container has none', async () => {
+  for (const [platform, file, startup] of [['darwin', 'Desktop/Atalaya.command', 'Library/LaunchAgents/atalaya.plist'], ['linux', '.local/share/applications/atalaya.desktop', '.config/autostart/atalaya.desktop']]) {
+    const desktop = createDesktop({ platform, home });
+    const text = (name) => fs.readFileSync(path.join(home, name), 'utf8');
+    assert.deepEqual(await desktop.list(), { desktop: 'none', startup: 'none' });
+    await desktop.set('desktop', true);
+    await desktop.set('startup', true);
+    assert.deepEqual(await desktop.list(), { desktop: 'here', startup: 'here' }, platform);
+    assert.deepEqual([text(file).includes('--no-open'), text(startup).includes('--no-open')], [false, true]);
+    fs.writeFileSync(path.join(home, file), 'otra copia');
+    assert.equal((await desktop.list()).desktop, 'other');
+    await desktop.set('desktop', false);
+    await desktop.set('startup', false);
+    assert.deepEqual(await desktop.list(), { desktop: 'none', startup: 'none' });
+    await assert.rejects(desktop.set('other', true), /not found/);
+  }
+  assert.equal(await createDesktop({ container: true }).list(), null);
+});
+
+test('a folder with spaces, quotes and symbols is escaped in the way of each format', () => {
+  const odd = '/home/ana/it\'s "50%" $HOME `x` & <a> \\b';
+  assert.equal(formats.forXml(odd), '/home/ana/it\'s "50%" $HOME `x` &amp; &lt;a&gt; \\b');
+  assert.equal(formats.forEntry(odd), '"/home/ana/it\'s \\\\"50%%\\\\" \\\\$HOME \\\\`x\\\\` & <a> \\\\\\\\b"');
+  const shell = process.platform === 'win32' ? null : spawnSync('sh', ['-c', `printf %s ${formats.forShell(odd)}`], { encoding: 'utf8' }).stdout;
+  assert.equal(shell ?? odd, odd);
+  assert.equal(formats.forShell("a'b"), "'a'\\''b'");
 });
 
 test('a server started by hand in another program (tests, demo) cannot be stopped from the page', async () => {

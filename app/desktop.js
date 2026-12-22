@@ -1,13 +1,16 @@
 'use strict';
-// Accesos directos de Windows, con el icono de Atalaya: uno en el escritorio y otro en la carpeta Inicio del usuario (arranca con
-// Windows). Las dos carpetas son del propio usuario: no hace falta ser administrador. En otros sistemas no hay accesos directos.
+// Cómo se abre Atalaya en este equipo: un acceso (en el escritorio; en Linux, en el menú de aplicaciones) y el arranque con la sesión.
+// Todo va en carpetas del propio usuario: no hace falta ser administrador. En Windows son accesos directos; en macOS y Linux, ficheros
+// de texto. Dentro de Docker no hay ninguno.
 
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
 
 const LAUNCHER = path.join(__dirname, 'launch.js');
 const ICON = path.join(__dirname, 'atalaya.ico');
+const notFound = (kind) => Object.assign(new Error(`shortcut not found: ${kind}`), { status: 404 });
 const KINDS = { desktop: { folder: 'Desktop', args: '' }, startup: { folder: 'Startup', args: ' --no-open' } };
 
 // Los valores van en variables de entorno, nunca dentro del texto del script.
@@ -22,8 +25,69 @@ function powershell(script, env = {}) {
   });
 }
 
-function createDesktop({ folders, platform = process.platform } = {}) {
-  if (platform !== 'win32') return { list: async () => null, set: async () => { throw Object.assign(new Error('shortcuts are only for Windows'), { status: 404 }); } };
+// Cada formato escapa a su manera: la carpeta de Atalaya puede llevar espacios, comillas o un «$».
+const forShell = (text) => `'${text.replaceAll("'", "'\\''")}'`;
+const forXml = (text) => text.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+// La especificación de .desktop escapa dos veces: como argumento entre comillas y como texto.
+const forEntry = (text) => `"${text.replace(/["`$\\]/g, '\\$&').replaceAll('\\', '\\\\').replaceAll('%', '%%')}"`;
+
+const entry = (args) => `[Desktop Entry]
+Type=Application
+Name=Atalaya
+Exec=${args.map(forEntry).join(' ')}
+Icon=${path.join(__dirname, 'atalaya.svg').replaceAll('\\', '\\\\')}
+Terminal=false
+Categories=Office;ProjectManagement;
+`;
+// Arranca con una consola de sesión (-l) para que tenga el PATH del usuario: sin él no encontraría gh ni git de Homebrew. El servidor
+// se separa del lanzador (detached), así que launchd no lo cierra al acabar este.
+const agent = (args) => `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>Label</key><string>atalaya</string>
+<key>ProgramArguments</key><array>${['/bin/zsh', '-lc', 'exec "$0" "$@"', ...args].map((x) => `<string>${forXml(x)}</string>`).join('')}</array>
+<key>RunAtLoad</key><true/>
+</dict></plist>
+`;
+const FILES = {
+  linux: { desktop: { name: 'atalaya.desktop', text: entry, quote: forEntry }, startup: { name: 'atalaya.desktop', text: entry, quote: forEntry } },
+  darwin: {
+    desktop: { name: 'Atalaya.command', text: (args) => `#!/bin/sh\nexec ${args.map(forShell).join(' ')}\n`, quote: forShell, mode: 0o755 },
+    startup: { name: 'atalaya.plist', text: agent, quote: forXml },
+  },
+};
+
+function foldersOf(platform, home) {
+  if (platform === 'darwin') return { desktop: path.join(home, 'Desktop'), startup: path.join(home, 'Library', 'LaunchAgents') };
+  const base = (name, standard) => (home === os.homedir() && process.env[name]) || path.join(home, standard);
+  return { desktop: path.join(base('XDG_DATA_HOME', '.local/share'), 'applications'), startup: path.join(base('XDG_CONFIG_HOME', '.config'), 'autostart') };
+}
+
+function textFiles(formats, folders) {
+  const pathOf = (kind) => path.join(folders[kind], formats[kind].name);
+  const stateOf = (kind) => {
+    if (!fs.existsSync(pathOf(kind))) return 'none';
+    return fs.readFileSync(pathOf(kind), 'utf8').includes(formats[kind].quote(LAUNCHER)) ? 'here' : 'other';
+  };
+  return {
+    list: async () => ({ desktop: stateOf('desktop'), startup: stateOf('startup') }),
+    async set(kind, on) {
+      if (!Object.hasOwn(KINDS, kind)) throw notFound(kind);
+      const file = pathOf(kind);
+      if (!on) return fs.rmSync(file, { force: true });
+      try {
+        fs.mkdirSync(folders[kind], { recursive: true });
+        fs.writeFileSync(file, formats[kind].text([process.execPath, LAUNCHER, ...(kind === 'startup' ? ['--no-open'] : [])]), { mode: formats[kind].mode ?? 0o644 });
+      } catch (e) {
+        throw Object.assign(new Error(`the shortcut could not be created: ${e.message}`), { status: 409 });
+      }
+    },
+  };
+}
+
+function createDesktop({ folders, home = os.homedir(), container = false, platform = process.platform } = {}) {
+  if (container) return { list: async () => null, set: async (kind) => { throw notFound(kind); } };
+  if (platform !== 'win32') return textFiles(FILES[platform] ?? FILES.linux, folders ?? foldersOf(platform, home));
   // El escritorio puede estar en OneDrive: se pregunta a Windows, una vez.
   let known = folders && Promise.resolve(folders);
   const places = () => {
@@ -42,7 +106,7 @@ function createDesktop({ folders, platform = process.platform } = {}) {
   return {
     list: async () => ({ desktop: await stateOf('desktop'), startup: await stateOf('startup') }),
     async set(kind, on) {
-      if (!Object.hasOwn(KINDS, kind)) throw Object.assign(new Error(`shortcut not found: ${kind}`), { status: 404 });
+      if (!Object.hasOwn(KINDS, kind)) throw notFound(kind);
       const link = await linkOf(kind);
       if (!on) return fs.rmSync(link, { force: true });
       // WindowStyle 7: la ventana de consola del lanzador, que dura un segundo, sale minimizada.
@@ -55,4 +119,4 @@ function createDesktop({ folders, platform = process.platform } = {}) {
   };
 }
 
-module.exports = { createDesktop };
+module.exports = { createDesktop, formats: { forShell, forXml, forEntry } };

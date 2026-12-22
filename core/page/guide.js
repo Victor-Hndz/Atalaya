@@ -27,7 +27,7 @@ const GUIDE_TEXTS = {
     gExtOff: 'Quitarla', gExtOffTitle: '¿Quitar «{0}» de este tablero?', gExtOffText: 'Se pierde su configuración en este tablero. Las tarjetas no se borran.',
     gComputerLead: 'Cómo se abre Atalaya en este equipo, dónde están tus datos y cómo se actualiza.',
     gDesktop: 'Acceso directo en el escritorio', gDesktopHelp: 'Un icono de Atalaya. Al hacer doble clic se pone en marcha, si no lo estaba, y se abre en el navegador.', gCreate: 'Crear acceso directo', gCreated: 'Acceso directo creado',
-    gStartup: 'Abrir al encender el equipo', gStartupHelp: 'Atalaya arranca sola con Windows, sin abrir ninguna ventana. Así tu IA la encuentra siempre en marcha.', gActivate: 'Activar', gActivated: 'Activado',
+    gStartup: 'Abrir al encender el equipo', gMenu: 'En el menú de aplicaciones', gMenuHelp: 'Un icono de Atalaya entre tus programas. Al abrirlo se pone en marcha, si no lo estaba, y se abre en el navegador.', gStartupHelp: 'Atalaya arranca sola cuando entras en tu usuario, sin abrir ninguna ventana. Así tu IA la encuentra siempre en marcha.', gActivate: 'Activar', gActivated: 'Activado',
     gRemove: 'Quitar', gOther: 'Abre otra copia de Atalaya', gUseThis: 'Usar esta', gMove: 'Si mueves la carpeta de Atalaya a otro sitio, ábrela desde allí, vuelve aquí y pulsa «Usar esta».',
     gData: 'Tus datos', gDataHelp: 'Están en {0}, aparte de la carpeta de Atalaya: puedes cambiarla por una versión nueva sin perder nada.', gCopyPath: 'Copiar la ruta',
     gInstall: 'Instalar otra', gInstallHelp: 'Pega la dirección de su repositorio de GitHub o la ruta completa de una carpeta o de un .zip, de este equipo o de la red. Vale para extensiones y para paquetes. Verás qué es y de quién antes de instalar nada.', gInstallPath: 'Para copiar una ruta en Windows: clic derecho en la carpeta o el .zip y «Copiar como ruta de acceso».', gInstallPrivate: 'Un repositorio privado se lee con tu sesión de «gh», si la tienes. Atalaya no guarda ninguna clave.', gInstallList: 'Ver las publicadas', gInstallUrl: 'Dirección en GitHub o ruta', gInstallLook: 'Ver qué es', gInstallTitle: '¿Instalar «{0}»?', gInstallAgain: '¿Actualizar «{0}»?',
@@ -83,7 +83,7 @@ const GUIDE_TEXTS = {
     gExtOff: 'Remove it', gExtOffTitle: 'Remove "{0}" from this board?', gExtOffText: 'Its settings on this board are lost. No card is deleted.',
     gComputerLead: 'How Atalaya opens on this computer, where your data is and how it is updated.',
     gDesktop: 'Desktop shortcut', gDesktopHelp: 'An Atalaya icon. A double click starts it, if it was not running, and opens it in the browser.', gCreate: 'Create shortcut', gCreated: 'Shortcut created',
-    gStartup: 'Open when the computer starts', gStartupHelp: 'Atalaya starts with Windows, with no window. That way your AI always finds it running.', gActivate: 'Enable', gActivated: 'Enabled',
+    gStartup: 'Open when the computer starts', gMenu: 'In the applications menu', gMenuHelp: 'An Atalaya icon among your programs. Opening it starts Atalaya, if it was not running, and opens it in the browser.', gStartupHelp: 'Atalaya starts when you sign in to your user, with no window. That way your AI always finds it running.', gActivate: 'Enable', gActivated: 'Enabled',
     gRemove: 'Remove', gOther: 'Opens another copy of Atalaya', gUseThis: 'Use this one', gMove: 'If you move the Atalaya folder somewhere else, open it from there, come back here and press "Use this one".',
     gData: 'Your data', gDataHelp: 'It is in {0}, apart from the Atalaya folder: you can replace that folder with a new version and lose nothing.', gCopyPath: 'Copy the path',
     gInstall: 'Install another', gInstallHelp: 'Paste the address of its GitHub repository, or the full path of a folder or a .zip on this computer or the network. It works for extensions and for packages. You will see what it is and whose before anything is installed.', gInstallPath: 'To copy a path in Windows: right click on the folder or the .zip and "Copy as path".', gInstallPrivate: 'A private repository is read with your session of "gh", if you have one. Atalaya keeps no key.', gInstallList: 'See the published ones', gInstallUrl: 'Address on GitHub or path', gInstallLook: 'See what it is', gInstallTitle: 'Install "{0}"?', gInstallAgain: 'Update "{0}"?',
@@ -528,10 +528,11 @@ function guideComputer() {
     return [button(t(create), () => set(kind, true), 'primary')];
   };
   const grid = el('div', 'panels');
-  // Fuera de Windows no hay accesos directos que crear.
+  // Dentro de Docker no hay accesos directos que crear.
+  const place = guideSetup.system === 'linux' ? 'gMenu' : 'gDesktop';
   if (guideSetup.shortcuts) {
     grid.append(
-      guidePanel(t('gDesktop'), t('gDesktopHelp'), ...actions('desktop', 'gCreate', 'gCreated')),
+      guidePanel(t(place), t(`${place}Help`), ...actions('desktop', 'gCreate', 'gCreated')),
       guidePanel(t('gStartup'), t('gStartupHelp'), ...actions('startup', 'gActivate', 'gActivated')),
     );
   }

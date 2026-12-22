@@ -16,10 +16,13 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 const readPackage = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')); } catch { return {}; } };
 
+// Cada versión lleva un fichero por sistema, hecho en ese sistema: lo usan quien lo crea (dev/build-portable.js) y quien lo busca.
+const fileOf = (version, platform = process.platform, arch = process.arch) => `Atalaya-${version}-${{ win32: 'win', darwin: 'mac' }[platform] ?? platform}-${arch}${platform === 'win32' ? '.zip' : '.tar.gz'}`;
+
 // Cómo llegó Atalaya a este equipo: decide si se puede actualizar sola.
 function kindOf(root, container = false, execPath = process.execPath) {
   if (container) return 'docker';
-  if (path.relative(path.join(root, 'runtime', 'node.exe'), execPath) === '') return 'portable';
+  if (path.relative(path.join(root, 'runtime'), path.dirname(execPath)) === '') return 'portable';
   return fs.existsSync(path.join(root, '.git')) ? 'git' : 'other';
 }
 
@@ -67,7 +70,7 @@ function clean(root) {
 }
 
 // options: request, extract, root, execPath y platform se cambian en los tests.
-function createUpdater({ repository, container, request = fetch, extract: open = extract, root = ROOT, execPath, arch = process.arch }) {
+function createUpdater({ repository, container, request = fetch, extract: open = extract, root = ROOT, execPath = process.execPath, platform, arch }) {
   const repo = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+?)\/?$/.exec(repository ?? '')?.[1];
   const { version } = readPackage(root);
   const kind = kindOf(root, container, execPath);
@@ -102,7 +105,7 @@ function createUpdater({ repository, container, request = fetch, extract: open =
     // 404: todavía no hay ninguna versión publicada.
     if (!res.ok && res.status !== 404) throw fail(`GitHub answered ${res.status}: try again later`);
     const release = res.ok ? await res.json() : null;
-    const asset = release?.assets?.find((a) => a.name.endsWith(`-win-${arch}.zip`) && a.browser_download_url.startsWith(`https://github.com/${repo}/releases/download/`));
+    const asset = release?.assets?.find((a) => a.name === fileOf(release.tag_name.replace(/^v/, ''), platform, arch) && a.browser_download_url.startsWith(`https://github.com/${repo}/releases/download/`));
     latest = release && { version: release.tag_name.replace(/^v/, ''), url: release.html_url, asset };
     checked = new Date().toISOString();
     return state();
@@ -120,12 +123,12 @@ function createUpdater({ repository, container, request = fetch, extract: open =
       const data = res?.ok ? Buffer.from(await res.arrayBuffer()) : null;
       if (!data) throw fail('the download was cut: try again');
       if (crypto.createHash('sha256').update(data).digest('hex') !== digest) throw fail('the downloaded file is not the published one: it is not installed');
-      const zip = path.join(ready, 'atalaya.zip');
-      fs.writeFileSync(zip, data);
-      await open(zip, ready);
+      const file = path.join(ready, 'download');
+      fs.writeFileSync(file, data);
+      await open(file, ready);
       const fresh = path.join(ready, 'Atalaya');
       const found = readPackage(fresh);
-      if (found.name !== 'atalaya' || found.version !== latest.version || !fs.existsSync(path.join(fresh, 'runtime', 'node.exe'))) throw fail('the downloaded file is not an Atalaya folder: it is not installed');
+      if (found.name !== 'atalaya' || found.version !== latest.version || !fs.existsSync(path.join(fresh, 'runtime', path.basename(execPath)))) throw fail('the downloaded file is not an Atalaya folder: it is not installed');
       await swap(root, fresh);
       return latest.version;
     } finally {
@@ -138,7 +141,7 @@ function createUpdater({ repository, container, request = fetch, extract: open =
 
 // La nueva versión se abre con su propio lanzador, que cierra la que está en marcha (la anterior) y sigue con los mismos datos.
 function relaunch({ dataDir, port, root = ROOT }) {
-  spawn(path.join(root, 'runtime', 'node.exe'), [path.join(root, 'app', 'launch.js'), '--no-open', '--port', String(port), '--data', dataDir], { cwd: root, detached: true, windowsHide: true, stdio: 'ignore' }).on('error', () => {}).unref();
+  spawn(path.join(root, 'runtime', path.basename(process.execPath)), [path.join(root, 'app', 'launch.js'), '--no-open', '--port', String(port), '--data', dataDir], { cwd: root, detached: true, windowsHide: true, stdio: 'ignore' }).on('error', () => {}).unref();
 }
 
-module.exports = { createUpdater, relaunch, clean, swap, kindOf, newer, extract, rename };
+module.exports = { createUpdater, fileOf, relaunch, clean, swap, kindOf, newer, extract, rename };
