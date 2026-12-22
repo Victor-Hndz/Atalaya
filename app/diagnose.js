@@ -46,7 +46,8 @@ function diagnose({ version, updates, boards, data, setup, extensions, broken, p
   else add('ok', 'dData', boards.length, cards);
 
   const { update } = setup;
-  if (update.latest) add('warn', 'dVersionOld', version, update.latest.version);
+  if (update.kind === 'store') add('ok', 'dVersionStore', version);
+  else if (update.latest) add('warn', 'dVersionOld', version, update.latest.version);
   else add('ok', update.checked ? 'dVersion' : 'dVersionUnknown', version);
   if (update.error) add('warn', 'dUpdateError', update.error);
 

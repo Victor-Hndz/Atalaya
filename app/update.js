@@ -1,13 +1,14 @@
 'use strict';
 // Actualizaciones, solo si el usuario las activa (prefs.updates: 'notify' avisa, 'auto' también las instala). Mira la última
 // versión publicada en GitHub; en la carpeta portátil la descarga, comprueba su huella y cambia la carpeta. En las demás
-// (repo, Docker) solo dice cómo se hace. A GitHub no se le manda nada del usuario.
+// (repo, Docker) solo dice cómo se hace, y la de Microsoft Store la actualiza Windows. A GitHub no se le manda nada del usuario.
 
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFile, spawn } = require('node:child_process');
 const { readBody } = require('./releases.js');
+const { fromStore } = require('./store.js');
 
 const ROOT = path.join(__dirname, '..');
 const DAY = 24 * 3600 * 1000;
@@ -23,6 +24,8 @@ const fileOf = (version, platform = process.platform, arch = process.arch) => `A
 // Cómo llegó Atalaya a este equipo: decide si se puede actualizar sola.
 function kindOf(root, container = false, execPath = process.execPath) {
   if (container) return 'docker';
+  // Antes que la portátil: también lleva su propio Node.
+  if (fromStore(root)) return 'store';
   if (path.relative(path.join(root, 'runtime'), path.dirname(execPath)) === '') return 'portable';
   return fs.existsSync(path.join(root, '.git')) ? 'git' : 'other';
 }
@@ -72,6 +75,7 @@ function clean(root) {
 }
 
 // options: request, extract, root, execPath y platform se cambian en los tests.
+/** @param {{ repository?: string, container?: any, request?: any, extract?: (file: string, dir: string) => Promise<void>, root?: string, execPath?: string, platform?: NodeJS.Platform, arch?: NodeJS.Architecture }} options */
 function createUpdater({ repository, container, request = fetch, extract: open = extract, root = ROOT, execPath = process.execPath, platform, arch }) {
   const repo = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+?)\/?$/.exec(repository ?? '')?.[1];
   const { version } = readPackage(root);
@@ -102,6 +106,7 @@ function createUpdater({ repository, container, request = fetch, extract: open =
   };
 
   const check = during('check', async () => {
+    if (kind === 'store') throw fail('Microsoft Store updates this copy', 409);
     if (!repo) throw fail('this copy does not say where its releases are', 409);
     const res = await request(`https://api.github.com/repos/${repo}/releases/latest`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'atalaya' }, signal: AbortSignal.timeout(15000) })
       .catch(() => { throw fail('GitHub does not answer: check the connection'); });
@@ -139,7 +144,7 @@ function createUpdater({ repository, container, request = fetch, extract: open =
     }
   });
 
-  return { state, check, install, due: () => !checked || Date.now() - Date.parse(checked) > DAY };
+  return { state, check, install, due: () => kind !== 'store' && (!checked || Date.now() - Date.parse(checked) > DAY) };
 }
 
 // La nueva versión se abre con su propio lanzador, que cierra la que está en marcha (la anterior) y sigue con los mismos datos.

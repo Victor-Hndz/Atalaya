@@ -1,12 +1,28 @@
 # How Atalaya reaches a computer
 
-Four ways, with the same code and no build: the portable folder for Windows, macOS and Linux, Docker, a clone of the repository, and (not done yet) the Microsoft Store. Files: `dev/build-portable.js`, `Dockerfile`, `compose.yaml`, `.github/workflows/release.yml`, `app/launch.js`.
+Four ways, with the same code and no build: the portable folder for Windows, macOS and Linux, Docker, a clone of the repository, and the Microsoft Store (the package is ready, not published yet). Files: `dev/build-portable.js`, `dev/build-store.js`, `Dockerfile`, `compose.yaml`, `.github/workflows/release.yml`, `app/launch.js`.
 
 ## A release
 
-Pushing the tag `v<version of package.json>` runs `release.yml`: on each system, the tests and the portable folder; then one GitHub release with the four files and their lists of components, and the Docker image for amd64 and arm64 at `ghcr.io/<owner>/<repo>` (`latest` and the version). The files and the image get an attestation: `gh attestation verify <file> --repo <owner>/<repo>` proves that GitHub built it from this code. Each one says what it carries (SBOM): each folder in a `.cdx.json` with its name, next to it in the release (CycloneDX: Atalaya, Node and the libraries inside Node, from `process.versions`; `bom()` in `dev/build-portable.js`), and the image in its own attestation (`docker buildx imagetools inspect <image> --format "{{ json .SBOM }}"`).
+Merge into `main` the pull request that raises `version` (with its `docs/releases/`), then tag that commit `v<version>` at once: the web already links to the files of that version. `release.yml` does the rest, and what fails, fails before anybody sees the version:
 
-What is tried on each system is in `.github/test/`, used by `ci.yml` (Linux and Windows) and `macos.yml`. macOS is apart because GitHub sometimes has no Mac free and cancels the job after 15 minutes: read its annotation before looking for a bug, and run it again. It runs on each pull request, not on `main`.
+| Job | What it does |
+|---|---|
+| `check` | The version is like `2.1.0` (no `-beta`: the Store does not admit it) and says what is new. The tag matches `package.json`, is in `main` and is newer than the latest release |
+| `ci` | The whole `ci.yml` |
+| `build` | On each system, `.github/test/`: the tests, and the portable folder made and started. On Windows also the package for the Store, installed and tried |
+| `image`, `try-image` | The Docker image for amd64 and arm64, uploaded **without a tag** and started by its digest on both processors |
+| `publish` | Only if all of the above passed: a draft release with the four files and their lists of components, then the tags `<version>` and `latest` on the image already tried, and the draft becomes the release |
+| `verify`, `verify-origin` | What was published, as a person gets it: on each system an old portable folder finds it, checks its fingerprint, updates and starts (`dev/check-release.js`); the attestations are valid; the image can be downloaded without a session. A failure here is after publishing: fix it and publish another version |
+
+- **Rehearsal:** the same workflow, without publishing anything, in each pull request that touches how it is published or raises the version, and by hand (Actions, Release, Run workflow).
+- **If it fails before `publish`** nothing is visible: fix it, delete the tag and push it again. If `publish` fails, run its failed jobs again: it makes the draft again.
+- **The first time**, the image is private: `verify-origin` fails and says where to make it public (Packages, atalaya, Package settings, Change visibility). Then run that job again.
+- **Microsoft Store is still by hand**: see [below](#microsoft-store).
+
+The files and the image get an attestation: `gh attestation verify <file> --repo <owner>/<repo>` proves that GitHub built it from this code. Each one says what it carries (SBOM): each folder in a `.cdx.json` with its name, next to it in the release (CycloneDX: Atalaya, Node and the libraries inside Node, from `process.versions`; `bom()` in `dev/build-portable.js`), and the image in its own attestation (`docker buildx imagetools inspect <image> --format "{{ json .SBOM }}"`).
+
+What is tried on each system is in `.github/test/`, used by `ci.yml` (Linux and Windows), `macos.yml` and `release.yml`. macOS is apart because GitHub sometimes has no Mac free and cancels the job after 15 minutes: read its annotation before looking for a bug, and run it again. It runs on each pull request, not on `main`.
 
 The `Dockerfile` pins `node:24-alpine` by digest: a fix in that image only arrives by merging the pull request that Dependabot opens each week.
 
@@ -52,11 +68,32 @@ What the user sees is not a detection: Defender finds nothing in the zip (checke
 
 | Option | Cost | Result |
 |---|---|---|
-| Microsoft Store (MSIX) | Free for individuals | Microsoft signs the package: no warning, and it updates on its own. Needs work first: other programs cannot run the `node.exe` of a Store app, so the MCP entry of each AI needs an app execution alias, and the shortcut too |
+| Microsoft Store (MSIX) | Free for individuals | Microsoft signs the package: no warning, and it updates on its own. The package is ready: [Microsoft Store](#microsoft-store) |
 | SignPath Foundation | Free for open source | Signs an `.exe` or `.msi` with their name as publisher. Asks for a published release and two-factor authentication. Windows still warns until the file gets reputation |
 | Azure Artifact Signing | Monthly fee | For individuals it was only open to the USA and Canada when this was written |
 
 A `.cmd` cannot be signed: the last two need a small `.exe` launcher.
+
+## Microsoft Store
+
+`node dev/build-portable.js && node dev/build-store.js` makes `dist/store/Atalaya-<version>-x64.msix` from the portable folder (it needs the Windows SDK). It is not signed: Microsoft signs it. `dev/store/try.ps1` installs it, tries it with temporary data and removes it; on a computer it needs the developer mode of Windows, and in the CI it also signs it with a throwaway certificate and tries the Start menu and the start with the computer.
+
+What is different in that copy (`app/store.js`, `kindOf` gives `store`):
+
+- Its folder is read only and its name changes with each version, and other programs cannot run what is inside. From outside it is reached through the alias `atalaya-node.exe`, which is its `node.exe`: an alias ignores the parameters of the manifest, so the entry of each AI and the start with the computer say what to load with `-e`, and the path comes from `process.execPath`.
+- It does not update itself or ask GitHub: Windows updates it. There is no desktop shortcut to create, because it is in the Start menu.
+- Windows redirects what a packaged app creates in `AppData`, but not what it writes in folders that already exist (tried on Windows 11): that is why connecting Claude Desktop works without asking for more capabilities.
+- `node.exe` is a console program: a console window shows for a moment when it opens from the Start menu. Avoiding it needs a compiled launcher.
+- Uninstalling it leaves the data, the entries of the AI apps and the start with the computer: remove those two first from the page.
+
+**To publish it** (the account belongs to the owner):
+
+1. Open an individual developer account (free) at [storedeveloper.microsoft.com](https://storedeveloper.microsoft.com) and reserve the name.
+2. Copy Name, Publisher and PublisherDisplayName from "Product identity" to `dev/store/identity.json`. The ones there now are only for trying it: with them Microsoft refuses the package.
+3. Take the `store` artifact from the run of the release (it is kept for 30 days) and upload it in Partner Center. The first time it also asks for the age rating, the screenshots and why it needs `runFullTrust` (it is a desktop program: it runs a local server and reads the files the user chooses). Say in the description that extensions are optional programs from others: policy 10.2.2 looks at code that is downloaded, and only the review will tell whether it is accepted.
+4. For the next versions, only the new package.
+
+**Sending it from the CI** is only possible once the first one is live, and needs a Microsoft Entra application with the Manager role in Partner Center, and its four values as secrets. The way is still to be decided by the owner: the action of Microsoft is not allowed in the settings of this repository, which only admit those of GitHub.
 
 ## Docker
 
@@ -83,7 +120,7 @@ A `.cmd` cannot be signed: the last two need a small `.exe` launcher.
 - **Files:** `web/pages/<lang>/*.html` (the first line is title and description), `web/style.css`, `web/drawings.js` (the towers, as SVG), `web/fonts/` (Rokkitt for titles and Libre Franklin for text, served from here, each with its OFL license), `web/img/` (the screenshots of the home page), `web/community.json` (extensions and packages from others, written and checked by `web/community.js`: see [extensions.md](extensions.md)). `node web/build.js` writes `dist/web`; everything in the page of each extension comes from its own files (`extension.json`, `how.<lang>.md`, `server.js`).
 - **The look:** watchtowers that signal to each other, with smoke by day and fire by night. Orange is only for the fire and for what is pressed. No text goes over a drawing (see [accessibility.md](accessibility.md)). The screenshots of `web/img/` are taken with a taller window and cut at 860 px, so that no cut text shows behind the battlements: `docs/img/board.*` does not work there.
 - **The fonts** are cut to what the web uses: Latin alphabets (Latin-1 and Latin Extended-A), and only the weights of `web/style.css` (Rokkitt at 750, Libre Franklin from 400 to 700). They went from 321 to 44 KB. For another weight or alphabet, take the font again from [google/fonts](https://github.com/google/fonts/tree/main/ofl) and cut it with fonttools, outside the repo: `fonttools varLib.instancer Rokkitt.ttf wght=750` (or `wght=400:700`), then `pyftsubset <file> --unicodes=U+0020-007E,U+00A0-017F,U+2010-2044,U+20AC,U+2122,U+2190-2193,U+2212 --flavor=woff2`.
-- **The logo** is the A of Atalaya as a tower: `docs/img/logo.svg` (READMEs and web), the `favicon` of `core/page/index.html` (also the one in the sidebar), and `app/atalaya.svg` and `app/atalaya.ico` for the shortcuts. `docs/img/social.png` and the screenshots show it too: change all of them together.
+- **The logo** is the A of Atalaya as a tower: `docs/img/logo.svg` (READMEs and web), the `favicon` of `core/page/index.html` (also the one in the sidebar), and `app/atalaya.svg` and `app/atalaya.ico` for the shortcuts. `docs/img/social.png` and the screenshots show it too: change all of them together. Windows remembers an icon by its path, so the shortcut uses a copy in the data folder with its fingerprint in the name (`atalaya-<8 digits>.ico`); when the logo changes, "On your computer" offers to put the new one.
 - **The catalog:** the filter by use is only CSS (`:has()`): in a browser without it, everything is shown. "Install in Atalaya" is a link to `http://127.0.0.1:6431/#install=<address>`: it only leaves the address written in "Install another" (any page could link there), and the address is also there to copy, for another port or with Atalaya closed.
 - **The demo** (`/<lang>/demo/`): the page of Atalaya as it is, with nothing to install. `web/build.js` copies `core/page/`, `core/rules.js`, `core/boards.js` and the sample boards of `dev/examples/`, and puts `web/demo.js` before them, which answers `/api/…` and the live events inside the tab. So it is never behind the real one. `environment.demo` in `GET /api/app` tells the page to hide what needs a computer (extensions, shortcuts, AI). Nothing written in it leaves the tab, and reloading starts again. A new route the page calls on load has to be answered there too: `web/web.test.js` and `node dev/a11y.js --web` fail if it does not start.
 - **What it promises:** `privacy.html` says everything Atalaya keeps, where, and every time it goes out to the internet; `accessibility.html` is the accessibility statement. Change them, with their date, in the same change that makes them untrue.
@@ -99,7 +136,7 @@ A `.cmd` cannot be signed: the last two need a small `.exe` launcher.
 
 `app/update.js`. Off until the user turns it on (`prefs.updates`: `off`, `notify` or `auto`), in the guide, "On your computer". Then, once a day, it asks the GitHub API for the latest release of the `repository` of `package.json`, and the page says so in its footer. "Look now" asks once without turning anything on. Nothing about the user is sent.
 
-- **Only the portable folder updates itself**, on any system. A clone is told `git pull`, Docker `docker compose pull`, and any other copy gets the link.
+- **Only the portable folder updates itself**, on any system. A clone is told `git pull`, Docker `docker compose pull`, the one of the Store is updated by Windows, and any other copy gets the link.
 - **What it trusts:** a file of the releases of the `repository` of `package.json`, whose SHA-256 is the one GitHub gives. Any other thing is not installed. The attestation is not checked here: it needs `gh`.
 - **How it changes the folder** (`swap`): it renames file by file to `.previous/` and puts the new ones in place; if one fails, all of them go back. A running `node.exe` can be renamed but not deleted, so the MCP server of an open AI keeps working with the old one until that AI restarts it. The next start deletes `.previous/`.
 - Then it opens the new `app/launch.js`, which already knew how to take the place of an older running Atalaya. The page notices the new version and reloads, unless something is half written.

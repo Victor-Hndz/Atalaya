@@ -14,7 +14,7 @@
 
 CI runs the tests on Linux (Node 22) and Windows (Node 24), and both must pass before merging.
 
-**Publishing a version** (maintainers): raise `version` in `package.json` through a pull request, with what is new in `docs/releases/<version>.en.md` and `.es.md` (without them it is not published). Then tag `main` with `v<version>` and push the tag. The release and the file of each system are created on their own.
+**Publishing a version** (maintainers): raise `version` in `package.json` through a pull request, with what is new in `docs/releases/<version>.en.md` and `.es.md` (without them it is not published). Then tag `main` with `v<version>` and push the tag. The file of each system and the Docker image are tried, published and checked on their own; the package for Microsoft Store is uploaded by hand ([distribution.md](docs/ia/distribution.md)).
 
 By taking part you accept the [code of conduct](CODE_OF_CONDUCT.md), and your changes are published under the [MIT license](LICENSE) of the project.
 
@@ -32,6 +32,6 @@ By taking part you accept the [code of conduct](CODE_OF_CONDUCT.md), and your ch
 
 La CI pasa los tests en Linux (Node 22) y Windows (Node 24), y los dos tienen que pasar antes de fusionar.
 
-**Publicar una versión** (mantenedores): sube `version` en `package.json` con una pull request, con las novedades en `docs/releases/<versión>.es.md` y `.en.md` (sin ellas no se publica). Después etiqueta `main` con `v<versión>` y sube la etiqueta. La versión y el fichero de cada sistema se crean solos.
+**Publicar una versión** (mantenedores): sube `version` en `package.json` con una pull request, con las novedades en `docs/releases/<versión>.es.md` y `.en.md` (sin ellas no se publica). Después etiqueta `main` con `v<versión>` y sube la etiqueta. El fichero de cada sistema y la imagen de Docker se prueban, se publican y se comprueban solos; el paquete de Microsoft Store se sube a mano ([distribution.md](docs/ia/distribution.md)).
 
 Al participar aceptas el [código de conducta](CODE_OF_CONDUCT.md#español), y tus cambios se publican con la [licencia MIT](LICENSE) del proyecto.
