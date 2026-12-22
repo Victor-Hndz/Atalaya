@@ -163,6 +163,7 @@ const SCREENS = {
   'tarjeta nueva': 'await openCard(null);',
   columna: 'openColumn(board.columns[1]);',
   ajustes: "openBoard(); document.querySelector('details.advanced').open = true;",
+  'colores elegidos': "const all = L.SWATCHES; board.columns = all.map((color, i) => ({ id: 'c' + i, name: 'Fase ' + i, role: '', color })); board.epics = all.map((color, i) => ({ ...board.epics[0], id: 'E-' + (i + 1), title: 'Épica ' + i, color, groups: [], archived: false })); const base = board.cards[0]; board.cards = all.map((color, i) => { board.people['p' + i] = { name: 'Persona ' + i, color }; return { ...base, id: 'T-' + (i + 1), epic: 'E-' + (i + 1), group: '', column: 'c' + i, owners: ['p' + i], parent: '', dependsOn: [], archived: false }; }); render();",
   importar: 'openImport();',
   épicas: "openEpics('E-1');",
   catálogos: 'openCatalogs();',
