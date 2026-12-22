@@ -252,7 +252,7 @@ function serveWeb(folder) {
     const file = path.join(f.parentPath, f.name);
     return [`/${path.relative(folder, file).split(path.sep).join('/')}`, fs.readFileSync(file)];
   }));
-  const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ttf': 'font/ttf' };
+  const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
   const server = http.createServer((req, res) => {
     const name = req.url.endsWith('/') ? `${req.url}index.html` : req.url;
     if (!files.has(name)) return res.writeHead(404).end();

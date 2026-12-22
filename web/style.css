@@ -1,7 +1,7 @@
 /* La web pública: atalayas que se avisan de una a otra. De día con humo y de noche con fuego, según el sistema.
    El naranja es solo del fuego y de lo que se pulsa. Los dibujos están en drawings.js. */
-@font-face { font-family: Rokkitt; src: url("fonts/Rokkitt.ttf"); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: "Libre Franklin"; src: url("fonts/LibreFranklin.ttf"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: Rokkitt; src: url("fonts/Rokkitt.woff2"); font-weight: 750; font-display: swap; }
+@font-face { font-family: "Libre Franklin"; src: url("fonts/LibreFranklin.woff2"); font-weight: 400 700; font-display: swap; }
 :root {
   color-scheme: light dark;
   --page: #f6f8f4; --text: #1d2a20; --soft: #44543f; --link: #22552f; --fire: #b43a07; --on-fire: #ffffff; --deep: #2c472b; --on-deep: #f2f5ea;
