@@ -44,7 +44,7 @@ Anything else in the folder (tests, docs, `server.js`, `extension.json`) is neve
 - `atalaya`: the versions of Atalaya it works with, conditions separated by spaces (`>=2.1.0 <3.0.0`; `>=`, `>`, `<`, `<=`, `=`). Outside the range it is not installed; one already installed is not loaded, and the section shows it as not working, with the reason, so the user can remove it. A board that had it on keeps its settings.
 - `deprecated`: a text that says it is obsolete and what to use instead. It still works; its page and the install dialog show the text.
 - `programs`: programs of the computer it needs (`gh`, `az`). The section says whether each one is in the `PATH`; nothing is run to check it.
-- `settings`: its settings on a board, painted as a form in its page. Types `text`, `number`, `boolean`, `list` (of texts); options `label` and `help` per language, `placeholder`, and `advanced: true` to put it under "Advanced". The server refuses a declared setting of another type. Settings it does not declare (objects, for instance) go in the JSON of "Advanced". An empty field is removed: the extension uses its default.
+- `settings`: its settings on a board, painted as a form in its page. Types `text`, `number`, `boolean`, `list` (of texts); options `label` and `help` per language, `placeholder`, `advanced: true` to put it under "Advanced", and `private: true` when its value belongs to this computer or this person: it is never written to a shared board ([sharing.md](sharing.md)). The server refuses a declared setting of another type. Settings it does not declare (objects, for instance) go in the JSON of "Advanced". An empty field is removed: the extension uses its default.
 - `roles`: column roles the board must have to enable it. Extensions find columns **by role, never by name or id** (`ctx.column('doing')`).
 - `requires`: other extensions that must be enabled on the same board.
 - `exclusive`: `true` if its settings can only be on one board (`share`: two boards with the same share would write to the same journal). A new board from a JSON copy starts without the extension and `private`.
@@ -138,23 +138,34 @@ Atalaya.register('git', {
 
 ## Install one, and publish yours
 
-In "Extensions" (menu on the left), "Install another extension", the user pastes the address of a public GitHub repository, or of a folder in it (`https://github.com/owner/repo/tree/main/folder`). The page shows what the extension is, whose and which commit; only after accepting is that same commit installed in `<data>/extensions/<name>/`, with its origin in `.origin.json`. It works at once, without a restart. "Look for changes" does the same with the latest commit, and "Uninstall" asks to turn it off on every board first (`app/install.js`).
+In "Extensions" (menu on the left), "Install another", the user says where it is. It works for extensions and for packages (`app/install.js`):
+
+| Source | How it is read | `commit` |
+|---|---|---|
+| `https://github.com/owner/repo`, or a folder in it (`…/tree/main/folder`) | The public address, without a session | The commit |
+| The same, when the repository is private | `gh api`, with the user's own session, only after the public address answers 404. Atalaya never sees nor keeps a token | The commit |
+| The full path of a folder or a `.zip` (this computer, a network drive, a synced company folder) | Read from there; dot-files are left out | `sha256` of its files, the same for the folder and its `.zip` |
+
+The page shows what it is, whose and which commit or fingerprint; only after accepting is exactly that installed in `<data>/extensions/<name>/` or `<data>/packages/<name>/`, with its origin in `.origin.json`. If it changed in between, 409: look again. It works at once, without a restart. "Look for changes" does the same with what is there now, and "Uninstall" asks to turn it off on every board first. At most 20 MB; a `.zip` with paths outside its folder, or with a password, is refused.
 
 - **It is a program.** `server.js` runs with the user's permissions and `page.js` inside the page: there is no sandbox. That is why nothing is installed or updated on its own, and why the MCP has no tool for it: only the user installs, on the page. The MCP can turn on one that is already installed (`enable_extension`, which shows its `description`: name its settings there), but not write the settings of an `exclusive` one. Never do it for them through the API unless they ask for that extension.
 - An installed extension that clashes or does not start is not installed, and the previous version stays. If it breaks later, it is left out at start with a line in `atalaya.log`, and Atalaya opens without it.
-- One made by hand works too: put its folder in `<data>/extensions/` and restart.
+- One made by hand works too: put its folder in `<data>/extensions/` (or `<data>/packages/`) and restart.
+- **Private ones** are those that did not come from a public repository: a folder, a `.zip`, a private repository, `config.json` or by hand. They carry `private: true` in `GET /api/extensions` and `GET /api/packages`. Their names never go to `atalaya.log`, "Look for changes" only asks the place they came from, and on a shared board they stay on this computer unless the user ticks them ([sharing.md](sharing.md)).
 - **To publish one:** a public repository with `extension.json` at the root (or a folder for each), `about` in Spanish and English, no dependencies and no build: what is in the repository is what runs. To appear in the catalog of the web, add it to `web/community.json` in a pull request.
 
 ## Package
 
-A folder with `atalaya-package.json`, loaded from `~/.atalaya/config.json` (`{"packages": ["/path/to/package"]}`), with its own extensions in `<package>/extensions/`:
+Extensions, columns and settings ready for a way of working. A folder with `atalaya-package.json` and, if it has any, its own extensions in `<package>/extensions/`. It is installed on the page like an extension (see above) and has its page in the same list. `~/.atalaya/config.json` (`{"packages": ["/path/to/package"]}`) still loads one from its own folder, for whoever develops it: that one is updated and removed there.
 
 ```json
 {
   "name": "acme",
-  "title": "ACME",
   "version": "1.0.0",
-  "description": "…",
+  "author": "…",
+  "license": "…",
+  "atalaya": ">=2.1.0",
+  "about": {"es": {"title": "ACME", "text": "…"}, "en": {"title": "ACME", "text": "…"}},
   "extensions": {"hours": {}, "azure-prs": {"organization": "https://dev.azure.com/acme", "production": "prod"}},
   "board": {
     "columns": [{"id": "todo", "name": "To do", "role": "todo"}, {"id": "doing", "name": "Doing", "role": "doing"}, {"id": "done", "name": "Done", "role": "done"}],
@@ -164,7 +175,11 @@ A folder with `atalaya-package.json`, loaded from `~/.atalaya/config.json` (`{"p
 }
 ```
 
-`POST /api/boards {title, package}` creates a board from it: its columns, catalogs and extension data, with its extensions enabled. After that the board is independent: changing the package does not change existing boards. Extensions are chosen per board (`PUT /api/boards/:id/extensions`, or the board dialog on the page).
+`author`, `license`, `atalaya`, `deprecated` and `about` mean the same as in an extension; the older `title` and `description` still work. A package goes in whole or not at all: if one of its extensions clashes or does not start, nothing of it is installed.
+
+- **New board:** `POST /api/boards {title, package}` creates it with its columns, catalogs and extension data, and its extensions enabled. After that the board is independent: changing the package does not change existing boards.
+- **On a board that exists:** `POST /api/boards/:id/package {package}` answers what it would do and writes nothing; with `apply: true` it does it, in one change that can be undone. It only adds: columns, types, sizes, validations, extensions, and settings the board does not have. What clashes stays as the board has it and is listed in `keep`; what stops it (a missing extension or role, an extension that can only be on one board) is in `problems`, and then `apply` is a 409.
+ Extensions are chosen per board (`PUT /api/boards/:id/extensions`, or the board dialog on the page).
 
 ## Extensions in this repo
 

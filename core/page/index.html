@@ -313,7 +313,7 @@ dialog.drawer form { height: 100%; grid-template-columns: minmax(0, 1fr); grid-t
 .swatches input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
 #askDialog { width: min(440px, calc(100vw - 24px)); }
 #askDialog h2 .warn { color: var(--c5); }
-#askText { margin: 0; color: var(--muted); white-space: pre-line; }
+#askText { overflow-wrap: anywhere; margin: 0; color: var(--muted); white-space: pre-line; }
 #viewDialog { width: min(980px, calc(100vw - 24px)); }
 #viewDialog:has(.keys) { width: min(440px, calc(100vw - 24px)); }
 #viewDialog .box { grid-template-rows: auto minmax(0, 1fr) auto; max-height: calc(100vh - 34px); }
@@ -389,9 +389,9 @@ details.advanced[open] { display: grid; gap: 6px; }
 #extBody { overflow: auto; display: grid; grid-auto-rows: max-content; gap: 14px; align-content: start; padding: 2px; }
 #extBody h3 { margin: 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 #extBody h3 small { font-weight: 400; font-size: 12px; }
-#extBody h4 { margin: 0; font-size: 13px; }
-#extBody p { margin: 0; max-width: 72ch; overflow-wrap: anywhere; }
-#extBody ul, #extBody ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+#extBody h4, .plan h4 { margin: 0; font-size: 13px; }
+#extBody p, .plan p { margin: 0; max-width: 72ch; overflow-wrap: anywhere; }
+#extBody ul, #extBody ol, .plan ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 #extBody .fields { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
 #extBody details.box { display: grid; gap: 10px; }
 #extBody textarea { width: 100%; font-family: Consolas, ui-monospace, monospace; }
@@ -913,8 +913,11 @@ const TEXTS = {
       [/^the board files are busy.*$/, 'otro programa tiene abiertos los ficheros del tablero: prueba otra vez'], [/^board not found: .+$/, 'ese tablero ya no existe'], [/^route not found$/, 'Atalaya se ha actualizado: recarga la página'],
       [/^extension not active on this board: (.+)$/, 'la extensión $1 no está activa en este tablero'], [/^extension not found: (.+)$/, 'la extensión $1 no está instalada'], [/^settings of (\S+) must be an object$/, 'la configuración de $1 no es válida'],
       [/^extensions must be an object .+$/, 'la configuración de las extensiones no es válida'], [/^(\S+) must be a number( ≥ 0)?$/, '$1 tiene que ser un número$2'], [/^archiveAfterH must be .+$/, 'las horas para archivar tienen que ser 0 o más'],
-      [/^that is not the address of a GitHub repository .+$/, 'esa no es la dirección de un repositorio de GitHub (https://github.com/dueño/nombre)'], [/^GitHub has no public repository or branch there$/, 'GitHub no tiene ahí ningún repositorio público ni esa rama'],
-      [/^there is no Atalaya extension there: .+$/, 'ahí no hay una extensión de Atalaya: su carpeta debe tener un extension.json válido'], [/^there is already an extension called (.+)$/, 'ya hay una extensión llamada $1'], [/^turn it off first in: (.+)$/, 'desactívala antes en: $1'],
+      [/^that is not the address of a GitHub repository .+$/, 'eso no es la dirección de un repositorio de GitHub (https://github.com/dueño/nombre) ni la ruta completa de una carpeta o un .zip'], [/^GitHub has no public repository or branch there.*$/, 'GitHub no tiene ahí ningún repositorio público ni esa rama. Si es privado, inicia sesión antes con: gh auth login'],
+      [/^there is no Atalaya extension there: .+$/, 'ahí no hay una extensión ni un paquete de Atalaya: su carpeta debe tener un extension.json o un atalaya-package.json válido'],
+      [/^there is no folder or file with that path$/, 'no hay ninguna carpeta ni fichero con esa ruta'], [/^choose a folder or a \.zip file$/, 'elige una carpeta o un fichero .zip'], [/^the \.zip file is damaged or is not one$/, 'el .zip está dañado o no lo es'],
+      [/^the \.zip file has paths outside its folder$/, 'el .zip lleva rutas que salen de su carpeta: no se abre'], [/^the \.zip file has a password .+$/, 'el .zip tiene contraseña o una compresión que Atalaya no sabe abrir'],
+      [/^it is larger than (.+)$/, 'ocupa más de $1'], [/^it has changed since you looked at it: .+$/, 'ha cambiado desde que lo miraste: vuelve a mirarlo'], [/^package not found: (.+)$/, 'el paquete $1 no está instalado'], [/^there is already an extension called (.+)$/, 'ya hay una extensión llamada $1'], [/^turn it off first in: (.+)$/, 'desactívala antes en: $1'],
       [/^the extension does not start: (.+)$/, 'la extensión no arranca y no se ha instalado: $1'], [/^the repository is larger than (.+)$/, 'el repositorio ocupa más de $1'], [/^another extension is being installed: .+$/, 'ya se está instalando otra: prueba en un momento'],
       [/^GitHub does not answer: .+$/, 'GitHub no contesta: comprueba la conexión'], [/^GitHub answered (\d+): .+$/, 'GitHub ha contestado $1: prueba más tarde'], [/^the download was cut: .+$/, 'la descarga se ha cortado: prueba otra vez'],
       [/^the downloaded file is not .+$/, 'lo descargado no es la versión publicada: no se ha instalado nada'], [/^GitHub does not give the fingerprint .+$/, 'GitHub no da la huella del fichero: descárgalo a mano'], [/^an update is already in progress$/, 'ya se está actualizando'],
@@ -1344,7 +1347,7 @@ function swatches(container, input, value) {
 window.Atalaya = { register: (name, value) => { hooks[name] = value; } };
 
 // Nombre y explicación de una extensión para quien usa la página (about de su extension.json).
-const aboutExtension = (x) => x.about?.[lang] ?? x.about?.en ?? { title: x.name, text: x.description ?? '' };
+const aboutExtension = (x) => x.about?.[lang] ?? x.about?.en ?? { title: x.title || x.name, text: x.description ?? '' };
 const activeExtensions = () => Object.keys(board.extensions ?? {}).filter((name) => catalog[name]);
 
 function loadScripts() {
@@ -1394,7 +1397,7 @@ function extContext(name) {
     data: board.ext?.[name] ?? {},
     url: (rest = '') => boardUrl(`/ext/${encodeURIComponent(name)}/${rest}`),
     errorText: fromServer,
-    openGuide: () => openExtensions(name),
+    openGuide: () => openExtensions(name), extTitle,
     showBoard: (id) => { prefs.board = id; savePrefs(); return refresh(); },
     homepage: site, docsLink,
     openView,
@@ -1485,7 +1488,7 @@ async function load() {
   me = user;
   catalog = Object.fromEntries(extensions.map((e) => [e.name, e]));
   brokenExtensions = broken ?? [];
-  packages = pkgs.packages;
+  packages = [...pkgs.packages, ...pkgs.broken];
   const current = prefs.board;
   const selected = boards.some((b) => b.id === current) ? current : boards[0].id;
   $('board').replaceChildren(...boards.map((b) => new Option(b.title, b.id, false, b.id === selected)));
@@ -2742,13 +2745,20 @@ $('helpBtn').addEventListener('click', () => run(openGuide()));
 $('updateBtn').addEventListener('click', () => run(openGuide('computer')));
 $('scrim').addEventListener('click', closeSide);
 $('newCardBtn').addEventListener('click', () => openCard(null));
-$('newBoardBtn').addEventListener('click', async () => {
+// Con pkg, ya se sabe de qué paquete; sin él, se pregunta si hay alguno.
+async function newBoard(pkg) {
   const title = await ask({ title: t('newBoardTitle'), input: true });
   if (!title) return;
-  const pkg = packages.length ? await ask({ title: t('newBoardPackage'), choices: [['', t('noPackage')], ...packages.map((p) => [p.name, p.title])] }) : '';
+  const usable = packages.filter((p) => !p.problem);
+  pkg ??= usable.length ? await ask({ title: t('newBoardPackage'), choices: [['', t('noPackage')], ...usable.map((p) => [p.name, aboutExtension(p).title])] }) : '';
   if (pkg === null) return;
-  run(api('POST', '/api/boards', { title, lang, ...(pkg ? { package: pkg } : {}) }).then(({ board: created }) => { prefs.board = created.id; savePrefs(); refresh(); }));
-});
+  const { board: created } = await api('POST', '/api/boards', { title, lang, ...(pkg ? { package: pkg } : {}) });
+  prefs.board = created.id;
+  savePrefs();
+  $('extDialog').close();
+  await refresh();
+}
+$('newBoardBtn').addEventListener('click', () => run(newBoard()));
 $('showArchived').addEventListener('change', () => {
   showArchived = $('showArchived').checked;
   prefs.showArchived = showArchived;

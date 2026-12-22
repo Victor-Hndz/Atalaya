@@ -14,11 +14,18 @@
 {{community}}
 <h2 id="install">Install someone else's</h2>
 <ol>
-<li>Copy the address of its GitHub repository.</li>
-<li>In <strong>Extensions</strong>, at the end of the list, go to <strong>Install another extension</strong> and paste it.</li>
+<li>Copy the address of its GitHub repository or, if you were given a folder or a <code>.zip</code>, its full path.</li>
+<li>In <strong>Extensions</strong>, at the end of the list, go to <strong>Install another</strong> and paste it.</li>
 <li>Atalaya shows you what it is, whose and which exact version. If you accept, that very one is installed and you can turn it on.</li>
 </ol>
+<p>Those of your company need not be published: leave them in a shared folder or in a private repository. For a private one, Atalaya uses the <a href="https://cli.github.com">gh</a> session you have open on the computer. A private one is not on this page and, if you share a board that uses it, it stays on your computer unless you tick it.</p>
 <p class="note"><strong>An extension is a program.</strong> It can read and change your boards and the files of your user. Install only those of people you trust. None updates on its own: <strong>Look for changes</strong> shows you the new one and you decide.</p>
+<h2 id="packages">Packages</h2>
+<p>A package brings together extensions, columns, task types and settings, ready for a way of working, such as a team's. It is installed the same way, from <strong>Install another</strong>, and has its page in the same list:</p>
+<ul>
+<li><strong>Make a board with it</strong> gives you a new one with everything in place.</li>
+<li><strong>Add it to this board</strong> shows you first what is added and what clashes. It only adds: what you already have stays as it is, and it can be undone.</li>
+</ul>
 <h2 id="publish">Make yours</h2>
 <p>An extension is a folder with an <code>extension.json</code> and, if it needs it, code for the server and for the page. No dependencies and no build. This one adds a "Client" field to each card:</p>
 <pre><code>{
@@ -31,4 +38,4 @@
   "fields": { "card": { "client": { "type": "text" } } },
   "labels": { "es": { "client": "Cliente" }, "en": { "client": "Client" } }
 }</code></pre>
-<p>Push it to a public repository and it can already be installed with its address. What an extension can do is in <a href="{{repo}}/blob/main/docs/ia/extensions.md">the reference</a>. To appear on this page, add it to <a href="{{repo}}/blob/main/web/community.json">community.json</a> in a pull request.</p>
+<p>To try it, install it with the path of its folder. For more people to use it, push it to a public repository and it is installed with its address. What an extension can do is in <a href="{{repo}}/blob/main/docs/ia/extensions.md">the reference</a>. To appear on this page, add it to <a href="{{repo}}/blob/main/web/community.json">community.json</a> in a pull request.</p>

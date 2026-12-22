@@ -17,7 +17,7 @@ const { version: VERSION, homepage: HOMEPAGE, repository: REPOSITORY, bugs: BUGS
 const { createConnector } = require('../app/connect.js');
 const { createDesktop } = require('../app/desktop.js');
 const { createUpdater, relaunch, clean } = require('../app/update.js');
-const { createInstaller, readOrigin } = require('../app/install.js');
+const { createInstaller, readOrigin, isPrivate } = require('../app/install.js');
 
 const DEFAULT_PORT = 6431;
 const DEFAULT_DATA = path.join(os.homedir(), '.atalaya');
@@ -317,6 +317,8 @@ function satisfies(version, range = '') {
   });
 }
 
+const isCompatible = (range) => { try { return satisfies(VERSION, range); } catch { return false; } };
+
 // Un programa del equipo (gh, az) en el PATH, sin ejecutarlo.
 function hasProgram(name) {
   const endings = process.platform === 'win32' ? (process.env.PATHEXT ?? '.EXE;.CMD;.BAT').split(';') : [''];
@@ -346,32 +348,59 @@ function readExtension(folder, extensions, pkg = '') {
   const file = (x) => (fs.existsSync(path.join(folder, x)) ? path.join(folder, x) : '');
   // Cómo se usa, en how.<idioma>.md: texto, nunca HTML (lib. de la página: logic.js, howBlocks).
   const how = Object.fromEntries(['es', 'en'].filter((lang) => file(`how.${lang}.md`)).map((lang) => [lang, fs.readFileSync(file(`how.${lang}.md`), 'utf8').slice(0, 20000)]));
-  return { name, package: pkg, manifest, how, server: file('server.js') ? require(file('server.js')) : {}, pageFile: file('page.js') };
+  return { name, package: pkg, folder, private: false, manifest, how, server: file('server.js') ? require(file('server.js')) : {}, pageFile: file('page.js') };
 }
 
-// Extensiones del repo (extensions/), de los paquetes de config.json (packages: [ruta…]), con las suyas en <paquete>/extensions/, y
-// las que ha instalado el usuario (<datos>/extensions/). Si falla una de las primeras no se arranca; una instalada se deja fuera.
+const foldersWith = (dir, file) => (fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []).filter((name) => !name.startsWith('.')).map((name) => path.join(dir, name)).filter((folder) => fs.existsSync(path.join(folder, file)));
+
+// Un paquete con sus extensiones (<paquete>/extensions/): entra entero o no entra. origin es null en los de config.json.
+function addPackage(dir, extensions, packages, origin = null) {
+  const manifest = readJsonFile(path.join(dir, 'atalaya-package.json'));
+  if (!manifest.name || packages.has(manifest.name)) throw new Error(`${dir}: package without name or defined twice`);
+  if (!satisfies(VERSION, manifest.atalaya)) throw Object.assign(new Error(`package ${manifest.name} needs Atalaya ${manifest.atalaya}`), { manifest, incompatible: true });
+  const own = [];
+  try {
+    for (const folder of foldersWith(path.join(dir, 'extensions'), 'extension.json')) {
+      const ext = readExtension(folder, extensions, manifest.name);
+      extensions.set(ext.name, { ...ext, private: isPrivate(origin) });
+      own.push(ext.name);
+    }
+  } catch (e) {
+    for (const name of own) extensions.delete(name);
+    throw Object.assign(e, { incompatible: Boolean(e.manifest), manifest });
+  }
+  packages.set(manifest.name, { name: manifest.name, dir, manifest, origin, private: isPrivate(origin), own });
+}
+
+// Extensiones del repo (extensions/), de los paquetes de config.json (packages: [ruta…]) y de los instalados (<datos>/packages/), y
+// las que ha instalado el usuario (<datos>/extensions/). Si falla una de las primeras no se arranca; una instalada, o hecha para otra
+// versión de Atalaya, se deja fuera y se dice en la sección Extensiones.
 function loadExtensions(packagePaths, installed) {
   const extensions = new Map();
   const packages = new Map();
   const skipped = [];
-  const foldersIn = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []).filter((name) => !name.startsWith('.')).map((name) => path.join(dir, name)).filter((folder) => fs.existsSync(path.join(folder, 'extension.json')));
-  const addFolder = (dir, pkg) => { for (const folder of foldersIn(dir)) extensions.set(path.basename(folder), readExtension(folder, extensions, pkg)); };
-  addFolder(EXTENSIONS, '');
+  // De una privada no se dice el nombre en los registros.
+  const skip = (kind, folder, origin, e) => {
+    const hidden = isPrivate(origin);
+    console.error(`Atalaya: installed ${kind} left out: ${hidden ? 'a private one; open Extensions to see why' : e.message}`);
+    skipped.push({ kind, name: path.basename(folder), folder, manifest: e.manifest ?? {}, origin, private: hidden, problem: e.message });
+  };
+  for (const folder of foldersWith(EXTENSIONS, 'extension.json')) extensions.set(path.basename(folder), readExtension(folder, extensions));
   for (const p of packagePaths) {
-    const dir = path.resolve(p);
-    const manifest = readJsonFile(path.join(dir, 'atalaya-package.json'));
-    if (!manifest.name || packages.has(manifest.name)) throw new Error(`${dir}: package without name or defined twice`);
-    packages.set(manifest.name, { dir, manifest });
-    addFolder(path.join(dir, 'extensions'), manifest.name);
-  }
-  for (const folder of foldersIn(installed)) {
-    try {
-      extensions.set(path.basename(folder), { ...readExtension(folder, extensions), origin: readOrigin(folder) ?? { source: '', repo: '', commit: '' } });
-    } catch (e) {
-      console.error(`Atalaya: installed extension left out: ${e.message}`);
-      skipped.push({ name: path.basename(folder), manifest: e.manifest ?? {}, origin: readOrigin(folder), problem: e.message });
+    try { addPackage(path.resolve(p), extensions, packages); } catch (e) {
+      if (!e.incompatible) throw e;
+      skip('package', path.resolve(p), null, e);
     }
+  }
+  for (const folder of foldersWith(installed.package, 'atalaya-package.json')) {
+    const origin = readOrigin(folder) ?? { source: '', repo: '', commit: '' };
+    try { addPackage(folder, extensions, packages, origin); } catch (e) { skip('package', folder, origin, e); }
+  }
+  for (const folder of foldersWith(installed.extension, 'extension.json')) {
+    const origin = readOrigin(folder) ?? { source: '', repo: '', commit: '' };
+    try {
+      extensions.set(path.basename(folder), { ...readExtension(folder, extensions), origin, private: isPrivate(origin) });
+    } catch (e) { skip('extension', folder, origin, e); }
   }
   return { extensions, packages, skipped };
 }
@@ -1032,9 +1061,10 @@ function dependencyWarnings(board, card) {
 function createServer(dataDir, options = {}) {
   const clients = new Set();
   const installer = createInstaller({ dataDir, ...options.install });
-  const { extensions: registry, packages, skipped } = loadExtensions(loadConfig(dataDir).packages ?? [], installer.dir);
+  const { extensions: registry, packages, skipped } = loadExtensions(loadConfig(dataDir).packages ?? [], installer.dirs);
   const now = options.now ?? (() => new Date());
   const timers = [];
+  const nameInLogs = (ext) => (ext.private ? 'a private extension' : ext.name);
   const activeOf = (board) => Object.keys(board.extensions).map((n) => registry.get(n)).filter(Boolean);
   const specsOf = (board, kind) => Object.assign({}, ...activeOf(board).map((e) => e.manifest.fields?.[kind] ?? {}));
   // Los campos de las extensiones activas que falten se rellenan con su valor por defecto, sin pasar por el historial.
@@ -1076,6 +1106,58 @@ function createServer(dataDir, options = {}) {
       if (required.length) throw httpError(`extension ${name} needs the extensions: ${required.join(', ')}`);
     }
     return structuredClone(map);
+  };
+
+  // Lo que un paquete añade a un tablero que ya existe. Solo añade: lo que choca se queda como lo tiene el tablero (keep), y lo que
+  // impide que funcione se dice antes (problems). next: las partes que cambian, [[kind, valor]…].
+  const planPackage = (board, manifest) => {
+    const seed = manifest.board ?? {};
+    const [add, keep, problems] = [[], [], []];
+    const after = structuredClone({ columns: board.columns, catalogs: board.catalogs, extensions: board.extensions });
+    const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const lower = (x) => String(x).toLowerCase();
+    // Una columna es la misma si tiene el mismo rol o, sin él, el mismo nombre; las nuevas van detrás de la que les precede.
+    let at = 0;
+    for (const column of seed.columns ?? []) {
+      let twin = after.columns.findIndex((c) => column.role && c.role === column.role);
+      if (twin < 0) twin = after.columns.findIndex((c) => lower(c.name) === lower(column.name));
+      if (twin >= 0) {
+        const mine = after.columns[twin];
+        if (column.role && mine.role !== column.role) keep.push({ kind: 'role', name: mine.name, mine: mine.role, theirs: column.role });
+        at = twin + 1;
+        continue;
+      }
+      const id = !column.id || after.columns.some((c) => c.id === column.id) ? crypto.randomUUID().slice(0, 8) : column.id;
+      after.columns.splice(at++, 0, { role: '', color: '', ...column, id });
+      add.push({ kind: 'column', name: column.name });
+    }
+    for (const list of ['types', 'validations']) {
+      for (const name of seed.catalogs?.[list] ?? []) {
+        if (after.catalogs[list].some((x) => lower(x) === lower(name))) continue;
+        after.catalogs[list].push(name);
+        add.push({ kind: list, name });
+      }
+    }
+    for (const size of seed.catalogs?.sizes ?? []) {
+      const mine = after.catalogs.sizes.find((s) => s.id === size.id);
+      if (!mine) { after.catalogs.sizes.push({ ...size }); add.push({ kind: 'sizes', name: size.id }); }
+      else if (mine.hours !== size.hours) keep.push({ kind: 'sizes', name: size.id, mine: mine.hours, theirs: size.hours });
+    }
+    for (const [name, settings] of Object.entries(manifest.extensions ?? {})) {
+      const mine = after.extensions[name];
+      if (!mine) { after.extensions[name] = structuredClone(settings); add.push({ kind: 'extension', name }); continue; }
+      for (const [key, value] of Object.entries(settings)) {
+        if (mine[key] === undefined) { mine[key] = structuredClone(value); add.push({ kind: 'setting', name, key }); }
+        else if (!equal(mine[key], value)) keep.push({ kind: 'setting', name, key, mine: mine[key], theirs: value });
+      }
+    }
+    const next = Object.entries(after).filter(([kind, value]) => !equal(value, board[kind]));
+    for (const [name, data] of Object.entries(seed.ext ?? {})) {
+      if (!Object.keys(board.ext[name] ?? {}).length) { next.push([`ext:${name}`, structuredClone(data)]); add.push({ kind: 'data', name }); }
+      else if (!equal(board.ext[name], data)) keep.push({ kind: 'data', name });
+    }
+    try { checkExtensions({ ...board, ...after }, after.extensions); } catch (e) { problems.push(e.message); }
+    return { add, keep, problems, next };
   };
 
   const reply = (res, status, body) => {
@@ -1128,6 +1210,15 @@ function createServer(dataDir, options = {}) {
       setState(board, kind, id, value);
     },
     use: (name) => registry.get(name)?.server.api,
+    // Lo que al compartir no sale de este equipo: las extensiones privadas del tablero, con sus campos, y los ajustes private.
+    unshared: () => {
+      const active = activeOf(board);
+      const keys = (e, kind) => Object.keys(e.manifest.fields?.[kind] ?? {});
+      return {
+        extensions: active.filter((e) => e.private).map((e) => ({ name: e.name, card: keys(e, 'card'), epic: keys(e, 'epic') })),
+        settings: Object.fromEntries(active.map((e) => [e.name, Object.entries(e.manifest.settings ?? {}).filter(([, s]) => s.private).map(([key]) => key)])),
+      };
+    },
     // Los demás tableros, solo para mirar sus ajustes.
     others: () => [...boards.values()].filter((b) => b !== board).map(({ id, title, extensions }) => ({ id, title, config: structuredClone(extensions[ext.name] ?? {}) })),
     dir: path.join(dataDir, 'ext', ext.name),
@@ -1222,7 +1313,7 @@ function createServer(dataDir, options = {}) {
       try {
         ext.server.onCommit(entry, context(board, ext, []));
       } catch (e) {
-        console.error('Atalaya: onCommit of %s failed on %s:', ext.name, board.title, e);
+        console.error('Atalaya: onCommit of %s failed on %s:', nameInLogs(ext), board.title, ext.private ? e.message : e);
       }
     }
     return entry;
@@ -1239,12 +1330,12 @@ function createServer(dataDir, options = {}) {
         return { board: { ...board, columns: board.columns.map(stamped), catalogs: stamped(board.catalogs) }, views };
       }
       case 'extensions': {
-        const card = ({ name, package: pkg = '', manifest, origin = null }) => ({
-          name, package: pkg, version: manifest.version ?? '', description: manifest.description ?? '', about: manifest.about ?? {},
+        const card = ({ name, package: pkg = '', manifest, origin = null, private: hidden }) => ({
+          name, package: pkg, private: hidden, version: manifest.version ?? '', description: manifest.description ?? '', about: manifest.about ?? {},
           author: manifest.author ?? '', license: manifest.license ?? '', atalaya: manifest.atalaya ?? '', deprecated: manifest.deprecated ?? '',
           roles: manifest.roles ?? [], requires: manifest.requires ?? [], programs: (manifest.programs ?? []).map((program) => ({ name: program, found: hasProgram(program) })),
           settings: manifest.settings ?? {}, origin, boards: [...boards.values()].filter((b) => name in b.extensions).length,
-          compatible: (() => { try { return satisfies(VERSION, manifest.atalaya); } catch { return false; } })(),
+          compatible: isCompatible(manifest.atalaya),
         });
         return {
           extensions: [...registry.values()].map((x) => ({
@@ -1253,15 +1344,19 @@ function createServer(dataDir, options = {}) {
             tools: (x.server.tools ?? []).map(({ name: tool, description, route, inputSchema }) => ({ name: tool, description, route, inputSchema })),
           })),
           // Las instaladas que no se han podido cargar, con el motivo: se ven y se pueden desinstalar.
-          broken: skipped.map((x) => ({ ...card(x), problem: x.problem })),
+          broken: skipped.filter((x) => x.kind === 'extension').map((x) => ({ ...card(x), problem: x.problem })),
         };
       }
-      case 'packages': return {
-        packages: [...packages.values()].map(({ manifest }) => ({
-          name: manifest.name, title: manifest.title ?? manifest.name, version: manifest.version ?? '',
-          description: manifest.description ?? '', extensions: Object.keys(manifest.extensions ?? {}),
-        })),
-      };
+      case 'packages': {
+        const card = ({ name, manifest, origin, private: hidden, own = [] }) => ({
+          name, title: manifest.title ?? name, version: manifest.version ?? '', description: manifest.description ?? '', about: manifest.about ?? {},
+          author: manifest.author ?? '', license: manifest.license ?? '', atalaya: manifest.atalaya ?? '', deprecated: manifest.deprecated ?? '', compatible: isCompatible(manifest.atalaya),
+          extensions: Object.keys(manifest.extensions ?? {}), own, private: hidden, origin,
+          columns: (manifest.board?.columns ?? []).map((c) => c.name), types: manifest.board?.catalogs?.types ?? [], sizes: (manifest.board?.catalogs?.sizes ?? []).map((s) => s.id),
+          validations: manifest.board?.catalogs?.validations ?? [], boards: [...boards.values()].filter((b) => b.package === name).length,
+        });
+        return { packages: [...packages.values()].map(card), broken: skipped.filter((x) => x.kind === 'package').map((x) => ({ ...card(x), problem: x.problem })) };
+      }
       case 'boards/:/history': {
         getBoard(ids[0]);
         const cardId = url.searchParams.get('card');
@@ -1371,6 +1466,22 @@ function createServer(dataDir, options = {}) {
         fillDefaults(board);
         commit(board, changes);
         return [200, { extensions: board.extensions }];
+      }
+      // Un paquete en un tablero que ya existe: sin apply, solo dice qué añadiría, qué se queda como está y qué lo impide.
+      case 'POST boards/:/package': {
+        const pkg = packages.get(body.package);
+        if (!pkg) throw httpError(`package not found: ${body.package}`, 404);
+        const { next, ...plan } = planPackage(board, pkg.manifest);
+        if (body.apply !== true) return [200, plan];
+        if (plan.problems.length) throw httpError(plan.problems[0], 409);
+        for (const [kind, value] of next) {
+          touch(board, changes, kind);
+          setState(board, kind, null, value);
+        }
+        board.package ||= pkg.manifest.name;
+        fillDefaults(board);
+        commit(board, changes);
+        return [200, plan];
       }
       case 'DELETE boards/:': {
         if (boards.size === 1) throw httpError('the last board cannot be deleted', 409);
@@ -1564,7 +1675,7 @@ function createServer(dataDir, options = {}) {
       await task.run(context(board, ext, changes, { auto: true }));
     } catch (e) {
       rollback(board, changes);
-      console.error(`Atalaya: task of ${ext.name} failed on ${board.title}: ${e.message}`);
+      console.error(`Atalaya: task of ${nameInLogs(ext)} failed on ${board.title}: ${e.message}`);
     }
   };
   // El barrido de las sueltas que han cumplido su plazo en done es del núcleo: queda con via auto-archive y no se deshace.
@@ -1612,20 +1723,34 @@ function createServer(dataDir, options = {}) {
     for (const t of ext.timers) t.unref();
   };
 
-  // Instalar, cambiar o quitar una extensión con el servidor en marcha.
+  // Instalar, cambiar o quitar una extensión o un paquete con el servidor en marcha.
   const usedIn = (name) => [...boards.values()].filter((b) => b.extensions[name]);
   const unloadExtension = (name) => {
-    for (const t of registry.get(name)?.timers ?? []) clearInterval(t);
+    const ext = registry.get(name);
+    if (!ext) return;
+    for (const t of ext.timers ?? []) clearInterval(t);
     registry.delete(name);
-    const folder = path.join(installer.dir, name) + path.sep;
+    const folder = ext.folder + path.sep;
     for (const file of Object.keys(require.cache)) if (file.startsWith(folder)) delete require.cache[file];
   };
-  const loadExtension = (folder) => {
-    const ext = { ...readExtension(folder, registry), origin: readOrigin(folder) };
-    registry.set(ext.name, ext);
-    skipped.splice(0, skipped.length, ...skipped.filter((x) => x.name !== ext.name));
-    for (const b of usedIn(ext.name)) fillDefaults(b);
-    if (options.timers !== false) startTasks(ext);
+  const unloadPackage = (name) => {
+    for (const ext of packages.get(name)?.own ?? []) unloadExtension(ext);
+    packages.delete(name);
+  };
+  const load = (kind) => (folder) => {
+    const name = path.basename(folder);
+    const origin = readOrigin(folder);
+    if (kind === 'package') addPackage(folder, registry, packages, origin);
+    else registry.set(name, { ...readExtension(folder, registry), origin, private: isPrivate(origin) });
+    skipped.splice(0, skipped.length, ...skipped.filter((x) => x.kind !== kind || x.name !== name));
+    for (const ext of kind === 'package' ? packages.get(name).own : [name]) {
+      for (const b of usedIn(ext)) fillDefaults(b);
+      if (options.timers !== false) startTasks(registry.get(ext));
+    }
+  };
+  const turnOffFirst = (names) => {
+    const using = [...new Set(names.flatMap(usedIn))];
+    if (using.length) throw httpError(`turn it off first in: ${using.map((b) => b.title).join(', ')}`, 409);
   };
   // Sin commit solo enseña lo que hay; con él, lo instala.
   let installing = false;
@@ -1634,31 +1759,33 @@ function createServer(dataDir, options = {}) {
     installing = true;
     try {
       const found = await installer.download(source, commit);
-      const { name, version = '', about = {}, description = '', author = '', atalaya = '', deprecated = '' } = found.manifest;
-      const present = registry.get(name) ?? skipped.find((x) => x.name === name);
+      const { kind, manifest } = found;
+      const { name, version = '', about = {}, title = '', description = '', author = '', atalaya = '', deprecated = '' } = manifest;
+      const present = (kind === 'package' ? packages : registry).get(name) ?? skipped.find((x) => x.kind === kind && x.name === name);
+      // Una de Atalaya, de un paquete o de config.json no se cambia por otra con el mismo nombre.
       if (present && !present.origin) throw httpError(`there is already an extension called ${name}`, 409);
-      let compatible = true;
-      try { compatible = satisfies(VERSION, atalaya); } catch { compatible = false; }
+      const compatible = isCompatible(atalaya);
       if (commit && !compatible) throw httpError(`it does not work with this version of Atalaya (${VERSION}): it needs ${atalaya}`, 409);
-      if (commit) await installer.place(found, loadExtension, unloadExtension);
-      return { name, version, about, description, author, atalaya, deprecated, compatible, ...found.origin, runs: found.runs, installed: present?.origin ?? null };
+      const own = kind === 'package' ? foldersWith(path.join(found.ready, 'extensions'), 'extension.json').map((folder) => path.basename(folder)) : [];
+      if (commit) {
+        turnOffFirst((present?.own ?? []).filter((ext) => !own.includes(ext)));
+        await installer.place(found, load(kind), kind === 'package' ? unloadPackage : unloadExtension);
+      }
+      return { kind, name, version, about, title, description, author, atalaya, deprecated, compatible, private: isPrivate(found.origin), own, ...found.origin, runs: found.runs, installed: present?.origin ?? null };
     } finally {
       installing = false;
       installer.clean();
     }
   };
-  const removeExtension = (name) => {
-    const broken = skipped.find((x) => x.name === name);
-    if (!broken && !registry.get(name)?.origin) throw httpError(`extension not found: ${name}`, 404);
-    const using = usedIn(name);
-    if (using.length) throw httpError(`turn it off first in: ${using.map((b) => b.title).join(', ')}`, 409);
-    if (broken) {
-      installer.remove(name);
-      skipped.splice(skipped.indexOf(broken), 1);
-      return;
-    }
-    unloadExtension(name);
-    installer.remove(name);
+  // Al quitar un paquete se van sus extensiones; los tableros creados con él se quedan como están.
+  const uninstall = (kind, name) => {
+    const broken = skipped.find((x) => x.kind === kind && x.name === name && x.origin);
+    const item = broken ?? (kind === 'package' ? packages : registry).get(name);
+    if (!item?.origin) throw httpError(`${kind} not found: ${name}`, 404);
+    turnOffFirst(kind === 'package' ? item.own ?? [] : [name]);
+    if (broken) skipped.splice(skipped.indexOf(broken), 1);
+    else (kind === 'package' ? unloadPackage : unloadExtension)(name);
+    installer.remove(kind, name);
   };
   const openNew = () => (options.relaunch ?? relaunch)({ dataDir, port: server.address().port });
   if (options.timers !== false) {
@@ -1685,8 +1812,8 @@ function createServer(dataDir, options = {}) {
       return reply(res, 200, await setup());
     }
     if (route === 'POST extensions') return reply(res, 200, await installExtension(body));
-    if (route === 'DELETE extensions/:') {
-      removeExtension(id);
+    if (route === 'DELETE extensions/:' || route === 'DELETE packages/:') {
+      uninstall(what === 'packages' ? 'package' : 'extension', id);
       return reply(res, 200, { removed: id });
     }
     if (route === 'POST update') {

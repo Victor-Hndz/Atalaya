@@ -21,7 +21,7 @@ const port = Number(option('port', 6471));
 const lang = option('lang', 'es');
 const only = option('only', '');
 const web = args.includes('--web');
-const LIMIT_MS = 90000;
+const LIMIT_MS = 180000;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 const BROWSERS = {
@@ -144,6 +144,8 @@ function focused() {
 
 // Cada pantalla: cómo se llega a ella desde el tablero de ejemplo. Entre una y otra se recarga la página.
 // Todas las pantallas piden las mismas: las pestañas comparten el tablero, y una que pidiera otras se las quitaría a las demás.
+// Un paquete y una extensión privados, solo en la página.
+const PACKAGE = `packages = [{ name: 'obras', title: 'Obras', version: '1.2.0', author: 'Oficina técnica', description: 'El tablero de las obras.', extensions: ['hours'], own: ['obra'], columns: ['Pendiente', 'En obra'], types: ['Obra'], sizes: ['S'], validations: [], boards: 1, private: true, compatible: true, origin: { source: 'C:/Empresa/Extensiones/Atalaya/obras.zip', repo: '', commit: 'a1b2c3d4' } }];`;
 const EXTENSIONS = "await api('PUT', boardUrl('/extensions'), { git: {}, github: {}, hours: {}, share: {} }); await load(); await w(200);";
 const SCREENS = {
   tablero: '',
@@ -190,8 +192,14 @@ const SCREENS = {
   'extensiones, resumen de horas': `${EXTENSIONS} hooks.hours.keys.r(extContext('hours'));`,
   'extensiones, jornada': `${EXTENSIONS} document.querySelector('#extHeader button.chip, #extHeader .chip')?.click();`,
   'extensiones, compartir': `${EXTENSIONS} [...document.querySelectorAll('#extHeader button')].at(-1).click(); while (!document.querySelector('#viewBody details')) await w(50);`,
-  'extensiones, compartido': `${EXTENSIONS} views.share = { shared: true, online: true, folder: 'C:/OneDrive/Atalaya - Web', epic: '', node: 'ana-pc', entries: 3, recent: {}, presence: [] }; render(); [...document.querySelectorAll('#extHeader button')].at(-1).click();`,
+  'extensiones, compartido': `${EXTENSIONS} views.share = { shared: true, online: true, folder: 'C:/OneDrive/Atalaya - Web', epic: '', node: 'ana-pc', entries: 3, recent: {}, presence: [], private: ['hours'] }; render(); [...document.querySelectorAll('#extHeader button')].at(-1).click();`,
   'extensiones, GitHub': `${EXTENSIONS} board.cards[0].pulls = ['#7']; views.github = { repo: 'acme/web', url: 'https://github.com/acme/web', base: 'main', at: '2026-12-21T10:00:00Z', error: '', runs: [{ name: 'CI', state: 'ok', url: '#' }, { name: 'Lint', state: 'bad', url: '#' }], prs: [{ key: '#7', title: 'Alta de clientes', state: 'OPEN', conflicts: true, review: 'APPROVED', url: '#', branch: 'alta', base: 'main', checks: { ok: 1, pending: 0, failed: [{ name: 'test', url: '#' }] } }, { key: '#6', title: 'Pie', state: 'MERGED', url: '#', branch: 'pie', base: 'main', checks: { ok: 1, pending: 0, failed: [] } }] }; render(); document.querySelector('#extHeader button').click();`,
+  'extensiones: paquete': `${PACKAGE} openExtensions('@obras');`,
+  'extensiones: añadir un paquete': `${PACKAGE} const real = api; api = async (method, url, body) => (url.endsWith('/package') ? {
+      add: [{ kind: 'column', name: 'En obra' }, { kind: 'extension', name: 'hours' }, { kind: 'setting', name: 'hours', key: 'zona' }],
+      keep: [{ kind: 'sizes', name: 'S', mine: 2, theirs: 5 }, { kind: 'role', name: 'En curso', mine: '', theirs: 'site' }], problems: [] } : real(method, url, body));
+    board.mode = 'shared'; openExtensions('@obras'); await addPackage(packages[0]);`,
+  'extensiones, compartir con una privada': `${EXTENSIONS} views.share = { shared: false, private: ['hours'] }; render(); [...document.querySelectorAll('#extHeader button')].at(-1).click(); while (!document.querySelector('#viewBody fieldset + p, #viewBody fieldset + label')) await w(50);`,
   'extensiones, ficha de GitHub': `${EXTENSIONS} openExtensions('github'); $('extBody').scrollTop = 9999;`,
   'extensiones, ficha de Compartir': `${EXTENSIONS} openExtensions('share'); $('extBody').scrollTop = 9999;`,
   // Solo en la página: las demás pantallas, que van a la vez, cambian el mismo tablero.

@@ -147,16 +147,30 @@ function boardPart(board) {
   return board && { title: board.title, archiveAfterH: board.archiveAfterH };
 }
 
-function withoutShare(extensions) {
-  return extensions && Object.fromEntries(Object.entries(extensions).filter(([name]) => name !== 'share'));
+const omit = (value, keys) => (value && keys?.length ? Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key))) : value);
+
+// Lo que no va a la carpeta: las extensiones privadas (nombre, ajustes, datos y campos), salvo las que alguien ha elegido compartir,
+// y los ajustes que cada extensión marca como private. private falta en lo compartido con versiones anteriores: va todo, como iba.
+function unsharedOf(ctx, rt) {
+  const { extensions, settings } = ctx.unshared();
+  const allowed = ctx.board.extensions.share?.private;
+  const there = rt.state?.objects.get(J.objectKey('extensions', null))?.value ?? {};
+  const hidden = allowed ? extensions.filter((e) => !allowed.includes(e.name) && there[e.name] === undefined) : [];
+  return { names: hidden.map((e) => e.name), settings, card: hidden.flatMap((e) => e.card), epic: hidden.flatMap((e) => e.epic) };
 }
+
+const sharedPart = (extensions, { names, settings }) => extensions
+  && Object.fromEntries(Object.entries(omit(extensions, ['share', ...names])).map(([name, value]) => [name, omit(value, settings[name])]));
 
 // Lo que de un cambio local va al diario: el modo y la configuración de share son de cada equipo, y en una épica compartida
 // solo cuentan esa épica, sus tarjetas (una que sale es una baja y una que entra, un alta), las columnas, los catálogos y las
 // extensiones.
-function scope(rt, { kind, id, before, after }) {
+function scope(rt, change, unshared) {
+  const { kind, id } = change;
+  const [before, after] = kind === 'card' || kind === 'epic' ? [omit(change.before, unshared[kind]), omit(change.after, unshared[kind])] : [change.before, change.after];
   if (kind === 'board') return rt.epic ? null : { before: boardPart(before), after: boardPart(after) };
-  if (kind === 'extensions') return { before: withoutShare(before), after: withoutShare(after) };
+  if (kind === 'extensions') return { before: sharedPart(before, unshared), after: sharedPart(after, unshared) };
+  if (kind.startsWith('ext:') && unshared.names.includes(kind.slice(4))) return null;
   if (kind === 'epic' && rt.epic && id !== rt.epic) return null;
   if (kind !== 'card' || !rt.epic) return { before, after };
   const wasIn = before?.epic === rt.epic;
@@ -180,8 +194,8 @@ function stamp(rt, op, hlc) {
   return { ...op, ...(born && { born }), ...(base && { base }), ...(refs && { refs }) };
 }
 
-function opsOf(rt, change, hlc) {
-  const scoped = scope(rt, change);
+function opsOf(rt, change, hlc, unshared) {
+  const scoped = scope(rt, change, unshared);
   if (!scoped) return [];
   return J.diff(change.kind, change.id, scoped.before, scoped.after).map((op) => stamp(rt, op, hlc));
 }
@@ -197,12 +211,13 @@ function record(ctx, rt, hlc, ops, extra = {}) {
 // El estado actual de lo que se comparte, como altas: el volcado al pasar de privado a compartido.
 function snapshotOps(ctx, rt, hlc) {
   const board = ctx.board;
+  const unshared = unsharedOf(ctx, rt);
   const parts = [
     ['columns', null, board.columns], ['catalogs', null, board.catalogs], ['extensions', null, board.extensions], ['board', null, board],
     ...Object.keys(board.ext).map((name) => [`ext:${name}`, null, board.ext[name]]),
     ...board.epics.map((e) => ['epic', e.id, e]), ...board.cards.map((c) => ['card', c.id, c]),
   ];
-  return parts.flatMap(([kind, id, after]) => opsOf(rt, { kind, id, before: null, after }, hlc));
+  return parts.flatMap(([kind, id, after]) => opsOf(rt, { kind, id, before: null, after }, hlc, unshared));
 }
 
 // Una tarjeta o épica privada con el mismo id que una compartida que llega (en una épica compartida, el resto del tablero no
@@ -250,7 +265,14 @@ function apply(ctx, rt) {
     ctx.set('board', null, { title: shared.title, mode: board.mode, archiveAfterH: shared.archiveAfterH ?? board.archiveAfterH });
   }
   for (const kind of ['columns', 'catalogs']) if (shared[kind] && !same(shared[kind], board[kind])) ctx.set(kind, null, shared[kind]);
-  const extensions = shared.extensions && { ...shared.extensions, share: board.extensions.share };
+  // Lo que no viaja se queda como lo tiene este equipo.
+  const unshared = unsharedOf(ctx, rt);
+  const mine = (name) => Object.fromEntries((unshared.settings[name] ?? []).filter((key) => board.extensions[name]?.[key] !== undefined).map((key) => [key, board.extensions[name][key]]));
+  const extensions = shared.extensions && {
+    ...Object.fromEntries(Object.entries(sharedPart(shared.extensions, unshared)).map(([name, value]) => [name, { ...value, ...mine(name) }])),
+    ...Object.fromEntries(unshared.names.map((name) => [name, board.extensions[name]])),
+    share: board.extensions.share,
+  };
   if (extensions && !same(extensions, board.extensions)) ctx.set('extensions', null, extensions);
   const items = { card: new Map(shared.cards.map((c) => [c.id, c])), epic: new Map(shared.epics.map((e) => [e.id, e])) };
   for (const object of [...objects.values()].sort((a, b) => (a.kind === 'epic' ? -1 : 0) - (b.kind === 'epic' ? -1 : 0))) {
@@ -358,6 +380,8 @@ function sharedIn(ctx, folder) {
   return { names, boards };
 }
 
+const names = (value) => (Array.isArray(value) ? value.filter((x) => typeof x === 'string') : []);
+
 // Guarda la configuración local (carpeta, id y épica) y el modo; no va al diario ni se deshace.
 function setShare(ctx, settings, title = ctx.board.title) {
   ctx.set('extensions', null, { ...ctx.board.extensions, share: settings });
@@ -382,16 +406,19 @@ module.exports = {
     const rt = runtimeOf(ctx);
     if (!rt || entry.via === 'share') return;
     const hlc = J.tick(rt.state.clock, ctx.now().getTime(), rt.node);
-    const ops = entry.changes.flatMap((change) => opsOf(rt, change, hlc));
+    const unshared = unsharedOf(ctx, rt);
+    const ops = entry.changes.flatMap((change) => opsOf(rt, change, hlc, unshared));
     // Lo que escribe el servidor solo (una tarea, el autoarchivado) va como automático: no gana a un cambio que no vio.
     if (ops.length) record(ctx, rt, hlc, ops, entry.via ? { auto: true } : {});
   },
   view(ctx) {
     const rt = runtimeOf(ctx);
-    if (!rt) return { shared: false };
+    // Las privadas de este tablero, para elegir al compartirlo.
+    if (!rt) return { shared: false, private: ctx.unshared().extensions.map((e) => e.name) };
     const now = ctx.now().getTime();
     return {
       shared: true, id: rt.id, folder: rt.folder, epic: rt.epic, node: rt.node, online: rt.online, entries: rt.entries.size, presence: rt.presence,
+      private: unsharedOf(ctx, rt).names,
       recent: Object.fromEntries([...rt.recent].map(([id, mark]) => [id, { by: mark.by, seconds: Math.max(0, RECENT_S - Math.round((now - mark.at) / 1000)) }])),
     };
   },
@@ -428,7 +455,7 @@ module.exports = {
       if (ctx.body.create === true) folder = path.join(folder, folderName(ctx.board.title));
       const id = crypto.randomUUID();
       ctx.writeJson(path.join(folder, id, 'share.json'), { format: J.FORMAT, id, title: ctx.board.title, epic, epicTitle, by: ctx.user.id, name: ctx.user.name, createdAt: ctx.now().toISOString() });
-      setShare(ctx, { folder, id, epic });
+      setShare(ctx, { folder, id, epic, private: names(ctx.body.private) });
       const rt = runtimeOf(ctx);
       const hlc = J.tick(rt.state.clock, ctx.now().getTime(), rt.node);
       record(ctx, rt, hlc, snapshotOps(ctx, rt, hlc), { snapshot: true });
@@ -448,9 +475,31 @@ module.exports = {
       const file = path.join(folder, id, 'share.json');
       if (!ID.test(id) || !fs.existsSync(file)) throw ctx.error(`shared board not found: ${id}`, 404);
       const info = JSON.parse(fs.readFileSync(file, 'utf8'));
-      setShare(ctx, { folder, id, epic: info.epic ?? '' }, info.title || ctx.board.title);
+      setShare(ctx, { folder, id, epic: info.epic ?? '', private: [] }, info.title || ctx.board.title);
       syncBoard(ctx);
       return { share: ctx.board.extensions.share };
+    },
+    // Comparte también una extensión privada: su nombre, sus ajustes y sus datos van a la carpeta. No tiene vuelta atrás: lo que
+    // está en los diarios ya lo tienen los demás.
+    'POST private': (ctx) => {
+      const rt = sharedRuntime(ctx);
+      const name = String(ctx.body.name ?? '');
+      const before = unsharedOf(ctx, rt);
+      if (!before.names.includes(name)) throw ctx.error(`extension not found: ${name}`, 404);
+      const { share } = ctx.board.extensions;
+      ctx.set('extensions', null, { ...ctx.board.extensions, share: { ...share, private: [...share.private, name] } });
+      ctx.commit({ via: 'share' });
+      const after = unsharedOf(ctx, rt);
+      const hlc = J.tick(rt.state.clock, ctx.now().getTime(), rt.node);
+      const board = ctx.board;
+      const parts = [['extensions', null, board.extensions], ...board.epics.map((e) => ['epic', e.id, e]), ...board.cards.map((c) => ['card', c.id, c])];
+      const ops = parts.flatMap(([kind, id, value]) => {
+        const [old, now] = [before, after].map((u) => scope(rt, { kind, id, before: null, after: value }, u)?.after);
+        return now ? J.diff(kind, id, old, now).map((op) => stamp(rt, op, hlc)) : [];
+      });
+      if (board.ext[name]) ops.push(...opsOf(rt, { kind: `ext:${name}`, id: null, before: null, after: board.ext[name] }, hlc, after));
+      record(ctx, rt, hlc, ops);
+      return { private: after.names };
     },
     // Compartido → privado: el tablero se queda como está y deja de sincronizarse; el diario propio sigue en la carpeta para los demás.
     'POST stop': (ctx) => {

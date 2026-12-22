@@ -372,3 +372,60 @@ test('a new board from the JSON copy of a shared one starts private and never wr
     assert.deepEqual([card.title, card.column], ['Título nuevo de Luis', 'doing'], who);
   }
 });
+
+test('a private extension stays on this computer: its name, settings, data and fields only travel if somebody chooses it', async () => {
+  for (const who of ['ana', 'luis']) {
+    const dir = path.join(people[who].dir, 'extensions', 'secreta');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'extension.json'), JSON.stringify({ name: 'secreta', version: '1', settings: { planta: { type: 'text' }, clave: { type: 'text', private: true } }, fields: { card: { expediente: { type: 'text' } } } }));
+    await new Promise((ok) => people[who].server.close(ok));
+    await start(who, who === 'ana' ? 'Ana' : 'Luis', who === 'ana' ? 'pc1' : 'pc2');
+  }
+  const place = path.join(root, 'secretos');
+  fs.mkdirSync(place);
+  const ana = await newBoard('ana', 'Obra');
+  const url = `/api/boards/${ana}`;
+  await api('ana', 'PUT', `${url}/extensions`, { share: {}, hours: {}, secreta: { planta: 'P-77', clave: 'solo-ana' } });
+  await api('ana', 'POST', `${url}/cards`, { title: 'Una', expediente: 'EXP-1' });
+  assert.deepEqual((await read('ana', ana)).views.share.private, ['secreta']);
+  const { share } = (await api('ana', 'POST', `${url}/ext/share/start`, { folder: place })).body;
+  await api('ana', 'POST', `${url}/cards`, { title: 'Dos', expediente: 'EXP-2' });
+  const written = () => fs.readdirSync(path.join(place, share.id)).map((name) => fs.readFileSync(path.join(place, share.id, name), 'utf8')).join('\n');
+  assert.doesNotMatch(written(), /secreta|P-77|solo-ana|EXP-|expediente/);
+
+  // Luis se une y usa la suya: tampoco sale, y lo que llega no se la quita.
+  const luis = await newBoard('luis', 'x');
+  await api('luis', 'POST', `/api/boards/${luis}/ext/share/join`, { folder: place, id: share.id });
+  const { board: joined } = await read('luis', luis);
+  assert.deepEqual(Object.keys(joined.extensions).sort(), ['hours', 'share']);
+  await api('luis', 'PUT', `/api/boards/${luis}/extensions`, { ...joined.extensions, secreta: { planta: 'L-1', clave: 'solo-luis' } });
+  await api('ana', 'PUT', `${url}/extensions`, { ...(await read('ana', ana)).board.extensions, git: {} });
+  await sync('ana', 'luis');
+  assert.deepEqual((await read('luis', luis)).board.extensions.secreta, { planta: 'L-1', clave: 'solo-luis' });
+  assert.deepEqual((await read('luis', luis)).board.extensions.git, {});
+  assert.doesNotMatch(written(), /secreta|L-1|solo-luis/);
+
+  // Ana elige compartirla: va todo menos el ajuste marcado private, y cada uno conserva el suyo.
+  assert.deepEqual((await api('ana', 'POST', `${url}/ext/share/private`, { name: 'secreta' })).body, { private: [] });
+  await sync('ana', 'luis');
+  const after = (await read('luis', luis)).board;
+  assert.deepEqual(after.extensions.secreta, { planta: 'P-77', clave: 'solo-luis' });
+  assert.deepEqual(after.cards.map((c) => c.expediente).sort(), ['EXP-1', 'EXP-2']);
+  assert.doesNotMatch(written(), /solo-ana|solo-luis/);
+  const card = after.cards.find((c) => c.title === 'Una');
+  await api('luis', 'PATCH', `/api/boards/${luis}/cards/${card.id}`, { expediente: 'EXP-9', version: card.version });
+  await sync('luis', 'ana');
+  assert.equal((await read('ana', ana)).board.cards.find((c) => c.title === 'Una').expediente, 'EXP-9');
+});
+
+test('a board shared before private extensions existed keeps sending everything it sent', async () => {
+  const place = path.join(root, 'de-antes');
+  fs.mkdirSync(place);
+  const id = await newBoard('ana', 'De antes');
+  await api('ana', 'PUT', `/api/boards/${id}/extensions`, { share: {}, secreta: { planta: 'P-1' } });
+  const { share } = (await api('ana', 'POST', `/api/boards/${id}/ext/share/start`, { folder: place })).body;
+  // Así quedaba la configuración entonces: sin la lista private.
+  const { private: _, ...old } = share;
+  await api('ana', 'PUT', `/api/boards/${id}/extensions`, { share: old, secreta: { planta: 'P-2' } });
+  assert.match(fs.readFileSync(path.join(place, share.id, 'journal-ana-pc1.jsonl'), 'utf8'), /P-2/);
+});

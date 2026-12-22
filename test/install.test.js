@@ -3,6 +3,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
+const zlib = require('node:zlib');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -18,6 +19,13 @@ let base;
 let head = A;
 let asked = [];
 const repos = {};
+// Lo que «gh» contesta con la sesión del usuario: solo ana/privado.
+const askedGh = [];
+const gh = async (url) => {
+  askedGh.push(url);
+  if (!url.startsWith('repos/ana/privado/')) throw new Error('gh: Not Found (HTTP 404)');
+  return url.includes('/commits/') ? Buffer.from(head) : repos[url.split('/').at(-1)];
+};
 
 const api = async (method, url, body) => {
   const res = await fetch(`${base}${url}`, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
@@ -27,9 +35,11 @@ const start = async () => {
   server = createServer(path.join(root, 'data'), {
     timers: false,
     install: {
+      gh,
       request: async (url) => {
         asked.push(url);
-        if (url.includes('/commits/')) return url.includes('/nadie/') ? new Response('', { status: 404 }) : new Response(head);
+        if (/\/(nadie|ana\/privado)\//.test(url)) return new Response('', { status: 404 });
+        if (url.includes('/commits/')) return new Response(head);
         return new Response(repos[url.split('/').at(-1)]);
       },
     },
@@ -157,4 +167,116 @@ test('one made for another version of Atalaya is not installed, and one put by h
   assert.equal((await api('DELETE', '/api/app/extensions/vieja', {})).status, 200);
   assert.equal(fs.existsSync(folder), false);
   assert.equal((await api('GET', '/api/extensions')).body.broken.some((e) => e.name === 'vieja'), false);
+});
+
+// Un .zip hecho a mano: Node no trae cómo y no en todos los sistemas hay con qué.
+function zipOf(files) {
+  const [bodies, index] = [[], []];
+  let at = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const [raw, id] = [Buffer.from(typeof text === 'string' ? text : JSON.stringify(text)), Buffer.from(name)];
+    const data = zlib.deflateRawSync(raw);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50); local.writeUInt16LE(8, 8); local.writeUInt16LE(id.length, 26);
+    const entry = Buffer.alloc(46);
+    entry.writeUInt32LE(0x02014b50); entry.writeUInt16LE(8, 10); entry.writeUInt32LE(data.length, 20); entry.writeUInt32LE(raw.length, 24); entry.writeUInt16LE(id.length, 28); entry.writeUInt32LE(at, 42);
+    bodies.push(local, id, data);
+    index.push(entry, id);
+    at += 30 + id.length + data.length;
+  }
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50); end.writeUInt16LE(Object.keys(files).length, 10); end.writeUInt32LE(at, 16);
+  return Buffer.concat([...bodies, ...index, end]);
+}
+const write = (dir, files) => {
+  for (const [name, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    fs.writeFileSync(path.join(dir, name), typeof text === 'string' ? text : JSON.stringify(text));
+  }
+  return dir;
+};
+const look = (source, commit) => api('POST', '/api/app/extensions', { source, ...(commit && { commit }) });
+
+test('from a folder or a .zip: the same files are what gets installed, and it is marked as private', async () => {
+  const files = { 'extension.json': { name: 'casa', version: '1', about: {} }, 'server.js': routes('casa'), '.git/config': 'x' };
+  const folder = write(path.join(root, 'casa'), files);
+  const { body: found } = await look(`"${folder}"`);
+  assert.deepEqual([found.name, found.private, found.repo, found.source, found.commit.length], ['casa', true, '', folder, 64]);
+  write(folder, { 'server.js': routes('otra') });
+  assert.equal((await look(folder, found.commit)).status, 409, 'it changed after the user saw it');
+  const again = (await look(folder)).body.commit;
+  assert.equal((await look(folder, again)).status, 200);
+  assert.deepEqual([(await listed('casa')).private, (await listed('casa')).origin.commit, (await listed('git')).private], [true, again, false]);
+  assert.equal(fs.existsSync(path.join(root, 'data', 'extensions', 'casa', '.git')), false);
+
+  const zip = path.join(root, 'casa.zip');
+  fs.writeFileSync(zip, zipOf({ 'casa\\extension.json': { name: 'casa', version: '2' }, 'casa\\server.js': routes('zip') }));
+  const zipped = (await look(zip)).body;
+  assert.deepEqual([zipped.version, zipped.installed.commit], ['2', again]);
+  assert.equal((await look(zip, zipped.commit)).status, 200);
+  assert.equal((await listed('casa')).version, '2');
+  assert.equal((await api('DELETE', '/api/app/extensions/casa', {})).status, 200);
+
+  fs.writeFileSync(zip, zipOf({ '../fuera.txt': 'x', 'extension.json': { name: 'casa' } }));
+  assert.match((await look(zip)).body.error, /outside/);
+  assert.equal(fs.existsSync(path.join(root, 'data', 'extensions', 'fuera.txt')), false);
+  fs.writeFileSync(zip, 'no soy un zip, aunque lo parezca por el nombre');
+  assert.match((await look(zip)).body.error, /damaged/);
+  assert.equal((await look(path.join(root, 'no-existe'))).status, 404);
+});
+
+test('a private repository is read with the session of gh, only when GitHub does not show it', async () => {
+  assert.deepEqual(askedGh.filter((url) => url.includes('/saludo/')), [], 'a public one never goes through gh');
+  head = A;
+  const { body: found } = await look('ana/privado');
+  assert.deepEqual([found.name, found.private, found.commit], ['saludo', true, A]);
+  assert.equal((await look('nadie/nada')).status, 404);
+});
+
+test('a package brings its extensions, makes a board, and adds to another one only what it does not have', async () => {
+  const folder = write(path.join(root, 'acme'), {
+    'atalaya-package.json': {
+      name: 'acme', title: 'ACME', version: '1', extensions: { obra: { zona: 'norte', plano: 'A' }, hours: {} },
+      board: {
+        columns: [{ id: 'todo', name: 'Pendiente', role: 'todo' }, { id: 'obra', name: 'En obra', role: 'site' }, { id: 'doing', name: 'Haciendo', role: 'doing' }, { id: 'done', name: 'Hecho', role: 'done' }],
+        catalogs: { types: ['Obra'], sizes: [{ id: 'S', hours: 99 }, { id: 'XXL', hours: 80 }], validations: [] },
+        ext: { obra: { lista: [1] } },
+      },
+    },
+    'extensions/obra/extension.json': { name: 'obra', version: '1', roles: ['site'], settings: { zona: { type: 'text' } }, fields: { card: { parcela: { type: 'text' } } } },
+  });
+  const { body: found } = await look(folder);
+  assert.deepEqual([found.kind, found.title, found.own, found.installed], ['package', 'ACME', ['obra'], null]);
+  const { body: existing } = await api('POST', '/api/boards', { title: 'De antes' });
+  const url = `/api/boards/${existing.board.id}`;
+  assert.equal((await look(folder, found.commit)).status, 200);
+  const [pkg] = (await api('GET', '/api/packages')).body.packages;
+  assert.deepEqual([pkg.name, pkg.private, pkg.own, pkg.columns.length, (await listed('obra')).package], ['acme', true, ['obra'], 4, 'acme']);
+  assert.equal((await api('POST', '/api/boards', { title: 'Nuevo', package: 'acme' })).body.board.columns.length, 4);
+
+  const { body: plan } = await api('POST', `${url}/package`, { package: 'acme' });
+  assert.deepEqual(plan.add.map((x) => `${x.kind} ${x.name}`), ['column En obra', 'types Obra', 'sizes XXL', 'extension obra', 'extension hours', 'data obra']);
+  assert.deepEqual(plan.keep, [{ kind: 'sizes', name: 'S', mine: existing.board.catalogs.sizes.find((s) => s.id === 'S').hours, theirs: 99 }]);
+  assert.deepEqual(plan.problems, []);
+  assert.equal((await api('GET', url)).body.board.columns.length, existing.board.columns.length, 'looking changes nothing');
+  await api('POST', `${url}/package`, { package: 'acme', apply: true });
+  const { board } = (await api('GET', url)).body;
+  assert.deepEqual(board.columns.map((c) => c.role), ['todo', 'site', 'doing', 'done']);
+  assert.deepEqual([board.package, board.extensions.obra, board.ext.obra], ['acme', { zona: 'norte', plano: 'A' }, { lista: [1] }]);
+  assert.deepEqual((await api('POST', `${url}/package`, { package: 'acme' })).body.add, [], 'a second time there is nothing to add');
+
+  // Un ajuste propio se queda, y lo que falta se dice antes de tocar nada.
+  await api('PUT', `${url}/extensions`, { obra: { zona: 'sur' } });
+  assert.deepEqual((await api('POST', `${url}/package`, { package: 'acme' })).body.keep.find((x) => x.kind === 'setting'), { kind: 'setting', name: 'obra', key: 'zona', mine: 'sur', theirs: 'norte' });
+  const { body: other } = await api('POST', '/api/boards', { title: 'Sin rol' });
+  await api('POST', `/api/boards/${other.board.id}/columns`, { name: 'en OBRA' });
+  const { body: stuck } = await api('POST', `/api/boards/${other.board.id}/package`, { package: 'acme' });
+  assert.deepEqual([stuck.keep[0].kind, stuck.problems.length], ['role', 1]);
+  assert.equal((await api('POST', `/api/boards/${other.board.id}/package`, { package: 'acme', apply: true })).status, 409);
+
+  assert.equal((await api('DELETE', '/api/app/packages/acme', {})).status, 409);
+  for (const b of (await api('GET', '/api/boards')).body.boards) await api('PUT', `/api/boards/${b.id}/extensions`, {});
+  assert.equal((await api('DELETE', '/api/app/packages/acme', {})).status, 200);
+  assert.equal(await listed('obra'), undefined);
+  assert.equal((await api('GET', url)).body.board.package, 'acme', 'the boards stay as they are');
 });

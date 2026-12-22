@@ -5,7 +5,7 @@ Snapshot of the whole project, enough to keep developing from this folder alone.
 ## What is in and what is not
 
 - **In:** the core, the MCP server, the generic extensions, all tests and fixtures, the docs and the local test bench `dev/`.
-- **Not in:** git history before this handoff (the first commit is the handoff as it came), any user data (`~/.atalaya/`) and any company package. Company-specific workflows always lived outside the repo as packages loaded from `~/.atalaya/config.json` (`packages: [path…]`); see [docs/ia/extensions.md](docs/ia/extensions.md) and the sample package in `test/fixtures/sample-package/`.
+- **Not in:** git history before this handoff (the first commit is the handoff as it came), any user data (`~/.atalaya/`) and any company package. Company-specific workflows always live outside the repo, as packages installed on the page or loaded from `~/.atalaya/config.json` (`packages: [path…]`); see [docs/ia/extensions.md](docs/ia/extensions.md) and the sample package in `test/fixtures/sample-package/`.
 - `dev/` is tracked: the docs and the way to try a change depend on it, and it only has made-up data.
 
 ## Requirements
@@ -40,7 +40,7 @@ Everything planned is built and tested:
 7. **App for anyone (Windows):** a portable folder with Node inside, no installation and no administrator rights; desktop shortcut and start with Windows; a welcome that explains the extensions, a tab per extension that has a guide (`share`), a 12-step tour, connection with AI apps in one click and a copy and paste route for browser chats.
 8. **Accessibility:** WCAG 2.2 AA as a self-assessment, with an automatic check of every screen (`dev/a11y.js`, also in CI) and the rest by hand ([docs/ia/accessibility.md](docs/ia/accessibility.md)).
 9. **Repo:** README, contributing, security and conduct guides and forms in English and Spanish; MIT license; CI on Linux and Windows; pushing a `v<version>` tag publishes the release with the Windows zip (`.github/workflows/release.yml`) and the Docker image.
-10. **Extensions from others:** installed from GitHub on the page, at the commit the user accepted, without a restart ([docs/ia/extensions.md](docs/ia/extensions.md)). Their own section in the side menu: a list (installed on the computer) and a page for each one (on in this board or not, author, versions of Atalaya it works with, what it needs, how it is used, its settings as a form).
+10. **Extensions and packages from others:** installed on the page from GitHub (public, or private with the user's `gh`), a folder or a `.zip`, exactly what the user accepted, without a restart; private ones stay out of logs and shared boards; a package makes a new board or adds to one, with a preview ([docs/ia/extensions.md](docs/ia/extensions.md)). Their own section in the side menu: a list (installed on the computer) and a page for each one (on in this board or not, author, versions of Atalaya it works with, what it needs, how it is used, its settings as a form).
 11. **Distribution:** Docker with `compose.yaml`, updates that the user turns on, and a public web in `web/` that the page links to ([docs/ia/distribution.md](docs/ia/distribution.md)).
 
 ## Version
@@ -56,7 +56,7 @@ It stays at 2.1.0 while it settles, whatever is added. Once the owner says that 
 - The chats of Microsoft Copilot, Gemini and ChatGPT in the browser only accept remote servers, so they cannot reach a program that is local only: they get the copy and paste route.
 - Not tested against the real services: `az boards query` with actual results (only recorded answers) and OneDrive delay between two computers (`dev/onedrive-latency.js` measures it; one computer gave a median of about 2 s).
 - A board that stops sharing keeps the conflict marks of its cards, and they can only be resolved while sharing.
-- The MCP can enable an installed extension, but not turn it off, install it or create a board from a package: that is done on the page.
+- The MCP can enable an installed extension, but not turn it off, install it, create a board from a package or add one to a board: that is done on the page.
 - Cards of archived epics are hidden unless "show archived" is on.
 - Only one share per board (the whole board or one epic), and a board can only join a share when it is empty (the page makes a new one). Google Drive on Windows is a drive letter and is not detected: its path is typed.
 - Work items are a copy taken when linked; they are not read again.
