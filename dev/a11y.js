@@ -162,7 +162,7 @@ const SCREENS = {
   tarjeta: "await openCard('T-2');",
   'tarjeta nueva': 'await openCard(null);',
   columna: 'openColumn(board.columns[1]);',
-  ajustes: "openBoard(); document.querySelector('details.advanced').open = true;",
+  ajustes: 'openBoard();',
   'colores elegidos': "const all = L.SWATCHES; board.columns = all.map((color, i) => ({ id: 'c' + i, name: 'Fase ' + i, role: '', color })); board.epics = all.map((color, i) => ({ ...board.epics[0], id: 'E-' + (i + 1), title: 'Épica ' + i, color, groups: [], archived: false })); const base = board.cards[0]; board.cards = all.map((color, i) => { board.people['p' + i] = { name: 'Persona ' + i, color }; return { ...base, id: 'T-' + (i + 1), epic: 'E-' + (i + 1), group: '', column: 'c' + i, owners: ['p' + i], parent: '', dependsOn: [], archived: false }; }); render();",
   importar: 'openImport();',
   épicas: "openEpics('E-1');",
@@ -177,8 +177,10 @@ const SCREENS = {
   'aviso de rehacer': "toast(t('undone', describeStep({ change: { kind: 'card', id: 'T-2', before: null, after: board.cards[0] }, count: 3 })), 'x', 'redo'); $('redoBtn').hidden = false;",
   'sin conexión': 'setOnline(false);',
   bienvenida: 'await openGuide();',
-  'guía: extensiones': "await openGuide('extensions');",
-  'guía: instalar una extensión': `await openGuide('extensions'); catalog.git.origin = { source: 'https://github.com/ana/git', repo: 'ana/git', commit: 'a1b2c3d4' }; renderGuide(); document.querySelector('#guideBody details').open = true;`,
+  'extensiones: lista': 'openExtensions();',
+  'extensiones: instalar otra': `catalog.git.origin = { source: 'https://github.com/ana/git', repo: 'ana/git', commit: 'a1b2c3d4' }; openExtensions(INSTALL);`,
+  'extensiones: una que no funciona y una obsoleta': `brokenExtensions = [{ name: 'vieja', version: '0.3.0', author: 'Ana', atalaya: '>=1.0.0 <2.0.0', boards: 1, programs: [], how: {}, origin: { source: 'https://github.com/ana/vieja', repo: 'ana/vieja', commit: 'a1b2c3d4' }, problem: 'extension vieja needs Atalaya >=1.0.0 <2.0.0' }];
+    catalog.hours.deprecated = 'Usa otra'; openExtensions('vieja'); await w(100); $('extList').querySelector('button').focus();`,
   'guía: este equipo': "await openGuide(); showGuideTab('computer');",
   'guía: hay versión nueva': `await openGuide(); showGuideTab('computer'); Object.assign(guideSetup.update, { kind: 'portable', canInstall: true, latest: { version: '9.0.0', url: 'https://example.com/', size: 1 } });
     $('updateBtn').hidden = false; $('updateBtn').textContent = t('newVersion', '9.0.0'); renderGuide(); $('guideBody').scrollTop = 9999;`,
@@ -195,8 +197,11 @@ const SCREENS = {
   'extensiones, compartir': `${EXTENSIONS} [...document.querySelectorAll('#extHeader button')].at(-1).click(); while (!document.querySelector('#viewBody details')) await w(50);`,
   'extensiones, compartido': `${EXTENSIONS} views.share = { shared: true, online: true, folder: 'C:/OneDrive/Atalaya - Web', epic: '', node: 'ana-pc', entries: 3, recent: {}, presence: [] }; render(); [...document.querySelectorAll('#extHeader button')].at(-1).click();`,
   'extensiones, GitHub': `${EXTENSIONS} board.cards[0].pulls = ['#7']; views.github = { repo: 'acme/web', url: 'https://github.com/acme/web', base: 'main', at: '2026-12-21T10:00:00Z', error: '', runs: [{ name: 'CI', state: 'ok', url: '#' }, { name: 'Lint', state: 'bad', url: '#' }], prs: [{ key: '#7', title: 'Alta de clientes', state: 'OPEN', conflicts: true, review: 'APPROVED', url: '#', branch: 'alta', base: 'main', checks: { ok: 1, pending: 0, failed: [{ name: 'test', url: '#' }] } }, { key: '#6', title: 'Pie', state: 'MERGED', url: '#', branch: 'pie', base: 'main', checks: { ok: 1, pending: 0, failed: [] } }] }; render(); document.querySelector('#extHeader button').click();`,
-  'extensiones, guía de GitHub': `${EXTENSIONS} await openGuide('ext.github');`,
-  'extensiones, guía': `${EXTENSIONS} await openGuide('ext.share');`,
+  'extensiones, ficha de GitHub': `${EXTENSIONS} openExtensions('github'); $('extBody').scrollTop = 9999;`,
+  'extensiones, ficha de Compartir': `${EXTENSIONS} openExtensions('share'); $('extBody').scrollTop = 9999;`,
+  // Solo en la página: las demás pantallas, que van a la vez, cambian el mismo tablero.
+  'extensiones, ajustes de Azure': `${EXTENSIONS} board.extensions['azure-prs'] = { organization: 'https://dev.azure.com/acme', projects: ['Web'] }; openExtensions('azure-prs');
+    $('extBody').querySelector('details').open = true; $('extBody').scrollTop = 9999;`,
 };
 const SIZES = [{ width: 1440, height: 900 }, { width: 1100, height: 800 }, { width: 375, height: 812 }, { width: 320, height: 640 }, { width: 320, height: 256 }];
 

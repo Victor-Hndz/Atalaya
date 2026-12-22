@@ -222,3 +222,15 @@ test('a dependency is found by its id or by part of its title, only when there i
   assert.deepEqual(['T-1', 't-12', 'T-12 · Formulario de alta', 'formulario', 'de alta', 'corr'].map(find), ['T-1', 'T-12', 'T-12', 'T-1', 'T-12', 'T-3']);
   assert.deepEqual(['T-2', 'form', 'nada'].map(find), [null, null, null]);
 });
+
+test('how an extension is used is read as text: paragraphs, lists, bold, code and links to the web only', () => {
+  const L = logic;
+  const blocks = L.howBlocks('1. Instala **gh** con `gh auth login`.\n2. Mira [la guía](guide.html#share)\n   y sigue.\n\nOtra <b>vez</b>, [mala](javascript:alert(1)) y [buena](https://cli.github.com).\n\n- uno\n- dos');
+  assert.deepEqual(blocks.map((b) => [b.kind, b.items.length]), [['ol', 2], ['p', 1], ['ul', 2]]);
+  assert.deepEqual(blocks[0].items[0], [{ text: 'Instala ' }, { strong: 'gh' }, { text: ' con ' }, { code: 'gh auth login' }, { text: '.' }]);
+  assert.deepEqual(blocks[0].items[1], [{ text: 'Mira ' }, { text: 'la guía', href: 'guide.html#share' }, { text: ' y sigue.' }]);
+  assert.deepEqual(blocks[1].items[0].filter((x) => x.href), [{ text: 'buena', href: 'https://cli.github.com' }]);
+  assert.ok(blocks[1].items[0].some((x) => !x.href && x.text.startsWith('[mala](javascript:')));
+  assert.ok(blocks[1].items[0].some((x) => x.text?.includes('<b>vez</b>')));
+  assert.deepEqual(L.howBlocks(''), []);
+});

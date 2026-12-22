@@ -132,3 +132,29 @@ test('an installed extension that is broken is left out, and Atalaya starts', as
   assert.equal(await listed(), undefined);
   assert.ok(await listed('git'));
 });
+
+test('one made for another version of Atalaya is not installed, and one put by hand is listed with the reason and can be removed', async () => {
+  const D = 'd'.repeat(40);
+  publish(D, { 'extension.json': extension('4', { name: 'futura', atalaya: '>=99.0.0' }) });
+  head = D;
+  const { body: found } = await api('POST', '/api/app/extensions', { source: 'ana/futura' });
+  head = A;
+  assert.deepEqual([found.compatible, found.atalaya], [false, '>=99.0.0']);
+  const refused = await api('POST', '/api/app/extensions', { source: 'ana/futura', commit: D });
+  assert.deepEqual([refused.status, /needs >=99\.0\.0/.test(refused.body.error)], [409, true]);
+  assert.equal(fs.existsSync(path.join(root, 'data', 'extensions', 'futura')), false);
+
+  // A mano: no se carga, pero se ve por qué, y se puede quitar.
+  server.close();
+  const folder = path.join(root, 'data', 'extensions', 'vieja');
+  fs.mkdirSync(folder);
+  fs.writeFileSync(path.join(folder, 'extension.json'), JSON.stringify(extension('1', { name: 'vieja', atalaya: '<2.0.0', author: 'Ana' })));
+  await start();
+  const { body } = await api('GET', '/api/extensions');
+  assert.equal(body.extensions.some((e) => e.name === 'vieja'), false);
+  const broken = body.broken.find((e) => e.name === 'vieja');
+  assert.deepEqual([broken.author, broken.atalaya, broken.problem], ['Ana', '<2.0.0', 'extension vieja needs Atalaya <2.0.0']);
+  assert.equal((await api('DELETE', '/api/app/extensions/vieja', {})).status, 200);
+  assert.equal(fs.existsSync(folder), false);
+  assert.equal((await api('GET', '/api/extensions')).body.broken.some((e) => e.name === 'vieja'), false);
+});

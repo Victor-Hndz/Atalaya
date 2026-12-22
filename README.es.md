@@ -70,7 +70,7 @@ Los chats del navegador (Microsoft Copilot, Gemini, ChatGPT) no llegan a un prog
 
 ## Extensiones
 
-Se eligen por tablero, en **Guía y ayuda → Extensiones**.
+Se eligen por tablero, en **Extensiones**, en el menú de la izquierda: cada una tiene su ficha con qué hace, qué necesita, cómo se usa y sus ajustes.
 
 | Extensión | Qué añade |
 |---|---|

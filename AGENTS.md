@@ -43,7 +43,7 @@ All green before handing back, and `node dev/a11y.js` too when the page changes 
 |---|---|
 | `core/server.js` | HTTP server, storage, history, import and export |
 | `core/page/index.html` | The page |
-| `core/page/guide.js` | Welcome and help (guide tabs, extensions, shortcut, AI connection) and the guided tour, served at `/guide.js` |
+| `core/page/guide.js` | Welcome and help (guide tabs, shortcut, AI connection), the Extensions section (list and detail of each one, with its settings) and the guided tour, served at `/guide.js` |
 | `core/page/icons.js` | Icons, languages and their flags, served at `/icons.js` |
 | `core/page/logic.js` | Pure page logic (filters, columns, lanes, Loose and Archive views, header summary, copy texts, history lines), served at `/logic.js`; tests in `test/page.test.js` |
 | `app/` | Atalaya as an app on the computer: `launch.js` (start if needed and open the browser), `desktop.js` (Windows shortcuts), `connect.js` + `ai-clients.json` (add the MCP server to the settings of each AI), `update.js` (new versions, only if the user wants), `install.js` (extensions from GitHub), icon |

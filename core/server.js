@@ -305,12 +305,37 @@ function loadUser(dataDir) {
 
 const readJsonFile = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 
+// «>=2.1.0 <3.0.0»: condiciones separadas por espacios, todas a la vez. Sin rango vale con cualquier versión.
+function satisfies(version, range = '') {
+  const parts = (v) => v.split('-')[0].split('.').map(Number);
+  const compare = (a, b) => { const [x, y] = [parts(a), parts(b)]; return (x[0] - y[0]) || ((x[1] ?? 0) - (y[1] ?? 0)) || ((x[2] ?? 0) - (y[2] ?? 0)); };
+  return String(range).trim().split(/\s+/).filter(Boolean).every((condition) => {
+    const [, op = '=', v] = /^(>=|<=|>|<|=)?(\d+(?:\.\d+){0,2})$/.exec(condition) ?? [];
+    if (!v) throw new Error(`invalid version range: ${range}`);
+    const c = compare(version, v);
+    return { '>=': c >= 0, '<=': c <= 0, '>': c > 0, '<': c < 0, '=': c === 0 }[op];
+  });
+}
+
+// Un programa del equipo (gh, az) en el PATH, sin ejecutarlo.
+function hasProgram(name) {
+  const endings = process.platform === 'win32' ? (process.env.PATHEXT ?? '.EXE;.CMD;.BAT').split(';') : [''];
+  return (process.env.PATH ?? '').split(path.delimiter).filter(Boolean).some((dir) => endings.some((end) => fs.existsSync(path.join(dir, name + end))));
+}
+
+const SETTING_TYPES = { text: (v) => typeof v === 'string', number: (v) => Number.isFinite(v), boolean: (v) => typeof v === 'boolean', list: (v) => Array.isArray(v) && v.every((x) => typeof x === 'string') };
+
 // Una extensión de su carpeta. Un nombre repetido o un campo que choca con el núcleo o con otra extensión no vale.
 function readExtension(folder, extensions, pkg = '') {
   const name = path.basename(folder);
   const manifest = readJsonFile(path.join(folder, 'extension.json'));
   if (manifest.name !== name) throw new Error(`${folder}: the name in extension.json must be the folder name`);
   if (extensions.has(name)) throw new Error(`extension ${name} is defined twice`);
+  // Las que vienen con Atalaya son de su misma versión.
+  if (path.dirname(folder) !== EXTENSIONS && !satisfies(VERSION, manifest.atalaya)) throw Object.assign(new Error(`extension ${name} needs Atalaya ${manifest.atalaya}`), { manifest });
+  for (const [key, spec] of Object.entries(manifest.settings ?? {})) {
+    if (!(spec.type in SETTING_TYPES)) throw new Error(`extension ${name}: setting ${key} has an unknown type`);
+  }
   for (const [kind, core] of [['card', CARD_DEFAULTS], ['epic', EPIC_DEFAULTS]]) {
     for (const [field, spec] of Object.entries(manifest.fields?.[kind] ?? {})) {
       const taken = field in core || ['id', 'createdAt', ...META].includes(field) || [...extensions.values()].some((e) => field in (e.manifest.fields?.[kind] ?? {}));
@@ -319,7 +344,9 @@ function readExtension(folder, extensions, pkg = '') {
     }
   }
   const file = (x) => (fs.existsSync(path.join(folder, x)) ? path.join(folder, x) : '');
-  return { name, package: pkg, manifest, server: file('server.js') ? require(file('server.js')) : {}, pageFile: file('page.js') };
+  // Cómo se usa, en how.<idioma>.md: texto, nunca HTML (lib. de la página: logic.js, howBlocks).
+  const how = Object.fromEntries(['es', 'en'].filter((lang) => file(`how.${lang}.md`)).map((lang) => [lang, fs.readFileSync(file(`how.${lang}.md`), 'utf8').slice(0, 20000)]));
+  return { name, package: pkg, manifest, how, server: file('server.js') ? require(file('server.js')) : {}, pageFile: file('page.js') };
 }
 
 // Extensiones del repo (extensions/), de los paquetes de config.json (packages: [ruta…]), con las suyas en <paquete>/extensions/, y
@@ -327,6 +354,7 @@ function readExtension(folder, extensions, pkg = '') {
 function loadExtensions(packagePaths, installed) {
   const extensions = new Map();
   const packages = new Map();
+  const skipped = [];
   const foldersIn = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []).filter((name) => !name.startsWith('.')).map((name) => path.join(dir, name)).filter((folder) => fs.existsSync(path.join(folder, 'extension.json')));
   const addFolder = (dir, pkg) => { for (const folder of foldersIn(dir)) extensions.set(path.basename(folder), readExtension(folder, extensions, pkg)); };
   addFolder(EXTENSIONS, '');
@@ -342,9 +370,10 @@ function loadExtensions(packagePaths, installed) {
       extensions.set(path.basename(folder), { ...readExtension(folder, extensions), origin: readOrigin(folder) ?? { source: '', repo: '', commit: '' } });
     } catch (e) {
       console.error(`Atalaya: installed extension left out: ${e.message}`);
+      skipped.push({ name: path.basename(folder), manifest: e.manifest ?? {}, origin: readOrigin(folder), problem: e.message });
     }
   }
-  return { extensions, packages };
+  return { extensions, packages, skipped };
 }
 
 function fieldDefaults(specs) {
@@ -1047,7 +1076,7 @@ function dependencyWarnings(board, card) {
 function createServer(dataDir, options = {}) {
   const clients = new Set();
   const installer = createInstaller({ dataDir, ...options.install });
-  const { extensions: registry, packages } = loadExtensions(loadConfig(dataDir).packages ?? [], installer.dir);
+  const { extensions: registry, packages, skipped } = loadExtensions(loadConfig(dataDir).packages ?? [], installer.dir);
   const now = options.now ?? (() => new Date());
   const timers = [];
   const activeOf = (board) => Object.keys(board.extensions).map((n) => registry.get(n)).filter(Boolean);
@@ -1078,8 +1107,13 @@ function createServer(dataDir, options = {}) {
     if (!map || typeof map !== 'object' || Array.isArray(map)) throw httpError('extensions must be an object {name: settings}');
     for (const [name, settings] of Object.entries(map)) {
       const ext = registry.get(name);
+      // Una que ya tenía el tablero y ya no se carga (desinstalada a mano, o de otra versión de Atalaya) se queda como estaba.
+      if (!ext && name in board.extensions && JSON.stringify(settings) === JSON.stringify(board.extensions[name])) continue;
       if (!ext) throw httpError(`extension not found: ${name}`);
       if (!settings || typeof settings !== 'object' || Array.isArray(settings)) throw httpError(`settings of ${name} must be an object`);
+      for (const [key, spec] of Object.entries(ext.manifest.settings ?? {})) {
+        if (settings[key] !== undefined && !SETTING_TYPES[spec.type](settings[key])) throw httpError(`setting ${key} of ${name} must be a ${spec.type === 'list' ? 'list of texts' : spec.type}`);
+      }
       const missing = (ext.manifest.roles ?? []).filter((role) => !board.columns.some((c) => c.role === role));
       if (missing.length) throw httpError(`extension ${name} needs columns with roles: ${missing.join(', ')}`);
       const required = (ext.manifest.requires ?? []).filter((other) => !map[other]);
@@ -1262,14 +1296,24 @@ function createServer(dataDir, options = {}) {
         const views = Object.fromEntries(activeOf(board).filter((e) => e.server.view).map((e) => [e.name, e.server.view(context(board, e, []))]));
         return { board: { ...board, columns: board.columns.map(stamped), catalogs: stamped(board.catalogs) }, views, ...nextSteps(board) };
       }
-      case 'extensions': return {
-        extensions: [...registry.values()].map(({ name, package: pkg, manifest, server, pageFile, origin = null }) => ({
+      case 'extensions': {
+        const card = ({ name, package: pkg = '', manifest, origin = null }) => ({
           name, package: pkg, version: manifest.version ?? '', description: manifest.description ?? '', about: manifest.about ?? {},
-          roles: manifest.roles ?? [], requires: manifest.requires ?? [], fields: manifest.fields ?? {}, labels: manifest.labels ?? {}, page: Boolean(pageFile), origin,
-          exclusive: manifest.exclusive === true, active: [...boards.values()].some((b) => name in b.extensions),
-          tools: (server.tools ?? []).map(({ name: tool, description, route, inputSchema }) => ({ name: tool, description, route, inputSchema })),
-        })),
-      };
+          author: manifest.author ?? '', license: manifest.license ?? '', atalaya: manifest.atalaya ?? '', deprecated: manifest.deprecated ?? '',
+          roles: manifest.roles ?? [], requires: manifest.requires ?? [], programs: (manifest.programs ?? []).map((program) => ({ name: program, found: hasProgram(program) })),
+          settings: manifest.settings ?? {}, origin, boards: [...boards.values()].filter((b) => name in b.extensions).length,
+          compatible: (() => { try { return satisfies(VERSION, manifest.atalaya); } catch { return false; } })(),
+        });
+        return {
+          extensions: [...registry.values()].map((x) => ({
+            ...card(x), how: x.how, fields: x.manifest.fields ?? {}, labels: x.manifest.labels ?? {}, page: Boolean(x.pageFile),
+            exclusive: x.manifest.exclusive === true, active: [...boards.values()].some((b) => x.name in b.extensions),
+            tools: (x.server.tools ?? []).map(({ name: tool, description, route, inputSchema }) => ({ name: tool, description, route, inputSchema })),
+          })),
+          // Las instaladas que no se han podido cargar, con el motivo: se ven y se pueden desinstalar.
+          broken: skipped.map((x) => ({ ...card(x), problem: x.problem })),
+        };
+      }
       case 'packages': return {
         packages: [...packages.values()].map(({ manifest }) => ({
           name: manifest.name, title: manifest.title ?? manifest.name, version: manifest.version ?? '',
@@ -1656,6 +1700,7 @@ function createServer(dataDir, options = {}) {
   const loadExtension = (folder) => {
     const ext = { ...readExtension(folder, registry), origin: readOrigin(folder) };
     registry.set(ext.name, ext);
+    skipped.splice(0, skipped.length, ...skipped.filter((x) => x.name !== ext.name));
     for (const b of usedIn(ext.name)) fillDefaults(b);
     if (options.timers !== false) startTasks(ext);
   };
@@ -1666,20 +1711,29 @@ function createServer(dataDir, options = {}) {
     installing = true;
     try {
       const found = await installer.download(source, commit);
-      const { name, version = '', about = {}, description = '' } = found.manifest;
-      const present = registry.get(name);
+      const { name, version = '', about = {}, description = '', author = '', atalaya = '', deprecated = '' } = found.manifest;
+      const present = registry.get(name) ?? skipped.find((x) => x.name === name);
       if (present && !present.origin) throw httpError(`there is already an extension called ${name}`, 409);
+      let compatible = true;
+      try { compatible = satisfies(VERSION, atalaya); } catch { compatible = false; }
+      if (commit && !compatible) throw httpError(`it does not work with this version of Atalaya (${VERSION}): it needs ${atalaya}`, 409);
       if (commit) await installer.place(found, loadExtension, unloadExtension);
-      return { name, version, about, description, ...found.origin, runs: found.runs, installed: present?.origin ?? null };
+      return { name, version, about, description, author, atalaya, deprecated, compatible, ...found.origin, runs: found.runs, installed: present?.origin ?? null };
     } finally {
       installing = false;
       installer.clean();
     }
   };
   const removeExtension = (name) => {
-    if (!registry.get(name)?.origin) throw httpError(`extension not found: ${name}`, 404);
+    const broken = skipped.find((x) => x.name === name);
+    if (!broken && !registry.get(name)?.origin) throw httpError(`extension not found: ${name}`, 404);
     const using = usedIn(name);
     if (using.length) throw httpError(`turn it off first in: ${using.map((b) => b.title).join(', ')}`, 409);
+    if (broken) {
+      installer.remove(name);
+      skipped.splice(skipped.indexOf(broken), 1);
+      return;
+    }
     unloadExtension(name);
     installer.remove(name);
   };

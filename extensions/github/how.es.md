@@ -1,0 +1,7 @@
+1. Instala [gh](https://cli.github.com), la herramienta de GitHub, e inicia sesión una vez con `gh auth login`.
+2. Actívala y elige el repositorio.
+3. Pon el id de la tarjeta, como `T-12`, en la rama o en el título de la pull request. Se enlazan solas.
+
+También se enlazan solas si la rama es la que la tarjeta tiene apuntada con la extensión Git. A mano, escribe `#5` en la tarjeta: es la única vía para las pull requests de un fork.
+
+Al abrirse la pull request, la tarjeta pasa a la columna con el rol «in-review», si la hay; al fusionarse, a «hecho». Solo avanza, nunca retrocede. Si falla la CI o hay conflictos, la tarjeta se bloquea con el motivo y se desbloquea sola. Nunca escribe nada en GitHub.

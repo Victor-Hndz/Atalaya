@@ -1,0 +1,4 @@
+1. Install [az](https://learn.microsoft.com/en-us/cli/azure/install-azure-cli), the Azure tool, with its `azure-devops` extension, and sign in with `az login`.
+2. Turn it on and, in its settings, write your organization and your projects.
+
+**Search Azure** brings your active pull requests and your open work items, to link them or create their card. Linked cards move on their own and are blocked, with the reason, if there are conflicts, a policy rejects it or a deployment fails. It never writes anything to Azure.

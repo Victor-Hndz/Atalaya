@@ -1,0 +1,4 @@
+1. Instala [az](https://learn.microsoft.com/es-es/cli/azure/install-azure-cli), la herramienta de Azure, con su extensión `azure-devops`, e inicia sesión con `az login`.
+2. Actívala y, en sus ajustes, pon tu organización y tus proyectos.
+
+**Buscar en Azure** trae tus pull requests activas y tus work items abiertos para enlazarlos o crear su tarjeta. Las tarjetas enlazadas avanzan solas y se bloquean, con el motivo, si hay conflictos, una política la rechaza o falla un despliegue. Nunca escribe nada en Azure.
