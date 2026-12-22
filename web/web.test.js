@@ -31,7 +31,7 @@ test('every link to a page, a section, an image or a file of the repository exis
         const where = `${lang}/${page}.html → ${link}`;
         const inRepo = /^(?:blob|tree)\/main\/(.+)$/.exec(link.replace(`${repository.url}/`, ''))?.[1];
         if (inRepo) assert.ok(fs.existsSync(path.join(__dirname, '..', inRepo)), where);
-        if (/^https:/.test(link)) continue;
+        if (/^https?:/.test(link)) continue;
         const [file, hash] = link.split('#');
         let target = path.posix.join(lang, file || `${page}.html`);
         if (target.endsWith('/')) target += 'index.html';
@@ -55,5 +55,41 @@ test('every link of the application to the web leads to one of its sections', ()
 });
 
 test('the catalog has every extension of the repo, each with how to use it', () => {
-  for (const lang of Object.keys(LANGS)) for (const name of bundled()) assert.match(html(`${lang}/extensions.html`), new RegExp(`id="${name}">[\\s\\S]*?<ol>`), `${lang} ${name}`);
+  for (const lang of Object.keys(LANGS)) for (const name of bundled()) assert.match(html(`${lang}/extensions.html`), new RegExp(`id="${name}"[^>]*>(?:(?!</article>)[\\s\\S])*<ol>`), `${lang} ${name}`);
+});
+
+test('an extension of someone else enters the catalog with its reviewed commit, and only if it can be reviewed', async () => {
+  const { execFileSync } = require('node:child_process');
+  const { community: run } = require('./community.js');
+  const { community: show } = require('./build.js');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-community-test-'));
+  const list = path.join(root, 'community.json');
+  const commit = 'a'.repeat(40);
+  const good = { name: 'client', version: '1.0.0', author: 'Ana <b>', license: 'MIT', atalaya: '>=2.1.0', uses: ['team'], about: { es: { title: 'Cliente', text: 'De quién es.' }, en: { title: 'Client', text: 'Whose it is.' } } };
+  const publish = (files) => {
+    fs.rmSync(path.join(root, 'repo-x'), { recursive: true, force: true });
+    fs.mkdirSync(path.join(root, 'repo-x'));
+    for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(root, 'repo-x', name), typeof text === 'string' ? text : JSON.stringify(text));
+    execFileSync('tar', ['-czf', 'repo.tar.gz', 'repo-x'], { cwd: root });
+  };
+  const request = async (url) => new Response(url.includes('/commits/') ? commit : url.startsWith('https://api.') ? '{"owner":{"id":1}}' : fs.readFileSync(path.join(root, 'repo.tar.gz')));
+  fs.writeFileSync(list, '[]');
+
+  publish({ 'extension.json': { name: 'client', version: '1.0.0' }, 'page.js': `${'x;'.repeat(600)}` });
+  const bad = (await run(['add', 'ana/client'], { request, list })).join('\n');
+  for (const reason of [/about\.en\.title/, /author/, /license/, /atalaya must say/, /too long to be reviewed/]) assert.match(bad, reason);
+  assert.equal(fs.readFileSync(list, 'utf8'), '[]');
+
+  publish({ 'extension.json': good, 'page.js': '// nada' });
+  assert.deepEqual(await run(['add', 'ana/client'], { request, list }), []);
+  const entries = JSON.parse(fs.readFileSync(list, 'utf8'));
+  assert.equal(entries[0].source, `https://github.com/ana/client/tree/${commit}`);
+  assert.deepEqual(await run([], { request, list }), []);
+  const page = show('es', entries);
+  assert.match(page, new RegExp(`href="http://127\\.0\\.0\\.1:6431/#install=https%3A%2F%2Fgithub\\.com%2Fana%2Fclient%2Ftree%2F${commit}"`));
+  assert.match(page, /data-use="team"[\s\S]*De Ana &lt;b&gt;/);
+
+  fs.writeFileSync(list, JSON.stringify([{ ...entries[0], author: 'Otra' }]));
+  assert.match((await run([], { request, list })).join(), /does not say the same/);
+  fs.rmSync(root, { recursive: true, force: true });
 });

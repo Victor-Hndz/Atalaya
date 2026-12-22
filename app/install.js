@@ -4,11 +4,11 @@
 // de GitHub, la huella de sus ficheros), y nada se actualiza solo.
 
 const { execFile } = require('node:child_process');
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const { extract: untar, rename } = require('./update.js');
+const { filesIn, fingerprint, signerOf } = require('./sign.js');
 
 const MAX_MB = 20;
 const NAME = /^[a-z][a-z0-9-]{1,40}$/;
@@ -33,24 +33,6 @@ function readManifest(dir) {
     } catch { /* se avisa abajo */ }
   }
   throw fail('there is no Atalaya extension there: its folder must have a valid extension.json or atalaya-package.json');
-}
-
-// Los ficheros de una carpeta, en orden y con «/», sin enlaces (podrían señalar fuera).
-function filesIn(dir, base = '') {
-  return fs.readdirSync(path.join(dir, base), { withFileTypes: true }).flatMap((d) => {
-    const name = base ? `${base}/${d.name}` : d.name;
-    return d.isDirectory() ? filesIn(dir, name) : d.isFile() ? [name] : [];
-  }).sort();
-}
-
-// La huella de una carpeta: hace de commit en lo que no viene de GitHub.
-function fingerprint(dir) {
-  const hash = crypto.createHash('sha256');
-  for (const name of filesIn(dir)) {
-    const data = fs.readFileSync(path.join(dir, name));
-    hash.update(`${name}\n${data.length}\n`).update(data);
-  }
-  return hash.digest('hex');
 }
 
 // Un .zip a una carpeta. Node no trae cómo y el tar de Linux no los abre. Sin contraseña ni zip64, que con el límite no hacen falta.
@@ -126,10 +108,14 @@ function createInstaller({ dataDir, request = fetch, gh = runGh, extract = untar
     const data = await read(`https://codeload.github.com/${repo}/tar.gz/${sha}`, `repos/${repo}/tarball/${sha}`, '*/*');
     fs.writeFileSync(path.join(staging, 'repo.tar.gz'), data);
     await extract(path.join(staging, 'repo.tar.gz'), all);
+    // De quién es el repositorio: el número de la cuenta no cambia ni se reutiliza, el nombre sí.
+    const about = await read(`https://api.github.com/repos/${repo}`, `repos/${repo}`, 'application/vnd.github+json');
     // El paquete de GitHub trae una sola carpeta: <repositorio>-<commit>.
     const [top] = fs.readdirSync(all);
-    const source = `https://github.com/${repo}${ref === 'HEAD' ? '' : `/tree/${ref}${folder && `/${folder}`}`}`;
-    return { from: path.join(all, top ?? '', folder), origin: { source, repo, commit: sha, ...(hidden && { private: true }) } };
+    // La dirección del catálogo lleva el commit revisado; los cambios se buscan después en la rama principal.
+    const branch = /^[0-9a-f]{40}$/.test(ref) ? 'HEAD' : ref;
+    const source = `https://github.com/${repo}${folder || branch !== 'HEAD' ? `/tree/${branch}${folder && `/${folder}`}` : ''}`;
+    return { from: path.join(all, top ?? '', folder), origin: { source, repo, commit: sha, owner: JSON.parse(about).owner?.id ?? 0, ...(hidden && { private: true }) } };
   }
 
   // De una carpeta o un .zip. Al comprimir una carpeta, el .zip suele traerla dentro.
@@ -154,13 +140,13 @@ function createInstaller({ dataDir, request = fetch, gh = runGh, extract = untar
     const { from, origin } = at.file ? fromFile(at.file) : await fromGithub(at, commit);
     const { kind, manifest } = readManifest(from);
     const ready = path.join(staging, manifest.name);
-    // Solo ficheros y carpetas: un enlace podría señalar fuera. De una carpeta de trabajo sobra lo oculto (.git) y hay un límite.
+    // Solo ficheros y carpetas: un enlace podría señalar fuera. Lo oculto (.git, .github) sobra, y hay un límite.
     let size = 0;
     fs.cpSync(from, ready, {
       recursive: true,
       filter: (file) => {
         const s = fs.lstatSync(file);
-        if (at.file && file !== from && path.basename(file).startsWith('.')) return false;
+        if (file !== from && path.basename(file).startsWith('.')) return false;
         if (s.isFile() && (size += s.size) > MAX_MB * 1e6) throw fail(`it is larger than ${MAX_MB} MB`);
         return s.isFile() || s.isDirectory();
       },
@@ -169,6 +155,8 @@ function createInstaller({ dataDir, request = fetch, gh = runGh, extract = untar
       origin.commit = fingerprint(ready);
       if (commit && commit !== origin.commit) throw fail('it has changed since you looked at it: look at it again', 409);
     }
+    const key = signerOf(ready);
+    if (key) origin.key = key;
     fs.writeFileSync(path.join(ready, '.origin.json'), `${JSON.stringify(origin, null, 2)}\n`);
     return { kind, manifest, ready, origin, runs: filesIn(ready).some((name) => /(^|\/)server\.js$/.test(name)) };
   }

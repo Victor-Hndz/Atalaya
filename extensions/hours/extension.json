@@ -4,6 +4,7 @@
   "author": "Atalaya",
   "license": "MIT",
   "atalaya": ">=2.1.0",
+  "uses": ["time"],
   "description": "Clock in the doing column inside the workday (time slots with a break, special workdays, vacations, holidays), manual adjustment and a summary per period.",
   "about": {
     "es": {

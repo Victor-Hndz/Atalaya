@@ -4,6 +4,7 @@
   "author": "Atalaya",
   "license": "MIT",
   "atalaya": ">=2.1.0",
+  "uses": ["code"],
   "description": "Project, branch, commits and files of a card. A subtask takes the project and branch of its parent.",
   "about": {
     "es": {

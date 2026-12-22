@@ -32,6 +32,9 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+      # Las extensiones de otras personas: cada una en el commit que se revisó.
+      - if: runner.os == 'Linux'
+        run: node web/community.js
       # Que la carpeta portátil se pueda crear se sabe aquí, no al publicar.
       - if: runner.os == 'Windows'
         run: npm run portable

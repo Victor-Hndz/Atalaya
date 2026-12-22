@@ -9,6 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createServer } = require('../core/server.js');
 const { parseSource } = require('../app/install.js');
+const { sign, signerOf, SIGNATURE } = require('../app/sign.js');
 
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);
@@ -17,13 +18,15 @@ let root;
 let server;
 let base;
 let head = A;
+let owner = 7;
 let asked = [];
 const repos = {};
 // Lo que «gh» contesta con la sesión del usuario: solo ana/privado.
 const askedGh = [];
 const gh = async (url) => {
   askedGh.push(url);
-  if (!url.startsWith('repos/ana/privado/')) throw new Error('gh: Not Found (HTTP 404)');
+  if (!url.startsWith('repos/ana/privado')) throw new Error('gh: Not Found (HTTP 404)');
+  if (!/\/(commits|tarball)\//.test(url)) return Buffer.from(JSON.stringify({ owner: { id: owner } }));
   return url.includes('/commits/') ? Buffer.from(head) : repos[url.split('/').at(-1)];
 };
 
@@ -40,6 +43,7 @@ const start = async () => {
         asked.push(url);
         if (/\/(nadie|ana\/privado)\//.test(url)) return new Response('', { status: 404 });
         if (url.includes('/commits/')) return new Response(head);
+        if (url.startsWith('https://api.github.com/')) return new Response(JSON.stringify({ owner: { id: owner } }));
         return new Response(repos[url.split('/').at(-1)]);
       },
     },
@@ -87,7 +91,7 @@ test('it is shown before installing, installed at that commit, and works without
 
   head = B;
   assert.equal((await api('POST', '/api/app/extensions', { source: found.source, commit: found.commit })).status, 200);
-  assert.deepEqual((await listed()).origin, { source: 'https://github.com/ana/saludo', repo: 'ana/saludo', commit: A }, 'the one that was shown, not a newer one');
+  assert.deepEqual((await listed()).origin, { source: 'https://github.com/ana/saludo', repo: 'ana/saludo', commit: A, owner: 7 }, 'the one that was shown, not a newer one');
   const { id } = (await api('POST', '/api/boards', { title: 'Uno' })).body.board;
   const card = (await api('POST', `/api/boards/${id}/cards`, { title: 'x' })).body.card;
   assert.equal((await api('PUT', `/api/boards/${id}/extensions`, { saludo: {} })).status, 200);
@@ -279,4 +283,45 @@ test('a package brings its extensions, makes a board, and adds to another one on
   assert.equal((await api('DELETE', '/api/app/packages/acme', {})).status, 200);
   assert.equal(await listed('obra'), undefined);
   assert.equal((await api('GET', url)).body.board.package, 'acme', 'the boards stay as they are');
+});
+
+test('a signature covers every file, and says when someone else publishes the next version', async () => {
+  const dir = path.join(root, 'firmada');
+  const [ana, eva] = ['ana.pem', 'eva.pem'].map((name) => path.join(root, 'keys', name));
+  const look = async () => (await api('POST', '/api/app/extensions', { source: dir })).body;
+  const install = async () => api('POST', '/api/app/extensions', { source: dir, commit: (await look()).commit });
+  write(dir, { 'extension.json': { name: 'firmada', version: '1' }, 'page.js': '// uno\n// dos\n', '.git/config': 'x' });
+  const key = sign(dir, ana);
+  assert.equal(sign(dir, ana), key, 'the key is kept');
+  assert.equal(signerOf(dir), key);
+  fs.writeFileSync(path.join(dir, 'page.js'), '// uno\r\n// dos\r\n');
+  assert.equal(signerOf(dir), key, 'git may change the line endings');
+
+  assert.deepEqual([(await look()).key, (await look()).changed], [key, false]);
+  assert.equal((await install()).status, 200);
+  assert.equal((await listed('firmada')).origin.key, key);
+
+  write(dir, { 'page.js': '// otra cosa' });
+  assert.match((await look()).error, /signature does not match/);
+  sign(dir, ana);
+  assert.equal((await look()).changed, false, 'the same person');
+  sign(dir, eva);
+  assert.equal((await look()).changed, true, 'another key');
+  fs.rmSync(path.join(dir, SIGNATURE));
+  assert.equal((await look()).changed, true, 'not signed any more');
+  await api('DELETE', '/api/app/extensions/firmada', {});
+});
+
+test('without a signature, a repository that changes hands is noticed', async () => {
+  head = A;
+  publish(A, { 'extension.json': { name: 'manos', version: '1' } });
+  const look = async (source = 'ana/manos') => (await api('POST', '/api/app/extensions', { source })).body;
+  const found = await look();
+  await api('POST', '/api/app/extensions', { source: found.source, commit: found.commit });
+  assert.equal((await look()).changed, false);
+  owner = 8;
+  assert.equal((await look()).changed, true, 'the same name, another account');
+  owner = 7;
+  assert.equal((await look(`https://github.com/ana/manos/tree/${A}`)).source, 'https://github.com/ana/manos', 'the changes are not looked for in the reviewed commit');
+  await api('DELETE', '/api/app/extensions/manos', {});
 });
