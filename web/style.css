@@ -93,6 +93,7 @@ body > footer a { color: inherit; }
 .actions > a:not(.button) { display: inline-flex; align-items: center; min-height: 32px; }
 .button { display: inline-flex; align-items: center; min-height: 52px; padding: 8px 24px; border-radius: 4px; background: var(--fire); color: var(--on-fire); font-weight: 700; font-size: 18px; text-decoration: none; }
 .button:hover { text-decoration: underline; }
+.button.plain { background: transparent; color: var(--link); border: 2px solid; }
 /* El tablero, visto desde lo alto de la torre. Su captura acaba en una zona vacía: tras las almenas no asoma ninguna letra. */
 .view { background: var(--front); padding: 56px var(--side) 0; }
 .view img { display: block; width: 100%; }

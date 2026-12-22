@@ -27,6 +27,7 @@ const GUIDE_TEXTS = {
     gExtOff: 'Quitarla', gExtOffTitle: '¿Quitar «{0}» de este tablero?', gExtOffText: 'Se pierde su configuración en este tablero. Las tarjetas no se borran.',
     gComputerLead: 'Cómo se abre Atalaya en este equipo, dónde están tus datos y cómo se actualiza.',
     gDesktop: 'Acceso directo en el escritorio', gDesktopHelp: 'Un icono de Atalaya. Al hacer doble clic se pone en marcha, si no lo estaba, y se abre en el navegador.', gCreate: 'Crear acceso directo', gCreated: 'Acceso directo creado',
+    gWindow: 'En su propia ventana', gWindowHelp: 'Atalaya se abre como un programa más, sin pestañas ni barra de direcciones. Usa Edge o Chrome, que ya tienes, y se nota la próxima vez que la abras.', gWindowOn: 'Abrir Atalaya en su propia ventana',
     gStartup: 'Abrir al encender el equipo', gMenu: 'En el menú de aplicaciones', gMenuHelp: 'Un icono de Atalaya entre tus programas. Al abrirlo se pone en marcha, si no lo estaba, y se abre en el navegador.', gStartupHelp: 'Atalaya arranca sola cuando entras en tu usuario, sin abrir ninguna ventana. Así tu IA la encuentra siempre en marcha.', gActivate: 'Activar', gActivated: 'Activado',
     gRemove: 'Quitar', gOther: 'Abre la Atalaya de otra carpeta', gUseThis: 'Que abra esta', gMove: 'Si mueves la carpeta de Atalaya a otro sitio, ábrela desde allí, vuelve aquí y pulsa «Que abra esta».',
     gData: 'Tus datos', gDataHelp: 'Están en {0}, aparte de la carpeta de Atalaya: puedes cambiarla por una versión nueva sin perder nada.', gCopyPath: 'Copiar la ruta',
@@ -90,6 +91,7 @@ const GUIDE_TEXTS = {
     gExtOff: 'Remove it', gExtOffTitle: 'Remove "{0}" from this board?', gExtOffText: 'Its settings on this board are lost. No card is deleted.',
     gComputerLead: 'How Atalaya opens on this computer, where your data is and how it is updated.',
     gDesktop: 'Desktop shortcut', gDesktopHelp: 'An Atalaya icon. A double click starts it, if it was not running, and opens it in the browser.', gCreate: 'Create shortcut', gCreated: 'Shortcut created',
+    gWindow: 'In its own window', gWindowHelp: 'Atalaya opens like any other program, without tabs or an address bar. It uses Edge or Chrome, which you already have, and you will see it the next time you open Atalaya.', gWindowOn: 'Open Atalaya in its own window',
     gStartup: 'Open when the computer starts', gMenu: 'In the applications menu', gMenuHelp: 'An Atalaya icon among your programs. Opening it starts Atalaya, if it was not running, and opens it in the browser.', gStartupHelp: 'Atalaya starts when you sign in to your user, with no window. That way your AI always finds it running.', gActivate: 'Enable', gActivated: 'Enabled',
     gRemove: 'Remove', gOther: 'Opens the Atalaya of another folder', gUseThis: 'Make it open this one', gMove: 'If you move the Atalaya folder somewhere else, open it from there, come back here and press "Make it open this one".',
     gData: 'Your data', gDataHelp: 'It is in {0}, apart from the Atalaya folder: you can replace that folder with a new version and lose nothing.', gCopyPath: 'Copy the path',
@@ -147,8 +149,10 @@ function guidePanel(title, text, ...actions) {
 
 // ---------- Pestañas ----------
 function guideTabs() {
+  const welcome = { id: 'welcome', title: t('gWelcome'), body: guideWelcome, docs: 'guide' };
+  if (environment?.demo) return [welcome];
   return [
-    { id: 'welcome', title: t('gWelcome'), body: guideWelcome, docs: 'guide' },
+    welcome,
     { id: 'computer', title: t('gComputer'), body: guideComputer, docs: 'start#update' },
     { id: 'ai', title: t('gAi'), body: guideAi, docs: 'guide#ai' },
   ];
@@ -192,7 +196,7 @@ async function openGuide(tab = 'welcome') {
   guideTab = tab;
   renderGuide();
   openDialog($('guideDialog'), $('guideNext'));
-  await loadGuideSetup();
+  if (!environment?.demo) await loadGuideSetup();
 }
 
 // Lo de este equipo tarda un momento: al llegar se pinta, sin tocar la pestaña que se está leyendo salvo que dependa de ello.
@@ -205,7 +209,8 @@ async function loadGuideSetup(request = api('GET', '/api/app/setup')) {
 function guideWelcome() {
   const facts = el('ul', 'facts');
   facts.append(...['gFact1', 'gFact2', 'gFact3'].map((key) => el('li', '', t(key))));
-  facts.children[1].append(' ', docsLink('privacy', t('gPrivacy')));
+  if (environment?.demo) facts.children[1].remove();
+  else facts.children[1].append(' ', docsLink('privacy', t('gPrivacy')));
   const saveMe = (patch) => run(api('PATCH', '/api/me', patch).then(({ user }) => { me = user; render(); }));
   const name = Object.assign(el('input'), { value: me.name, autocomplete: 'name' });
   name.addEventListener('change', () => {
@@ -233,7 +238,7 @@ function guideWelcome() {
   fields.append(field(t('name'), name), field(t('language'), langPicker(), 'div'), field(t('color'), colors, 'div'), field(t('gTheme'), theme, 'div'));
   about.append(el('h3', '', t('gAbout')), fields, paragraph(t('gAboutHelp'), 'muted'));
   const more = guidePanel(t('extensions'), t('gExtLead'), button(t('xOpen'), () => openExtensions()));
-  return [paragraph(t('gLead'), 'big'), facts, about, more];
+  return [paragraph(t('gLead'), 'big'), facts, about, ...(environment?.demo ? [] : [more])];
 }
 
 // Lo que le falta a un tablero para poder activar una extensión, dicho para una persona; vacío si no falta nada.
@@ -532,6 +537,14 @@ async function removeExtension(x) {
   $('extList').querySelector('[aria-current=true]')?.focus();
 }
 
+function windowChoice() {
+  const box = Object.assign(el('input'), { type: 'checkbox', checked: Boolean(prefs.ownWindow) });
+  box.addEventListener('change', () => { prefs.ownWindow = box.checked; savePrefs(); });
+  const label = el('label', 'check');
+  label.append(box, el('span', '', t('gWindowOn')));
+  return label;
+}
+
 function guideComputer() {
   if (!guideSetup) return [paragraph(t('gComputerLead')), paragraph(t('gLoading'), 'muted')];
   const set = (kind, on) => run(loadGuideSetup(api('PUT', `/api/app/shortcuts/${kind}`, { on })));
@@ -550,6 +563,7 @@ function guideComputer() {
       guidePanel(t(place), t(`${place}Help`), ...actions('desktop', 'gCreate', 'gCreated')),
       guidePanel(t('gStartup'), t('gStartupHelp'), ...actions('startup', 'gActivate', 'gActivated')),
     );
+    if (guideSetup.canWindow) grid.append(guidePanel(t('gWindow'), t('gWindowHelp'), windowChoice()));
   }
   grid.append(
     updatesPanel(guideSetup.update),
@@ -713,7 +727,7 @@ async function startTour() {
   if ($('guideDialog').open) $('guideDialog').close();
   // La vista de todas las tarjetas: en el Archivo no hay columnas que enseñar.
   if (currentView()) setView('');
-  tour = { steps: TOUR.filter((s) => s.card || document.querySelector(s.target)), at: 0, frame: 0 };
+  tour = { steps: TOUR.filter((s) => s.card || document.querySelector(`${s.target}:not([hidden])`)), at: 0, frame: 0 };
   await tourGo(0);
 }
 

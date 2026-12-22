@@ -77,8 +77,10 @@
   };
   const tx = (ctx, key, ...args) => String(TEXTS[ctx.lang]?.[key] ?? TEXTS.en[key]).replace(/\{(\d)\}/g, (_, i) => args[i] ?? '');
   // Detalle abierto: qué tarjeta y campo se anuncian, y el temporizador que lo renueva.
+  /** @type {any} */
   let session = null;
   // El contexto del último pintado, para abrir una vista con los datos ya refrescados.
+  /** @type {any} */
   let latest = null;
 
   function report(ctx, card, field) {

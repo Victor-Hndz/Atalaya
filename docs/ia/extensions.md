@@ -63,7 +63,11 @@ Fields of an extension the board does not have are ignored on write. Enabling it
 
 ### server.js
 
-Exports an object; every member is optional:
+Exports an object; every member is optional. The types of the whole contract are in [`extensions/atalaya.d.ts`](../../extensions/atalaya.d.ts): with this line above, the editor completes `ctx` and warns of what does not exist. Outside this repo, copy the file and change the path.
+
+```js
+/** @type {import('../atalaya').ExtensionServer} */
+```
 
 ```js
 module.exports = {

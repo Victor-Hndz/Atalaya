@@ -28,6 +28,7 @@ function kindOf(root, container = false, execPath = process.execPath) {
 }
 
 // El tar de Windows abre también un zip; el de Git, que puede ir antes en el PATH, no.
+/** @returns {Promise<void>} */
 function extract(file, dir) {
   const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
   return new Promise((done, stop) => {
@@ -77,6 +78,7 @@ function createUpdater({ repository, container, request = fetch, extract: open =
   const kind = kindOf(root, container, execPath);
   // Al lado de la carpeta: renombrar no pasa de un disco a otro.
   const ready = path.join(root, '.previous', 'new');
+  /** @type {Record<string, any> | null} */
   let latest = null;
   let checked = '';
   let busy = '';

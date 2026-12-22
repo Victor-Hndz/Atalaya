@@ -4,7 +4,7 @@ name: Web
 on:
   push:
     branches: [main]
-    paths: [web/**, extensions/**, docs/img/**, docs/releases/**, app/releases.js, core/page/logic.js, package.json, .github/workflows/pages.yml]
+    paths: [web/**, extensions/**, docs/img/**, docs/releases/**, app/releases.js, core/**, dev/examples/**, package.json, .github/workflows/pages.yml]
   workflow_dispatch:
 
 permissions:

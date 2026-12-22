@@ -9,7 +9,7 @@
 1. One change, one branch, one pull request to `main`.
 2. Read the [rules that must not break](AGENTS.md#rules-that-must-not-break): no dependencies, no build, local only, a generic core.
 3. Write the test first, then the least code that makes it pass. [making-changes.md](docs/ia/making-changes.md) explains it step by step.
-4. Run `npm test`, and try the page with `npm run demo`, never with your real boards.
+4. Run `npm test` and `npm run types` (it downloads TypeScript, only to check), and try the page with `npm run demo`, never with your real boards.
 5. Texts of the page go in English and Spanish. Agent docs (`docs/ia/`, `AGENTS.md`) are in English, and code comments in Spanish.
 
 CI runs the tests on Linux (Node 22) and Windows (Node 24), and both must pass before merging.
@@ -27,7 +27,7 @@ By taking part you accept the [code of conduct](CODE_OF_CONDUCT.md), and your ch
 1. Un cambio, una rama y una pull request a `main`.
 2. Lee las [reglas que no se pueden romper](AGENTS.md#rules-that-must-not-break): sin dependencias, sin compilación, solo local y con un núcleo genérico.
 3. Escribe primero el test y después el mínimo código que lo pase. [making-changes.md](docs/ia/making-changes.md) lo explica paso a paso, en inglés.
-4. Pasa `npm test` y prueba la página con `npm run demo`, nunca con tus tableros reales.
+4. Pasa `npm test` y `npm run types` (descarga TypeScript, solo para comprobar), y prueba la página con `npm run demo`, nunca con tus tableros reales.
 5. Los textos de la página van en español e inglés. La documentación para agentes (`docs/ia/`, `AGENTS.md`) va en inglés, y los comentarios del código en español.
 
 La CI pasa los tests en Linux (Node 22) y Windows (Node 24), y los dos tienen que pasar antes de fusionar.

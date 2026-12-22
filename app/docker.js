@@ -32,7 +32,7 @@ function runDocker(args, env = {}) {
       if (e.code === 'ENOENT') return ko(fail('docker is not installed'));
       const text = String(err || e.message).trim();
       if (/docker daemon|docker API|docker_engine|docker\.sock/i.test(text)) return ko(fail('docker is not running'));
-      ko(fail(`docker: ${text.split('\n').at(-1).trim()}`));
+      ko(fail(`docker: ${text.split('\n').at(-1)?.trim()}`));
     });
   });
 }

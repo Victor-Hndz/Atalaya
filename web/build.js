@@ -47,6 +47,7 @@ function filter(lang) {
 }
 
 // La ficha de una extensión o un paquete. data es su extension.json (o lo que guarda de él community.json).
+/** @param {string} lang @param {{ data: Record<string, any>, usage?: string, tools?: string[], id?: string, extra?: string[][], end?: string }} item */
 function sheet(lang, { data, usage = '', tools = [], id = '', extra = [], end = '' }) {
   const t = T[lang];
   const { title, text, for: who } = about(data, lang);
@@ -143,13 +144,37 @@ ${links(FOOT)}
 `;
 }
 
+// La demo que se prueba sin instalar nada: la página de Atalaya tal cual, con demo.js en el lugar del servidor. Se copian también las
+// reglas del tablero y los ejemplos, así que siempre es la versión que se publica.
+function demo(out) {
+  const page = fs.readFileSync(path.join(ROOT, 'core', 'page', 'index.html'), 'utf8');
+  const first = '<script src="/logic.js"></script>';
+  if (!page.includes(first)) throw new Error('core/page/index.html: no encuentro dónde poner la demo');
+  const { url: bugs } = require('../package.json').bugs;
+  fs.mkdirSync(path.join(out, 'demo'), { recursive: true });
+  for (const file of ['rules.js', 'boards.js', 'page/logic.js', 'page/icons.js', 'page/guide.js']) fs.copyFileSync(path.join(ROOT, 'core', file), path.join(out, 'demo', path.basename(file)));
+  fs.copyFileSync(path.join(__dirname, 'demo.js'), path.join(out, 'demo', 'demo.js'));
+  for (const lang of Object.keys(LANGS)) {
+    const examples = JSON.parse(fs.readFileSync(path.join(ROOT, 'dev', 'examples', lang === 'es' ? 'demo.json' : 'demo.en.json'), 'utf8'));
+    fs.writeFileSync(path.join(out, 'demo', `examples.${lang}.js`), `globalThis.AtalayaExamples = ${JSON.stringify(examples)};\n`);
+    const data = Object.entries({ lang, version, homepage, repository: repository.url, bugs }).map(([key, value]) => `data-${key}="${escape(value)}"`).join(' ');
+    const before = ['rules.js', 'boards.js', `examples.${lang}.js`].map((file) => `<script src="../../demo/${file}"></script>`);
+    fs.mkdirSync(path.join(out, lang, 'demo'), { recursive: true });
+    fs.writeFileSync(path.join(out, lang, 'demo', 'index.html'), page
+      .replace('<html lang="es">', `<html lang="${lang}">`)
+      .replace('<title>Atalaya</title>', `<title>Atalaya · demo</title>\n<meta name="robots" content="noindex">`)
+      .replace(first, () => [...before, `<script src="../../demo/demo.js" ${data}></script>`, first].join('\n'))
+      .replace(/<script src="\/(\w+\.js)">/g, '<script src="../../demo/$1">'));
+  }
+}
+
 function build(out) {
   fs.rmSync(out, { recursive: true, force: true });
   for (const lang of Object.keys(LANGS)) {
     fs.mkdirSync(path.join(out, lang), { recursive: true });
     for (const page of Object.keys(PAGES)) {
       const text = read('pages', lang, `${page}.html`);
-      const [, title, description] = /^<!-- (.+?) \| (.+?) -->/.exec(text);
+      const [, title, description] = /^<!-- (.+?) \| (.+?) -->/.exec(text) ?? [];
       const fill = { version, repo: repository.url, filter: () => filter(lang), catalog: () => catalog(lang), community: () => community(lang), releases: () => releases(lang), land, door };
       const body = text.slice(text.indexOf('-->') + 3).trim().replace(/\{\{(\w+)\}\}/g, (_, key) => (typeof fill[key] === 'function' ? fill[key]() : fill[key]));
       // Un trozo de código que se mueve en horizontal se tiene que poder alcanzar con el teclado (WCAG 2.1.1), y decir qué es.
@@ -157,6 +182,7 @@ function build(out) {
       fs.writeFileSync(path.join(out, lang, `${page}.html`), layout(lang, page, { title, description, body: page === 'index' ? named : inner(named) }));
     }
   }
+  demo(out);
   for (const folder of ['img', 'fonts']) fs.cpSync(path.join(__dirname, folder), path.join(out, folder), { recursive: true });
   for (const file of ['logo.svg', 'social.png']) fs.copyFileSync(path.join(ROOT, 'docs', 'img', file), path.join(out, 'img', file));
   for (const file of ['style.css', 'index.html']) fs.copyFileSync(path.join(__dirname, file), path.join(out, file));

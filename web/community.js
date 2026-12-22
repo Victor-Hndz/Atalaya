@@ -51,6 +51,7 @@ async function look(installer, source, commit) {
 }
 
 // request se cambia en los tests.
+/** @param {string[]} args @param {{ request?: typeof fetch, list?: string }} [options] */
 async function community(args, { request, list = LIST } = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-community-'));
   const installer = createInstaller({ dataDir, ...(request && { request }), gh: () => Promise.reject(new Error('only public ones')) });

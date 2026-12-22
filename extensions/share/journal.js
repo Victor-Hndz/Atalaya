@@ -158,6 +158,7 @@ function hunks(a, b) {
   const result = [];
   let i = 0;
   let j = 0;
+  /** @type {{ start: number, end: number, lines: string[] } | null} */
   let open = null;
   while (i < a.length || j < b.length) {
     if (i < a.length && j < b.length && a[i] === b[j]) {
@@ -327,6 +328,7 @@ function breakTies(cards, objects) {
 // El tablero compartido que sale de la reproducción. Solo lleva lo que hay en los diarios (en una épica compartida no van ni
 // el título ni el plazo de archivado), y deja fuera las tarjetas y épicas de las que aún no ha llegado la creación.
 function materialize(state) {
+  /** @type {Record<string, any>} */
   const board = { epics: [], cards: [], ext: {}, people: structuredClone(state.people), next: { ...state.next } };
   for (const object of state.objects.values()) {
     const value = structuredClone(object.value);

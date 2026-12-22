@@ -35,6 +35,7 @@ function runGh(args) {
 
 // Comprobaciones de una PR: las de Actions (CheckRun) y las de otros servicios (StatusContext).
 function checksOf(rollup) {
+  /** @type {{ ok: number, pending: number, failed: { name: string, url: string }[] }} */
   const checks = { ok: 0, pending: 0, failed: [] };
   for (const c of rollup ?? []) {
     const result = c.conclusion || c.state || '';
@@ -139,7 +140,7 @@ function sync(ctx) {
     } finally {
       running.delete(id);
       // Las páginas abiertas solo se enteran si hay algo nuevo.
-      const seen = ({ at, ...rest } = {}) => JSON.stringify(rest);
+      const seen = ({ at, ...rest } = /** @type {Record<string, any>} */ ({})) => JSON.stringify(rest);
       if (seen(memory.get(id)) !== seen(old)) ctx.notify();
     }
   })();
@@ -156,6 +157,7 @@ function lastRuns(runs) {
 
 const status = (ctx) => ({ repo: configured(ctx), syncing: running.has(ctx.board.id), ...(memory.get(ctx.board.id)?.repo === configured(ctx) ? memory.get(ctx.board.id) : { prs: [], runs: [], error: '' }) });
 
+/** @type {import('../atalaya').ExtensionServer} */
 module.exports = {
   // Un número, #5 o la dirección de la PR: se guarda siempre #5.
   validateCard(card, input, ctx) {

@@ -22,7 +22,7 @@ const textOf = (version, lang, dir) => {
 const notesOf = (version, dir = DIR) => Object.fromEntries(Object.keys(SECTIONS).map((lang) => [lang, textOf(version, lang, dir)]));
 
 // Las que hay, de la más nueva a la más vieja.
-const versions = (dir = DIR) => [...new Set(fs.readdirSync(dir).map((f) => /^(.+)\.(?:es|en)\.md$/.exec(f)?.[1]).filter(Boolean))]
+const versions = (dir = DIR) => [...new Set(fs.readdirSync(dir).map((f) => /^(.+)\.(?:es|en)\.md$/.exec(f)?.[1]).filter((v) => v !== undefined))]
   .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
 
 // Cada apartado tiene que estar y decir algo, aunque sea «Nada». Los enlaces van enteros: uno relativo no lleva a nada en GitHub.

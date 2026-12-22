@@ -4,9 +4,9 @@ Atalaya is a local Kanban board and task manager: a small Node server with no de
 
 ## Rules that must not break
 
-- **No dependencies, no build.** Only Node's standard library and plain browser JS.
+- **No dependencies, no build.** Only Node's standard library and plain browser JS. TypeScript only checks the JSDoc types, in `dev/types/`: nothing that runs depends on it.
 - **One writer.** While the server runs, it is the only process that writes the board files, and only one server runs per data folder. Change boards through the HTTP API or the MCP, never by editing the JSON.
-- **Every write is logged and versioned.** Board writes go through `touch` + `commit` in `core/server.js`. A card or epic write with an old `version` gets 409. The only write the core makes on its own is the auto-archive sweep of loose done cards (`via: "auto-archive"`, every 10 minutes).
+- **Every write is logged and versioned.** Board writes go through `touch` (`core/rules.js`) + `commit` (`core/boards.js`). A card or epic write with an old `version` gets 409. The only write the core makes on its own is the auto-archive sweep of loose done cards (`via: "auto-archive"`, every 10 minutes).
 - **Local only.** `127.0.0.1`, local `Host` header only, no CORS headers, writes only with `content-type: application/json`.
 - **Private data** in `~/.atalaya/`, never inside a git repo that does not ignore it.
 - **Shared boards replay the same everywhere.** `extensions/share/journal.js` must give the same board and the same conflict marks for the same journal entries in any order; every merge rule has its test. Conflicts are resolved only when the user asks.
@@ -21,7 +21,7 @@ Atalaya is a local Kanban board and task manager: a small Node server with no de
 node --test "**/*.test.js"
 ```
 
-All green before handing back, and `node dev/a11y.js` too when the page changes (the glob also runs the tests of `extensions/`; plain `node --test` would run fixture scripts). Try the page with `node dev/demo.js` (port 6439, example data in `$TEMP/atalaya-demo-<port>`, emptied on start and deleted with Ctrl+C; `--lang es` or `--lang en`, by default the language of the system; `--package <folder>` adds a board from a package; `--dos-usuarios` starts two servers, Ana on 6439 and Luis on 6440, sharing a board through a temporary folder; `--azure-falso` answers `az` with the recorded `dev/examples/azure.json` and adds a "Demo Azure" board to try "Search Azure"), never against the user's real boards. `node dev/onedrive-latency.js` measures how long OneDrive takes to sync (see its header).
+All green before handing back, `npm run types` too (it downloads TypeScript to `dev/types/`), and `node dev/a11y.js` when the page changes (the glob also runs the tests of `extensions/`; plain `node --test` would run fixture scripts). Try the page with `node dev/demo.js` (port 6439, example data in `$TEMP/atalaya-demo-<port>`, emptied on start and deleted with Ctrl+C; `--lang es` or `--lang en`, by default the language of the system; `--package <folder>` adds a board from a package; `--dos-usuarios` starts two servers, Ana on 6439 and Luis on 6440, sharing a board through a temporary folder; `--azure-falso` answers `az` with the recorded `dev/examples/azure.json` and adds a "Demo Azure" board to try "Search Azure"), never against the user's real boards. `node dev/onedrive-latency.js` measures how long OneDrive takes to sync (see its header).
 
 ## More
 
@@ -41,16 +41,18 @@ All green before handing back, and `node dev/a11y.js` too when the page changes 
 
 | Path | What |
 |---|---|
-| `core/server.js` | HTTP server, storage, history, import and export |
+| `core/rules.js` | The rules of the board: cleaning and checks, versions, undo, Markdown, import. Pure: no disk, no network, so they also run in a browser |
+| `core/boards.js` | The boards and their API (`handle(method, parts, query, body)`), on a store that is passed in: the disk in the server, the memory of the tab in the demo of the web |
+| `core/server.js` | HTTP server, storage on disk, extensions and packages, the routes of the app |
 | `core/page/index.html` | The page |
 | `core/page/guide.js` | Welcome and help (guide tabs, shortcut, AI connection), the Extensions section (list and detail of each one, with its settings) and the guided tour, served at `/guide.js` |
 | `core/page/icons.js` | Icons, languages and their flags, served at `/icons.js` |
 | `core/page/logic.js` | Pure page logic (filters, columns, lanes, Loose and Archive views, header summary, copy texts, history lines), served at `/logic.js`; tests in `test/page.test.js` |
-| `app/` | Atalaya as an app on the computer: `launch.js` (start if needed and open the browser), `docker.js` (environments in Docker), `desktop.js` (shortcut and start with the computer on each system), `connect.js` + `ai-clients.json` (add the MCP server to the settings of each AI), `update.js` (new versions, only if the user wants), `install.js` (extensions and packages, from GitHub, a folder or a `.zip`), `releases.js` (what each version says), `diagnose.js` (the check-up and its report), `sign.js` (their signature), icon |
+| `app/` | Atalaya as an app on the computer: `launch.js` (start if needed and open the page), `browser.js` (open it in the browser or in its own window), `docker.js` (environments in Docker), `desktop.js` (shortcut and start with the computer on each system), `connect.js` + `ai-clients.json` (add the MCP server to the settings of each AI), `update.js` (new versions, only if the user wants), `install.js` (extensions and packages, from GitHub, a folder or a `.zip`), `releases.js` (what each version says), `diagnose.js` (the check-up and its report), `sign.js` (their signature), icon |
 | `mcp/atalaya-mcp.js` | MCP server (stdio), a client of the HTTP API; adds the tools of the extensions |
-| `extensions/` | Generic extensions (`git`, `github`, `hours`, `azure-prs` with "Search Azure", `share`, `docker`), each with its tests |
-| `web/` | The public web (GitHub Pages): pages in Spanish and English, its drawings, fonts and screenshots, the catalog of extensions, `build.js` and `community.js` (adds and checks those of other people) |
-| `dev/` | Demo (`demo.js`), the accessibility check (`a11y.js`), the portable folder of each system (`build-portable.js`) and the OneDrive measuring script |
+| `extensions/` | Generic extensions (`git`, `github`, `hours`, `azure-prs` with "Search Azure", `share`, `docker`), each with its tests, and `atalaya.d.ts`, the types of their contract |
+| `web/` | The public web (GitHub Pages): pages in Spanish and English, its drawings, fonts and screenshots, the catalog of extensions, the demo that runs in the browser (`demo.js`), `build.js` and `community.js` (adds and checks those of other people) |
+| `dev/` | Demo (`demo.js`), the accessibility check (`a11y.js`), the portable folder of each system (`build-portable.js`), the type check (`types/`) and the OneDrive measuring script |
 | `test/` | `node:test` suites |
 | `docs/ia/` | Docs for AI agents |
 | `docs/releases/` | What each version changes and asks for, in both languages: no release without it |

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// Abre Atalaya con un doble clic: si no está en marcha la arranca sin ventana, y abre la página en el navegador.
+// Abre Atalaya con un doble clic: si no está en marcha la arranca sin ventana, y abre la página en el navegador, o en su ventana (browser.js).
 //
 //   node app/launch.js [--no-open] [--port 6431] [--data ~/.atalaya]
 //   node app/launch.js --docker [nombre]     en su lugar, el entorno de Docker con ese nombre: si no existe, lo crea (docker.js)
@@ -12,6 +12,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const { openInBrowser, openPage } = require('./browser.js');
 const { newer } = require('./update.js');
 const { version } = require('../package.json');
 
@@ -31,11 +32,6 @@ async function probe(port) {
   }
 }
 
-function openInBrowser(target) {
-  const [command, ...args] = { win32: ['explorer.exe'], darwin: ['open'] }[process.platform] ?? ['xdg-open'];
-  spawn(command, [...args, target], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
-}
-
 async function start(port, dataDir) {
   fs.mkdirSync(dataDir, { recursive: true });
   const logFile = path.join(dataDir, 'atalaya.log');
@@ -53,7 +49,8 @@ async function start(port, dataDir) {
   throw new Error(fs.readFileSync(logFile, 'utf8').trim() || 'El servidor no ha contestado a tiempo. / The server did not answer in time.');
 }
 
-async function launch({ port = 6431, dataDir = path.join(os.homedir(), '.atalaya'), open = openInBrowser } = {}) {
+/** @param {{ port?: number, dataDir?: string, open?: (url: string) => void }} [options] */
+async function launch({ port = 6431, dataDir = path.join(os.homedir(), '.atalaya'), open } = {}) {
   const data = path.resolve(dataDir);
   let ports = await Promise.all(Array.from({ length: PORTS }, (_, i) => probe(port + i)));
   let running = ports.find((p) => p.name && path.relative(p.dataDir, data) === '');
@@ -68,7 +65,8 @@ async function launch({ port = 6431, dataDir = path.join(os.homedir(), '.atalaya
     if (!free) throw new Error(`Los puertos ${port} a ${port + PORTS - 1} están ocupados. / Ports ${port} to ${port + PORTS - 1} are in use.`);
     running = await start(free.port, data);
   }
-  open(running.url);
+  if (open) open(running.url);
+  else openPage(running.url, data);
   return running;
 }
 
@@ -87,11 +85,11 @@ module.exports = { launch, showError };
 if (require.main === module) {
   const args = process.argv.slice(2);
   const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-  const open = args.includes('--no-open') ? () => {} : openInBrowser;
+  const open = args.includes('--no-open') ? () => {} : undefined;
   // Sin nombre, o con otra opción detrás, es el de compose.yaml a secas.
   const environment = async (name = '') => {
     const env = await require('./docker.js').openEnvironment(name.startsWith('--') ? '' : name);
-    open(env.url);
+    (open ?? openInBrowser)(env.url);
     return env;
   };
   (args.includes('--docker') ? environment(option('--docker')) : launch({ port: Number(option('--port') ?? 6431), dataDir: option('--data'), open }))

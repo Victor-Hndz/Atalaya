@@ -37,6 +37,7 @@
   // Cómo va una pull request: tono y palabra. El color nunca va solo.
   const ci = (pr) => (pr.checks.failed.length ? ['bad', 'ciBad'] : pr.checks.pending ? ['warn', 'ciPending'] : pr.checks.ok ? ['ok', 'ciOk'] : ['', 'ciNone']);
   const state = (pr) => (pr.state === 'MERGED' ? ['accent', 'MERGED'] : pr.state === 'CLOSED' ? ['bad', 'CLOSED'] : pr.draft ? ['', 'draft'] : ['info', 'OPEN']);
+  /** @param {import('../atalaya').PageContext} ctx @param {string[]} mark */
   const chip = (ctx, [tone, key]) => ctx.el('span', `chip${tone ? ` tone-${tone}` : ''}`, tx(ctx, key));
 
   function link(ctx, url, text = tx(ctx, 'open')) {
@@ -86,6 +87,7 @@
   }
 
   // La vista abierta se repinta en cada refresco de la página.
+  /** @type {any} */
   let open = null;
 
   function fill(ctx) {

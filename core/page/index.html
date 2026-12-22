@@ -139,6 +139,7 @@ button.chip:hover { filter: brightness(.95); }
 main { display: flex; flex-direction: column; min-width: 0; height: 100vh; overflow-y: auto; }
 /* En qué entorno estás: el color ayuda, pero lo dice el texto. */
 .env-band { margin: 0; padding: 5px 20px; background: var(--cs); color: var(--c); border-bottom: 2px solid var(--c); font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
+.env-band a { color: inherit; }
 .head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 18px 20px 10px; }
 .head-title { flex: 1 1 210px; min-width: 0; }
 .crumb { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -226,6 +227,10 @@ main { display: flex; flex-direction: column; min-width: 0; height: 100vh; overf
 /* Tarjeta */
 /* --c: initial, para que sus etiquetas sin tono no tomen el color de la columna. */
 .card { --c: initial; position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px 10px 14px; box-shadow: var(--shadow); cursor: grab; display: grid; gap: 6px; min-width: 0; transition: transform .18s var(--curve), box-shadow .18s, opacity .18s, border-color .18s; }
+/* Las que no se ven no se maquetan hasta que se acercan: un tablero de mil tarjetas se pinta en menos de la mitad de tiempo. */
+.card { content-visibility: auto; contain-intrinsic-height: auto 64px; }
+/* El marco de un cambio ajeno sobresale de la tarjeta, y así se recortaría. */
+.card:has(.flash) { content-visibility: visible; }
 .card::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 4px; border-radius: 0 4px 4px 0; background: var(--epic, var(--border)); }
 .card::before { transition: width .18s var(--curve); }
 @media (hover: hover) {
@@ -976,6 +981,7 @@ const TEXTS = {
       [/^(title|name) (is required|cannot be empty)$/, 'falta el nombre'], [/^body too large$/, 'es demasiado grande'],
     ],
     envTest: 'Entorno de pruebas «{0}»: sus datos son aparte y se pueden vaciar.', envOwn: 'Entorno «{0}»: sus datos son aparte.',
+    envDemo: 'Demo: pruébalo todo sin miedo. Los cambios se quedan en esta pestaña y se pierden al recargar.', envGet: 'Usar Atalaya en tu equipo',
     moreOnWeb: 'Más en la web ↗', newVersion: 'Versión {0} disponible', updatedReload: 'Atalaya se ha actualizado: guarda lo que estés haciendo y recarga la página',
     cardMenu: 'Mover y más', moveTo: 'Mover {0} a', moveUp: 'Subir', moveDown: 'Bajar', movedTo: '{0} movida a «{1}»', movedIn: '{0}: puesto {1} de {2}', skip: 'Ir al tablero', newTab: 'Se abre en otra pestaña',
     filters: 'Filtros', filterCount: '{0} de {1} tarjetas', help: 'Ayuda', reportBug: 'Avisar de un fallo',
@@ -1007,7 +1013,7 @@ const TEXTS = {
     themeDark: 'Pasar a modo oscuro', themeLight: 'Pasar a modo claro', menu: 'Mostrar el menú (M)', hideSide: 'Ocultar el menú (M)', language: 'Idioma', fold: 'Plegar', unfold: 'Desplegar',
     newInLane: 'Nueva tarjeta en este carril', quickAdd: '＋ Añadir', quickAddLabel: 'Título de la nueva tarjeta en {0}',
     hCreated: 'creó {0} «{1}»', hDeleted: 'borró {0} «{1}»', hMoved: 'de «{0}» a «{1}»', hReordered: 'reordenó {0}', hExt: 'cambió los datos de {0}', hChanged: 'cambió {0}', sCreated: 'crear {0} «{1}»', sDeleted: 'borrar {0} «{1}»', sReordered: 'reordenar {0}', sExt: 'cambiar los datos de {0}', sChanged: 'cambiar {0}',
-    online: 'En marcha en este equipo', offline: 'Sin conexión con Atalaya. Reintentando…', sourceCode: 'Código fuente',
+    online: 'En marcha en este equipo', onlineDemo: 'En marcha en esta pestaña', offline: 'Sin conexión con Atalaya. Reintentando…', sourceCode: 'Código fuente',
     keys: 'Atajos de teclado', keyNew: 'Nueva tarjeta', keySearch: 'Buscar', keyCompact: 'Una línea por tarjeta', keySide: 'Mostrar u ocultar el menú', keyKeys: 'Ver estos atajos', keyUndo: 'Deshacer tu último cambio', keyRedo: 'Rehacer lo deshecho', keyMove: 'Subir o bajar la tarjeta que tiene el foco', keyColumn: 'Llevarla a otra columna', keySave: 'Guardar lo que estás editando', keyClose: 'Cerrar lo que está abierto',
     today: 'Hoy', yesterday: 'Ayer', parentLink: '↑ Subtarea de {0} · {1}', depOpen: 'sin terminar', depDone: 'terminada',
     validationsCount: 'Validaciones · {0}/{1}', groups: 'Grupos', order: 'Orden', mode_: 'Modo', via: 'vía {0}',
@@ -1041,6 +1047,7 @@ const TEXTS = {
     undoes: 'undid a change', redoes: 'redid a change', wasUndone: 'undone', columns: 'Columns', catalogs_: 'the catalogs', board_: 'Board', people_: 'the people',
     blocked: 'Depends on unfinished cards', subtasks: 'subtasks', moveHint: 'Drag to move · Alt+arrows to move it with the keyboard · Enter to open',
     envTest: 'Test environment "{0}": its data is separate and can be emptied.', envOwn: 'Environment "{0}": its data is separate.',
+    envDemo: 'Demo: try everything without fear. Your changes stay in this tab and are lost when you reload.', envGet: 'Use Atalaya on your computer',
     moreOnWeb: 'More on the web ↗', newVersion: 'Version {0} available', updatedReload: 'Atalaya has been updated: save what you are doing and reload the page',
     cardMenu: 'Move and more', moveTo: 'Move {0} to', moveUp: 'Move up', moveDown: 'Move down', movedTo: '{0} moved to "{1}"', movedIn: '{0}: place {1} of {2}', skip: 'Skip to the board', newTab: 'Opens in a new tab',
     filters: 'Filters', filterCount: '{0} of {1} cards', help: 'Help', reportBug: 'Report a bug',
@@ -1072,7 +1079,7 @@ const TEXTS = {
     themeDark: 'Switch to dark mode', themeLight: 'Switch to light mode', menu: 'Show the menu (M)', hideSide: 'Hide the menu (M)', language: 'Language', fold: 'Fold', unfold: 'Unfold',
     newInLane: 'New card in this lane', quickAdd: '＋ Add', quickAddLabel: 'Title of the new card in {0}',
     hCreated: 'created {0} "{1}"', hDeleted: 'deleted {0} "{1}"', hMoved: 'from "{0}" to "{1}"', hReordered: 'reordered {0}', hExt: 'changed the data of {0}', hChanged: 'changed {0}', sCreated: 'create {0} "{1}"', sDeleted: 'delete {0} "{1}"', sReordered: 'reorder {0}', sExt: 'change the data of {0}', sChanged: 'change {0}',
-    online: 'Running on this computer', offline: 'No connection with Atalaya. Retrying…', sourceCode: 'Source code',
+    online: 'Running on this computer', onlineDemo: 'Running in this tab', offline: 'No connection with Atalaya. Retrying…', sourceCode: 'Source code',
     keys: 'Keyboard shortcuts', keyNew: 'New card', keySearch: 'Search', keyCompact: 'One line per card', keySide: 'Show or hide the menu', keyKeys: 'Show these shortcuts', keyUndo: 'Undo your last change', keyRedo: 'Redo what was undone', keyMove: 'Move the focused card up or down', keyColumn: 'Take it to another column', keySave: 'Save what you are editing', keyClose: 'Close what is open',
     today: 'Today', yesterday: 'Yesterday', parentLink: '↑ Subtask of {0} · {1}', depOpen: 'not done', depDone: 'done',
     validationsCount: 'Validations · {0}/{1}', groups: 'Groups', order: 'Order', mode_: 'Mode', via: 'via {0}',
@@ -1794,7 +1801,14 @@ function renderBoard() {
     nodes.push(el('div'));
   }
   if (!visible.length) nodes.push(emptyBoard());
+  // Las tarjetas son nodos nuevos: se les dice la altura que tenían, o al repintar cambiaría la de las que no se ven y la vista saltaría.
+  const heights = new Map([...grid.querySelectorAll('.card')].map((node) => [node.dataset.id, node.getBoundingClientRect().height]));
   grid.replaceChildren(...nodes);
+  const [first] = grid.querySelectorAll('.card');
+  if (!heights.size || !first) return;
+  const { paddingTop, paddingBottom, borderTopWidth, borderBottomWidth } = getComputedStyle(first);
+  const edge = [paddingTop, paddingBottom, borderTopWidth, borderBottomWidth].reduce((sum, x) => sum + parseFloat(x), 0);
+  for (const node of grid.querySelectorAll('.card')) if (heights.get(node.dataset.id)) node.style.containIntrinsicHeight = `auto ${heights.get(node.dataset.id) - edge}px`;
 }
 
 // Sin tarjetas que enseñar: qué pasa y qué hacer. Un tablero recién creado invita a empezar.
@@ -2977,7 +2991,7 @@ function openKeys() {
 function setOnline(on) {
   $('status').classList.toggle('off', !on);
   $('status').firstElementChild.className = `dot ${on ? 't2' : 't5'}`;
-  $('statusText').dataset.t = on ? 'online' : 'offline';
+  $('statusText').dataset.t = !on ? 'offline' : environment?.demo ? 'onlineDemo' : 'online';
   $('statusText').textContent = t($('statusText').dataset.t);
 }
 
@@ -3205,13 +3219,17 @@ events.onopen = () => {
 events.addEventListener('app', loadApp);
 events.onerror = () => setOnline(false);
 
-// Dentro de un entorno de Docker con nombre: {name, test}.
+// Dentro de un entorno de Docker con nombre: {name, test}. O en la demo de la web (web/demo.js): {name, demo}, sin un equipo detrás ni
+// extensiones.
 function showEnvironment(value) {
   environment = value;
   $('envBand').hidden = !environment;
   if (!environment) return;
   $('envBand').className = `env-band ${environment.test ? 'tone-warn' : 'tone-info'}`;
-  $('envBand').textContent = t(environment.test ? 'envTest' : 'envOwn', environment.name);
+  $('envBand').textContent = t(environment.demo ? 'envDemo' : environment.test ? 'envTest' : 'envOwn', environment.name);
+  if (environment.demo) $('envBand').append(' ', docsLink('start', t('envGet')));
+  if (environment.demo) setOnline(true);
+  for (const id of ['extBtn', 'boardExtBtn']) $(id).hidden = Boolean(environment.demo);
   if (board) renderHead();
 }
 

@@ -1,0 +1,9 @@
+{
+  "name": "atalaya-types",
+  "private": true,
+  "description": "TypeScript, only to check the types of the JS (npm run types). Atalaya does not need it to run and never ships it.",
+  "devDependencies": {
+    "@types/node": "^22",
+    "typescript": "~7.1.2"
+  }
+}

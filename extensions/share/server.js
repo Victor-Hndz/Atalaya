@@ -417,6 +417,7 @@ function sharedRuntime(ctx) {
   return rt;
 }
 
+/** @type {import('../atalaya').ExtensionServer} */
 module.exports = {
   onChange(changes, ctx) {
     const mode = ctx.board.extensions.share?.id ? 'shared' : 'private';

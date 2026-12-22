@@ -11,6 +11,7 @@ const { spawnSync } = require('node:child_process');
 const { createServer } = require('../core/server.js');
 const { createDesktop, formats } = require('../app/desktop.js');
 const { launch, showError } = require('../app/launch.js');
+const { openPage } = require('../app/browser.js');
 
 const MCP = path.join(__dirname, '..', 'mcp', 'atalaya-mcp.js');
 let root;
@@ -193,6 +194,25 @@ test('a new version takes the place of an older one that is running, with the sa
     await fetch(`${running.url}api/app/stop`, { method: 'POST', headers: json, body: '{}' });
     for (let i = 0; i < 50 && await fetch(running.url).then(() => true, () => false); i++) await new Promise((ok) => setTimeout(ok, 50));
   }
+});
+
+test('the page opens in its own window only if the user chose it, and in the browser if that fails', () => {
+  const dataDir = fs.mkdtempSync(path.join(root, 'window-'));
+  const url = 'http://127.0.0.1:6431/';
+  const opened = (prefs, options = {}) => {
+    if (prefs !== undefined) fs.writeFileSync(path.join(dataDir, 'prefs.json'), prefs);
+    const list = [];
+    openPage(url, dataDir, { browser: 'edge', start: (command, args) => list.push([command, ...args]), normal: (x) => list.push(x), ...options });
+    return list;
+  };
+  assert.deepEqual(opened(), [url], 'without preferences');
+  assert.deepEqual(opened('{"ownWindow":false}'), [url]);
+  assert.deepEqual(opened('{"own'), [url], 'half written');
+  assert.deepEqual(opened('{"ownWindow":true}'), [['edge', `--app=${url}`]]);
+  assert.deepEqual(opened('{"ownWindow":true}', { browser: '' }), [url], 'without Edge or Chrome');
+  const list = [];
+  openPage(url, dataDir, { browser: 'edge', start: (command, args, failed) => failed(), normal: (x) => list.push(x) });
+  assert.deepEqual(list, [url], 'the browser does not start');
 });
 
 test('when it cannot start, the launcher says why in a page', async () => {

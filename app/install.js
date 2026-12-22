@@ -84,7 +84,7 @@ function createInstaller({ dataDir, request = fetch, gh = runGh, extract = untar
     if (!res.ok) throw fail(`GitHub answered ${res.status}: try again later`, 502);
     const chunks = [];
     let size = 0;
-    for await (const chunk of res.body) {
+    for await (const chunk of res.body ?? []) {
       size += chunk.length;
       if (size > MAX_MB * 1e6) throw fail(`the repository is larger than ${MAX_MB} MB`);
       chunks.push(chunk);
@@ -115,7 +115,7 @@ function createInstaller({ dataDir, request = fetch, gh = runGh, extract = untar
     // La dirección del catálogo lleva el commit revisado; los cambios se buscan después en la rama principal.
     const branch = /^[0-9a-f]{40}$/.test(ref) ? 'HEAD' : ref;
     const source = `https://github.com/${repo}${folder || branch !== 'HEAD' ? `/tree/${branch}${folder && `/${folder}`}` : ''}`;
-    return { from: path.join(all, top ?? '', folder), origin: { source, repo, commit: sha, owner: JSON.parse(about).owner?.id ?? 0, ...(hidden && { private: true }) } };
+    return { from: path.join(all, top ?? '', folder), origin: { source, repo, commit: sha, owner: JSON.parse(about).owner?.id ?? 0, ...(hidden ? { private: true } : {}) } };
   }
 
   // De una carpeta o un .zip. Al comprimir una carpeta, el .zip suele traerla dentro.
@@ -137,7 +137,7 @@ function createInstaller({ dataDir, request = fetch, gh = runGh, extract = untar
     if (commit !== undefined && !(at.file ? /^[0-9a-f]{64}$/ : /^[0-9a-f]{40}$/).test(commit)) throw fail('invalid commit');
     clean();
     fs.mkdirSync(all, { recursive: true });
-    const { from, origin } = at.file ? fromFile(at.file) : await fromGithub(at, commit);
+    const { from, origin } = /** @type {{ from: string, origin: Record<string, any> }} */ (at.file ? fromFile(at.file) : await fromGithub(/** @type {any} */ (at), commit));
     const { kind, manifest } = readManifest(from);
     const ready = path.join(staging, manifest.name);
     // Solo ficheros y carpetas: un enlace podría señalar fuera. Lo oculto (.git, .github) sobra, y hay un límite.

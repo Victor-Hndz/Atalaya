@@ -14,6 +14,7 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const { findBrowser } = require('../app/browser.js');
 
 const args = process.argv.slice(2);
 const option = (name, value) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : value);
@@ -23,11 +24,6 @@ const only = option('only', '');
 const web = args.includes('--web');
 const LIMIT_MS = 180000;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-
-const BROWSERS = {
-  win32: ['ProgramFiles(x86)', 'ProgramFiles', 'LOCALAPPDATA'].flatMap((v) => ['Microsoft\\Edge\\Application\\msedge.exe', 'Google\\Chrome\\Application\\chrome.exe'].map((p) => path.join(process.env[v] ?? '', p))),
-  darwin: ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'],
-}[process.platform] ?? ['/usr/bin/google-chrome', '/usr/bin/microsoft-edge', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
 
 // Lo que se mide dentro de la página. Devuelve frases con lo que falla.
 function audit({ reflow, web }) {
@@ -252,7 +248,7 @@ function serveWeb(folder) {
     const file = path.join(f.parentPath, f.name);
     return [`/${path.relative(folder, file).split(path.sep).join('/')}`, fs.readFileSync(file)];
   }));
-  const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
+  const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
   const server = http.createServer((req, res) => {
     const name = req.url.endsWith('/') ? `${req.url}index.html` : req.url;
     if (!files.has(name)) return res.writeHead(404).end();
@@ -262,7 +258,7 @@ function serveWeb(folder) {
 }
 
 async function main() {
-  const program = BROWSERS.find((p) => fs.existsSync(p));
+  const program = findBrowser();
   if (!program) throw new Error('No encuentro Edge ni Chrome.');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-a11y-'));
   const demo = web ? serveWeb(path.join(profile, 'web')) : spawn(process.execPath, [path.join(__dirname, 'demo.js'), '--port', String(port), '--lang', lang], { stdio: 'ignore' });
@@ -279,6 +275,8 @@ async function main() {
     const runs = [...SIZES.map((size) => ({ size, theme: 'light' })), { size: SIZES[0], theme: 'dark' }, { size: SIZES[2], theme: 'dark' }];
     // Todas las de la web: una página nueva se comprueba sin apuntarla aquí.
     const pages = Object.fromEntries(Object.keys(require('../web/build.js').PAGES).map((name) => [name, `${lang}/${name}.html`]));
+    // La demo es la página de siempre, que ya se repasa sin --web: aquí, lo que solo tiene ella.
+    if (web) pages.demo = `${lang}/demo/index.html`;
     const screens = Object.entries(web ? pages : SCREENS).filter(([name]) => name.includes(only));
     const found = new Map();
     let checks = 0;
@@ -298,7 +296,8 @@ async function main() {
         const names = await page.send('Accessibility.getFullAXTree');
         note(screen, names.nodes.filter((n) => !n.ignored && ['button', 'link', 'textbox', 'searchbox', 'combobox', 'checkbox', 'spinbutton', 'dialog', 'img', 'heading', 'ColorWell', 'Date'].includes(n.role?.value) && !n.name?.value?.trim()).map((n) => `4.1.2 sin nombre: ${n.role.value}`));
         if (size.width === 1440 && theme === 'light') note(screen, await page.run(`(${spacing})(${JSON.stringify(SPACED)})`));
-        if (web && size.width === 1440 && theme === 'light') {
+        // Los iconos de la aplicación, que la demo enseña, no son los dibujos de la web.
+        if (web && screen !== 'demo' && size.width === 1440 && theme === 'light') {
           for (const spaced of [false, true]) {
             if (spaced) await page.run(`document.head.append(Object.assign(document.createElement('style'), { textContent: ${JSON.stringify(SPACED)} }))`);
             for (const width of WIDTHS) {

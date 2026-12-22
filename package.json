@@ -12,6 +12,7 @@
   "scripts": {
     "start": "node app/launch.js",
     "server": "node core/server.js",
+    "types": "npm ci --prefix dev/types --ignore-scripts --no-audit --no-fund && node dev/types/node_modules/typescript/bin/tsc -p dev/types",
     "a11y": "node dev/a11y.js",
     "demo": "node dev/demo.js",
     "portable": "node dev/build-portable.js",

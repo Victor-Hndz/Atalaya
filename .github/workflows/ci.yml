@@ -37,6 +37,19 @@ jobs:
       - if: runner.os == 'Linux'
         run: node web/community.js
 
+  types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # TypeScript solo está aquí y en dev/types, con la huella de cada paquete en su package-lock.json.
+      - run: npm run types
+
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 5

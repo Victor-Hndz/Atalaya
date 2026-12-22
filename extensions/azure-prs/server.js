@@ -426,6 +426,7 @@ function cardFromWorkItem(ctx) {
   return [201, { card }];
 }
 
+/** @type {import('../atalaya').ExtensionServer} */
 module.exports = {
   validateCard(card, input, ctx) {
     const missing = (card.prs ?? []).find((key) => !linked(ctx, key));
