@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 'use strict';
 // Crea la carpeta portátil del sistema en que se ejecuta (Windows, macOS o Linux): Atalaya con el Node que ejecuta este script, para
-// usarla sin instalar nada y sin ser administrador. Deja dist/Atalaya/ y dist/Atalaya-<versión>-<sistema>-<arquitectura>.zip (o .tar.gz).
+// usarla sin instalar nada y sin ser administrador. Deja dist/Atalaya/ y dist/Atalaya-<versión>-<sistema>-<arquitectura>.zip (o .tar.gz)
+// y, al lado, la lista de lo que lleva dentro (.cdx.json), para saber si un fallo conocido de Node o de sus bibliotecas le afecta.
 //
 //   node dev/build-portable.js [--out dist]
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
@@ -22,6 +24,7 @@ const args = process.argv.slice(2);
 const out = path.resolve(args.includes('--out') ? args[args.indexOf('--out') + 1] : path.join(root, 'dist'));
 const folder = path.join(out, 'Atalaya');
 const file = path.join(out, fileOf(version));
+const list = file.replace(/\.(zip|tar\.gz)$/, '.cdx.json');
 // Junto a node.exe en Windows; en los demás, un nivel más arriba de bin/node.
 const bin = path.dirname(process.execPath);
 const license = [bin, path.dirname(bin)].map((dir) => path.join(dir, 'LICENSE')).find((name) => fs.existsSync(name));
@@ -94,6 +97,23 @@ Your data is not here but in the .atalaya folder of your user.
 To remove it: in "Guide and help" remove the shortcut and the start with the computer, close it and delete this folder.
 `;
 
+// Lo que lleva la carpeta, en formato CycloneDX: Atalaya no tiene dependencias, así que es ella, Node y las bibliotecas de Node.
+function bom() {
+  const { node, modules, napi, ...libraries } = process.versions;
+  const part = (name, number, extra = {}) => ({ type: 'library', 'bom-ref': `${name}@${number}`, name, version: number, purl: `pkg:generic/${name}@${encodeURIComponent(number)}`, ...extra });
+  const licenses = [{ license: { id: 'MIT' } }];
+  const atalaya = part('atalaya', version, { type: 'application', purl: `pkg:github/victor-hndz/atalaya@v${version}`, licenses });
+  const runtime = part('node', node, { type: 'platform', cpe: `cpe:2.3:a:nodejs:node.js:${node}:*:*:*:lts:*:*:*`, licenses });
+  const inside = Object.entries(libraries).filter(([, number]) => number).map(([name, number]) => part(name, number));
+  const ref = (item) => item['bom-ref'];
+  return {
+    bomFormat: 'CycloneDX', specVersion: '1.6', serialNumber: `urn:uuid:${crypto.randomUUID()}`, version: 1,
+    metadata: { timestamp: new Date().toISOString(), component: atalaya },
+    components: [runtime, ...inside],
+    dependencies: [{ ref: ref(atalaya), dependsOn: [ref(runtime)] }, { ref: ref(runtime), dependsOn: inside.map(ref) }],
+  };
+}
+
 // Windows no deja borrar un programa en marcha: se prueba primero con node.exe para no dejar la carpeta a medias.
 try {
   fs.rmSync(path.join(folder, 'runtime', NODE), { force: true });
@@ -102,7 +122,7 @@ try {
   process.exit(1);
 }
 fs.rmSync(folder, { recursive: true, force: true });
-fs.rmSync(file, { force: true });
+for (const old of [file, list]) fs.rmSync(old, { force: true });
 fs.mkdirSync(path.join(folder, 'runtime'), { recursive: true });
 for (const dir of ['app', 'core', 'extensions', 'mcp', path.join('docs', 'ia')]) {
   fs.cpSync(path.join(root, dir), path.join(folder, dir), { recursive: true, filter: (file) => !file.endsWith('.test.js') });
@@ -117,4 +137,5 @@ fs.writeFileSync(path.join(folder, 'LEEME - README.txt'), `${windows ? '\uFEFF' 
 for (const name of [OPENER, path.join('runtime', NODE)]) fs.chmodSync(path.join(folder, name), 0o755);
 // El tar de Windows también hace zip; el de Git no. En macOS, COPYFILE_DISABLE evita los ficheros «._» con atributos del equipo.
 execFileSync(windows ? path.join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar', [windows ? '-acf' : '-czf', file, '-C', out, 'Atalaya'], { env: { ...process.env, COPYFILE_DISABLE: '1' } });
+fs.writeFileSync(list, `${JSON.stringify(bom(), null, 2)}\n`);
 console.log(`${folder}\n${file} (${Math.round(fs.statSync(file).size / 1e6)} MB, Node ${process.version})`);
