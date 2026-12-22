@@ -2,7 +2,7 @@
 'use strict';
 // Entorno de pruebas local: arranca Atalaya con los tableros de ejemplo en $TEMP/atalaya-demo-<puerto>, que se vacía al
 // arrancar y se borra al cerrar con Ctrl+C. Si la pestaña del terminal se cierra con la X, Windows no avisa al proceso y la
-// carpeta queda hasta la siguiente demo en ese puerto. Nunca toca ~/.atalaya.
+// carpeta queda hasta la siguiente demo en ese puerto. Nunca toca ~/.atalaya, ni el escritorio, ni los ajustes de las IA de este equipo.
 //
 //   node dev/demo.js [--port 6439] [--lang es|en] [--keep] [--package <carpeta>] [--dos-usuarios] [--azure-falso]
 //
@@ -20,7 +20,8 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createServer, saveBoard } = require('../core/server.js');
+const { createServer } = require('../core/server.js');
+const { readExamples, demoUser, fillData, fakeHome } = require('./sample.js');
 
 const args = process.argv.slice(2);
 const port = Number(args.includes('--port') ? args[args.indexOf('--port') + 1] : 6439);
@@ -31,12 +32,11 @@ fs.rmSync(root, { recursive: true, force: true });
 fs.mkdirSync(root);
 const systemLang = Intl.DateTimeFormat().resolvedOptions().locale.startsWith('es') ? 'es' : 'en';
 const lang = args.includes('--lang') ? args[args.indexOf('--lang') + 1] : systemLang;
-const examples = JSON.parse(fs.readFileSync(path.join(__dirname, 'examples', lang === 'es' ? 'demo.json' : 'demo.en.json'), 'utf8'));
+const examples = readExamples(lang);
 const pkg = args.includes('--package') ? path.resolve(args[args.indexOf('--package') + 1]) : '';
-// Usuarios de ejemplo: la demo no enseña el usuario real del sistema.
 const users = two
   ? [{ id: 'ana', name: 'Ana', color: '#cc3333' }, { id: 'luis', name: 'Luis', color: '#2f9e44' }]
-  : [{ id: 'demo', name: lang === 'es' ? 'Demo Usuaria' : 'Demo User', color: '#2f6fde' }];
+  : [demoUser(lang)];
 const fakeAzure = args.includes('--azure-falso') ? JSON.parse(fs.readFileSync(path.join(__dirname, 'examples', 'azure.json'), 'utf8')) : null;
 const fakeProjects = [];
 
@@ -116,14 +116,12 @@ async function seedSharing([ana, luis]) {
   console.log(`"${first.title}" compartido en ${shared}`);
 }
 
+// Los accesos directos y la conexión con las IA se prueban en una carpeta de mentira.
+const computer = fakeHome(root);
 const servers = users.map((user, i) => {
   const dataDir = two ? path.join(root, user.id) : root;
-  fs.mkdirSync(dataDir, { recursive: true });
-  if (i === 0) for (const board of examples) saveBoard(dataDir, board);
-  fs.writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify({ user, packages: pkg ? [pkg] : [] }));
-  // Sin la bienvenida, para ir directo al tablero; sigue en «Guía y ayuda».
-  fs.writeFileSync(path.join(dataDir, 'prefs.json'), JSON.stringify({ welcomed: true, lang }));
-  return { user, dataDir, base: `http://127.0.0.1:${port + i}`, server: createServer(dataDir, fakeAzure ? { services: { az: fakeAz } } : {}) };
+  fillData(dataDir, { user, packages: pkg ? [pkg] : [], boards: i === 0 ? examples : [], prefs: { lang } });
+  return { user, dataDir, base: `http://127.0.0.1:${port + i}`, server: createServer(dataDir, { ...computer, ...(fakeAzure ? { services: { az: fakeAz } } : {}) }) };
 });
 if (two) fs.mkdirSync(shared);
 

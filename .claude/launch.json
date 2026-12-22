@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "demo", "runtimeExecutable": "node", "runtimeArgs": ["dev/demo.js"], "port": 6439 }
+    { "name": "demo", "runtimeExecutable": "node", "runtimeArgs": ["dev/demo.js"], "port": 6439 },
+    { "name": "review", "runtimeExecutable": "node", "runtimeArgs": ["dev/review.js", "--no-open"], "port": 6438 }
   ]
 }
