@@ -4,7 +4,11 @@ Four ways, with the same code and no build: the portable folder for Windows, mac
 
 ## A release
 
-Pushing the tag `v<version of package.json>` runs `release.yml`: on each system, the tests and the portable folder; then one GitHub release with the four files, and the Docker image for amd64 and arm64 at `ghcr.io/<owner>/<repo>` (`latest` and the version). The files and the image get an attestation: `gh attestation verify <file> --repo <owner>/<repo>` proves that GitHub built it from this code.
+Pushing the tag `v<version of package.json>` runs `release.yml`: on each system, the tests and the portable folder; then one GitHub release with the four files and their lists of components, and the Docker image for amd64 and arm64 at `ghcr.io/<owner>/<repo>` (`latest` and the version). The files and the image get an attestation: `gh attestation verify <file> --repo <owner>/<repo>` proves that GitHub built it from this code. Each one says what it carries (SBOM): each folder in a `.cdx.json` with its name, next to it in the release (CycloneDX: Atalaya, Node and the libraries inside Node, from `process.versions`; `bom()` in `dev/build-portable.js`), and the image in its own attestation (`docker buildx imagetools inspect <image> --format "{{ json .SBOM }}"`).
+
+The `Dockerfile` pins `node:24-alpine` by digest: a fix in that image only arrives by merging the pull request that Dependabot opens each week.
+
+`scorecard.yml` runs OpenSSF Scorecard on each push to `main` and every Monday, for internal use: the result is in Security › Code scanning and is not published. The score is not a goal: several checks ask for more than one maintainer or for months of history.
 
 One release with one file per system, never one release per system: Atalaya updates from `releases/latest` and takes from it its own file. `fileOf` in `app/update.js` gives the names, for who builds and for who looks for them: `Atalaya-<version>-win-x64.zip`, `-mac-arm64.tar.gz`, `-mac-x64.tar.gz` and `-linux-x64.tar.gz`. The release is made at once, when all of them are ready.
 

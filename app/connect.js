@@ -9,6 +9,8 @@ const { clients: CLIENTS, chats } = require('./ai-clients.json');
 
 const SERVER = path.join(__dirname, '..', 'mcp', 'atalaya-mcp.js');
 const NAME = 'atalaya';
+// La que usa el servidor MCP si su entrada no dice otra.
+const DEFAULT_URL = 'http://127.0.0.1:6431';
 
 const fail = (message, status) => Object.assign(new Error(message), { status });
 const samePath = (a, b) => path.relative(path.resolve(String(a ?? '')), path.resolve(b)) === '';
@@ -57,16 +59,20 @@ function createConnector({ home, container = '' } = {}) {
     if (!file) throw fail(`AI client not found: ${id}`, 404);
     return { client, file };
   };
-  // connected: apunta a esta carpeta y a este puerto; other: hay una entrada, pero de otra carpeta o de otro puerto.
+  // connected: apunta a esta carpeta y a este puerto; other: hay una entrada, pero de otra carpeta o de otro puerto, y dice cuál.
   const stateOf = (file, url) => {
     let entry;
     try {
       entry = readConfig(file).mcpServers?.[NAME];
     } catch {
-      return 'unreadable';
+      return { state: 'unreadable' };
     }
-    if (!entry) return 'none';
-    return samePath(entry.args?.at?.(-1), SERVER) && entry.env?.ATALAYA_URL === url ? 'connected' : 'other';
+    if (!entry) return { state: 'none' };
+    const script = String(entry.args?.at?.(-1) ?? '');
+    const address = entry.env?.ATALAYA_URL ?? DEFAULT_URL;
+    if (samePath(script, SERVER) && address === url) return { state: 'connected' };
+    const folder = path.basename(script) === path.basename(SERVER) && !samePath(script, SERVER) ? path.resolve(script, '..', '..') : '';
+    return { state: 'other', other: { folder, url: address === url ? '' : address } };
   };
 
   return {
@@ -75,7 +81,7 @@ function createConnector({ home, container = '' } = {}) {
         const file = configFile(client, home);
         if (!file) return [];
         const detected = fs.existsSync(client.detect ? expand(client.detect, home)[0] : path.dirname(file));
-        return [{ id: client.id, name: client.name, file, detected, state: stateOf(file, url) }];
+        return [{ id: client.id, name: client.name, file, detected, ...stateOf(file, url) }];
       });
       return { clients, chats, config: { mcpServers: { [NAME]: entryFor(url) } } };
     },

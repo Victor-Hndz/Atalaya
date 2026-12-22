@@ -9,8 +9,9 @@ Base URL: `http://127.0.0.1:6431` (`node core/server.js [--port 6431] [--data ~/
 - Send `content-type: application/json` on every non-GET request, even without body (415 otherwise). Use a local `Host` header (`127.0.0.1` or `localhost`).
 - Errors are `{error: "message"}` with status 400 (invalid data), 404 (not found), 409 (conflict), 413, 415. A 409 for an old version also has `card` or `epic`, the current one.
 - Columns and `catalogs` also have a `version`, a stamp of their content (8 characters) that the server computes on reading: it is not in the board file nor in the exports. An old one gets 409 with `column` or `catalogs`, the current one.
-- Every board write answers `change`, the id of its history entry: `POST /api/boards/:id/undo {change}` undoes that one; without it, the last own change.
+- Every board write answers `change`, the id of its history entry: `POST /api/boards/:id/undo {change}` undoes that one; without it, the last own change. `POST …/redo` does again what was undone, the last one first or the one asked for (the same `change`), until there is another own change.
 - Send the `version` you read in every card, epic, column or catalogs write. Without it the server accepts the write, but you may overwrite someone else's change.
+- `rename` says what the cards get instead of something that is renamed or removed, in the same write: `{types: {"bug": "error"}, sizes: {…}, validations: {…}}` in the catalogs, `{groups: {…}}` in an epic. The new one must be in the list sent; `""` leaves the cards without one. The estimate of a card does not change with its size.
 - `GET /api/events` is a Server-Sent Events stream: one `data: {"board": "<id>"}` per write. Reload that board when it comes.
 
 ## Data
@@ -21,7 +22,7 @@ Stored in `<data>/` (default `~/.atalaya/`). Only one server runs on a data fold
 - `config.json`: `{user: {id, name, color}, packages: ["/path/to/package", …]}`. The id defaults to the OS user. `packages` loads packages from their own folder ([extensions.md](extensions.md)). What the user installs on the page is in `extensions/<name>/` and `packages/<name>/`, each with its `.origin.json`.
 - `prefs.json`: the preferences of the page (theme, language, open board, view, filters, grouping, compact…), one key each. The server only keeps them; the page gives them their meaning and has a copy in the browser to paint the theme at once. A broken file is ignored.
 - `boards/<id>.json`: one board.
-- `boards/<id>.history.jsonl`: one line per write, `{id, at, by, changes: [{kind, id, before, after}], undoes?, via?}`. `kind` is `card`, `epic`, `columns`, `catalogs`, `board`, `extensions` or `ext:<extension>` (that extension's board data). `via: <extension>` marks a write made by an extension on its own (periodic task), and `via: "auto-archive"` the core's own sweep: undo skips both.
+- `boards/<id>.history.jsonl`: one line per write, `{id, at, by, changes: [{kind, id, before, after}], undoes?, redoes?, via?}`. `undoes` and `redoes` carry the id of the original change: the last of them says whether it is undone. `kind` is `card`, `epic`, `columns`, `catalogs`, `board`, `extensions` or `ext:<extension>` (that extension's board data). `via: <extension>` marks a write made by an extension on its own (periodic task), and `via: "auto-archive"` the core's own sweep: undo skips both.
 - `deleted/`: deleted boards with their history.
 - `ext/<extension>/`: files an extension keeps on its own (e.g. the local journals of `share`, [sharing.md](sharing.md)).
 
@@ -67,7 +68,7 @@ Board:
 | `GET /api/prefs` | | `{prefs}` |
 | `PATCH /api/prefs` | `{prefs: {key: value, …}}` | `{prefs}`, merged by key |
 | `GET /api/app` | | `{name: 'atalaya', version, homepage, repository, bugs, dataDir, canStop, environment, update}`: how the launcher recognises a running Atalaya, and what the footer shows (`homepage`, `repository` and `bugs` come from `package.json`; `update` is the newer version found, or empty; `environment` is `{name, test}` in a Docker environment with a name, or `null`) |
-| `GET /api/app/setup` | | `{dataDir, system, shortcuts: {desktop, startup}, ai: {clients, chats, config}, update}`. A shortcut is `here`, `other` (it opens another folder) or `none`; `shortcuts` is `null` in Docker. `system` is `process.platform`: on `linux`, `desktop` is the applications menu. A client is `{id, name, file, detected, state}` with state `connected`, `other` (another folder or port), `none` or `unreadable` |
+| `GET /api/app/setup` | | `{dataDir, system, shortcuts: {desktop, startup}, ai: {clients, chats, config}, update}`. A shortcut is `here`, `other` (it opens another folder) or `none`; `shortcuts` is `null` in Docker. `system` is `process.platform`: on `linux`, `desktop` is the applications menu. A client is `{id, name, file, detected, state}` with state `connected`, `other` (another folder or port, given in `other: {folder, url}`, empty the one that matches), `none` or `unreadable` |
 | `GET /api/app/notes` | | `{version, notes: {es, en}}`: what is new in the running version (`docs/releases`) |
 | `GET /api/app/diagnosis` | | `{checks: [{level, id, args}], report}` (`app/diagnose.js`): what is fine and what is not in the data, the version, the extensions, their programs and the AI apps. `level` is `ok`, `warn` or `bad`; `id` is the text of the page. `report` is to be pasted in public: it never has titles, paths, names of people or anything of a private extension. It writes nothing and does not go out to the internet |
 | `PUT /api/app/shortcuts/:kind` | `{on}` | The same as `setup`. `kind`: `desktop` or `startup` |
@@ -90,15 +91,15 @@ Board:
 | `POST /api/boards/:id/columns` | `{name, role?, color?, index?}` | 201 `{column}` |
 | `PATCH /api/boards/:id/columns/:col` | `{name?, role?, color?, index?}` | `{column}` (`index` reorders) |
 | `DELETE /api/boards/:id/columns/:col` | `{moveTo?}` | 409 if it has cards and no `moveTo` |
-| `PUT /api/boards/:id/catalogs` | `{types?, sizes?, validations?}` | `{catalogs}`; 409 if a type or size in use is removed |
+| `PUT /api/boards/:id/catalogs` | `{types?, sizes?, validations?, rename?}` | `{catalogs}`; 409 if a type or size in use is removed without saying in `rename` what its cards get |
 | `POST /api/boards/:id/epics` | `{title, description?, color?, archived?, groups?, cards?}` | 201 `{epic}`; `cards` (ids) move into it, with no group |
-| `PATCH /api/boards/:id/epics/:epic` | `{version, …same fields}` | `{epic}`; 409 `{error, epic}` on an old version; 409 if a group in use is removed; 400 if a `cards` id does not exist |
+| `PATCH /api/boards/:id/epics/:epic` | `{version, …same fields}` | `{epic}`; 409 `{error, epic}` on an old version; 409 if a group in use is removed without its `rename`; 400 if a `cards` id does not exist |
 | `DELETE /api/boards/:id/epics/:epic` | `{version}` | 409 if it has cards or on an old version |
 | `POST /api/boards/:id/cards` | card fields, `title` required | 201 `{card}`; creator and owner = current user unless `owners` |
 | `PATCH /api/boards/:id/cards/:card` | `{version, …fields}` | `{card, warnings?}`; 409 `{error, card}` on an old version |
 | `DELETE /api/boards/:id/cards/:card` | `{version}` | 409 with subtasks or on an old version |
 | `GET /api/boards/:id/history` | `?card=T-1&limit=200` | `{entries}`, newest first |
-| `POST /api/boards/:id/undo` | `{}` | `{entry}`; 404 nothing to undo, 409 changed afterwards |
+| `POST /api/boards/:id/undo`, `…/redo` | `{change?}` | `{entry}`; 404 nothing to undo or redo, 409 changed afterwards, also if a card would be left pointing to something that is gone |
 | `GET /api/boards/:id/export` | `?format=md\|json&epic=E-1&card=T-3` | `{content, filename}` |
 | `POST /api/boards/:id/import` | `{content, apply?}` | `{plan}`, or `{plan, entry}` with `apply: true` |
 | `GET /api/events` | | SSE stream |

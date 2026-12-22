@@ -54,7 +54,15 @@ test('connecting an AI adds only its entry, keeps a copy of the file and can be 
   assert.deepEqual(JSON.parse(fs.readFileSync(`${file}.before-atalaya`, 'utf8').slice(1)), original);
 
   fs.writeFileSync(file, JSON.stringify({ ...original, mcpServers: { atalaya: { ...entry, args: ['/old/mcp/atalaya-mcp.js'] } } }));
-  assert.equal(ai((await api('GET', '/setup')).body, 'claude-code').state, 'other', 'an entry of another folder is not taken as connected');
+  const state = async () => { const { state: is, other } = ai((await api('GET', '/setup')).body, 'claude-code'); return [is, other]; };
+  assert.deepEqual(await state(), ['other', { folder: path.resolve('/old'), url: '' }], 'an entry of another folder is not taken as connected');
+  const write = (value) => fs.writeFileSync(file, JSON.stringify({ ...original, mcpServers: { atalaya: value } }));
+  write({ ...entry, env: { ATALAYA_URL: 'http://127.0.0.1:6499' } });
+  assert.deepEqual(await state(), ['other', { folder: '', url: 'http://127.0.0.1:6499' }], 'nor one of another port: it says which');
+  write({ ...entry, env: undefined });
+  assert.deepEqual(await state(), ['other', { folder: '', url: 'http://127.0.0.1:6431' }], 'without address, the MCP server uses the default port');
+  write({ command: 'docker' });
+  assert.deepEqual(await state(), ['other', { folder: '', url: 'http://127.0.0.1:6431' }], 'an entry written by hand does not break the list');
 
   const removed = await api('PUT', '/ai/claude-code', { on: false });
   assert.equal(ai(removed.body, 'claude-code').state, 'none');
