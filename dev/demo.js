@@ -107,10 +107,11 @@ async function seedSharing([ana, luis]) {
   const [first] = (await call(ana, 'GET', '/api/boards')).boards;
   const { board } = await call(ana, 'GET', `/api/boards/${first.id}`);
   await call(ana, 'PUT', `/api/boards/${first.id}/extensions`, { ...board.extensions, share: {} });
-  const { share } = await call(ana, 'POST', `/api/boards/${first.id}/ext/share/start`, { folder: shared });
+  await call(ana, 'POST', `/api/boards/${first.id}/ext/share/start`, { folder: shared });
+  const { code } = await call(ana, 'GET', `/api/boards/${first.id}/ext/share/invite`);
   const [empty] = (await call(luis, 'GET', '/api/boards')).boards;
   await call(luis, 'PUT', `/api/boards/${empty.id}/extensions`, { share: {} });
-  await call(luis, 'POST', `/api/boards/${empty.id}/ext/share/join`, { folder: shared, id: share.id });
+  await call(luis, 'POST', `/api/boards/${empty.id}/ext/share/join`, { folder: shared, invite: code });
   console.log(`"${first.title}" compartido en ${shared}`);
 }
 

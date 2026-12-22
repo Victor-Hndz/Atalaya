@@ -344,15 +344,15 @@ function materialize(state) {
 }
 
 // Las líneas completas de un trozo de diario. La última sin \n se deja para la siguiente lectura (aún se está escribiendo) y
-// una línea rota en medio se salta.
-function parseLines(buffer) {
+// una línea rota en medio se salta. open descifra cada una.
+function parseLines(buffer, open = (value) => value) {
   const used = buffer.lastIndexOf(0x0a) + 1;
   const entries = [];
   let broken = 0;
   for (const line of buffer.subarray(0, used).toString('utf8').split('\n')) {
     if (!line.trim()) continue;
     try {
-      const entry = JSON.parse(line);
+      const entry = open(JSON.parse(line));
       if (typeof entry?.hlc === 'string' && Array.isArray(entry.ops)) entries.push(entry);
       else broken++;
     } catch {

@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createServer } = require('../../core/server.js');
 const { findPlaces, folderName } = require('./places.js');
+const { PLAIN, boxOf, codeOf, readCode, newKey } = require('./seal.js');
 
 // Dos personas, cada una con su servidor y su carpeta de datos, y una carpeta compartida como la de OneDrive.
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-share-'));
@@ -45,6 +46,15 @@ async function newBoard(who, title) {
   return board.id;
 }
 
+// Lo cifrado, con la clave que guarda un equipo.
+const boxFor = (who, id) => boxOf(id, fs.readFileSync(path.join(people[who].dir, 'ext', 'share', id, 'key'), 'utf8'));
+const hosts = { ana: 'pc1', luis: 'pc2' };
+const journalOf = (who, id, place = folder) => path.join(place, id, `journal-${boxFor(who, id).node(who, hosts[who])}.jsonl`);
+const linesOf = (file) => fs.readFileSync(file, 'utf8').split('\n').filter(Boolean);
+const entriesOf = (who, id, place) => linesOf(journalOf(who, id, place)).map((line) => boxFor(who, id).open('journal', JSON.parse(line)));
+const inviteOf = async (who, board) => (await api(who, 'GET', `/api/boards/${board}/ext/share/invite`)).body.code;
+const join = async (who, board, from, fromBoard, place = folder) => api(who, 'POST', `/api/boards/${board}/ext/share/join`, { folder: place, invite: await inviteOf(from, fromBoard) });
+
 let anaBoard;
 let luisBoard;
 
@@ -71,8 +81,10 @@ test('sharing a private board dumps its state to the shared folder and marks it 
   assert.equal(res.status, 200, JSON.stringify(res.body));
   const { id } = res.body.share;
   const files = fs.readdirSync(path.join(folder, id)).sort();
-  assert.deepEqual(files, ['journal-ana-pc1.jsonl', 'presence-ana-pc1.json', 'share.json']);
-  const [snapshot] = fs.readFileSync(path.join(folder, id, 'journal-ana-pc1.jsonl'), 'utf8').split('\n').filter(Boolean).map(JSON.parse);
+  const node = boxFor('ana', id).node('ana', 'pc1');
+  assert.match(node, /^[0-9a-f]{16}$/);
+  assert.deepEqual(files, [`journal-${node}.jsonl`, `presence-${node}.json`, 'share.json']);
+  const [snapshot] = entriesOf('ana', id);
   assert.equal(snapshot.by, 'ana');
   assert.ok(snapshot.ops.some((op) => op.kind === 'card' && op.id === 'T-2' && op.field === 'title' && op.value === 'Segunda'));
   assert.ok(!snapshot.ops.some((op) => op.kind === 'board' && op.field === 'mode'), 'the mode is local');
@@ -81,15 +93,27 @@ test('sharing a private board dumps its state to the shared folder and marks it 
   assert.equal(board.mode, 'shared');
   assert.equal(views.share.id, id);
   assert.equal((await api('ana', 'POST', `/api/boards/${anaBoard}/ext/share/start`, { folder })).status, 409);
+
+  // Quien ve la carpeta sin la invitación no lee nada: ni el tablero, ni quién, ni qué equipo.
+  const seen = files.map((f) => fs.readFileSync(path.join(folder, id, f), 'utf8')).join('\n') + files.join();
+  assert.doesNotMatch(seen, /Equipo|Primera|Pedidos|"ana"|"Ana"|ana-pc1/);
+  // Y la clave no sale en el tablero, en su copia, en su historial ni en lo que se registra.
+  const key = readCode(await inviteOf('ana', anaBoard)).key;
+  for (const where of [board, views, (await api('ana', 'GET', `/api/boards/${anaBoard}/export?format=json`)).body, fs.readFileSync(path.join(people.ana.dir, 'boards', `${anaBoard}.history.jsonl`), 'utf8')]) assert.ok(!JSON.stringify(where).includes(key));
 });
 
 test('another person finds the shared boards of a folder and joins one from an empty board', async () => {
   const { boards } = (await api('luis', 'GET', `/api/boards/${luisBoard}/ext/share/folder?path=${encodeURIComponent(folder)}`)).body;
-  assert.deepEqual(boards.map((b) => [b.title, b.epic, b.by]), [['Equipo', '', 'ana']]);
+  assert.deepEqual(boards.map((b) => [b.title, b.encrypted, b.by]), [['shared', true, '']], 'only the name of the folder');
   const full = await newBoard('luis', 'Lleno');
   await api('luis', 'POST', `/api/boards/${full}/cards`, { title: 'Mía' });
-  assert.equal((await api('luis', 'POST', `/api/boards/${full}/ext/share/join`, { folder, id: boards[0].id })).status, 409);
-  const res = await api('luis', 'POST', `/api/boards/${luisBoard}/ext/share/join`, { folder, id: boards[0].id });
+  assert.equal((await join('luis', full, 'ana', anaBoard)).status, 409);
+  const wrong = async (body) => (await api('luis', 'POST', `/api/boards/${luisBoard}/ext/share/join`, { folder, ...body })).body.error;
+  assert.match(await wrong({ id: boards[0].id }), /encrypted: join with its invitation/);
+  assert.match(await wrong({ invite: 'hola' }), /not an invitation/);
+  assert.match(await wrong({ invite: codeOf(boards[0].id, newKey()) }), /does not open that board/);
+  assert.match(await wrong({ invite: codeOf(require('node:crypto').randomUUID(), newKey()) }), /not in the folders of this computer yet/);
+  const res = await api('luis', 'POST', `/api/boards/${luisBoard}/ext/share/join`, { folder, invite: `Hola, Luis.\n\nCódigo: ${await inviteOf('ana', anaBoard)}\n\nUn saludo.` });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   const luis = (await read('luis', luisBoard)).board;
   const ana = (await read('ana', anaBoard)).board;
@@ -117,11 +141,13 @@ test('the synced folders of the computer are offered, a folder is created for th
 
   const mine = await newBoard('luis', 'Otro vacío');
   const list = async (board) => (await api('luis', 'GET', `/api/boards/${board}/ext/share/places`)).body.boards.map((b) => [b.title, b.folder, b.here]);
-  assert.deepEqual(await list(mine), [['Web: "nueva"?', share.folder, '']]);
-  assert.equal((await api('luis', 'POST', `/api/boards/${mine}/ext/share/join`, { folder: share.folder, id: share.id })).status, 200);
+  assert.deepEqual(await list(mine), [['Atalaya - Web nueva', share.folder, '']]);
+  const invite = await inviteOf('ana', id);
+  assert.equal((await api('luis', 'POST', `/api/boards/${mine}/ext/share/join`, { invite })).status, 200, 'the invitation is enough: the folder is found');
+  assert.deepEqual([(await read('luis', mine)).board.title, (await read('luis', mine)).board.extensions.share.folder], ['Web: "nueva"?', share.folder]);
   const another = await newBoard('luis', 'Uno más');
-  assert.deepEqual(await list(another), [['Web: "nueva"?', share.folder, mine]]);
-  const twice = await api('luis', 'POST', `/api/boards/${another}/ext/share/join`, { folder: share.folder, id: share.id });
+  assert.deepEqual(await list(another), [['Atalaya - Web nueva', share.folder, mine]]);
+  const twice = await api('luis', 'POST', `/api/boards/${another}/ext/share/join`, { invite });
   assert.equal(twice.status, 409, 'two boards of one computer never write the same journal');
   places = [];
 });
@@ -159,8 +185,8 @@ test('editing the same field at the same time ends with the same board everywher
   const t1 = ana.cards.find((c) => c.id === 'T-1');
   const luisT1 = (await read('luis', luisBoard)).board.cards.find((c) => c.id === 'T-1');
   clock += 1000;
-  await api('luis', 'PATCH', `/api/boards/${luisBoard}/cards/T-1`, { title: 'Luis gana', tags: [...luisT1.tags, 'luis'], version: luisT1.version });
-  await api('ana', 'PATCH', `/api/boards/${anaBoard}/cards/T-1`, { title: 'Ana pierde', tags: [...t1.tags, 'ana'], priority: 'high', version: t1.version });
+  await api('luis', 'PATCH', `/api/boards/${luisBoard}/cards/T-1`, { title: 'De Luis', tags: [...luisT1.tags, 'luis'], version: luisT1.version });
+  await api('ana', 'PATCH', `/api/boards/${anaBoard}/cards/T-1`, { title: 'De Ana', tags: [...t1.tags, 'ana'], priority: 'high', version: t1.version });
   const a = (await api('ana', 'POST', `/api/boards/${anaBoard}/cards`, { title: 'Nueva de Ana' })).body.card;
   const l = (await api('luis', 'POST', `/api/boards/${luisBoard}/cards`, { title: 'Nueva de Luis' })).body.card;
   assert.equal(a.id, l.id, 'both took the same free id');
@@ -168,15 +194,17 @@ test('editing the same field at the same time ends with the same board everywher
   const [anaNow, luisNow] = [(await read('ana', anaBoard)).board, (await read('luis', luisBoard)).board];
   sameCards(anaNow, luisNow);
   const merged = anaNow.cards.find((c) => c.id === 'T-1');
-  assert.equal(merged.title, 'Luis gana', 'same time: the node id breaks the tie (luis-pc2 > ana-pc1)');
+  const { id } = (await read('ana', anaBoard)).views.share;
+  const order = ['ana', 'luis'].sort((x, y) => (boxFor(x, id).node(x, hosts[x]) < boxFor(y, id).node(y, hosts[y]) ? -1 : 1));
+  assert.equal(merged.title, { ana: 'De Ana', luis: 'De Luis' }[order[1]], 'same time: the node id breaks the tie');
   assert.equal(merged.priority, 'high', 'other fields of the other change are kept');
-  assert.deepEqual(merged.tags, ['web', 'ana', 'luis'], 'adds from both sides are kept, in clock order');
+  assert.deepEqual(merged.tags, ['web', ...order], 'adds from both sides are kept, in clock order');
   assert.deepEqual(anaNow.cards.filter((c) => c.title.startsWith('Nueva de')).map((c) => c.title).sort(), ['Nueva de Ana', 'Nueva de Luis'], 'both new cards are kept');
   assert.equal(new Set(anaNow.cards.map((c) => c.id)).size, anaNow.cards.length);
 });
 
 const cardOf = async (who, board, id) => (await read(who, board)).board.cards.find((c) => c.id === id);
-const lastEntry = (id) => fs.readFileSync(path.join(folder, id, 'journal-ana-pc1.jsonl'), 'utf8').trim().split('\n').map(JSON.parse).at(-1);
+const lastEntry = (id) => entriesOf('ana', id).at(-1);
 
 test('a real clash is marked on both sides with both values, the rest merges, and resolving it clears the mark everywhere', async () => {
   const created = (await api('ana', 'POST', `/api/boards/${anaBoard}/cards`, { title: 'Choque', description: 'uno\ndos\ntres' })).body.card;
@@ -184,6 +212,7 @@ test('a real clash is marked on both sides with both values, the rest merges, an
   const seen = await cardOf('luis', luisBoard, created.id);
   clock += 1000;
   await api('ana', 'PATCH', `/api/boards/${anaBoard}/cards/${created.id}`, { priority: 'high', description: 'UNO\ndos\ntres', version: created.version });
+  clock += 1;
   await api('luis', 'PATCH', `/api/boards/${luisBoard}/cards/${created.id}`, { priority: 'low', description: 'uno\ndos\nTRES', version: seen.version });
   await sync('ana', 'luis');
   const [ana, luis] = [await cardOf('ana', anaBoard, created.id), await cardOf('luis', luisBoard, created.id)];
@@ -266,12 +295,12 @@ test('presence says who is editing which card and field, and expires on its own'
 
 test('the own journal is rebuilt in the shared folder if it goes missing, and a half-written line of another is tolerated', async () => {
   const { id } = (await read('ana', anaBoard)).views.share;
-  const own = path.join(folder, id, 'journal-ana-pc1.jsonl');
-  const lines = fs.readFileSync(own, 'utf8');
+  const own = journalOf('ana', id);
+  const lines = entriesOf('ana', id);
   fs.rmSync(own);
   await sync('ana');
-  assert.equal(fs.readFileSync(own, 'utf8'), lines);
-  fs.appendFileSync(path.join(folder, id, 'journal-luis-pc2.jsonl'), '{"v":1,"hlc":"2099');
+  assert.deepEqual(entriesOf('ana', id), lines);
+  fs.appendFileSync(journalOf('luis', id), '{"v":2,"box":"AAAA');
   await api('luis', 'PATCH', `/api/boards/${luisBoard}`, { title: 'Equipo (renombrado)' });
   await sync('ana');
   assert.equal((await read('ana', anaBoard)).board.title, 'Equipo (renombrado)');
@@ -309,7 +338,7 @@ test('an epic is shared alone: its cards travel, the rest of the board stays pri
   const { share } = (await api('ana', 'POST', `/api/boards/${board}/ext/share/start`, { folder, epic: 'E-1' })).body;
   assert.equal(share.epic, 'E-1');
   const joined = await newBoard('luis', 'Para la épica');
-  assert.equal((await api('luis', 'POST', `/api/boards/${joined}/ext/share/join`, { folder, id: share.id })).status, 200);
+  assert.equal((await join('luis', joined, 'ana', board)).status, 200);
   const luis = (await read('luis', joined)).board;
   assert.deepEqual(luis.epics.map((e) => e.title), ['Compartida']);
   assert.deepEqual(luis.cards.map((c) => c.title), ['En la compartida']);
@@ -335,14 +364,15 @@ const windows = { skip: process.platform !== 'win32' && 'only Windows locks a fi
 test('a shared journal held by another program (OneDrive) does not refuse the write; the line arrives when it is released', windows, async () => {
   const { spawn } = require('node:child_process');
   const { id } = (await read('ana', anaBoard)).views.share;
-  const own = path.join(folder, id, 'journal-ana-pc1.jsonl');
+  const own = journalOf('ana', id);
   const holder = spawn('powershell', ['-NoProfile', '-Command', `$f=[System.IO.File]::Open('${own}','Open','Read','Read'); [Console]::Out.WriteLine('held'); [Console]::Out.Flush(); Start-Sleep -Milliseconds 1500; $f.Close()`]);
   await new Promise((ok) => holder.stdout.once('data', ok));
   const res = await api('ana', 'POST', `/api/boards/${anaBoard}/cards`, { title: 'Con el diario retenido' });
   assert.equal(res.status, 201);
   await new Promise((ok) => holder.on('exit', ok));
-  for (let i = 0; i < 50 && !fs.readFileSync(own, 'utf8').includes('Con el diario retenido'); i++) await new Promise((ok) => setTimeout(ok, 100));
-  assert.match(fs.readFileSync(own, 'utf8'), /Con el diario retenido/);
+  const arrived = () => JSON.stringify(entriesOf('ana', id)).includes('Con el diario retenido');
+  for (let i = 0; i < 50 && !arrived(); i++) await new Promise((ok) => setTimeout(ok, 100));
+  assert.ok(arrived());
 });
 
 test('a new board from the JSON copy of a shared one starts private and never writes to the shared folder', async () => {
@@ -350,12 +380,12 @@ test('a new board from the JSON copy of a shared one starts private and never wr
   await api('ana', 'POST', `/api/boards/${anas}/cards`, { title: 'Título viejo' });
   const { share } = (await api('ana', 'POST', `/api/boards/${anas}/ext/share/start`, { folder })).body;
   const luiss = await newBoard('luis', 'Vacío');
-  await api('luis', 'POST', `/api/boards/${luiss}/ext/share/join`, { folder, id: share.id });
+  await join('luis', luiss, 'ana', anas);
   const { content } = (await api('ana', 'GET', `/api/boards/${anas}/export?format=json`)).body;
   clock += 1000;
   await api('luis', 'PATCH', `/api/boards/${luiss}/cards/T-1`, { title: 'Título nuevo de Luis', column: 'doing' });
   await sync('ana');
-  const journal = path.join(folder, share.id, 'journal-ana-pc1.jsonl');
+  const journal = journalOf('ana', share.id);
   const before = fs.readFileSync(journal, 'utf8');
 
   clock += 1000;
@@ -390,12 +420,12 @@ test('a private extension stays on this computer: its name, settings, data and f
   assert.deepEqual((await read('ana', ana)).views.share.private, ['secreta']);
   const { share } = (await api('ana', 'POST', `${url}/ext/share/start`, { folder: place })).body;
   await api('ana', 'POST', `${url}/cards`, { title: 'Dos', expediente: 'EXP-2' });
-  const written = () => fs.readdirSync(path.join(place, share.id)).map((name) => fs.readFileSync(path.join(place, share.id, name), 'utf8')).join('\n');
+  const written = () => JSON.stringify(['ana', 'luis'].flatMap((who) => (fs.existsSync(path.join(people[who].dir, 'ext', 'share', share.id, 'key')) && fs.existsSync(journalOf(who, share.id, place)) ? entriesOf(who, share.id, place) : [])));
   assert.doesNotMatch(written(), /secreta|P-77|solo-ana|EXP-|expediente/);
 
   // Luis se une y usa la suya: tampoco sale, y lo que llega no se la quita.
   const luis = await newBoard('luis', 'x');
-  await api('luis', 'POST', `/api/boards/${luis}/ext/share/join`, { folder: place, id: share.id });
+  await join('luis', luis, 'ana', ana, place);
   const { board: joined } = await read('luis', luis);
   assert.deepEqual(Object.keys(joined.extensions).sort(), ['hours', 'share']);
   await api('luis', 'PUT', `/api/boards/${luis}/extensions`, { ...joined.extensions, secreta: { planta: 'L-1', clave: 'solo-luis' } });
@@ -427,5 +457,57 @@ test('a board shared before private extensions existed keeps sending everything 
   // Así quedaba la configuración entonces: sin la lista private.
   const { private: _, ...old } = share;
   await api('ana', 'PUT', `/api/boards/${id}/extensions`, { share: old, secreta: { planta: 'P-2' } });
-  assert.match(fs.readFileSync(path.join(place, share.id, 'journal-ana-pc1.jsonl'), 'utf8'), /P-2/);
+  assert.match(JSON.stringify(entriesOf('ana', share.id, place)), /P-2/);
+});
+
+test('someone without the key cannot write anything the others accept, nor bring a board back to plain text', async () => {
+  const place = path.join(root, 'ajena');
+  fs.mkdirSync(place);
+  const ana = await newBoard('ana', 'Cifrado');
+  await api('ana', 'POST', `/api/boards/${ana}/cards`, { title: 'Buena' });
+  const { share } = (await api('ana', 'POST', `/api/boards/${ana}/ext/share/start`, { folder: place })).body;
+  const [entry] = entriesOf('ana', share.id, place);
+  const forged = { ...entry, hlc: '2099-01-01T00:00:00.000Z/0000/luis-pc2', by: 'luis', ops: [{ op: 'set', kind: 'board', id: null, field: 'title', value: 'Falso' }] };
+  const other = boxOf(share.id, newKey());
+  const presence = JSON.parse(fs.readFileSync(path.join(place, share.id, `presence-${boxFor('ana', share.id).node('ana', 'pc1')}.json`), 'utf8'));
+  const swapped = JSON.parse(linesOf(journalOf('ana', share.id, place))[0]);
+  swapped.box = `${swapped.box.slice(0, -8)}AAAAAAA=`;
+  fs.writeFileSync(path.join(place, share.id, 'journal-x.jsonl'), [forged, other.seal('journal', forged), boxFor('ana', share.id).seal('presence', forged), presence, swapped].map((x) => `${JSON.stringify(x)}\n`).join(''));
+  await sync('ana');
+  assert.equal((await read('ana', ana)).board.title, 'Cifrado');
+
+  // Sin su clave (una copia a medias de los datos), el tablero sigue aquí pero no se lee ni se escribe nada en la carpeta.
+  await new Promise((ok) => people.ana.server.close(ok));
+  fs.rmSync(path.join(people.ana.dir, 'ext', 'share', share.id, 'key'));
+  await start('ana', 'Ana', 'pc1');
+  const before = fs.readdirSync(path.join(place, share.id)).map((f) => fs.readFileSync(path.join(place, share.id, f), 'utf8'));
+  await api('ana', 'POST', `/api/boards/${ana}/cards`, { title: 'Sin clave' });
+  await sync('ana');
+  const { board, views } = await read('ana', ana);
+  assert.deepEqual([board.cards.map((c) => c.title), views.share.locked, views.share.online], [['Buena', 'Sin clave'], true, false]);
+  assert.deepEqual(fs.readdirSync(path.join(place, share.id)).map((f) => fs.readFileSync(path.join(place, share.id, f), 'utf8')), before);
+});
+
+test('a board shared by an earlier version, not encrypted, still works and can be joined', async () => {
+  const place = path.join(root, 'sin-cifrar');
+  const id = require('node:crypto').randomUUID();
+  const ana = await newBoard('ana', 'De siempre');
+  await api('ana', 'POST', `/api/boards/${ana}/cards`, { title: 'Vieja' });
+  const { share } = (await api('ana', 'POST', `/api/boards/${ana}/ext/share/start`, { folder })).body;
+  // Lo que habría dejado aquella versión: lo mismo, sin cifrar y con el nombre del equipo.
+  const entries = entriesOf('ana', share.id).map((e) => ({ ...e, v: 1, hlc: e.hlc.replace(/[^/]+$/, 'ana-pc1'), ops: e.ops.map(({ born, ...op }) => ({ ...op, ...(born && { born: born.replace(/\/[^/ ]+ /, '/ana-pc1 ') }) })) }));
+  fs.mkdirSync(path.join(place, id), { recursive: true });
+  fs.writeFileSync(path.join(place, id, 'share.json'), JSON.stringify({ format: 1, id, title: 'De siempre', epic: '', epicTitle: '', by: 'ana', name: 'Ana' }));
+  fs.writeFileSync(path.join(place, id, 'journal-ana-pc1.jsonl'), entries.map((e) => `${JSON.stringify(e)}\n`).join(''));
+
+  const luis = await newBoard('luis', 'x');
+  const { boards } = (await api('luis', 'GET', `/api/boards/${luis}/ext/share/folder?path=${encodeURIComponent(place)}`)).body;
+  assert.deepEqual(boards.map((b) => [b.title, b.encrypted, b.name]), [['De siempre', false, 'Ana']]);
+  assert.equal((await api('luis', 'POST', `/api/boards/${luis}/ext/share/join`, { folder: place, id })).status, 200);
+  await api('luis', 'POST', `/api/boards/${luis}/cards`, { title: 'Nueva' });
+  const { board, views } = await read('luis', luis);
+  assert.deepEqual([board.cards.map((c) => c.title), views.share.encrypted, views.share.node], [['Vieja', 'Nueva'], false, 'luis-pc2']);
+  assert.match(fs.readFileSync(path.join(place, id, 'journal-luis-pc2.jsonl'), 'utf8'), /"Nueva"/);
+  assert.equal((await api('luis', 'GET', `/api/boards/${luis}/ext/share/invite`)).body.code, '');
+  assert.equal(PLAIN.node('Ana', 'PC 1'), 'ana-pc-1');
 });
