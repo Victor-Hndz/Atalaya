@@ -429,7 +429,12 @@ module.exports = {
     if (!rt || rt.locked || entry.via === 'share') return;
     const hlc = J.tick(rt.state.clock, ctx.now().getTime(), rt.node);
     const unshared = unsharedOf(ctx, rt);
-    const ops = entry.changes.flatMap((change) => opsOf(rt, change, hlc, unshared));
+    const ops = entry.changes.flatMap((change) => {
+      const list = opsOf(rt, change, hlc, unshared);
+      // Deshacer un borrado, o rehacer un alta, trae de vuelta lo que borró uno mismo: no es un choque del que avisar.
+      const back = (entry.undoes || entry.redoes) && list.length && list[0].op !== 'delete' && rt.state.objects.get(J.objectKey(change.kind, change.id))?.deleted;
+      return back ? [...list, stamp(rt, { op: 'resolve', kind: change.kind, id: change.id, field: 'deleted' }, hlc)] : list;
+    });
     // Lo que escribe el servidor solo (una tarea, el autoarchivado) va como automático: no gana a un cambio que no vio.
     if (ops.length) record(ctx, rt, hlc, ops, entry.via ? { auto: true } : {});
   },
