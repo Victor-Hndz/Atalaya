@@ -51,6 +51,8 @@ docker compose up -d
 
 Se abre en http://127.0.0.1:6431, solo en tu equipo. Los tableros quedan en un volumen. Para actualizar: `docker compose pull` y lo mismo otra vez.
 
+Si ya usas Atalaya y quieres otra para hacer pruebas, o para separar tableros, activa la extensión «Entornos en Docker»: las crea, las vacía y copia tableros de una a otra sin tocar la tuya.
+
 ## Usarla desde el repo
 
 Hace falta Node 22 o posterior, en Windows, macOS o Linux. No hay `npm install` ni compilación.

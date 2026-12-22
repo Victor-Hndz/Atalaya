@@ -1879,7 +1879,7 @@ function createServer(dataDir, options = {}) {
     const url = `http://127.0.0.1:${server.address().port}`;
     const setup = async () => ({ dataDir, system: process.platform, shortcuts: await desktop.list().catch(() => null), ai: connector.list(url), update: updater.state() });
     const route = `${req.method} ${[what, id && ':'].filter(Boolean).join('/')}`;
-    if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, homepage: HOMEPAGE, repository: REPOSITORY?.url, bugs: BUGS?.url, dataDir, canStop: Boolean(options.onStop), update: updater.state().latest?.version ?? '' });
+    if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, homepage: HOMEPAGE, repository: REPOSITORY?.url, bugs: BUGS?.url, dataDir, canStop: Boolean(options.onStop), environment: options.environment ?? null, update: updater.state().latest?.version ?? '' });
     if (route === 'GET setup') return reply(res, 200, await setup());
     const body = req.method === 'GET' ? {} : await readJson(req);
     if (route === 'PUT shortcuts/:') {
@@ -1995,8 +1995,9 @@ if (require.main === module) {
     // Lo que dejó la última actualización.
     clean(path.join(__dirname, '..'));
     // En un contenedor (Dockerfile) no vale 127.0.0.1: nadie llegaría desde fuera. Quien lo limita a este equipo es compose.yaml.
-    const container = args.includes('--container');
-    const server = createServer(dataDir, { onStop: container ? undefined : stop, container });
+    const container = args.includes('--container') ? process.env.ATALAYA_CONTAINER || 'atalaya' : '';
+    const environment = process.env.ATALAYA_ENV ? { name: process.env.ATALAYA_ENV, test: Boolean(process.env.ATALAYA_TEST) } : null;
+    const server = createServer(dataDir, { onStop: container ? undefined : stop, container, environment });
     server.once('error', (e) => {
       console.error(`Atalaya no arranca: ${e.code === 'EADDRINUSE' ? `el puerto ${port} está ocupado; elige otro con --port` : e.message}`);
       process.exit(1);

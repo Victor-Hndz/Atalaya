@@ -135,7 +135,10 @@ button.chip:hover { filter: brightness(.95); }
 .langs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; }
 .langs button[aria-pressed=false] { color: var(--muted); }
 .langs button[aria-pressed=false] .flag { filter: saturate(.55); opacity: .75; }
-main { display: flex; flex-direction: column; min-width: 0; height: 100vh; }
+/* Si entre la cabecera y las barras no dejan sitio al tablero, se mueve la página entera. */
+main { display: flex; flex-direction: column; min-width: 0; height: 100vh; overflow-y: auto; }
+/* En qué entorno estás: el color ayuda, pero lo dice el texto. */
+.env-band { margin: 0; padding: 5px 20px; background: var(--cs); color: var(--c); border-bottom: 2px solid var(--c); font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
 .head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 18px 20px 10px; }
 .head-title { flex: 1 1 210px; min-width: 0; }
 .crumb { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -176,7 +179,7 @@ main { display: flex; flex-direction: column; min-width: 0; height: 100vh; }
 
 /* Tablero: columnas que llenan el ancho, carriles con el título fijo a la izquierda */
 /* scroll-padding: que la cabecera fija de las columnas no tape lo que recibe el foco. */
-.scroller { flex: 1; overflow: auto; padding: 14px 20px 28px; scroll-padding: 56px 24px 40px; outline-offset: -2px; }
+.scroller { flex: 1; min-height: 200px; overflow: auto; padding: 14px 20px 28px; scroll-padding: 56px 24px 40px; outline-offset: -2px; }
 .board { display: grid; gap: 10px; align-items: stretch; min-width: min-content; }
 .col-head { position: sticky; top: -14px; z-index: 3; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); padding: 8px 2px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: oklch(from var(--c, var(--muted)) clamp(var(--ink-min), l, var(--ink-max)) c h); border-bottom: 3px solid var(--c, var(--border)); min-width: 0; user-select: none; cursor: grab; }
 .col-head .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -433,6 +436,7 @@ details.advanced[open] { display: grid; gap: 6px; }
 #extBody details.box { display: grid; gap: 10px; }
 #extBody textarea { width: 100%; font-family: Consolas, ui-monospace, monospace; }
 .note { background: var(--cs, var(--surface-2)); color: var(--c, var(--text)); padding: 8px 12px; border-radius: 10px; }
+.note:empty { padding: 0; }
 #guideDialog { width: min(860px, calc(100vw - 24px)); }
 #guideDialog > .box { grid-template-rows: auto auto minmax(0, 1fr) auto; height: min(720px, calc(100vh - 34px)); }
 #guideDialog h2 .icon { margin-left: auto; }
@@ -523,6 +527,7 @@ details.advanced[open] { display: grid; gap: 6px; }
   .actions > .primary { margin-left: auto; }
   #undoBtn [data-t] { display: none; }
   .drawer-top { gap: 4px; }
+  #viewBody button { white-space: normal; }
   .workday { grid-template-columns: repeat(3, minmax(0, 1fr)) 48px; gap: 4px 6px; }
   .workday > :first-child { display: none; }
   .workday > .check { grid-column: 1 / -1; margin-top: 6px; }
@@ -540,7 +545,6 @@ details.advanced[open] { display: grid; gap: 6px; }
 }
 /* Poca altura (o mucho zoom): se mueve la página entera, para que las barras fijas no dejen el contenido sin sitio. */
 @media (max-height: 520px) {
-  main { overflow-y: auto; }
   .scroller { flex: none; }
   dialog.drawer form { height: auto; }
   .drawer-body, #viewBody, #guideBody, #extBody, .ext-split > nav { overflow: visible; }
@@ -587,6 +591,7 @@ details.advanced[open] { display: grid; gap: 6px; }
   <div class="scrim" id="scrim" hidden></div>
 
   <main>
+    <p id="envBand" class="env-band" hidden></p>
     <header class="head">
       <button type="button" class="icon ghost" id="menuBtn" data-i="panel" data-tt="menu" data-tl="menu"></button>
       <div class="head-title">
@@ -970,6 +975,7 @@ const TEXTS = {
       [/^extension (\S+) needs columns with roles: (.+)$/, 'la extensión $1 necesita columnas con estos roles: $2'], [/^extension (\S+) needs the extensions: (.+)$/, 'la extensión $1 necesita estas extensiones: $2'],
       [/^(title|name) (is required|cannot be empty)$/, 'falta el nombre'], [/^body too large$/, 'es demasiado grande'],
     ],
+    envTest: 'Entorno de pruebas «{0}»: sus datos son aparte y se pueden vaciar.', envOwn: 'Entorno «{0}»: sus datos son aparte.',
     moreOnWeb: 'Más en la web ↗', newVersion: 'Versión {0} disponible', updatedReload: 'Atalaya se ha actualizado: guarda lo que estés haciendo y recarga la página',
     cardMenu: 'Mover y más', moveTo: 'Mover {0} a', moveUp: 'Subir', moveDown: 'Bajar', movedTo: '{0} movida a «{1}»', movedIn: '{0}: puesto {1} de {2}', skip: 'Ir al tablero', newTab: 'Se abre en otra pestaña',
     filters: 'Filtros', filterCount: '{0} de {1} tarjetas', help: 'Ayuda', reportBug: 'Avisar de un fallo',
@@ -1034,6 +1040,7 @@ const TEXTS = {
     boardHistory: 'Board history', cardHistory: 'History of {0}', noHistory: 'No changes yet',
     undoes: 'undid a change', redoes: 'redid a change', wasUndone: 'undone', columns: 'Columns', catalogs_: 'the catalogs', board_: 'Board', people_: 'the people',
     blocked: 'Depends on unfinished cards', subtasks: 'subtasks', moveHint: 'Drag to move · Alt+arrows to move it with the keyboard · Enter to open',
+    envTest: 'Test environment "{0}": its data is separate and can be emptied.', envOwn: 'Environment "{0}": its data is separate.',
     moreOnWeb: 'More on the web ↗', newVersion: 'Version {0} available', updatedReload: 'Atalaya has been updated: save what you are doing and reload the page',
     cardMenu: 'Move and more', moveTo: 'Move {0} to', moveUp: 'Move up', moveDown: 'Move down', movedTo: '{0} moved to "{1}"', movedIn: '{0}: place {1} of {2}', skip: 'Skip to the board', newTab: 'Opens in a new tab',
     filters: 'Filters', filterCount: '{0} of {1} cards', help: 'Help', reportBug: 'Report a bug',
@@ -1093,6 +1100,7 @@ let savingPrefs = Promise.resolve();
 const browserLang = navigator.language.startsWith('es') ? 'es' : 'en';
 let lang = prefs.lang || browserLang;
 let board = null;
+let environment = null;
 let steps = {}; // lo próximo que se puede deshacer (undo) y rehacer (redo)
 let me = null;
 let editing = null;
@@ -1532,6 +1540,7 @@ async function download(query) {
 }
 
 function applyTexts() {
+  showEnvironment(environment);
   document.documentElement.lang = lang;
   for (const node of document.querySelectorAll('[data-t]')) node.textContent = t(node.dataset.t);
   for (const node of document.querySelectorAll('[data-tp]')) node.placeholder = t(node.dataset.tp);
@@ -1673,7 +1682,7 @@ function renderHead() {
   const view = currentView();
   const epic = epicOf(view);
   const title = epic ? epic.title : { [L.LOOSE]: t('loose'), [L.ARCHIVE]: t('archive') }[view] ?? t('allCards');
-  document.title = `${title} · ${board.title} · Atalaya`;
+  document.title = `${environment ? `[${environment.name}] ` : ''}${title} · ${board.title} · Atalaya`;
   $('viewTitleH').replaceChildren(title);
   if (epic?.completed) $('viewTitleH').append(el('span', 'chip t2', `✓ ${t('completed')}`));
   if (epic?.archived) $('viewTitleH').append(el('span', 'chip', t('archived')));
@@ -3195,12 +3204,23 @@ events.onopen = () => {
 events.addEventListener('app', loadApp);
 events.onerror = () => setOnline(false);
 
+// Dentro de un entorno de Docker con nombre: {name, test}.
+function showEnvironment(value) {
+  environment = value;
+  $('envBand').hidden = !environment;
+  if (!environment) return;
+  $('envBand').className = `env-band ${environment.test ? 'tone-warn' : 'tone-info'}`;
+  $('envBand').textContent = t(environment.test ? 'envTest' : 'envOwn', environment.name);
+  if (board) renderHead();
+}
+
 let appVersion = '';
 function loadApp() {
-  return api('GET', '/api/app').then(({ canStop, version, homepage, repository, bugs, update }) => {
+  return api('GET', '/api/app').then(({ canStop, version, homepage, repository, bugs, update, environment: where }) => {
     // Se ha actualizado con la página abierta: la nueva trae la suya. Con algo a medio escribir, no se pierde.
     if (appVersion && appVersion !== version) return stack.some(isDirty) ? toast(t('updatedReload')) : location.reload();
     appVersion = version;
+    showEnvironment(where);
     $('updateBtn').hidden = !update;
     $('updateBtn').textContent = t('newVersion', update);
     $('closeBtn').hidden = !canStop;

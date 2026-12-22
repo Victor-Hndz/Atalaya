@@ -10,7 +10,7 @@
 <li>the extensions you have installed and what each one keeps;</li>
 <li>a log of the program, to find out what went wrong.</li>
 </ul>
-<p>Outside of it, it only writes what you ask for: the shortcuts, its entry in the settings of your AI, with a copy of how they were, and the folder of a shared board.</p>
+<p>Outside of it, it only writes what you ask for: the shortcuts, its entry in the settings of your AI, with a copy of how they were, the folder of a shared board and, if you create Docker environments, the volume of each one, which Docker keeps apart.</p>
 <p>There are no accounts, no ads and no usage statistics. On your computer the files are not encrypted and Atalaya asks for no password: whoever can get into your user on the computer can read them.</p>
 <h2 id="internet">When it goes out to the internet</h2>
 <p>By default, never. Only if you turn on or use any of this:</p>
@@ -20,6 +20,7 @@
 <tr><td>turn on the updates, or look for one</td><td>asks GitHub for the latest version and downloads it from there</td></tr>
 <tr><td>install an extension or a package from GitHub, or look for its changes</td><td>downloads it from there. If the repository is private, with your own <code>gh</code> session; it keeps no password. From a folder or a <code>.zip</code> it does not go out to the internet</td></tr>
 <tr><td>turn on the GitHub or the Azure DevOps extension</td><td>asks them for the pull requests, the CI or the work items of what you choose, with your own <code>gh</code> or <code>az</code> session. Read only</td></tr>
+<tr><td>create a Docker environment</td><td>asks Docker, which downloads the Node image from Docker Hub if it does not have it</td></tr>
 </tbody>
 </table>
 <p>In none of those cases does it send the content of your boards. An extension made by someone else is a program with your permissions: what it does is up to whoever publishes it.</p>

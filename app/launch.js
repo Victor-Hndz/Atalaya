@@ -3,6 +3,7 @@
 // Abre Atalaya con un doble clic: si no está en marcha la arranca sin ventana, y abre la página en el navegador.
 //
 //   node app/launch.js [--no-open] [--port 6431] [--data ~/.atalaya]
+//   node app/launch.js --docker [nombre]     en su lugar, el entorno de Docker con ese nombre: si no existe, lo crea (docker.js)
 //
 // Si el puerto lo usa otro programa prueba los siguientes. Si hay una Atalaya más antigua en marcha con los mismos datos, la
 // cierra y sigue con esta: así se actualiza cambiando la carpeta. Lo que escribe el servidor queda en <datos>/atalaya.log.
@@ -86,7 +87,14 @@ module.exports = { launch, showError };
 if (require.main === module) {
   const args = process.argv.slice(2);
   const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-  launch({ port: Number(option('--port') ?? 6431), dataDir: option('--data'), open: args.includes('--no-open') ? () => {} : openInBrowser })
+  const open = args.includes('--no-open') ? () => {} : openInBrowser;
+  // Sin nombre, o con otra opción detrás, es el de compose.yaml a secas.
+  const environment = async (name = '') => {
+    const env = await require('./docker.js').openEnvironment(name.startsWith('--') ? '' : name);
+    open(env.url);
+    return env;
+  };
+  (args.includes('--docker') ? environment(option('--docker')) : launch({ port: Number(option('--port') ?? 6431), dataDir: option('--data'), open }))
     .then(({ url }) => { console.log(`Atalaya: ${url}`); })
     .catch((e) => {
       console.error(e.message);

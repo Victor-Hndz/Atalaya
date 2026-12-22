@@ -76,6 +76,12 @@ jobs:
           docker compose up -d --wait
           curl -fsS http://127.0.0.1:6431/api/boards | grep Persiste
           echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | docker exec -i atalaya node /app/mcp/atalaya-mcp.js | grep list_boards
+      - name: Otro entorno convive con el primero y es otro
+        run: |
+          node app/launch.js --docker pruebas --no-open
+          curl -fsS http://127.0.0.1:6441/api/app | grep '"environment":{"name":"pruebas","test":false}'
+          curl -fsS http://127.0.0.1:6431/api/app | grep '"environment":null'
+          ! curl -fsS http://127.0.0.1:6441/api/boards | grep Persiste
       - if: failure()
         run: docker compose logs
 

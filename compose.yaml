@@ -5,19 +5,35 @@
 #
 # Los tableros quedan en el volumen «atalaya» y siguen ahí al borrar el contenedor.
 # The boards stay in the volume "atalaya" and are kept when the container is removed.
+#
+# Con ATALAYA_ENV y ATALAYA_PORT el mismo fichero crea otros entornos, cada uno con su contenedor y su volumen. Lo hace por ti
+# la extensión «Entornos en Docker», o: node app/launch.js --docker <nombre>
+# With ATALAYA_ENV and ATALAYA_PORT the same file creates other environments, each with its container and its volume. The
+# extension "Docker environments" does it for you, or: node app/launch.js --docker <name>
+name: atalaya${ATALAYA_ENV:+-${ATALAYA_ENV}}
 services:
   atalaya:
-    image: ghcr.io/victor-hndz/atalaya:latest
+    image: ${ATALAYA_IMAGE:-ghcr.io/victor-hndz/atalaya:latest}
     build: .
-    container_name: atalaya
+    container_name: atalaya${ATALAYA_ENV:+-${ATALAYA_ENV}}
+    labels:
+      atalaya.env: "${ATALAYA_ENV:-}"
+      atalaya.port: "${ATALAYA_PORT:-6431}"
+      atalaya.test: "${ATALAYA_TEST:-}"
     # Solo en este equipo: Atalaya no pide contraseña, así que nunca se publica en la red.
     # Only on this computer: Atalaya has no password, so never publish it on the network.
-    ports: ["127.0.0.1:6431:6431"]
+    ports: ["127.0.0.1:${ATALAYA_PORT:-6431}:6431"]
     # Con los dos, cada persona y cada equipo se distinguen en un tablero compartido.
     # Both tell apart each person and computer on a shared board.
-    hostname: ${COMPUTERNAME:-docker}
+    hostname: ${COMPUTERNAME:-docker}${ATALAYA_ENV:+-${ATALAYA_ENV}}
     environment:
+      # Para que la página diga en qué entorno estás / So that the page says which environment you are in
+      ATALAYA_CONTAINER: atalaya${ATALAYA_ENV:+-${ATALAYA_ENV}}
+      ATALAYA_ENV: ${ATALAYA_ENV:-}
+      ATALAYA_TEST: ${ATALAYA_TEST:-}
       ATALAYA_USER: ${USERNAME:-${USER:-atalaya}}
+      # En qué idioma empieza / The language it starts in
+      LANG: ${ATALAYA_LANG:-${LANG:-}}
       # Tu zona horaria / Your time zone
       TZ: ${TZ:-Europe/Madrid}
     volumes:
@@ -33,4 +49,4 @@ services:
 
 volumes:
   atalaya:
-    name: atalaya
+    name: atalaya${ATALAYA_ENV:+-${ATALAYA_ENV}}

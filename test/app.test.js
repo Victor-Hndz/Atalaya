@@ -207,7 +207,7 @@ test('when it cannot start, the launcher says why in a page', async () => {
 });
 
 test('in a container the AI settings of the host are out of reach: only the text to copy, which goes through docker', () => {
-  const connector = require('../app/connect.js').createConnector({ container: true });
+  const connector = require('../app/connect.js').createConnector({ container: 'atalaya' });
   const { clients, config } = connector.list('http://127.0.0.1:6431');
   assert.deepEqual(clients, []);
   assert.deepEqual([config.mcpServers.atalaya.command, ...config.mcpServers.atalaya.args.slice(0, 4)], ['docker', 'exec', '-i', 'atalaya', 'node']);

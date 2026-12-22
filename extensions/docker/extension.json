@@ -1,0 +1,22 @@
+{
+  "name": "docker",
+  "version": "1.0.0",
+  "author": "Atalaya",
+  "license": "MIT",
+  "atalaya": ">=2.1.0",
+  "uses": ["code"],
+  "description": "Other Atalayas in Docker on this computer, each with its own name, port and data: a test environment that can be emptied, or a separate one. The page creates, starts, stops, updates and backs them up, and copies boards between them and this Atalaya. No fields and no tools.",
+  "about": {
+    "es": {
+      "title": "Entornos en Docker",
+      "text": "Crea otras Atalayas en este equipo, cada una con sus datos: una de pruebas que puedes vaciar, o una aparte. No se mezclan con la tuya, y puedes copiar tableros de una a otra. Necesita Docker.",
+      "for": "Para quien ya usa Docker y quiere probar sin tocar sus tableros, o separarlos."
+    },
+    "en": {
+      "title": "Docker environments",
+      "text": "Creates other Atalayas on this computer, each with its own data: one for tests that you can empty, or a separate one. They do not mix with yours, and you can copy boards between them. Needs Docker.",
+      "for": "For people who already use Docker and want to try things without touching their boards, or keep them apart."
+    }
+  },
+  "programs": ["docker"]
+}

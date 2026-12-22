@@ -10,7 +10,7 @@
 <li>las extensiones que hayas instalado y lo que guarde cada una;</li>
 <li>un registro del programa, para averiguar qué falló.</li>
 </ul>
-<p>Fuera de ahí solo escribe lo que le pidas: los accesos directos, su entrada en la configuración de tu IA, con una copia de cómo estaba, y la carpeta de un tablero compartido.</p>
+<p>Fuera de ahí solo escribe lo que le pidas: los accesos directos, su entrada en la configuración de tu IA, con una copia de cómo estaba, la carpeta de un tablero compartido y, si creas entornos en Docker, el volumen de cada uno, que Docker guarda aparte.</p>
 <p>No hay cuentas, ni publicidad, ni estadísticas de uso. En tu equipo los ficheros no van cifrados y Atalaya no pide contraseña: quien pueda entrar en tu usuario del equipo puede leerlos.</p>
 <h2 id="internet">Cuándo sale a internet</h2>
 <p>De entrada, nunca. Solo si activas o usas algo de esto:</p>
@@ -20,6 +20,7 @@
 <tr><td>activas las actualizaciones, o buscas una</td><td>pregunta a GitHub por la última versión y la descarga de allí</td></tr>
 <tr><td>instalas una extensión o un paquete de GitHub, o buscas sus cambios</td><td>lo descarga de allí. Si el repositorio es privado, con tu propia sesión de <code>gh</code>; no guarda ninguna contraseña. Desde una carpeta o un <code>.zip</code> no sale a internet</td></tr>
 <tr><td>activas la extensión de GitHub o la de Azure DevOps</td><td>les pide las pull requests, la CI o las tareas de lo que elijas, con tu propia sesión de <code>gh</code> o <code>az</code>. Solo lee</td></tr>
+<tr><td>creas un entorno en Docker</td><td>se lo pide a Docker, que descarga de Docker Hub la imagen de Node si no la tiene</td></tr>
 </tbody>
 </table>
 <p>En ninguno de esos casos envía el contenido de tus tableros. Una extensión de otra persona es un programa con tus permisos: lo que haga depende de quien la publica.</p>

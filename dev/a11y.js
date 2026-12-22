@@ -146,7 +146,10 @@ function focused() {
 // Todas las pantallas piden las mismas: las pestañas comparten el tablero, y una que pidiera otras se las quitaría a las demás.
 // Un paquete y una extensión privados, solo en la página.
 const PACKAGE = `packages = [{ name: 'obras', title: 'Obras', version: '1.2.0', author: 'Oficina técnica', description: 'El tablero de las obras.', extensions: ['hours'], own: ['obra'], columns: ['Pendiente', 'En obra'], types: ['Obra'], sizes: ['S'], validations: [], boards: 1, private: true, compatible: true, origin: { source: 'C:/Empresa/Extensiones/Atalaya/obras.zip', repo: '', commit: 'a1b2c3d4' } }];`;
-const EXTENSIONS = "await api('PUT', boardUrl('/extensions'), { git: {}, github: {}, hours: {}, share: {} }); await load(); await w(200);";
+// Un Docker de mentira: la comprobación no depende del de este equipo.
+// Todas las pantallas con extensiones activan las mismas: las pestañas comparten el tablero, y una no puede quitarle a otra la suya.
+const EXTENSIONS = "await api('PUT', boardUrl('/extensions'), { git: {}, github: {}, hours: {}, docker: {}, share: {} }); await load(); await w(200);";
+const DOCKER = (environments, problem = '') => `${EXTENSIONS} const real = api; api = async (method, url, body) => (url.endsWith('/docker/environments') ? { version: '2.1.0', inside: false, problem: '${problem}', environments: ${environments} } : real(method, url, body)); hooks.docker.header(extContext('docker'))[0].click(); while (!document.querySelector('#viewBody .stack > *')) await w(50);`;
 const SCREENS = {
   tablero: '',
   'una línea por tarjeta': 'prefs.compact = true; render();',
@@ -204,6 +207,10 @@ const SCREENS = {
       add: [{ kind: 'column', name: 'En obra' }, { kind: 'extension', name: 'hours' }, { kind: 'setting', name: 'hours', key: 'zona' }],
       keep: [{ kind: 'sizes', name: 'S', mine: 2, theirs: 5 }, { kind: 'role', name: 'En curso', mine: '', theirs: 'site' }], problems: [] } : real(method, url, body));
     board.mode = 'shared'; openExtensions('@obras'); await addPackage(packages[0]);`,
+  'entorno: la franja de uno de pruebas': "showEnvironment({ name: 'pruebas', test: true });",
+  'entorno: la franja de uno aparte': "showEnvironment({ name: 'trabajo', test: false });",
+  'entornos en Docker': `${DOCKER("[{ id: 'atalaya-pruebas', name: 'pruebas', port: 6441, url: 'http://127.0.0.1:6441/', test: true, running: true, version: '2.0.0', boards: [{ id: 'a', title: 'Web' }] }, { id: 'atalaya-trabajo', name: 'trabajo', port: 6442, url: 'http://127.0.0.1:6442/', test: false, running: false, version: '', boards: [] }]")} for (const d of document.querySelectorAll('#viewBody details')) d.open = true;`,
+  'entornos, sin Docker': DOCKER('[]', 'docker is not running'),
   'compartir, unirse': `${EXTENSIONS} views.share = { shared: false }; render(); const real = api; api = async (method, url, body) => (url.endsWith('/places') ? { places: [], create: 'x', boards: [{ id: 'a', title: 'Atalaya - Web', encrypted: true, folder: 'C:/OneDrive/Atalaya - Web', here: '' }, { id: 'b', title: 'De siempre', epic: '', by: 'ana', name: 'Ana', folder: 'C:/OneDrive', here: '' }] } : real(method, url, body)); [...document.querySelectorAll('#extHeader button')].at(-1).click(); while (!document.querySelector('#viewBody textarea')) await w(50); for (const d of document.querySelectorAll('#viewBody details')) d.open = true;`,
   'compartir, sin cifrar y sin clave': `${EXTENSIONS} views.share = { shared: true, online: true, folder: 'C:/OneDrive/Atalaya - Web', epic: '', entries: 3, recent: {}, presence: [], encrypted: false }; render(); [...document.querySelectorAll('#extHeader button')].find((b) => b.textContent.startsWith('⇄')).click(); await w(100); document.querySelector('#viewBody .note').after(Object.assign(document.createElement('p'), { className: 'note tone-bad', textContent: 'Falta la clave de este tablero en este equipo.' }));`,
   'extensiones, compartir con una privada': `${EXTENSIONS} views.share = { shared: false, private: ['hours'] }; render(); [...document.querySelectorAll('#extHeader button')].at(-1).click(); while (!document.querySelector('#viewBody fieldset + p, #viewBody fieldset + label')) await w(50);`,
