@@ -143,6 +143,10 @@ test('the page is served at the root', async () => {
   assert.match(await res.text(), /Atalaya/);
 });
 
+test('a waiting connection outlives a pause of the process, so the next request is not cut', async () => {
+  assert.equal((await fetch(`${base}/api/boards`)).headers.get('keep-alive'), 'timeout=60');
+});
+
 test('the instructions for AI agents are never served', async () => {
   for (const url of ['/AGENTS.md', '/docs/ia/markdown-format.md', '/docs/ia/', '/docs/', '/mcp/atalaya-mcp.js', '/core/server.js']) {
     assert.equal((await fetch(`${base}${url}`)).status, 404, url);

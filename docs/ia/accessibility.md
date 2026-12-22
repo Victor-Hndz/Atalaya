@@ -8,7 +8,7 @@ Goal: [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA, in Spanish and English
 node dev/a11y.js [--lang es|en] [--only <part of a screen's name>] [--port 6471] [--web]
 ```
 
-It starts its own demo and an Edge or Chrome without a window, goes through the screens and dialogs of its `SCREENS` list in 7 sizes and themes, and exits with an error if something fails. It takes about half a minute. CI runs it too (job `accessibility`, not required to merge, because a new browser version could change a measurement).
+It starts its own demo and an Edge or Chrome without a window, goes through the screens and dialogs of `dev/screens.js` in 7 sizes and themes, and exits with an error if something fails. It takes about half a minute. CI runs it too (job `accessibility`, not required to merge, because a new browser version could change a measurement).
 
 | It measures | Criterion |
 |---|---|
@@ -20,7 +20,7 @@ It starts its own demo and an Edge or Chrome without a window, goes through the 
 | With Tab: focus visible and not covered | 2.4.7, 2.4.11 |
 | Only with `--web`: no text over a drawing or an image, at 12 widths from 320 to 3840 px, also with more space in the text | 1.4.3 |
 
-A new dialog or view goes in its `SCREENS` list. When a check is wrong, fix the check: do not add exceptions by name.
+A new dialog or view goes in `dev/screens.js`, which `dev/review.js` (every screen by hand, with next and back) uses too. When a check is wrong, fix the check: do not add exceptions by name.
 
 ## What a machine does not see
 

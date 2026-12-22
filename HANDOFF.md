@@ -21,6 +21,7 @@ node dev/demo.js --dos-usuarios                 # two users sharing a board (643
 node dev/demo.js --azure-falso                  # "Search Azure" with recorded answers, never calls Azure
 node app/launch.js [--no-open] [--port 6431] [--data <folder>]   # real use: starts it hidden if needed and opens the browser; data in ~/.atalaya
 node core/server.js [--port 6431] [--data <folder>]   # the same server in this console
+node dev/review.js [--lang es|en]               # every screen by hand, with next and back, on http://127.0.0.1:6438/review
 node dev/a11y.js [--lang es|en]                 # accessibility check in a real browser, about 30 s
 npm run types                                   # checks the JSDoc types with TypeScript, also in CI
 node dev/build-portable.js                      # dist/Atalaya + its file for this system, with Node inside

@@ -657,6 +657,8 @@ function createServer(dataDir, options = {}) {
     }
   });
 
+  // Con los 5 s de Node, si el proceso se para un rato (un equipo lento, o que vuelve de dormir) corta la conexión que otro iba a usar.
+  server.keepAliveTimeout = 60000;
   const close = server.close.bind(server);
   server.close = (done) => {
     for (const t of [...timers, ...[...registry.values()].flatMap((e) => e.timers ?? [])]) clearInterval(t);

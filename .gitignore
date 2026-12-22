@@ -12,6 +12,9 @@
 .vscode/
 .idea/
 
+# lo que se marca en el recorrido (npm run review)
+dev/review-notes.json
+
 # carpeta portátil (npm run portable)
 dist/
 

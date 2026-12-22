@@ -13,6 +13,7 @@ Atalaya is a local Kanban board and task manager: a small Node server with no de
 - **Generic core.** No company names, URLs, workflows or team fields in `core/` or `mcp/`. The AI apps Atalaya can connect to are data, in `app/ai-clients.json`.
 - **The user's computer is theirs.** Shortcuts and the settings of an AI app change only when the user presses the button, and only Atalaya's own entry. Tests pass `home` and `folders` to `createServer`, never the real ones.
 - **Accessible.** The page keeps WCAG 2.2 AA: everything works with the keyboard and without dragging. `node dev/a11y.js` must end without problems.
+- **Every screen is in the walkthrough.** With every change, check whether `dev/screens.js` needs something: a new view, dialog, menu or state gets its entry, and one that changes or goes away is updated. `dev/review.js` and `dev/a11y.js` only see what is there. If a new screen needs data the examples do not have, add it to `dev/examples/` in both languages.
 - **Code and docs for agents in English; page texts in `TEXTS`** (Spanish and English). These docs are never served by HTTP.
 
 ## Test
@@ -21,7 +22,7 @@ Atalaya is a local Kanban board and task manager: a small Node server with no de
 node --test "**/*.test.js"
 ```
 
-All green before handing back, `npm run types` too (it downloads TypeScript to `dev/types/`), and `node dev/a11y.js` when the page changes (the glob also runs the tests of `extensions/`; plain `node --test` would run fixture scripts). Try the page with `node dev/demo.js` (port 6439, example data in `$TEMP/atalaya-demo-<port>`, emptied on start and deleted with Ctrl+C; `--lang es` or `--lang en`, by default the language of the system; `--package <folder>` adds a board from a package; `--dos-usuarios` starts two servers, Ana on 6439 and Luis on 6440, sharing a board through a temporary folder; `--azure-falso` answers `az` with the recorded `dev/examples/azure.json` and adds a "Demo Azure" board to try "Search Azure"), never against the user's real boards. `node dev/onedrive-latency.js` measures how long OneDrive takes to sync (see its header).
+All green before handing back, `npm run types` too (it downloads TypeScript to `dev/types/`), and `node dev/a11y.js` when the page changes (the glob also runs the tests of `extensions/`; plain `node --test` would run fixture scripts). Try the page with `node dev/demo.js` (port 6439, example data in `$TEMP/atalaya-demo-<port>`, emptied on start and deleted with Ctrl+C; `--lang es` or `--lang en`, by default the language of the system; `--package <folder>` adds a board from a package; `--dos-usuarios` starts two servers, Ana on 6439 and Luis on 6440, sharing a board through a temporary folder; `--azure-falso` answers `az` with the recorded `dev/examples/azure.json` and adds a "Demo Azure" board to try "Search Azure"), never against the user's real boards. `node dev/review.js` (port 6438) goes through every screen of `dev/screens.js`, each with fresh sample data, and keeps the user's verdicts in `dev/review-notes.json` (ignored by git): read it when the user asks to fix what they marked. `node dev/onedrive-latency.js` measures how long OneDrive takes to sync (see its header).
 
 ## More
 
@@ -52,7 +53,7 @@ All green before handing back, `npm run types` too (it downloads TypeScript to `
 | `mcp/atalaya-mcp.js` | MCP server (stdio), a client of the HTTP API; adds the tools of the extensions |
 | `extensions/` | Generic extensions (`git`, `github`, `hours`, `azure-prs` with "Search Azure", `share`, `docker`), each with its tests, and `atalaya.d.ts`, the types of their contract |
 | `web/` | The public web (GitHub Pages): pages in Spanish and English, its drawings, fonts and screenshots, the catalog of extensions, the demo that runs in the browser (`demo.js`), `build.js` and `community.js` (adds and checks those of other people) |
-| `dev/` | Demo (`demo.js`), the accessibility check (`a11y.js`), the portable folder of each system (`build-portable.js`), the package for Microsoft Store (`build-store.js`, `store/`), the check of what was published (`check-release.js`), the type check (`types/`) and the OneDrive measuring script |
+| `dev/` | Demo (`demo.js`), every screen by hand with next and back (`review.js`, `review.html`), the list of screens (`screens.js`), the accessibility check (`a11y.js`), the portable folder of each system (`build-portable.js`), the package for Microsoft Store (`build-store.js`, `store/`), the check of what was published (`check-release.js`), the type check (`types/`) and the OneDrive measuring script |
 | `test/` | `node:test` suites |
 | `docs/ia/` | Docs for AI agents |
 | `docs/releases/` | What each version changes and asks for, in both languages: no release without it |
