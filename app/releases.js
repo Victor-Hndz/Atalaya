@@ -39,7 +39,7 @@ function problemsOf(version, dir = DIR) {
 const bodyOf = (version, dir = DIR) => `${Object.entries(notesOf(version, dir)).map(([lang, text]) => `<!-- ${lang} -->\n\n${text}`).join('\n\n---\n\n')}\n\n${END}\n`;
 function readBody(body) {
   const text = String(body ?? '').slice(0, 40000).replace(/\r/g, '').split(END)[0];
-  return Object.fromEntries(Object.keys(SECTIONS).map((lang) => [lang, (text.split(`<!-- ${lang} -->`)[1] ?? '').split(/<!-- \w+ -->/)[0].replace(/\n---\s*$/, '').trim()]));
+  return Object.fromEntries(Object.keys(SECTIONS).map((lang) => [lang, (text.split(`<!-- ${lang} -->`)[1] ?? '').split('<!-- ')[0].replace(/\n---\s*$/, '').trim()]));
 }
 
 module.exports = { notesOf, versions, problemsOf, bodyOf, readBody, SECTIONS };
