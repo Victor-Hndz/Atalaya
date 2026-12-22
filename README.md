@@ -51,6 +51,8 @@ docker compose up -d
 
 It opens at http://127.0.0.1:6431, only on your computer. The boards stay in a volume. To update: `docker compose pull` and the same again.
 
+If you already use Atalaya and want another one for tests, or to keep boards apart, turn on the "Docker environments" extension: it creates them, empties them and copies boards between them without touching yours.
+
 ## Run it from the repo
 
 You need Node 22 or later, on Windows, macOS or Linux. There is no `npm install` and no build.

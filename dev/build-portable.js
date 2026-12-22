@@ -107,7 +107,8 @@ fs.mkdirSync(path.join(folder, 'runtime'), { recursive: true });
 for (const dir of ['app', 'core', 'extensions', 'mcp', path.join('docs', 'ia')]) {
   fs.cpSync(path.join(root, dir), path.join(folder, dir), { recursive: true, filter: (file) => !file.endsWith('.test.js') });
 }
-for (const name of ['package.json', 'LICENSE']) fs.copyFileSync(path.join(root, name), path.join(folder, name));
+// Con los tres últimos se crean entornos en Docker desde la propia carpeta (app/docker.js).
+for (const name of ['package.json', 'LICENSE', 'Dockerfile', '.dockerignore', 'compose.yaml']) fs.copyFileSync(path.join(root, name), path.join(folder, name));
 fs.copyFileSync(process.execPath, path.join(folder, 'runtime', NODE));
 fs.copyFileSync(license, path.join(folder, 'runtime', 'LICENSE'));
 const lines = (text) => (windows ? text.replace(/\n/g, '\r\n') : text);

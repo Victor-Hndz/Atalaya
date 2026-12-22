@@ -44,8 +44,15 @@ A `.cmd` cannot be signed: the last two need a small `.exe` launcher.
 
 ## Docker
 
-`compose.yaml` publishes the port on `127.0.0.1` only. Atalaya has no password: never publish it on the network. Inside the container the server runs with `--container`, which only changes three things: it listens on every interface of the container (`127.0.0.1` there is not reachable from outside), it cannot be closed from the page, and the AI tab gives the text to copy, which runs the MCP server with `docker exec`.
+`compose.yaml` publishes the port on `127.0.0.1` only. Atalaya has no password: never publish it on the network. Inside the container the server runs with `--container`, which only changes four things: there are no shortcuts, it listens on every interface of the container (`127.0.0.1` there is not reachable from outside), it cannot be closed from the page, and the AI tab gives the text to copy, which runs the MCP server with `docker exec` in the container `ATALAYA_CONTAINER`.
 
+- **Environments.** The same `compose.yaml` makes several, each with its container, volume, port and computer name: `ATALAYA_ENV` (empty for the plain one, `atalaya`; with a name, `atalaya-<name>`), `ATALAYA_PORT`, `ATALAYA_TEST` (its data can be emptied) and `ATALAYA_IMAGE`. What is known about each one is in the labels of its container (`atalaya.env`, `atalaya.port`, `atalaya.test`); nothing is saved elsewhere.
+- **`app/docker.js`** runs `docker` for the launcher (`node app/launch.js --docker <name>`: opens it, starts it or creates it) and for the extension `docker`, which is the panel. It builds the image from its own folder (`atalaya:<version>`), so an environment has the version of who creates it, also before there is an image in `ghcr.io`. Ports from 6441; a stopped one keeps its own.
+- Docker is always run from outside. Never mount `docker.sock` in the container: it gives control of the whole computer. Inside, the extension says so and does nothing.
+- Only a test environment can be emptied, and removing it deletes its volume. Removing another one keeps the volume: creating one with the same name brings the boards back.
+- Boards go from one to another as a JSON copy and always as a new board. A backup (`docker cp` of the data folder to `<data>/ext/docker/backups/`) is a whole data folder: `node app/launch.js --data <folder>` opens it.
+- The page says which environment it is, with a strip at the top and in the title (`environment` in `GET /api/app`).
+- Everyday Atalaya does not move to Docker: it is one more option. What is lost inside: `gh` and `az`, connecting an AI with a button, the shortcuts and the extensions installed outside.
 - The boards are in the volume `atalaya`, mounted on the home folder of the user `node`. It is not the `~/.atalaya` of the computer: two servers must not use the same data, and the lock does not cross the container.
 - `ATALAYA_USER` and `hostname` tell people and computers apart on a shared board. Two people with the same pair would write the same journal.
 - To share boards, mount the synced folder on `/shared`. `gh` and `az` are not in the image, so the extensions that need them do not work there.
