@@ -23,7 +23,7 @@
 - **Local.** It only listens on `127.0.0.1`, needs no account and does not go out to the internet unless you turn it on. Your data is in `~/.atalaya/` ([privacy](https://victor-hndz.github.io/atalaya/en/privacy.html)).
 - **Nothing to install.** On Windows, unzip it and double-click. No administrator rights.
 - **Made for AI too.** An MCP server gives Claude, Gemini, GitHub Copilot, Cursor and others the same board you see, and everything they do is in the history.
-- **Undo without fear.** Every change is kept with its author, and `Ctrl+Z` undoes yours.
+- **Undo without fear.** Every change is kept with its author; `Ctrl+Z` undoes yours and `Ctrl+Y` redoes them.
 - **Shared without a server.** Several people on the same board through a folder you all have, such as OneDrive. The board is encrypted there: only whoever has your invitation, which Atalaya writes for you, can open it.
 - **In English and Spanish**, with light and dark mode.
 

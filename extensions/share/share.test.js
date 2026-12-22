@@ -253,6 +253,25 @@ test('deleting a card while another edits it brings it back with a warning, whic
   assert.deepEqual((await cardOf('luis', luisBoard, created.id)).conflicts, {});
 });
 
+test('undo and redo travel like any other change, and bringing back a card does not leave the warning of a clash', async () => {
+  const { card } = (await api('ana', 'POST', `/api/boards/${anaBoard}/cards`, { title: 'Va y viene' })).body;
+  await sync('ana', 'luis');
+  const there = async () => (await read('luis', luisBoard)).board.cards.find((c) => c.id === card.id);
+  const step = async (kind) => { assert.equal((await api('ana', 'POST', `/api/boards/${anaBoard}/${kind}`)).status, 200); clock += 1000; await sync('ana', 'luis', 'ana'); };
+  await step('undo');
+  assert.equal(await there(), undefined);
+  await step('redo');
+  assert.deepEqual([(await there()).title, (await there()).conflicts], ['Va y viene', {}]);
+  sameCards((await read('ana', anaBoard)).board, (await read('luis', luisBoard)).board);
+  // Lo que cambia otro después no se pisa.
+  await api('ana', 'PATCH', `/api/boards/${anaBoard}/cards/${card.id}`, { title: 'Va' });
+  await step('undo');
+  await api('luis', 'PATCH', `/api/boards/${luisBoard}/cards/${card.id}`, { priority: 'high' });
+  clock += 1000;
+  await sync('luis', 'ana');
+  assert.equal((await api('ana', 'POST', `/api/boards/${anaBoard}/redo`)).status, 409);
+});
+
 test('the arrival in done travels with the change: restoring a done loose card gives the same doneAt everywhere', async () => {
   await api('ana', 'PATCH', `/api/boards/${anaBoard}`, { archiveAfterH: 0 });
   const created = (await api('ana', 'POST', `/api/boards/${anaBoard}/cards`, { title: 'Suelta hecha', column: 'done' })).body.card;
@@ -279,6 +298,19 @@ test('the auto-archive sweep goes to the journal as automatic: it never wins ove
   await sync('luis');
   assert.equal((await cardOf('luis', luisBoard, created.id)).archived, true);
   await api('ana', 'PATCH', `/api/boards/${anaBoard}`, { archiveAfterH: 24 });
+});
+
+test('renaming a type in use reaches the others with its cards', async () => {
+  const { card } = (await api('ana', 'POST', `/api/boards/${anaBoard}/cards`, { title: 'Con tipo', type: (await read('ana', anaBoard)).board.catalogs.types[0] })).body;
+  await sync('ana', 'luis');
+  const { types } = (await read('ana', anaBoard)).board.catalogs;
+  const res = await api('ana', 'PUT', `/api/boards/${anaBoard}/catalogs`, { types: ['renombrado', ...types.slice(1)], rename: { types: { [card.type]: 'renombrado' } } });
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  clock += 1000;
+  await sync('ana', 'luis', 'ana');
+  const { board } = await read('luis', luisBoard);
+  assert.deepEqual([board.catalogs.types, board.cards.find((c) => c.id === card.id).type], [['renombrado', ...types.slice(1)], 'renombrado']);
+  sameCards((await read('ana', anaBoard)).board, board);
 });
 
 test('presence says who is editing which card and field, and expires on its own', async () => {
