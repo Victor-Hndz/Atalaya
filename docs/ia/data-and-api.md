@@ -11,6 +11,7 @@ Base URL: `http://127.0.0.1:6431` (`node core/server.js [--port 6431] [--data ~/
 - Columns and `catalogs` also have a `version`, a stamp of their content (8 characters) that the server computes on reading: it is not in the board file nor in the exports. An old one gets 409 with `column` or `catalogs`, the current one.
 - Every board write answers `change`, the id of its history entry: `POST /api/boards/:id/undo {change}` undoes that one; without it, the last own change. `POST …/redo` does again what was undone, the last one first or the one asked for (the same `change`), until there is another own change.
 - Send the `version` you read in every card, epic, column or catalogs write. Without it the server accepts the write, but you may overwrite someone else's change.
+- `rename` says what the cards get instead of something that is renamed or removed, in the same write: `{types: {"bug": "error"}, sizes: {…}, validations: {…}}` in the catalogs, `{groups: {…}}` in an epic. The new one must be in the list sent; `""` leaves the cards without one. The estimate of a card does not change with its size.
 - `GET /api/events` is a Server-Sent Events stream: one `data: {"board": "<id>"}` per write. Reload that board when it comes.
 
 ## Data
@@ -87,9 +88,9 @@ Board:
 | `POST /api/boards/:id/columns` | `{name, role?, color?, index?}` | 201 `{column}` |
 | `PATCH /api/boards/:id/columns/:col` | `{name?, role?, color?, index?}` | `{column}` (`index` reorders) |
 | `DELETE /api/boards/:id/columns/:col` | `{moveTo?}` | 409 if it has cards and no `moveTo` |
-| `PUT /api/boards/:id/catalogs` | `{types?, sizes?, validations?}` | `{catalogs}`; 409 if a type or size in use is removed |
+| `PUT /api/boards/:id/catalogs` | `{types?, sizes?, validations?, rename?}` | `{catalogs}`; 409 if a type or size in use is removed without saying in `rename` what its cards get |
 | `POST /api/boards/:id/epics` | `{title, description?, color?, archived?, groups?, cards?}` | 201 `{epic}`; `cards` (ids) move into it, with no group |
-| `PATCH /api/boards/:id/epics/:epic` | `{version, …same fields}` | `{epic}`; 409 `{error, epic}` on an old version; 409 if a group in use is removed; 400 if a `cards` id does not exist |
+| `PATCH /api/boards/:id/epics/:epic` | `{version, …same fields}` | `{epic}`; 409 `{error, epic}` on an old version; 409 if a group in use is removed without its `rename`; 400 if a `cards` id does not exist |
 | `DELETE /api/boards/:id/epics/:epic` | `{version}` | 409 if it has cards or on an old version |
 | `POST /api/boards/:id/cards` | card fields, `title` required | 201 `{card}`; creator and owner = current user unless `owners` |
 | `PATCH /api/boards/:id/cards/:card` | `{version, …fields}` | `{card, warnings?}`; 409 `{error, card}` on an old version |

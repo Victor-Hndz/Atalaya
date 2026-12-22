@@ -116,5 +116,6 @@ Rewriting a file every second keeps OneDrive busy forever; hence presence is wri
 ## Limits
 
 - One share per board (a whole board or one epic).
+- Renaming a type, size or group in use changes its cards in the same entry. A card that someone else gives the old one at that same moment loses it (rule 6), with no mark.
 - Only cards get conflict marks; epics, columns and catalogs merge texts by lines and otherwise the last writer wins.
 - A delete that comes after an edit it did not see wins (the edit stays in the journal).
