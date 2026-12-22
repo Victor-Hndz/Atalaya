@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createServer } = require('../core/server.js');
-const { createUpdater, swap, kindOf } = require('../app/update.js');
+const { createUpdater, fileOf, swap, kindOf } = require('../app/update.js');
 
 const REPO = 'https://github.com/ana/atalaya';
 const ZIP = Buffer.from('el zip');
@@ -33,7 +33,7 @@ const published = (version, extra = {}) => ({
   tag_name: `v${version}`, html_url: `${REPO}/releases/tag/v${version}`,
   assets: [{ name: `Atalaya-${version}-win-x64.zip`, size: ZIP.length, digest: `sha256:${crypto.createHash('sha256').update(ZIP).digest('hex')}`, browser_download_url: `${REPO}/releases/download/v${version}/Atalaya-${version}-win-x64.zip`, ...extra }],
 });
-const options = (more = {}) => ({ repository: REPO, root: app, execPath: path.join(app, 'runtime', 'node.exe'), arch: 'x64', request, extract: async (_, dir) => write(path.join(dir, 'Atalaya'), folder('9.0.0')), ...more });
+const options = (more = {}) => ({ repository: REPO, root: app, execPath: path.join(app, 'runtime', 'node.exe'), platform: 'win32', arch: 'x64', request, extract: async (_, dir) => write(path.join(dir, 'Atalaya'), folder('9.0.0')), ...more });
 const updater = (more) => createUpdater(options(more));
 
 before(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-update-')); });
@@ -53,6 +53,24 @@ test('it finds a newer release, installs it and leaves alone what is not of Atal
   assert.equal(await u.install(), '9.0.0');
   assert.deepEqual([text('core/server.js'), text('runtime/node.exe'), text('Atalaya.cmd'), text('notas.txt')], ['9.0.0', 'node de 9.0.0', '9.0.0', 'mías']);
   assert.ok(!fs.existsSync(path.join(app, '.previous', 'new')), 'the download is not kept');
+});
+
+test('each system takes its own file of the release, and none when it is not there', async () => {
+  const names = [fileOf('9.0.0', 'win32', 'x64'), fileOf('9.0.0', 'darwin', 'arm64'), fileOf('9.0.0', 'darwin', 'x64'), fileOf('9.0.0', 'linux', 'x64')];
+  assert.deepEqual(names, ['Atalaya-9.0.0-win-x64.zip', 'Atalaya-9.0.0-mac-arm64.tar.gz', 'Atalaya-9.0.0-mac-x64.tar.gz', 'Atalaya-9.0.0-linux-x64.tar.gz']);
+  release.assets = names.map((name) => ({ ...release.assets[0], name, browser_download_url: `${REPO}/releases/download/v9.0.0/${name}` }));
+  for (const [platform, arch, name] of [['win32', 'x64', names[0]], ['darwin', 'arm64', names[1]], ['darwin', 'x64', names[2]], ['linux', 'x64', names[3]]]) {
+    const node = platform === 'win32' ? 'node.exe' : 'node';
+    write(app, { ...folder('2.1.0'), [`runtime/${node}`]: 'node' });
+    const u = updater({ platform, arch, execPath: path.join(app, 'runtime', node), extract: async (_, dir) => write(path.join(dir, 'Atalaya'), { ...folder('9.0.0'), [`runtime/${node}`]: `node de ${name}` }) });
+    assert.equal((await u.check()).canInstall, true);
+    asked = [];
+    await u.install();
+    assert.deepEqual([asked[0].endsWith(name), text(`runtime/${node}`)], [true, `node de ${name}`]);
+  }
+  write(app, folder('2.1.0'));
+  const { latest, canInstall } = await updater({ platform: 'linux', arch: 'arm64' }).check();
+  assert.deepEqual([latest.version, canInstall], ['9.0.0', false], 'it says there is a new one, to download by hand');
 });
 
 test('nothing newer, or nothing published yet, is not an error and installs nothing', async () => {

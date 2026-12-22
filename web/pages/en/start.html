@@ -17,8 +17,22 @@
 <p>Download <a href="{{repo}}/blob/main/compose.yaml">compose.yaml</a> and, in its folder:</p>
 <pre><code>docker compose up -d</code></pre>
 <p>It opens at <code>http://127.0.0.1:6431</code>, only on your computer. The boards stay in a volume and are kept even if you delete the container. Atalaya has no password: do not publish it on the network.</p>
-<h2 id="repo">On macOS, Linux or from the code</h2>
-<p>You need <a href="https://nodejs.org">Node 22</a> or later. There is nothing to build and no dependencies to install.</p>
+<h2 id="macos">On macOS</h2>
+<p>Open the <strong>Terminal</strong> app, paste the command for your Mac and press Return. It downloads the <code>Atalaya</code> folder where you are: when you open Terminal, your home folder.</p>
+<p>With an Apple chip (M1 or later):</p>
+<pre><code>curl -L {{repo}}/releases/download/v{{version}}/Atalaya-{{version}}-mac-arm64.tar.gz | tar -xz</code></pre>
+<p>With an Intel processor:</p>
+<pre><code>curl -L {{repo}}/releases/download/v{{version}}/Atalaya-{{version}}-mac-x64.tar.gz | tar -xz</code></pre>
+<p>Then double-click <strong>Atalaya.command</strong>, inside that folder. It needs macOS 13.5 or later.</p>
+<h3 id="gatekeeper">Why with a command</h3>
+<p>macOS does not open at first what you download with the browser unless a developer with a paid Apple account signs it, and Atalaya does not have one. What is downloaded with <code>curl</code> does not carry that mark. If you prefer the browser, when you open it go to <strong>System Settings</strong>, <strong>Privacy &amp; Security</strong>, and press <strong>Open Anyway</strong>.</p>
+<h2 id="linux">On Linux</h2>
+<pre><code>curl -L {{repo}}/releases/download/v{{version}}/Atalaya-{{version}}-linux-x64.tar.gz | tar -xz
+./Atalaya/atalaya.sh</code></pre>
+<p>It opens in your browser. In <strong>Guide and help</strong>, tab <strong>On your computer</strong>, you can add it to the applications menu. On a computer with ARM, use it with Docker or from the code.</p>
+<p>The folders for macOS and Linux are new: they pass the automatic tests, but few people have used them yet. If something fails, <a href="{{repo}}/issues/new/choose">tell us</a>.</p>
+<h2 id="repo">From the code</h2>
+<p>On Windows, macOS or Linux. You need <a href="https://nodejs.org">Node 22</a> or later. There is nothing to build and no dependencies to install.</p>
 <pre><code>git clone {{repo}}
 cd atalaya
 npm start</code></pre>
@@ -29,11 +43,11 @@ npm start</code></pre>
 <li><strong>Tell me</strong>: once a day it checks for a new version and tells you at the bottom of the page. You install it with a button.</li>
 <li><strong>Install them on their own</strong>: it also installs it, while Atalaya is not open in the browser.</li>
 </ul>
-<p>That is for the Windows folder. With Docker, update with <code>docker compose pull</code> and <code>docker compose up -d</code> again; from the code, with <code>git pull</code>.</p>
+<p>That is for the downloaded folder, on any system. With Docker, update with <code>docker compose pull</code> and <code>docker compose up -d</code> again; from the code, with <code>git pull</code>.</p>
 <p>Your boards are not in the Atalaya folder, so replacing it does not touch them.</p>
 <h2 id="remove">Remove it</h2>
 <ol>
-<li>In <strong>Guide and help</strong>, tab <strong>On your computer</strong>, remove the shortcut and the start with Windows, and disconnect your AI in its tab.</li>
+<li>In <strong>Guide and help</strong>, tab <strong>On your computer</strong>, remove the shortcut and the start with the computer, and disconnect your AI in its tab.</li>
 <li>Press <strong>Close Atalaya</strong> and delete its folder.</li>
 <li>Your boards are still in the <code>.atalaya</code> folder of your user. Delete it too if you do not want them.</li>
 </ol>

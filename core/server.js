@@ -1124,7 +1124,7 @@ function createServer(dataDir, options = {}) {
   let prefs = loadPrefs(dataDir);
   // home y folders: otras carpetas del usuario, para los tests.
   const connector = createConnector({ home: options.home, container: options.container });
-  const desktop = createDesktop({ folders: options.folders });
+  const desktop = createDesktop({ folders: options.folders, home: options.home, container: options.container });
   const updater = createUpdater({ repository: REPOSITORY?.url, container: options.container, ...options.update });
   if (!boards.size) {
     const board = newBoard();
@@ -1877,7 +1877,7 @@ function createServer(dataDir, options = {}) {
   // La aplicación en este equipo: quién contesta (para el lanzador), accesos directos, conexión con las IA y cierre.
   const appRoute = async (req, res, [what, id]) => {
     const url = `http://127.0.0.1:${server.address().port}`;
-    const setup = async () => ({ dataDir, shortcuts: await desktop.list().catch(() => null), ai: connector.list(url), update: updater.state() });
+    const setup = async () => ({ dataDir, system: process.platform, shortcuts: await desktop.list().catch(() => null), ai: connector.list(url), update: updater.state() });
     const route = `${req.method} ${[what, id && ':'].filter(Boolean).join('/')}`;
     if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, homepage: HOMEPAGE, repository: REPOSITORY?.url, bugs: BUGS?.url, dataDir, canStop: Boolean(options.onStop), update: updater.state().latest?.version ?? '' });
     if (route === 'GET setup') return reply(res, 200, await setup());

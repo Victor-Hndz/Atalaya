@@ -1,8 +1,9 @@
 name: Release
 
-# Al subir una etiqueta v<versión> se publica esa versión con la carpeta portátil para Windows y la imagen de Docker. Las dos
-# llevan un certificado de origen, para que cualquiera pueda comprobar que las construyó GitHub a partir de este código, y la
-# lista de lo que llevan dentro (SBOM): un fichero más de la versión en la carpeta, y dentro de la propia imagen en Docker.
+# Al subir una etiqueta v<versión> se publica esa versión con la carpeta portátil de cada sistema y la imagen de Docker. Todas
+# llevan un certificado de origen: cualquiera puede comprobar que las construyó GitHub a partir de este código. Y dicen lo que
+# llevan dentro (SBOM): cada carpeta en un fichero .cdx.json a su lado, y la imagen dentro de ella misma.
+# Una sola versión con un fichero por sistema: Atalaya se actualiza con la última publicada y coge de ella el suyo.
 on:
   push:
     tags: ["v*"]
@@ -11,13 +12,13 @@ permissions:
   contents: read
 
 jobs:
-  release:
-    runs-on: windows-latest
+  # Cada carpeta lleva el Node del equipo que la crea.
+  build:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest, macos-26-intel]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
     defaults:
       run:
         shell: bash
@@ -31,13 +32,42 @@ jobs:
       - name: La etiqueta es la versión de package.json
         run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
       - run: npm test
+        env:
+          TMPDIR: ${{ runner.temp }}
       - run: npm run portable
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.os }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+            dist/*.cdx.json
+          if-no-files-found: error
+          retention-days: 1
+
+  # Se publica de una vez, cuando están todos: así nadie ve una versión a medias.
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Hay un fichero por sistema, cada uno con la lista de lo que lleva
+        run: ls -l dist && test "$(ls dist | wc -l)" = 8 && test "$(ls dist/*.cdx.json | wc -l)" = 4
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: |
-            dist/*.zip
-            dist/*.cdx.json
-      - run: gh release create "$GITHUB_REF_NAME" dist/*.zip dist/*.cdx.json --verify-tag --generate-notes
+          subject-path: dist/*
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
 

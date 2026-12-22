@@ -11,14 +11,28 @@
 <p>La bienvenida te ayuda con lo demás: tu nombre, un acceso directo en el escritorio, las extensiones, tu IA y un tour guiado.</p>
 <h3 id="warning">Si Windows avisa</h3>
 <p>Windows pregunta cuando abres algo descargado de internet que no lleva la firma de su autor, y Atalaya todavía no la lleva. No significa que haya encontrado nada malo. Desbloquear el zip antes de extraerlo, como en el paso 2, evita la pregunta.</p>
-<p>Si quieres asegurarte de que el zip es el nuestro, cada versión la construye GitHub a partir del código público y lo certifica. Con la herramienta <a href="https://cli.github.com">gh</a>:</p>
+<p>Si quieres asegurarte de que el zip es el nuestro, cada versión la construye GitHub a partir del código público y lo certifica, también las de macOS y Linux. Con la herramienta <a href="https://cli.github.com">gh</a>:</p>
 <pre><code>gh attestation verify Atalaya-{{version}}-win-x64.zip --repo Victor-Hndz/atalaya</code></pre>
 <h2 id="docker">Con Docker</h2>
 <p>Descarga <a href="{{repo}}/blob/main/compose.yaml">compose.yaml</a> y, en su carpeta:</p>
 <pre><code>docker compose up -d</code></pre>
 <p>Se abre en <code>http://127.0.0.1:6431</code>, solo en tu equipo. Los tableros quedan en un volumen y siguen ahí aunque borres el contenedor. Atalaya no pide contraseña: no la publiques en la red.</p>
-<h2 id="repo">En macOS, Linux o desde el código</h2>
-<p>Hace falta <a href="https://nodejs.org">Node 22</a> o posterior. No hay nada que compilar ni dependencias que instalar.</p>
+<h2 id="macos">En macOS</h2>
+<p>Abre la aplicación <strong>Terminal</strong>, pega la orden de tu Mac y pulsa Intro. Descarga la carpeta <code>Atalaya</code> donde estés: al abrir Terminal, en tu carpeta personal.</p>
+<p>Con chip de Apple (M1 o posterior):</p>
+<pre><code>curl -L {{repo}}/releases/download/v{{version}}/Atalaya-{{version}}-mac-arm64.tar.gz | tar -xz</code></pre>
+<p>Con procesador Intel:</p>
+<pre><code>curl -L {{repo}}/releases/download/v{{version}}/Atalaya-{{version}}-mac-x64.tar.gz | tar -xz</code></pre>
+<p>Después haz doble clic en <strong>Atalaya.command</strong>, dentro de esa carpeta. Hace falta macOS 13.5 o posterior.</p>
+<h3 id="gatekeeper">Por qué con una orden</h3>
+<p>macOS no deja abrir a la primera lo que descargas con el navegador si no lo firma un desarrollador con cuenta de pago de Apple, y Atalaya no la tiene. Lo descargado con <code>curl</code> no lleva esa marca. Si prefieres el navegador, al abrirla ve a <strong>Ajustes del Sistema</strong>, <strong>Privacidad y seguridad</strong>, y pulsa <strong>Abrir igualmente</strong>.</p>
+<h2 id="linux">En Linux</h2>
+<pre><code>curl -L {{repo}}/releases/download/v{{version}}/Atalaya-{{version}}-linux-x64.tar.gz | tar -xz
+./Atalaya/atalaya.sh</code></pre>
+<p>Se abre en tu navegador. En <strong>Guía y ayuda</strong>, pestaña <strong>En tu equipo</strong>, puedes añadirla al menú de aplicaciones. En un equipo con ARM, úsala con Docker o desde el código.</p>
+<p>Las carpetas de macOS y Linux son nuevas: pasan las pruebas automáticas, pero todavía las ha usado poca gente. Si algo falla, <a href="{{repo}}/issues/new/choose">cuéntanoslo</a>.</p>
+<h2 id="repo">Desde el código</h2>
+<p>En Windows, macOS o Linux. Hace falta <a href="https://nodejs.org">Node 22</a> o posterior. No hay nada que compilar ni dependencias que instalar.</p>
 <pre><code>git clone {{repo}}
 cd atalaya
 npm start</code></pre>
@@ -29,11 +43,11 @@ npm start</code></pre>
 <li><strong>Avisarme</strong>: una vez al día mira si hay una versión nueva y te lo dice al pie de la página. La instalas con un botón.</li>
 <li><strong>Instalarlas solas</strong>: además la instala cuando no tienes Atalaya abierta en el navegador.</li>
 </ul>
-<p>Eso vale para la carpeta de Windows. Con Docker se actualiza con <code>docker compose pull</code> y otra vez <code>docker compose up -d</code>; desde el código, con <code>git pull</code>.</p>
+<p>Eso vale para la carpeta descargada, en cualquier sistema. Con Docker se actualiza con <code>docker compose pull</code> y otra vez <code>docker compose up -d</code>; desde el código, con <code>git pull</code>.</p>
 <p>Tus tableros no están en la carpeta de Atalaya, así que cambiarla no los toca.</p>
 <h2 id="remove">Quitarla</h2>
 <ol>
-<li>En <strong>Guía y ayuda</strong>, pestaña <strong>En tu equipo</strong>, quita el acceso directo y el arranque con Windows, y desconecta tu IA en su pestaña.</li>
+<li>En <strong>Guía y ayuda</strong>, pestaña <strong>En tu equipo</strong>, quita el acceso directo y el arranque con el equipo, y desconecta tu IA en su pestaña.</li>
 <li>Pulsa <strong>Cerrar Atalaya</strong> y borra su carpeta.</li>
 <li>Tus tableros siguen en la carpeta <code>.atalaya</code> de tu usuario. Bórrala también si no los quieres.</li>
 </ol>

@@ -21,7 +21,7 @@
 </div>
 
 - **Local.** Solo escucha en `127.0.0.1`, no pide cuenta y no sale a internet si tú no lo activas. Tus datos están en `~/.atalaya/` ([privacidad](https://victor-hndz.github.io/atalaya/es/privacy.html)).
-- **Sin instalar nada.** En Windows, extrae el zip y haz doble clic. No hacen falta permisos de administrador.
+- **Sin instalar nada.** Extrae la carpeta en Windows, macOS o Linux y ábrela. No hacen falta permisos de administrador.
 - **Hecho también para la IA.** Un servidor MCP da a Claude, Gemini, GitHub Copilot, Cursor y otras el mismo tablero que ves tú, y todo lo que hacen queda en el historial.
 - **Deshacer sin miedo.** Cada cambio se guarda con su autor; `Ctrl+Z` deshace los tuyos y `Ctrl+Y` los rehace.
 - **Compartido sin servidor.** Varias personas en el mismo tablero por una carpeta que todas tengáis, como una de OneDrive. El tablero va cifrado en ella: solo lo abre quien tenga tu invitación, que Atalaya redacta por ti.
@@ -36,6 +36,10 @@
 Windows puede preguntar la primera vez, porque el zip viene de internet y no va firmado. Para que no lo haga: antes de extraerlo, clic derecho en el zip, «Propiedades», marca «Desbloquear» y acepta. Cada versión publicada la construye GitHub a partir de este código, y cualquiera puede comprobarlo: `gh attestation verify Atalaya-….zip --repo Victor-Hndz/atalaya`.
 
 Para actualizar, elige en «Guía y ayuda», «En tu equipo», si quieres que Atalaya te avise de las versiones nuevas o las instale sola; hasta entonces no busca ninguna. A mano: cierra Atalaya desde su menú y cambia la carpeta por la nueva. Tus datos no están en ella.
+
+## Empezar en macOS o Linux
+
+En [Empezar](https://victor-hndz.github.io/atalaya/es/start.html#macos) está la orden que descarga la carpeta de cada sistema: Mac con chip de Apple, Mac con Intel y Linux x64. Después, abre `Atalaya.command` (macOS) o `atalaya.sh` (Linux) y todo es igual que en Windows. Son nuevas y no se han probado todavía en un Mac de verdad, solo en las pruebas automáticas: si algo falla, [cuéntalo](https://github.com/Victor-Hndz/atalaya/issues/new/choose).
 
 ## Con Docker
 
@@ -56,7 +60,7 @@ Hace falta Node 22 o posterior, en Windows, macOS o Linux. No hay `npm install` 
 | `npm start` | Arranca Atalaya en segundo plano, si no lo estaba, y la abre en http://127.0.0.1:6431 |
 | `npm run server` | El servidor en esta consola, hasta Ctrl+C |
 | `npm run demo` | Una demo con datos de ejemplo en http://127.0.0.1:6439. Se borra con Ctrl+C |
-| `npm run portable` | Crea la carpeta para Windows y su zip en `dist/` |
+| `npm run portable` | Crea en `dist/` la carpeta del sistema en que lo ejecutes, con Node dentro, y su fichero comprimido |
 | `npm test` | Todos los tests |
 | `npm run a11y` | La comprobación de accesibilidad, con el Edge o Chrome que tengas |
 
@@ -98,4 +102,4 @@ El código se explica en [AGENTS.md](AGENTS.md) (reglas y mapa) y en [docs/ia/](
 
 ## Licencia
 
-[MIT](LICENSE). La carpeta para Windows lleva también Node.js, con su propia licencia en `runtime/LICENSE`.
+[MIT](LICENSE). La carpeta descargable lleva también Node.js, con su propia licencia en `runtime/LICENSE`.

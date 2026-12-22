@@ -1,14 +1,34 @@
 # How Atalaya reaches a computer
 
-Four ways, with the same code and no build: the portable folder for Windows, Docker, a clone of the repository, and (not done yet) the Microsoft Store. Files: `dev/build-portable.js`, `Dockerfile`, `compose.yaml`, `.github/workflows/release.yml`, `app/launch.js`.
+Four ways, with the same code and no build: the portable folder for Windows, macOS and Linux, Docker, a clone of the repository, and (not done yet) the Microsoft Store. Files: `dev/build-portable.js`, `Dockerfile`, `compose.yaml`, `.github/workflows/release.yml`, `app/launch.js`.
 
 ## A release
 
-Pushing the tag `v<version of package.json>` runs `release.yml`: tests, portable zip, GitHub release, and the Docker image for amd64 and arm64 at `ghcr.io/<owner>/<repo>` (`latest` and the version). The zip and the image get an attestation: `gh attestation verify <zip> --repo <owner>/<repo>` proves that GitHub built it from this code. Each one says what it carries (SBOM): the zip in `Atalaya-<version>-win-x64.cdx.json`, next to it in the release (CycloneDX: Atalaya, Node and the libraries inside Node, from `process.versions`; `bom()` in `dev/build-portable.js`), and the image in its own attestation (`docker buildx imagetools inspect <image> --format "{{ json .SBOM }}"`).
+Pushing the tag `v<version of package.json>` runs `release.yml`: on each system, the tests and the portable folder; then one GitHub release with the four files and their lists of components, and the Docker image for amd64 and arm64 at `ghcr.io/<owner>/<repo>` (`latest` and the version). The files and the image get an attestation: `gh attestation verify <file> --repo <owner>/<repo>` proves that GitHub built it from this code. Each one says what it carries (SBOM): each folder in a `.cdx.json` with its name, next to it in the release (CycloneDX: Atalaya, Node and the libraries inside Node, from `process.versions`; `bom()` in `dev/build-portable.js`), and the image in its own attestation (`docker buildx imagetools inspect <image> --format "{{ json .SBOM }}"`).
 
 The `Dockerfile` pins `node:24-alpine` by digest: a fix in that image only arrives by merging the pull request that Dependabot opens each week.
 
 `scorecard.yml` runs OpenSSF Scorecard on each push to `main` and every Monday, for internal use: the result is in Security › Code scanning and is not published. The score is not a goal: several checks ask for more than one maintainer or for months of history. It runs through an action of this repository (`.github/scorecard/`), because the official one, even pinned to a commit, downloads its program by version number; here it is pinned by digest and Dependabot raises it. Only the actions of GitHub and of this repository are allowed in its settings: one from anybody else does not start.
+
+One release with one file per system, never one release per system: Atalaya updates from `releases/latest` and takes from it its own file. `fileOf` in `app/update.js` gives the names, for who builds and for who looks for them: `Atalaya-<version>-win-x64.zip`, `-mac-arm64.tar.gz`, `-mac-x64.tar.gz` and `-linux-x64.tar.gz`. The release is made at once, when all of them are ready.
+
+## The portable folder
+
+`node dev/build-portable.js` makes the one of the system it runs on, with the Node that runs it (`runtime/`), so each one is built on its system.
+
+| | Windows | macOS | Linux |
+|---|---|---|---|
+| Opens with | `Atalaya.cmd` | `Atalaya.command` | `atalaya.sh` |
+| Shortcut (`app/desktop.js`) | `Atalaya.lnk` on the desktop | `Atalaya.command` on the desktop | `atalaya.desktop` in the applications menu |
+| Start with the computer | `Atalaya.lnk` in Startup | `~/Library/LaunchAgents/atalaya.plist` | `~/.config/autostart/atalaya.desktop` |
+
+- On macOS the start goes through a login shell (`zsh -l`): launchd gives a `PATH` without Homebrew, and the extensions would not find `gh`.
+- On Linux the shortcut is in the menu because most desktops do not show or trust files on the desktop.
+- **What has been tried:** Windows, on a real computer. Linux, in a container: opening, closing, updating itself and valid `.desktop` files, but not the menu of a real desktop. macOS, only what the CI does: the tests and starting the folder. Nobody has yet double-clicked it, created the shortcut or signed in with the start enabled on a Mac.
+
+## The macOS warning
+
+Apple's Gatekeeper checks what carries the quarantine mark, which browsers add: without the signature of a developer and the notarization of Apple (a paid account), it does not open until the user allows it in System Settings, Privacy & Security, Open Anyway ([Apple](https://support.apple.com/en-us/102445)). `curl` and `tar` do not add or copy that mark ([Apple's forum for developers](https://developer.apple.com/forums/thread/706442), read only through a search engine; not checked on a Mac). That is why the web gives a command, and says why: it does not remove any mark, and the address is on view. Do not add steps that remove it (`xattr -d`).
 
 ## The Windows warning
 
@@ -51,9 +71,9 @@ A `.cmd` cannot be signed: the last two need a small `.exe` launcher.
 
 `app/update.js`. Off until the user turns it on (`prefs.updates`: `off`, `notify` or `auto`), in the guide, "On your computer". Then, once a day, it asks the GitHub API for the latest release of the `repository` of `package.json`, and the page says so in its footer. "Look now" asks once without turning anything on. Nothing about the user is sent.
 
-- **Only the portable folder updates itself.** A clone is told `git pull`, Docker `docker compose pull`, and any other copy gets the link.
+- **Only the portable folder updates itself**, on any system. A clone is told `git pull`, Docker `docker compose pull`, and any other copy gets the link.
 - **What it trusts:** a file of the releases of the `repository` of `package.json`, whose SHA-256 is the one GitHub gives. Any other thing is not installed. The attestation is not checked here: it needs `gh`.
 - **How it changes the folder** (`swap`): it renames file by file to `.previous/` and puts the new ones in place; if one fails, all of them go back. A running `node.exe` can be renamed but not deleted, so the MCP server of an open AI keeps working with the old one until that AI restarts it. The next start deletes `.previous/`.
 - Then it opens the new `app/launch.js`, which already knew how to take the place of an older running Atalaya. The page notices the new version and reloads, unless something is half written.
 - `auto` installs only while no page is open.
-- Try it with `options.update` of `createServer` (`request`, `extract`, `root`, `execPath`), never against GitHub or this folder: see `test/update.test.js`.
+- Try it with `options.update` of `createServer` (`request`, `extract`, `root`, `execPath`, `platform`, `arch`), never against GitHub or this folder: see `test/update.test.js`.
