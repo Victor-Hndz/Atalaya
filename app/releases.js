@@ -25,12 +25,13 @@ const notesOf = (version, dir = DIR) => Object.fromEntries(Object.keys(SECTIONS)
 const versions = (dir = DIR) => [...new Set(fs.readdirSync(dir).map((f) => /^(.+)\.(?:es|en)\.md$/.exec(f)?.[1]).filter(Boolean))]
   .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
 
-// Cada apartado tiene que estar y decir algo, aunque sea «Nada».
+// Cada apartado tiene que estar y decir algo, aunque sea «Nada». Los enlaces van enteros: uno relativo no lleva a nada en GitHub.
 function problemsOf(version, dir = DIR) {
   const notes = notesOf(version, dir);
   return Object.entries(SECTIONS).flatMap(([lang, sections]) => {
     const parts = notes[lang].split(/^## /m).slice(1).map((part) => [part.split('\n')[0].trim(), part.split('\n').slice(1).join('\n').trim()]);
-    return sections.filter((title) => !parts.some(([name, body]) => name === title && body)).map((title) => `docs/releases/${version}.${lang}.md: falta «${title}»`);
+    const links = [...notes[lang].matchAll(/\]\((?!https:\/\/)([^)]*)\)/g)].map(([, link]) => `docs/releases/${version}.${lang}.md: el enlace «${link}» tiene que empezar por https://`);
+    return links.concat(sections.filter((title) => !parts.some(([name, body]) => name === title && body)).map((title) => `docs/releases/${version}.${lang}.md: falta «${title}»`));
   });
 }
 

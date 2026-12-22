@@ -252,7 +252,8 @@ async function main() {
     const debug = `http://127.0.0.1:${fs.readFileSync(portFile, 'utf8').split('\n')[0]}`;
     // Cada tamaño y tema va en su pestaña, a la vez. Las que cambian el tablero usan todas los mismos datos y piden lo mismo.
     const runs = [...SIZES.map((size) => ({ size, theme: 'light' })), { size: SIZES[0], theme: 'dark' }, { size: SIZES[2], theme: 'dark' }];
-    const pages = { portada: `${lang}/`, empezar: `${lang}/start.html`, guía: `${lang}/guide.html`, extensiones: `${lang}/extensions.html`, accesibilidad: `${lang}/accessibility.html`, privacidad: `${lang}/privacy.html` };
+    // Todas las de la web: una página nueva se comprueba sin apuntarla aquí.
+    const pages = Object.fromEntries(Object.keys(require('../web/build.js').PAGES).map((name) => [name, `${lang}/${name}.html`]));
     const screens = Object.entries(web ? pages : SCREENS).filter(([name]) => name.includes(only));
     const found = new Map();
     let checks = 0;

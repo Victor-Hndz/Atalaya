@@ -35,6 +35,8 @@ test('every version says what changes, what to do and what extension publishers 
   fs.writeFileSync(path.join(dir, '3.0.0.es.md'), '## Qué cambia\n\n- Algo.\n\n## Qué tienes que hacer\n\n## Si publicas extensiones\n\nNada.\n');
   assert.deepEqual(problemsOf('3.0.0', dir).filter((p) => p.includes('.es.')), ['docs/releases/3.0.0.es.md: falta «Qué tienes que hacer»'], 'an empty section is a missing one');
   assert.equal(problemsOf('3.0.0', dir).length, 4);
+  fs.appendFileSync(path.join(dir, '3.0.0.es.md'), '\n[aquí](guide.html)\n');
+  assert.equal(problemsOf('3.0.0', dir).length, 5, 'a relative link goes nowhere on GitHub');
 });
 
 test('the note of a release is read back by language, without what GitHub adds', () => {
