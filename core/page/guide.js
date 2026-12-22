@@ -31,7 +31,7 @@ const GUIDE_TEXTS = {
     gRemove: 'Quitar', gOther: 'Abre la Atalaya de otra carpeta', gUseThis: 'Que abra esta', gMove: 'Si mueves la carpeta de Atalaya a otro sitio, ábrela desde allí, vuelve aquí y pulsa «Que abra esta».',
     gData: 'Tus datos', gDataHelp: 'Están en {0}, aparte de la carpeta de Atalaya: puedes cambiarla por una versión nueva sin perder nada.', gCopyPath: 'Copiar la ruta',
     gInstall: 'Instalar otra', gInstallHelp: 'Pega la dirección de su repositorio de GitHub o la ruta completa de una carpeta o de un .zip, de este equipo o de la red. Vale para extensiones y para paquetes. Verás qué es y de quién antes de instalar nada.', gInstallPath: 'Para copiar una ruta en Windows: clic derecho en la carpeta o el .zip y «Copiar como ruta de acceso».', gInstallPrivate: 'Un repositorio privado se lee con tu sesión de «gh», si la tienes. Atalaya no guarda ninguna clave.', gInstallList: 'Ver las publicadas', gInstallUrl: 'Dirección en GitHub o ruta', gInstallLook: 'Ver qué es', gInstallTitle: '¿Instalar «{0}»?', gInstallAgain: '¿Actualizar «{0}»?',
-    gInstallText: 'De {0}, versión {1}, {2}.', gCommit: 'commit {0}', gPrint: 'huella {0}', gInstallBrings: 'Trae estas extensiones: {0}.', gInstallTrust: 'Una extensión es un programa: puede leer y cambiar tus tableros y los ficheros de tu usuario. Sigue solo si te fías de quien la publica.', gInstallOther: 'Sustituye a la que tienes, que es de {0}.',
+    gInstallText: 'De {0}, versión {1}, {2}.', gCommit: 'commit {0}', gPrint: 'huella {0}', gInstallBrings: 'Trae estas extensiones: {0}.', gInstallTrust: 'Una extensión es un programa: puede leer y cambiar tus tableros y los ficheros de tu usuario. Sigue solo si te fías de quien la publica.', gInstallOther: 'Sustituye a la que tienes, que es de {0}.', gSigned: 'Firmada con la clave {0}.', gSignedSame: 'Firmada con la misma clave que la que tienes.', gPublisher: 'Cuidado: la que tienes la publicó otra persona. Puede haber cambiado de manos o que alguien se haga pasar por ella. Pregunta a quien te la dio antes de seguir.', xKey: 'Firma {0}',
     gInstallOk: 'Instalar', gInstalled: '«{0}» está instalada: actívala aquí cuando quieras.', pInstalled: '«{0}» está instalado: crea un tablero con él o añádelo a este.', gUpToDateExt: 'Ya tienes lo último de «{0}».', gFrom: 'De {0} · {1}', gFromFolder: 'Puesta a mano en la carpeta de extensiones', gExtUpdate: 'Buscar cambios', gExtRemove: 'Desinstalar', gExtRemoveTitle: '¿Desinstalar «{0}»?', gExtRemoveText: 'Lo que haya guardado en tus tableros se conserva, por si la instalas otra vez.',
     gUpdates: 'Actualizaciones', gUpdatesHelp: 'Si quieres, una vez al día pregunta a GitHub cuál es la última versión. No envía nada tuyo.', gUpdatesMode: 'Versiones nuevas', gUpdatesOff: 'No buscarlas', gUpdatesNotify: 'Avisarme', gUpdatesAuto: 'Instalarlas solas, con Atalaya cerrada en el navegador',
     gUpdatesCheck: 'Buscar ahora', gUpdatesNow: 'Actualizar ahora', gUpdatesWait: 'Actualizando: la página se recargará sola…', gUpdatesNews: 'Qué cambia', gUpToDate: 'Tienes la última versión', gUpdatesGit: 'Esta copia es un clon del repositorio. Se actualiza en su carpeta con:', gUpdatesDocker: 'Se actualiza en la carpeta de compose.yaml con:', gUpdatesOther: 'Descárgala y cambia la carpeta de Atalaya por la nueva.', gCopied: 'Copiado',
@@ -87,7 +87,7 @@ const GUIDE_TEXTS = {
     gRemove: 'Remove', gOther: 'Opens the Atalaya of another folder', gUseThis: 'Make it open this one', gMove: 'If you move the Atalaya folder somewhere else, open it from there, come back here and press "Make it open this one".',
     gData: 'Your data', gDataHelp: 'It is in {0}, apart from the Atalaya folder: you can replace that folder with a new version and lose nothing.', gCopyPath: 'Copy the path',
     gInstall: 'Install another', gInstallHelp: 'Paste the address of its GitHub repository, or the full path of a folder or a .zip on this computer or the network. It works for extensions and for packages. You will see what it is and whose before anything is installed.', gInstallPath: 'To copy a path in Windows: right click on the folder or the .zip and "Copy as path".', gInstallPrivate: 'A private repository is read with your session of "gh", if you have one. Atalaya keeps no key.', gInstallList: 'See the published ones', gInstallUrl: 'Address on GitHub or path', gInstallLook: 'See what it is', gInstallTitle: 'Install "{0}"?', gInstallAgain: 'Update "{0}"?',
-    gInstallText: 'From {0}, version {1}, {2}.', gCommit: 'commit {0}', gPrint: 'fingerprint {0}', gInstallBrings: 'It brings these extensions: {0}.', gInstallTrust: 'An extension is a program: it can read and change your boards and the files of your user. Go on only if you trust whoever publishes it.', gInstallOther: 'It replaces the one you have, which is from {0}.',
+    gInstallText: 'From {0}, version {1}, {2}.', gCommit: 'commit {0}', gPrint: 'fingerprint {0}', gInstallBrings: 'It brings these extensions: {0}.', gInstallTrust: 'An extension is a program: it can read and change your boards and the files of your user. Go on only if you trust whoever publishes it.', gInstallOther: 'It replaces the one you have, which is from {0}.', gSigned: 'Signed with the key {0}.', gSignedSame: 'Signed with the same key as the one you have.', gPublisher: 'Careful: the one you have was published by someone else. It may have changed hands, or someone may be posing as them. Ask whoever gave it to you before going on.', xKey: 'Signature {0}',
     gInstallOk: 'Install', gInstalled: '"{0}" is installed: turn it on here when you want.', pInstalled: '"{0}" is installed: make a board with it or add it to this one.', gUpToDateExt: 'You already have the latest of "{0}".', gFrom: 'From {0} · {1}', gFromFolder: 'Put by hand in the extensions folder', gExtUpdate: 'Look for changes', gExtRemove: 'Uninstall', gExtRemoveTitle: 'Uninstall "{0}"?', gExtRemoveText: 'What it has saved in your boards is kept, in case you install it again.',
     gUpdates: 'Updates', gUpdatesHelp: 'If you want, once a day it asks GitHub which is the latest version. It sends nothing of yours.', gUpdatesMode: 'New versions', gUpdatesOff: 'Do not look for them', gUpdatesNotify: 'Tell me', gUpdatesAuto: 'Install them on their own, while Atalaya is closed in the browser',
     gUpdatesCheck: 'Look now', gUpdatesNow: 'Update now', gUpdatesWait: 'Updating: the page will reload on its own…', gUpdatesNews: 'What changes', gUpToDate: 'You have the latest version', gUpdatesGit: 'This copy is a clone of the repository. Update it in its folder with:', gUpdatesDocker: 'Update it in the folder of compose.yaml with:', gUpdatesOther: 'Download it and replace the Atalaya folder with the new one.', gCopied: 'Copied',
@@ -244,6 +244,8 @@ async function toggleExtension(x, on) {
 // Siempre se distingue instalada en el equipo (todas las de la lista) de activa en este tablero.
 let extSelected = '';
 const INSTALL = '+';
+// Lo escrito en «Instalar otra»: se conserva aunque la sección se vuelva a pintar.
+let installSource = '';
 
 function extensionList() {
   const here = (x) => x.name in (board.extensions ?? {});
@@ -290,7 +292,7 @@ function paneHead(x, title, chips) {
   const states = el('div', 'row');
   states.append(...chips, ...(x.private ? [el('span', 'chip', t(x.id ? 'pPrivate' : 'xPrivate'))] : []));
   const head = el('div', 'stack');
-  head.append(h, paragraph([x.author && t('xBy', x.author), x.license, origin].filter(Boolean).join(' · '), 'muted'), states);
+  head.append(h, paragraph([x.author && t('xBy', x.author), x.license, origin, x.origin?.key && t('xKey', x.origin.key.slice(0, 16))].filter(Boolean).join(' · '), 'muted'), states);
   const notes = [];
   if (x.problem) notes.push(paragraph(x.compatible ? t('xProblem', x.problem) : t('xIncompatible', x.atalaya, appVersion), 'note tone-bad'));
   if (x.deprecated) notes.push(paragraph(t('xDeprecated', x.deprecated), 'note tone-warn'));
@@ -468,7 +470,8 @@ function settingsForm(x) {
 
 function installPane() {
   const form = el('form', 'row');
-  const source = Object.assign(el('input'), { type: 'text', required: true, placeholder: 'https://github.com/…', autocomplete: 'off', spellcheck: false });
+  const source = Object.assign(el('input'), { type: 'text', required: true, placeholder: 'https://github.com/…', autocomplete: 'off', spellcheck: false, value: installSource });
+  source.addEventListener('input', () => { installSource = source.value; });
   source.setAttribute('aria-label', t('gInstallUrl'));
   form.append(source, Object.assign(el('button', 'primary', t('gInstallLook')), { type: 'submit' }));
   form.addEventListener('submit', (e) => {
@@ -488,16 +491,18 @@ async function installExtension(source) {
   if (again?.commit === found.commit) return toast(t('gUpToDateExt', title));
   const from = (x) => x.repo || x.source;
   const other = again && from(again) && from(again) !== from(found) ? t('gInstallOther', from(again)) : '';
+  const signature = !found.key ? '' : again?.key === found.key ? t('gSignedSame') : t('gSigned', found.key.slice(0, 16));
   const brings = found.own.length ? t('gInstallBrings', found.own.join(', ')) : '';
   const ok = await ask({
-    title: t(again ? 'gInstallAgain' : 'gInstallTitle', title), ok: t(again ? 'gUpdatesNow' : 'gInstallOk'),
-    text: [text, [found.author && `${t('xBy', found.author)}.`, t('gInstallText', from(found), found.version || '—', t(found.repo ? 'gCommit' : 'gPrint', found.commit.slice(0, 7))), brings, other].filter(Boolean).join(' '), found.deprecated && t('xDeprecated', found.deprecated), t('gInstallTrust')].filter(Boolean).join('\n\n'),
+    title: t(again ? 'gInstallAgain' : 'gInstallTitle', title), ok: t(again ? 'gUpdatesNow' : 'gInstallOk'), danger: found.changed,
+    text: [found.changed && t('gPublisher'), text, [found.author && `${t('xBy', found.author)}.`, t('gInstallText', from(found), found.version || '—', t(found.repo ? 'gCommit' : 'gPrint', found.commit.slice(0, 7))), signature, brings, other].filter(Boolean).join(' '), found.deprecated && t('xDeprecated', found.deprecated), t('gInstallTrust')].filter(Boolean).join('\n\n'),
   });
   if (!ok) return;
   await api('POST', '/api/app/extensions', { source: found.source, commit: found.commit });
   // Su código de la página ya estaba cargado: solo se cambia recargando.
   if (again && [found.name, ...found.own].some((name) => loadedScripts.has(name))) return location.reload();
   extSelected = found.kind === 'package' ? `@${found.name}` : found.name;
+  installSource = '';
   await load();
   $('extList').querySelector('[aria-current=true]')?.focus();
   toast(t(found.kind === 'package' ? 'pInstalled' : 'gInstalled', title));

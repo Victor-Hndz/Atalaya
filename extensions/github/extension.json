@@ -4,6 +4,7 @@
   "author": "Atalaya",
   "license": "MIT",
   "atalaya": ">=2.1.0",
+  "uses": ["code", "team"],
   "description": "Pull requests and CI of one GitHub repository, read only with gh. Links cards with their pull requests (by branch, by the card id in the title or by hand), moves them when the pull request opens or is merged, and blocks them while its CI fails. Settings: {repo: 'owner/name'}.",
   "about": {
     "es": {

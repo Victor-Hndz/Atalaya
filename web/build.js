@@ -5,7 +5,7 @@
 //
 //   node web/build.js [--out dist/web]
 //
-// En una página: la primera línea es <!-- título | descripción -->; {{version}}, {{repo}}, {{catalog}} y {{community}} se rellenan.
+// En una página: la primera línea es <!-- título | descripción -->; {{version}}, {{repo}}, {{filter}}, {{catalog}} y {{community}} se rellenan.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -19,8 +19,8 @@ const NAV = { index: ['Inicio', 'Home'], start: ['Empezar', 'Get started'], guid
 const FOOT = { accessibility: ['Accesibilidad', 'Accessibility'], privacy: ['Privacidad', 'Privacy'] };
 const PAGES = { ...NAV, ...FOOT };
 const T = {
-  es: { skip: 'Ir al contenido', sample: 'Código', menu: 'Páginas', lang: 'Idioma', code: 'Código fuente', bug: 'Avisar de un fallo', license: 'Licencia MIT', needs: 'Necesita', ai: 'Tu IA puede usar', for: 'Para quién', program: 'el programa {0}', role: 'una columna con el rol «{0}»', ext: 'la extensión {0}', source: 'Ver su código', install: 'Dirección para instalarla', by: 'De {0}', none: 'Todavía no hay ninguna publicada. La primera puede ser la tuya.' },
-  en: { skip: 'Skip to the content', sample: 'Code', menu: 'Pages', lang: 'Language', code: 'Source code', bug: 'Report a problem', license: 'MIT license', needs: 'Needs', ai: 'Your AI can use', for: 'Who it is for', program: 'the program {0}', role: 'a column with the role "{0}"', ext: 'the {0} extension', source: 'See its code', install: 'Address to install it', by: 'By {0}', none: 'None has been published yet. The first one can be yours.' },
+  es: { skip: 'Ir al contenido', sample: 'Código', menu: 'Páginas', lang: 'Idioma', code: 'Código fuente', bug: 'Avisar de un fallo', license: 'Licencia MIT', needs: 'Necesita', ai: 'Tu IA puede usar', for: 'Para quién', program: 'el programa {0}', role: 'una columna con el rol «{0}»', ext: 'la extensión {0}', source: 'Ver su código', by: 'De {0}', how: 'Cómo se usa', version: 'Versión {0}', works: 'Atalaya {0}', since: 'Atalaya {0} o posterior', pkg: 'Paquete', print: 'Firma', reviewed: 'Revisada en el commit {0}', install: 'Instalar en Atalaya', installHelp: 'Con Atalaya abierta en este equipo, deja escrita su dirección; tú decides si se instala. Si no se abre, copia la dirección y pégala en <strong>Extensiones</strong>, <strong>Instalar otra</strong>:', show: 'Enséñame', all: 'Todas', uses: { team: 'Para trabajar en equipo', time: 'Para medir el tiempo', code: 'Para programar' }, none: 'Todavía no hay ninguna publicada. La primera puede ser la tuya.' },
+  en: { skip: 'Skip to the content', sample: 'Code', menu: 'Pages', lang: 'Language', code: 'Source code', bug: 'Report a problem', license: 'MIT license', needs: 'Needs', ai: 'Your AI can use', for: 'Who it is for', program: 'the program {0}', role: 'a column with the role "{0}"', ext: 'the {0} extension', source: 'See its code', by: 'By {0}', how: 'How it is used', version: 'Version {0}', works: 'Atalaya {0}', since: 'Atalaya {0} or later', pkg: 'Package', print: 'Signature', reviewed: 'Reviewed at commit {0}', install: 'Install in Atalaya', installHelp: 'With Atalaya open on this computer, it leaves its address written; you decide whether to install it. If it does not open, copy the address and paste it in <strong>Extensions</strong>, <strong>Install another</strong>:', show: 'Show me', all: 'All', uses: { team: 'For working as a team', time: 'For measuring time', code: 'For programming' }, none: 'None has been published yet. The first one can be yours.' },
 };
 const ORDER = ['share', 'hours', 'git', 'github', 'azure-prs'];
 
@@ -36,36 +36,57 @@ function how(text) {
   return howBlocks(text).map((b) => (b.kind === 'p' ? `<p>${inline(b.items[0])}</p>` : `<${b.kind}>\n${b.items.map((parts) => `<li>${inline(parts)}</li>`).join('\n')}\n</${b.kind}>`)).join('\n');
 }
 
+// Filtra sin JavaScript: el estilo esconde lo que no es del uso elegido (style.css).
+function filter(lang) {
+  const t = T[lang];
+  const choice = (id, text) => `<label><input type="radio" name="use" id="use-${id}"${id === 'all' ? ' checked' : ''}> ${text}</label>`;
+  return `<fieldset class="filter"><legend>${t.show}</legend>${choice('all', t.all)}${Object.entries(t.uses).map(([id, text]) => choice(id, text)).join('')}</fieldset>`;
+}
+
+// La ficha de una extensión o un paquete. data es su extension.json (o lo que guarda de él community.json).
+function sheet(lang, { data, usage = '', tools = [], id = '', extra = [], end = '' }) {
+  const t = T[lang];
+  const { title, text, for: who } = about(data, lang);
+  const titleOf = (name) => (bundled().includes(name) ? about(manifestOf(name), lang).title : name);
+  const needs = [...(data.requires ?? []).map((x) => t.ext.replace('{0}', escape(titleOf(x)))), ...(data.roles ?? []).map((x) => t.role.replace('{0}', escape(x))), ...(data.programs ?? []).map((x) => t.program.replace('{0}', `<code>${escape(x)}</code>`))];
+  const facts = [[t.for, who && escape(who)], [t.needs, needs.join(', ')], [t.ai, tools.map((x) => `<code>${escape(x)}</code>`).join(', ')], ...extra].filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+  const line = [data.kind === 'package' && t.pkg, t.version.replace('{0}', data.version), t.by.replace('{0}', data.author), data.license, data.atalaya && (/^>=\S+$/.test(data.atalaya) ? t.since.replace('{0}', data.atalaya.slice(2)) : t.works.replace('{0}', data.atalaya))].filter(Boolean);
+  return `<article class="ext"${id && ` id="${id}"`} data-use="${escape((data.uses ?? []).join(' '))}">
+<h3>${escape(title)}</h3>
+<p class="small">${escape(line.join(' · '))}</p>
+<p>${escape(text)}</p>
+${facts && `<dl>${facts}</dl>`}
+${usage && `<details><summary>${t.how}<span class="sr">: ${escape(title)}</span></summary>\n${usage}\n</details>`}
+${end}
+</article>`;
+}
+
 function catalog(lang) {
   const t = T[lang];
   return bundled().map((name) => {
-    const manifest = manifestOf(name);
-    const { title, text, for: who } = about(manifest, lang);
-    const needs = [...(manifest.requires ?? []).map((x) => t.ext.replace('{0}', about(manifestOf(x), lang).title)), ...(manifest.roles ?? []).map((x) => t.role.replace('{0}', x)), ...(manifest.programs ?? []).map((x) => t.program.replace('{0}', `<code>${escape(x)}</code>`))];
+    const data = manifestOf(name);
     const server = path.join(ROOT, 'extensions', name, 'server.js');
-    const tools = ((fs.existsSync(server) && require(server).tools) || []).map((x) => `<code>${x.name}</code>`);
-    const facts = [[t.for, who && escape(who)], [t.needs, needs.join(', ')], [t.ai, tools.join(', ')]].filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
-    return `<article class="ext" id="${name}">
-<h3>${escape(title)}</h3>
-<p>${escape(text)}</p>
-${how(fs.readFileSync(path.join(ROOT, 'extensions', name, `how.${lang}.md`), 'utf8'))}
-${facts && `<dl>${facts}</dl>`}
-<p><a href="${repository.url}/tree/main/extensions/${name}">${t.source}<span class="sr">: ${escape(title)}</span></a></p>
-</article>`;
+    return sheet(lang, {
+      data, id: name,
+      usage: how(fs.readFileSync(path.join(ROOT, 'extensions', name, `how.${lang}.md`), 'utf8')),
+      tools: ((fs.existsSync(server) && require(server).tools) || []).map((x) => x.name),
+      end: `<p><a href="${repository.url}/tree/main/extensions/${name}">${t.source}<span class="sr">: ${escape(about(data, lang).title)}</span></a></p>`,
+    });
   }).join('\n');
 }
 
-// Las de otras personas: community.json, [{ "source": dirección en GitHub, "title": {es, en}, "text": {es, en}, "author" }].
-function community(lang) {
+// Las de otras personas: community.json, que escribe y comprueba web/community.js. El enlace solo rellena la dirección en la Atalaya de
+// quien lo pulsa: 6431 es el puerto de siempre.
+function community(lang, list = JSON.parse(read('community.json'))) {
   const t = T[lang];
-  const list = JSON.parse(read('community.json'));
   if (!list.length) return `<p class="empty">${t.none}</p>`;
-  return list.map(({ source, title, text, author }) => `<article class="ext">
-<h3>${escape(title[lang])}</h3>
-<p class="tag">${escape(t.by.replace('{0}', author))}</p>
-<p>${escape(text[lang])}</p>
-<dl><dt>${t.install}</dt><dd><code>${escape(source)}</code></dd></dl>
-</article>`).join('\n');
+  return list.map((data) => sheet(lang, {
+    data,
+    extra: [[t.print, data.key && `<code>${escape(data.key.slice(0, 16))}</code>`]],
+    end: `<p><a class="button" href="http://127.0.0.1:6431/#install=${encodeURIComponent(data.source)}">${t.install}<span class="sr">: ${escape(about(data, lang).title)}</span></a></p>
+<p class="small">${t.installHelp} <code>${escape(data.source)}</code></p>
+<p><a href="${escape(data.source)}">${t.reviewed.replace('{0}', escape(data.source.split('/tree/')[1].slice(0, 7)))}<span class="sr">: ${escape(about(data, lang).title)}</span></a></p>`,
+  })).join('\n');
 }
 
 function layout(lang, page, { title, description, body }) {
@@ -120,7 +141,7 @@ function build(out) {
     for (const page of Object.keys(PAGES)) {
       const text = read('pages', lang, `${page}.html`);
       const [, title, description] = /^<!-- (.+?) \| (.+?) -->/.exec(text);
-      const fill = { version, repo: repository.url, catalog: () => catalog(lang), community: () => community(lang) };
+      const fill = { version, repo: repository.url, filter: () => filter(lang), catalog: () => catalog(lang), community: () => community(lang) };
       const body = text.slice(text.indexOf('-->') + 3).trim().replace(/\{\{(\w+)\}\}/g, (_, key) => (typeof fill[key] === 'function' ? fill[key]() : fill[key]));
       // Un trozo de código que se mueve en horizontal se tiene que poder alcanzar con el teclado (WCAG 2.1.1), y decir qué es.
       const named = body.replaceAll('<pre>', `<pre tabindex="0" role="group" aria-label="${T[lang].sample}">`);
@@ -133,7 +154,7 @@ function build(out) {
   return out;
 }
 
-module.exports = { build, bundled, LANGS, PAGES };
+module.exports = { build, bundled, community, LANGS, PAGES, USES: Object.keys(T.es.uses) };
 
 if (require.main === module) {
   const at = process.argv.indexOf('--out');

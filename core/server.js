@@ -1829,6 +1829,8 @@ function createServer(dataDir, options = {}) {
     const using = [...new Set(names.flatMap(usedIn))];
     if (using.length) throw httpError(`turn it off first in: ${using.map((b) => b.title).join(', ')}`, 409);
   };
+  // Si la publica otra persona que la que ya está: otra clave de firma (o ninguna) o, sin firma, otra cuenta de GitHub.
+  const newPublisher = (old, now) => (old?.key ? old.key !== now.key : Boolean(old?.owner) && old.owner !== now.owner);
   // Sin commit solo enseña lo que hay; con él, lo instala.
   let installing = false;
   const installExtension = async ({ source, commit }) => {
@@ -1848,7 +1850,7 @@ function createServer(dataDir, options = {}) {
         turnOffFirst((present?.own ?? []).filter((ext) => !own.includes(ext)));
         await installer.place(found, load(kind), kind === 'package' ? unloadPackage : unloadExtension);
       }
-      return { kind, name, version, about, title, description, author, atalaya, deprecated, compatible, private: isPrivate(found.origin), own, ...found.origin, runs: found.runs, installed: present?.origin ?? null };
+      return { kind, name, version, about, title, description, author, atalaya, deprecated, compatible, private: isPrivate(found.origin), own, ...found.origin, runs: found.runs, installed: present?.origin ?? null, changed: newPublisher(present?.origin, found.origin) };
     } finally {
       installing = false;
       installer.clean();

@@ -959,7 +959,7 @@ const TEXTS = {
       [/^there is no Atalaya extension there: .+$/, 'ahí no hay una extensión ni un paquete de Atalaya: su carpeta debe tener un extension.json o un atalaya-package.json válido'],
       [/^there is no folder or file with that path$/, 'no hay ninguna carpeta ni fichero con esa ruta'], [/^choose a folder or a \.zip file$/, 'elige una carpeta o un fichero .zip'], [/^the \.zip file is damaged or is not one$/, 'el .zip está dañado o no lo es'],
       [/^the \.zip file has paths outside its folder$/, 'el .zip lleva rutas que salen de su carpeta: no se abre'], [/^the \.zip file has a password .+$/, 'el .zip tiene contraseña o una compresión que Atalaya no sabe abrir'],
-      [/^it is larger than (.+)$/, 'ocupa más de $1'], [/^it has changed since you looked at it: .+$/, 'ha cambiado desde que lo miraste: vuelve a mirarlo'], [/^package not found: (.+)$/, 'el paquete $1 no está instalado'], [/^there is already an extension called (.+)$/, 'ya hay una extensión llamada $1'], [/^turn it off first in: (.+)$/, 'desactívala antes en: $1'],
+      [/^its signature does not match its files: .+$/, 'su firma no es la de sus ficheros: alguien los ha cambiado después de firmarla, o falta firmarla otra vez. No se instala'], [/^it is larger than (.+)$/, 'ocupa más de $1'], [/^it has changed since you looked at it: .+$/, 'ha cambiado desde que lo miraste: vuelve a mirarlo'], [/^package not found: (.+)$/, 'el paquete $1 no está instalado'], [/^there is already an extension called (.+)$/, 'ya hay una extensión llamada $1'], [/^turn it off first in: (.+)$/, 'desactívala antes en: $1'],
       [/^the extension does not start: (.+)$/, 'la extensión no arranca y no se ha instalado: $1'], [/^the repository is larger than (.+)$/, 'el repositorio ocupa más de $1'], [/^another extension is being installed: .+$/, 'ya se está instalando otra: prueba en un momento'],
       [/^GitHub does not answer: .+$/, 'GitHub no contesta: comprueba la conexión'], [/^GitHub answered (\d+): .+$/, 'GitHub ha contestado $1: prueba más tarde'], [/^the download was cut: .+$/, 'la descarga se ha cortado: prueba otra vez'],
       [/^the downloaded file is not .+$/, 'lo descargado no es la versión publicada: no se ha instalado nada'], [/^GitHub does not give the fingerprint .+$/, 'GitHub no da la huella del fichero: descárgalo a mano'], [/^an update is already in progress$/, 'ya se está actualizando'],
@@ -1579,6 +1579,14 @@ async function load() {
   if ($('extDialog').open) renderExtensions();
   if (!prefs.welcomed && !greeted) run(openGuide());
   greeted = true;
+  // «Instalar en Atalaya», en el catálogo de la web: solo deja la dirección escrita. Mirar qué es y aceptarlo sigue siendo cosa del usuario.
+  const wanted = new URLSearchParams(location.hash.slice(1)).get('install');
+  if (wanted) {
+    history.replaceState(null, '', location.pathname);
+    installSource = wanted;
+    openExtensions(INSTALL);
+    $('extBody').querySelector('form .primary').focus();
+  }
 }
 
 // La entrada de la primera carga. Las actualizaciones en vivo vuelven a pintar sin ella.

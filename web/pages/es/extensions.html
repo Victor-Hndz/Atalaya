@@ -9,6 +9,7 @@
 </ol>
 <p>Se quitan igual. Al quitarla se pierde su configuración en ese tablero, pero las tarjetas no se borran.</p>
 <h2 id="catalog">Las que vienen con Atalaya</h2>
+{{filter}}
 {{catalog}}
 <h2 id="community">Las de otras personas</h2>
 {{community}}
@@ -19,7 +20,7 @@
 <li>Atalaya te enseña qué es, de quién y qué versión exacta. Si lo aceptas, se instala justo esa y ya puedes activarla.</li>
 </ol>
 <p>Las de tu empresa no hace falta publicarlas: déjalas en una carpeta compartida o en un repositorio privado. Para uno privado, Atalaya usa la sesión de <a href="https://cli.github.com">gh</a> que tengas abierta en el equipo. Una privada no sale en esta página y, si compartes un tablero que la usa, se queda en tu equipo salvo que la marques.</p>
-<p class="note"><strong>Una extensión es un programa.</strong> Puede leer y cambiar tus tableros y los ficheros de tu usuario. Instala solo las de gente de la que te fíes. Ninguna se actualiza sola: <strong>Buscar cambios</strong> te enseña la nueva y tú decides.</p>
+<p class="note"><strong>Una extensión es un programa.</strong> Puede leer y cambiar tus tableros y los ficheros de tu usuario. Instala solo las de gente de la que te fíes. Ninguna se actualiza sola: <strong>Buscar cambios</strong> te enseña la nueva y tú decides, y te avisa si la publica otra persona. Las del catálogo las ha revisado alguien, en el commit que dice su ficha; una versión posterior, no.</p>
 <h2 id="packages">Paquetes</h2>
 <p>Un paquete reúne extensiones, columnas, tipos de tarea y ajustes ya preparados para una forma de trabajar, como la de un equipo. Se instala igual, desde <strong>Instalar otra</strong>, y tiene su ficha en la misma lista:</p>
 <ul>
@@ -38,4 +39,6 @@
   "fields": { "card": { "client": { "type": "text" } } },
   "labels": { "es": { "client": "Cliente" }, "en": { "client": "Client" } }
 }</code></pre>
-<p>Para probarla, instálala con la ruta de su carpeta. Para que la use más gente, súbela a un repositorio público y se instala con su dirección. Lo que puede hacer una extensión está en <a href="{{repo}}/blob/main/docs/ia/extensions.md">la referencia</a> (en inglés). Para que salga en esta página, añádela a <a href="{{repo}}/blob/main/web/community.json">community.json</a> con una pull request.</p>
+<p>Para probarla, instálala con la ruta de su carpeta. Para que la use más gente, súbela a un repositorio público y se instala con su dirección. Lo que puede hacer una extensión está en <a href="{{repo}}/blob/main/docs/ia/extensions.md">la referencia</a> (en inglés).</p>
+<p>Si la repartes en una carpeta o un <code>.zip</code>, fírmala con <code>node app/sign.js &lt;su carpeta&gt;</code>: Atalaya recuerda tu clave y avisa si la siguiente no es tuya. La firma dice quién la publica, no que sea buena.</p>
+<p>Para que salga en esta página, ejecuta <code>node web/community.js add &lt;su dirección&gt;</code> en una copia del repositorio y abre una pull request. Alguien la revisa en ese commit y la CI comprueba lo demás.</p>

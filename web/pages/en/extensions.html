@@ -9,6 +9,7 @@
 </ol>
 <p>You turn them off the same way. Its settings on that board are lost, but the cards are not deleted.</p>
 <h2 id="catalog">The ones that come with Atalaya</h2>
+{{filter}}
 {{catalog}}
 <h2 id="community">The ones from other people</h2>
 {{community}}
@@ -19,7 +20,7 @@
 <li>Atalaya shows you what it is, whose and which exact version. If you accept, that very one is installed and you can turn it on.</li>
 </ol>
 <p>Those of your company need not be published: leave them in a shared folder or in a private repository. For a private one, Atalaya uses the <a href="https://cli.github.com">gh</a> session you have open on the computer. A private one is not on this page and, if you share a board that uses it, it stays on your computer unless you tick it.</p>
-<p class="note"><strong>An extension is a program.</strong> It can read and change your boards and the files of your user. Install only those of people you trust. None updates on its own: <strong>Look for changes</strong> shows you the new one and you decide.</p>
+<p class="note"><strong>An extension is a program.</strong> It can read and change your boards and the files of your user. Install only those of people you trust. None updates on its own: <strong>Look for changes</strong> shows you the new one and you decide, and warns you if someone else publishes it. Those in the catalog have been reviewed by someone, at the commit their page says; a later version has not.</p>
 <h2 id="packages">Packages</h2>
 <p>A package brings together extensions, columns, task types and settings, ready for a way of working, such as a team's. It is installed the same way, from <strong>Install another</strong>, and has its page in the same list:</p>
 <ul>
@@ -38,4 +39,6 @@
   "fields": { "card": { "client": { "type": "text" } } },
   "labels": { "es": { "client": "Cliente" }, "en": { "client": "Client" } }
 }</code></pre>
-<p>To try it, install it with the path of its folder. For more people to use it, push it to a public repository and it is installed with its address. What an extension can do is in <a href="{{repo}}/blob/main/docs/ia/extensions.md">the reference</a>. To appear on this page, add it to <a href="{{repo}}/blob/main/web/community.json">community.json</a> in a pull request.</p>
+<p>To try it, install it with the path of its folder. For more people to use it, push it to a public repository and it is installed with its address. What an extension can do is in <a href="{{repo}}/blob/main/docs/ia/extensions.md">the reference</a>.</p>
+<p>If you hand it out as a folder or a <code>.zip</code>, sign it with <code>node app/sign.js &lt;its folder&gt;</code>: Atalaya remembers your key and warns if the next one is not yours. The signature says who publishes it, not that it is good.</p>
+<p>To appear on this page, run <code>node web/community.js add &lt;its address&gt;</code> in a copy of the repository and open a pull request. Someone reviews it at that commit and the CI checks the rest.</p>

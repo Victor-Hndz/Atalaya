@@ -4,6 +4,7 @@
   "author": "Atalaya",
   "license": "MIT",
   "atalaya": ">=2.1.0",
+  "uses": ["team"],
   "description": "Share a board or one epic through a shared folder (OneDrive, SharePoint, a network drive). Each computer writes only its own journal and rebuilds the board from all of them, merging by field type and marking real clashes. Shows who is editing what and marks changes by others for a while.",
   "about": {
     "es": {
