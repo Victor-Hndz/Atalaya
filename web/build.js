@@ -5,18 +5,19 @@
 //
 //   node web/build.js [--out dist/web]
 //
-// En una página: la primera línea es <!-- título | descripción -->; {{version}}, {{repo}}, {{filter}}, {{catalog}} y {{community}} se rellenan.
+// En una página: la primera línea es <!-- título | descripción -->; {{version}}, {{repo}}, {{filter}}, {{catalog}}, {{community}} y {{releases}} se rellenan.
 
 const fs = require('node:fs');
 const path = require('node:path');
 const { version, repository, homepage } = require('../package.json');
 const { howBlocks } = require('../core/page/logic.js');
+const { versions, notesOf } = require('../app/releases.js');
 
 const ROOT = path.join(__dirname, '..');
 const LANGS = { es: 'Español', en: 'English' };
 const NAV = { index: ['Inicio', 'Home'], start: ['Empezar', 'Get started'], guide: ['Guía', 'Guide'], extensions: ['Extensiones', 'Extensions'] };
 // Estas van en el pie, no en el menú.
-const FOOT = { accessibility: ['Accesibilidad', 'Accessibility'], privacy: ['Privacidad', 'Privacy'] };
+const FOOT = { releases: ['Novedades', 'What is new'], accessibility: ['Accesibilidad', 'Accessibility'], privacy: ['Privacidad', 'Privacy'] };
 const PAGES = { ...NAV, ...FOOT };
 const T = {
   es: { skip: 'Ir al contenido', sample: 'Código', menu: 'Páginas', lang: 'Idioma', code: 'Código fuente', bug: 'Avisar de un fallo', license: 'Licencia MIT', needs: 'Necesita', ai: 'Tu IA puede usar', for: 'Para quién', program: 'el programa {0}', role: 'una columna con el rol «{0}»', ext: 'la extensión {0}', source: 'Ver su código', by: 'De {0}', how: 'Cómo se usa', version: 'Versión {0}', works: 'Atalaya {0}', since: 'Atalaya {0} o posterior', pkg: 'Paquete', print: 'Firma', reviewed: 'Revisada en el commit {0}', install: 'Instalar en Atalaya', installHelp: 'Con Atalaya abierta en este equipo, deja escrita su dirección; tú decides si se instala. Si no se abre, copia la dirección y pégala en <strong>Extensiones</strong>, <strong>Instalar otra</strong>:', show: 'Enséñame', all: 'Todas', uses: { team: 'Para trabajar en equipo', time: 'Para medir el tiempo', code: 'Para programar' }, none: 'Todavía no hay ninguna publicada. La primera puede ser la tuya.' },
@@ -31,9 +32,9 @@ const manifestOf = (name) => JSON.parse(fs.readFileSync(path.join(ROOT, 'extensi
 const bundled = () => fs.readdirSync(path.join(ROOT, 'extensions')).filter((n) => fs.existsSync(path.join(ROOT, 'extensions', n, 'extension.json'))).sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
 
 // El «cómo se usa» de una extensión, el mismo texto que enseña la aplicación, como HTML.
-function how(text) {
+function how(text, heading = 'h4') {
   const inline = (parts) => parts.map((p) => (p.strong ? `<strong>${escape(p.strong)}</strong>` : p.code ? `<code>${escape(p.code)}</code>` : p.href ? `<a href="${escape(p.href)}">${escape(p.text)}</a>` : escape(p.text))).join('');
-  return howBlocks(text).map((b) => (b.kind === 'p' ? `<p>${inline(b.items[0])}</p>` : `<${b.kind}>\n${b.items.map((parts) => `<li>${inline(parts)}</li>`).join('\n')}\n</${b.kind}>`)).join('\n');
+  return howBlocks(text).map((b) => (b.kind === 'h' ? `<${heading}>${inline(b.items[0])}</${heading}>` : b.kind === 'p' ? `<p>${inline(b.items[0])}</p>` : `<${b.kind}>\n${b.items.map((parts) => `<li>${inline(parts)}</li>`).join('\n')}\n</${b.kind}>`)).join('\n');
 }
 
 // Filtra sin JavaScript: el estilo esconde lo que no es del uso elegido (style.css).
@@ -89,6 +90,9 @@ function community(lang, list = JSON.parse(read('community.json'))) {
   })).join('\n');
 }
 
+// Lo que cuenta cada versión: docs/releases (app/releases.js).
+const releases = (lang) => versions().map((v) => `<h2 id="v${v}">${T[lang].version.replace('{0}', v)}</h2>\n${how(notesOf(v)[lang], 'h3')}`).join('\n');
+
 function layout(lang, page, { title, description, body }) {
   const t = T[lang];
   const file = page === 'index' ? './' : `${page}.html`;
@@ -141,7 +145,7 @@ function build(out) {
     for (const page of Object.keys(PAGES)) {
       const text = read('pages', lang, `${page}.html`);
       const [, title, description] = /^<!-- (.+?) \| (.+?) -->/.exec(text);
-      const fill = { version, repo: repository.url, filter: () => filter(lang), catalog: () => catalog(lang), community: () => community(lang) };
+      const fill = { version, repo: repository.url, filter: () => filter(lang), catalog: () => catalog(lang), community: () => community(lang), releases: () => releases(lang) };
       const body = text.slice(text.indexOf('-->') + 3).trim().replace(/\{\{(\w+)\}\}/g, (_, key) => (typeof fill[key] === 'function' ? fill[key]() : fill[key]));
       // Un trozo de código que se mueve en horizontal se tiene que poder alcanzar con el teclado (WCAG 2.1.1), y decir qué es.
       const named = body.replaceAll('<pre>', `<pre tabindex="0" role="group" aria-label="${T[lang].sample}">`);

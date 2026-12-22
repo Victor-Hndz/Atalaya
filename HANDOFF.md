@@ -45,12 +45,13 @@ Everything planned is built and tested:
 
 ## Version
 
-It stays at 2.1.0 while it settles, whatever is added. Once the owner says that 2.1.0 is stable, tag `v2.1.0` (the first release; the workflow has not run for real yet) and from then on each change raises the version by semver.
+It stays at 2.1.0 while it settles, whatever is added. Once the owner says that 2.1.0 is stable, tag `v2.1.0` (the first release; the workflow has not run for real yet) and from then on each change raises the version by semver. What is new goes in `docs/releases/`: read again the one of 2.1.0 before tagging.
 
 ## Known gaps and decisions worth revisiting
 
 - Tried with Windows Narrator, not with other screen readers.
 - The portable folder has been used on Windows only. Linux was tried in a container and macOS only in the CI: nobody has double-clicked it on a Mac. It is not signed: Windows and macOS may warn when it comes from the browser. Why, and the way out through the Microsoft Store, in [docs/ia/distribution.md](docs/ia/distribution.md).
+- The check-up (`app/diagnose.js`) does not look at each shared board: its own view says whether the folder answers.
 - Updates are tested with a made-up release: no real one has been published yet. The Docker image is built and checked only in the CI.
 - The entries for Claude Desktop, Antigravity, Gemini CLI, GitHub Copilot and Cursor follow their documentation and the MCP server starts from them, but they have not been tried inside each app. When an app changes the place of its settings, change `app/ai-clients.json`.
 - The chats of Microsoft Copilot, Gemini and ChatGPT in the browser only accept remote servers, so they cannot reach a program that is local only: they get the copy and paste route.

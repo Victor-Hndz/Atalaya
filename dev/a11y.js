@@ -187,7 +187,10 @@ const SCREENS = {
   'extensiones: una que no funciona y una obsoleta': `brokenExtensions = [{ name: 'vieja', version: '0.3.0', author: 'Ana', atalaya: '>=1.0.0 <2.0.0', boards: 1, programs: [], how: {}, origin: { source: 'https://github.com/ana/vieja', repo: 'ana/vieja', commit: 'a1b2c3d4' }, problem: 'extension vieja needs Atalaya >=1.0.0 <2.0.0' }];
     catalog.hours.deprecated = 'Usa otra'; openExtensions('vieja'); await w(100); $('extList').querySelector('button').focus();`,
   'guía: este equipo': "await openGuide(); showGuideTab('computer');",
-  'guía: hay versión nueva': `await openGuide(); showGuideTab('computer'); Object.assign(guideSetup.update, { kind: 'portable', canInstall: true, latest: { version: '9.0.0', url: 'https://example.com/', size: 1 } });
+  'diagnóstico': 'await openDiagnosis(); document.querySelector("#viewBody details").open = true;',
+  'diagnóstico: algo falla': `catalog.git.origin = { source: 'https://github.com/ana/git', repo: 'ana/git', commit: 'a1b2c3d4' }; const real = api; api = async (method, url, body) => (url.endsWith('/diagnosis') ? { report: 'Atalaya 2.1.0', checks: [{ level: 'ok', id: 'dData', args: [3, 40] }, { level: 'bad', id: 'dExtBroken', args: ['vieja', 'extension vieja needs Atalaya >=1.0.0 <2.0.0'] }, { level: 'warn', id: 'dProgram', args: ['gh', 'github'] }] } : real(method, url, body)); await openDiagnosis();`,
+  'novedades': 'await openNews();',
+  'guía: hay versión nueva': `await openGuide(); showGuideTab('computer'); Object.assign(guideSetup.update, { kind: 'portable', canInstall: true, latest: { version: '9.0.0', url: 'https://example.com/', size: 1, notes: { es: '## Qué cambia\\n\\n- Una cosa.', en: '## What changes\\n\\n- One thing.' } } });
     $('updateBtn').hidden = false; $('updateBtn').textContent = t('newVersion', '9.0.0'); renderGuide(); $('guideBody').scrollTop = 9999;`,
   'guía: IA': "await openGuide('ai'); for (const d of document.querySelectorAll('#guideBody details')) d.open = true;",
   'guía: IA conectada a otra Atalaya': `await openGuide('ai'); Object.assign(guideSetup.ai.clients[0], { state: 'other', detected: true, other: { folder: 'C:/Users/ana/Documents/Atalaya', url: 'http://127.0.0.1:6431' } });
@@ -255,7 +258,8 @@ async function main() {
     const debug = `http://127.0.0.1:${fs.readFileSync(portFile, 'utf8').split('\n')[0]}`;
     // Cada tamaño y tema va en su pestaña, a la vez. Las que cambian el tablero usan todas los mismos datos y piden lo mismo.
     const runs = [...SIZES.map((size) => ({ size, theme: 'light' })), { size: SIZES[0], theme: 'dark' }, { size: SIZES[2], theme: 'dark' }];
-    const pages = { portada: `${lang}/`, empezar: `${lang}/start.html`, guía: `${lang}/guide.html`, extensiones: `${lang}/extensions.html`, accesibilidad: `${lang}/accessibility.html`, privacidad: `${lang}/privacy.html` };
+    // Todas las de la web: una página nueva se comprueba sin apuntarla aquí.
+    const pages = Object.fromEntries(Object.keys(require('../web/build.js').PAGES).map((name) => [name, `${lang}/${name}.html`]));
     const screens = Object.entries(web ? pages : SCREENS).filter(([name]) => name.includes(only));
     const found = new Map();
     let checks = 0;

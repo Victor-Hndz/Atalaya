@@ -9,6 +9,7 @@ COPY core ./core
 COPY extensions ./extensions
 COPY mcp ./mcp
 COPY docs/ia ./docs/ia
+COPY docs/releases ./docs/releases
 USER node
 # Los datos van a /home/node/.atalaya. El volumen se monta en la carpeta personal, que ya es del usuario node.
 VOLUME /home/node

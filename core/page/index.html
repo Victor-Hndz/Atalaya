@@ -404,7 +404,7 @@ a.button { display: inline-flex; align-items: center; gap: 8px; border: 1px soli
 a.button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; cursor: grab; }
 ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 10px; }
 details.box { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
-details.box summary { cursor: pointer; font-weight: 600; }
+details.box summary { cursor: pointer; font-weight: 600; min-height: 24px; }
 details.box[open] { display: grid; gap: 10px; }
 .workday { display: grid; grid-template-columns: minmax(96px, auto) repeat(3, minmax(0, 1fr)) 64px; gap: 6px 10px; align-items: center; font-size: 13px; }
 .workday > b { color: var(--muted); font-size: 12px; font-weight: 600; }
@@ -1588,6 +1588,7 @@ async function load() {
   if ($('extDialog').open) renderExtensions();
   if (!prefs.welcomed && !greeted) run(openGuide());
   greeted = true;
+  newsAfterUpdate(appVersion);
   // «Instalar en Atalaya», en el catálogo de la web: solo deja la dirección escrita. Mirar qué es y aceptarlo sigue siendo cosa del usuario.
   const wanted = new URLSearchParams(location.hash.slice(1)).get('install');
   if (wanted) {
@@ -3221,6 +3222,7 @@ function loadApp() {
     if (appVersion && appVersion !== version) return stack.some(isDirty) ? toast(t('updatedReload')) : location.reload();
     appVersion = version;
     showEnvironment(where);
+    newsAfterUpdate(version);
     $('updateBtn').hidden = !update;
     $('updateBtn').textContent = t('newVersion', update);
     $('closeBtn').hidden = !canStop;
