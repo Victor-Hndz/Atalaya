@@ -83,7 +83,8 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 7px; text-align: cent
 .t3, .tone-warn { --c: var(--c3); --cs: var(--c3-soft); } .t4, .tone-accent { --c: var(--c4); --cs: var(--c4-soft); }
 .t5, .tone-bad { --c: var(--c5); --cs: var(--c5-soft); }
 .chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: var(--cs, var(--surface-2)); color: var(--c, var(--muted)); border: 0; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; line-height: 18px; }
-button.chip { cursor: pointer; padding: 1px 8px; }
+/* 24 px de alto: lo mínimo para pulsarla (2.5.8), también con otra fila de etiquetas encima. */
+button.chip { cursor: pointer; padding: 1px 8px; min-height: 24px; }
 button.chip:hover { filter: brightness(.95); }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c, var(--muted)); flex: none; }
 .bar { height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
@@ -134,7 +135,8 @@ button.chip:hover { filter: brightness(.95); }
 .langs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; }
 .langs button[aria-pressed=false] { color: var(--muted); }
 .langs button[aria-pressed=false] .flag { filter: saturate(.55); opacity: .75; }
-main { display: flex; flex-direction: column; min-width: 0; height: 100vh; }
+/* Si entre la cabecera y las barras no dejan sitio al tablero, se mueve la página entera. */
+main { display: flex; flex-direction: column; min-width: 0; height: 100vh; overflow-y: auto; }
 /* En qué entorno estás: el color ayuda, pero lo dice el texto. */
 .env-band { margin: 0; padding: 5px 20px; background: var(--cs); color: var(--c); border-bottom: 2px solid var(--c); font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
 .head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 18px 20px 10px; }
@@ -177,7 +179,7 @@ main { display: flex; flex-direction: column; min-width: 0; height: 100vh; }
 
 /* Tablero: columnas que llenan el ancho, carriles con el título fijo a la izquierda */
 /* scroll-padding: que la cabecera fija de las columnas no tape lo que recibe el foco. */
-.scroller { flex: 1; overflow: auto; padding: 14px 20px 28px; scroll-padding: 56px 24px 40px; outline-offset: -2px; }
+.scroller { flex: 1; min-height: 200px; overflow: auto; padding: 14px 20px 28px; scroll-padding: 56px 24px 40px; outline-offset: -2px; }
 .board { display: grid; gap: 10px; align-items: stretch; min-width: min-content; }
 .col-head { position: sticky; top: -14px; z-index: 3; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); padding: 8px 2px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: oklch(from var(--c, var(--muted)) clamp(var(--ink-min), l, var(--ink-max)) c h); border-bottom: 3px solid var(--c, var(--border)); min-width: 0; user-select: none; cursor: grab; }
 .col-head .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -486,6 +488,7 @@ details.advanced[open] { display: grid; gap: 6px; }
   .actions > .primary { margin-left: auto; }
   #undoBtn [data-t] { display: none; }
   .drawer-top { gap: 4px; }
+  #viewBody button { white-space: normal; }
   .workday { grid-template-columns: repeat(3, minmax(0, 1fr)) 48px; gap: 4px 6px; }
   .workday > :first-child { display: none; }
   .workday > .check { grid-column: 1 / -1; margin-top: 6px; }
@@ -501,7 +504,6 @@ details.advanced[open] { display: grid; gap: 6px; }
 }
 /* Poca altura (o mucho zoom): se mueve la página entera, para que las barras fijas no dejen el contenido sin sitio. */
 @media (max-height: 520px) {
-  main { overflow-y: auto; }
   .scroller { flex: none; }
   dialog.drawer form { height: auto; }
   .drawer-body, #viewBody, #guideBody, #extBody, .ext-split > nav { overflow: visible; }
