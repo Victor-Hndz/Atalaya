@@ -22,8 +22,8 @@ const NAV = { index: ['Inicio', 'Home'], start: ['Empezar', 'Get started'], guid
 const FOOT = { releases: ['Novedades', 'What is new'], accessibility: ['Accesibilidad', 'Accessibility'], privacy: ['Privacidad', 'Privacy'] };
 const PAGES = { ...NAV, ...FOOT };
 const T = {
-  es: { skip: 'Ir al contenido', sample: 'Código', menu: 'Páginas', lang: 'Idioma', code: 'Código fuente', bug: 'Avisar de un fallo', license: 'Licencia MIT', needs: 'Necesita', ai: 'Tu IA puede usar', for: 'Para quién', program: 'el programa {0}', role: 'una columna con el rol «{0}»', ext: 'la extensión {0}', source: 'Ver su código', by: 'De {0}', how: 'Cómo se usa', version: 'Versión {0}', works: 'Atalaya {0}', since: 'Atalaya {0} o posterior', pkg: 'Paquete', print: 'Firma', reviewed: 'Revisada en el commit {0}', install: 'Instalar en Atalaya', installHelp: 'Con Atalaya abierta en este equipo, deja escrita su dirección; tú decides si se instala. Si no se abre, copia la dirección y pégala en <strong>Extensiones</strong>, <strong>Instalar otra</strong>:', show: 'Enséñame', all: 'Todas', uses: { team: 'Para trabajar en equipo', time: 'Para medir el tiempo', code: 'Para programar' }, none: 'Todavía no hay ninguna publicada. La primera puede ser la tuya.' },
-  en: { skip: 'Skip to the content', sample: 'Code', menu: 'Pages', lang: 'Language', code: 'Source code', bug: 'Report a problem', license: 'MIT license', needs: 'Needs', ai: 'Your AI can use', for: 'Who it is for', program: 'the program {0}', role: 'a column with the role "{0}"', ext: 'the {0} extension', source: 'See its code', by: 'By {0}', how: 'How it is used', version: 'Version {0}', works: 'Atalaya {0}', since: 'Atalaya {0} or later', pkg: 'Package', print: 'Signature', reviewed: 'Reviewed at commit {0}', install: 'Install in Atalaya', installHelp: 'With Atalaya open on this computer, it leaves its address written; you decide whether to install it. If it does not open, copy the address and paste it in <strong>Extensions</strong>, <strong>Install another</strong>:', show: 'Show me', all: 'All', uses: { team: 'For working as a team', time: 'For measuring time', code: 'For programming' }, none: 'None has been published yet. The first one can be yours.' },
+  es: { skip: 'Ir al contenido', sample: 'Código', menu: 'Páginas', lang: 'Idioma', open: 'Menú', dark: 'Pasar a modo oscuro', light: 'Pasar a modo claro', up: 'Volver arriba', code: 'Código fuente', bug: 'Avisar de un fallo', license: 'Licencia MIT', needs: 'Necesita', ai: 'Tu IA puede usar', for: 'Para quién', program: 'el programa {0}', role: 'una columna con el rol «{0}»', ext: 'la extensión {0}', source: 'Ver su código', by: 'De {0}', how: 'Cómo se usa', version: 'Versión {0}', works: 'Atalaya {0}', since: 'Atalaya {0} o posterior', pkg: 'Paquete', print: 'Firma', reviewed: 'Revisada en el commit {0}', install: 'Instalar en Atalaya', installHelp: 'Con Atalaya abierta en este equipo, deja escrita su dirección; tú decides si se instala. Si no se abre, copia la dirección y pégala en <strong>Extensiones</strong>, <strong>Instalar otra</strong>:', show: 'Enséñame', all: 'Todas', uses: { team: 'Para trabajar en equipo', time: 'Para medir el tiempo', code: 'Para programar' }, none: 'Todavía no hay ninguna publicada. La primera puede ser la tuya.' },
+  en: { skip: 'Skip to the content', sample: 'Code', menu: 'Pages', lang: 'Language', open: 'Menu', dark: 'Switch to dark mode', light: 'Switch to light mode', up: 'Back to top', code: 'Source code', bug: 'Report a problem', license: 'MIT license', needs: 'Needs', ai: 'Your AI can use', for: 'Who it is for', program: 'the program {0}', role: 'a column with the role "{0}"', ext: 'the {0} extension', source: 'See its code', by: 'By {0}', how: 'How it is used', version: 'Version {0}', works: 'Atalaya {0}', since: 'Atalaya {0} or later', pkg: 'Package', print: 'Signature', reviewed: 'Reviewed at commit {0}', install: 'Install in Atalaya', installHelp: 'With Atalaya open on this computer, it leaves its address written; you decide whether to install it. If it does not open, copy the address and paste it in <strong>Extensions</strong>, <strong>Install another</strong>:', show: 'Show me', all: 'All', uses: { team: 'For working as a team', time: 'For measuring time', code: 'For programming' }, none: 'None has been published yet. The first one can be yours.' },
 };
 const ORDER = ['share', 'hours', 'git', 'github', 'azure-prs', 'docker'];
 
@@ -99,6 +99,14 @@ const releases = (lang) => versions().map((v) => `<h2 id="v${v}">${T[lang].versi
 // El título y la entradilla, y debajo el horizonte.
 const inner = (body) => `${body.replace(/^<h1>.*<\/h1>\n<p class="lead">.*<\/p>/, (top) => `<div class="top">\n<div>\n${top}\n</div>\n${ridge()}\n</div>\n<div class="page">`)}\n</div>`;
 
+const ICONS = {
+  moon: '<path d="M20 14.2A8.2 8.2 0 0 1 9.8 4 8.2 8.2 0 1 0 20 14.2z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+  lines: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+};
+const icon = (name) => `<svg class="icon ${name}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+
 function layout(lang, page, { title, description, body }) {
   const t = T[lang];
   const file = page === 'index' ? './' : `${page}.html`;
@@ -117,20 +125,26 @@ function layout(lang, page, { title, description, body }) {
 <link rel="icon" href="../img/logo.svg" type="image/svg+xml">
 ${Object.keys(LANGS).map((l) => `<link rel="alternate" hreflang="${l}" href="${homepage}${l}/${file.replace('./', '')}">`).join('\n')}
 <link rel="stylesheet" href="../style.css">
+<script src="../web.js"></script>
 </head>
-<body class="${page}">
+<body class="${page}" id="top">
 <a class="skip" href="#content">${t.skip}</a>
 <header>
 <a class="brand" href="./"><img src="../img/logo.svg" alt="" width="30" height="30">Atalaya</a>
+<div class="menu" id="menu" popover>
 <nav aria-label="${t.menu}">
 ${links(NAV)}
 </nav>
 <div class="langs" role="group" aria-label="${t.lang}">
 ${other}
 </div>
+</div>
+<button type="button" id="theme" aria-label="${t.dark}" data-dark="${t.dark}" data-light="${t.light}">${icon('moon')}${icon('sun')}</button>
+<button type="button" class="open-menu" popovertarget="menu">${icon('lines')}${t.open}</button>
 </header>
 <main id="content">
 ${body}
+<div class="to-top"><a href="#top" aria-label="${t.up}" title="${t.up}">${icon('up')}</a></div>
 </main>
 <footer>
 <span>Atalaya ${version}</span>
@@ -185,7 +199,7 @@ function build(out) {
   demo(out);
   for (const folder of ['img', 'fonts']) fs.cpSync(path.join(__dirname, folder), path.join(out, folder), { recursive: true });
   for (const file of ['logo.svg', 'social.png']) fs.copyFileSync(path.join(ROOT, 'docs', 'img', file), path.join(out, 'img', file));
-  for (const file of ['style.css', 'index.html']) fs.copyFileSync(path.join(__dirname, file), path.join(out, file));
+  for (const file of ['style.css', 'web.js', 'index.html']) fs.copyFileSync(path.join(__dirname, file), path.join(out, file));
   return out;
 }
 

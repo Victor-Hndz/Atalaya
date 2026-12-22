@@ -76,6 +76,19 @@ nav a:hover { text-decoration: underline; }
 nav a[aria-current] { font-weight: 700; text-decoration: underline; text-decoration-color: var(--fire); text-decoration-thickness: 3px; }
 .langs { margin-left: auto; display: flex; gap: 16px; }
 .langs span { font-weight: 700; }
+/* En una pantalla ancha el menú está siempre a la vista; en una estrecha es una lista que abre su botón, sin JavaScript. */
+.menu { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 6px 30px; position: static; width: auto; height: auto; margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: inherit; }
+#theme, .open-menu { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; height: 44px; margin: -6px 0; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
+#theme:hover, .open-menu:hover { background: color-mix(in srgb, var(--text) 10%, transparent); }
+.open-menu { display: none; padding: 0 10px; margin-right: -10px; }
+.to-top a:hover { translate: 0 -2px; }
+.icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+[data-theme="dark"] .moon, [data-theme="light"] .sun { display: none; }
+@media (scripting: none) { #theme { display: none; } }
+/* Se queda en lo que se ve de main: al llegar al pie no tapa sus enlaces. */
+.to-top { position: sticky; bottom: 0; z-index: 3; height: 0; }
+.to-top a { position: absolute; right: 22px; bottom: 20px; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--fire); color: var(--on-fire); box-shadow: 0 4px 14px rgb(0 0 0 / .3); transition: opacity .2s, visibility .2s, translate .2s; }
+.at-top .to-top a { opacity: 0; visibility: hidden; translate: 0 12px; }
 body > footer { background: var(--deep); color: var(--on-deep); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; padding: 26px var(--side) 34px; font-size: 16px; }
 body > footer a { color: inherit; }
 .index > footer { border-top: 5px solid var(--front); }
@@ -131,7 +144,9 @@ body > footer a { color: inherit; }
 .toc { display: block; font-size: 16px; }
 .toc ul { list-style: none; padding: 0; margin: 0; columns: 2 200px; }
 .toc li { margin: 0; }
-.toc a { text-decoration: underline; }
+.toc a { display: flex; color: var(--soft); padding: 2px 12px; border-left: 3px solid color-mix(in srgb, var(--middle) 45%, transparent); }
+.toc a:hover { background: color-mix(in srgb, var(--fire) 9%, transparent); color: var(--text); }
+.toc a[aria-current] { border-left-color: var(--fire); background: color-mix(in srgb, var(--fire) 17%, transparent); color: var(--text); text-decoration: none; }
 @media (min-width: 960px) {
   .guide .page { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 0 70px; }
   .toc { position: sticky; top: 20px; align-self: start; max-height: calc(100vh - 40px); overflow-y: auto; margin-top: 34px; }
@@ -158,8 +173,17 @@ main:has(#use-team:checked) .ext:not([data-use~="team"]), main:has(#use-time:che
 
 @media (max-width: 820px) {
   :root { --side: 20px; }
-  body > header { padding: 16px var(--side); }
-  .langs { margin-left: 0; }
+  body > header { flex-wrap: nowrap; gap: 4px; padding: 12px var(--side); }
+  .brand { margin-right: auto; }
+  .open-menu { display: inline-flex; }
+  #theme, .open-menu { margin-block: 0; }
+  .menu { display: none; }
+  .menu:popover-open { display: block; position: absolute; inset: 64px 12px auto; padding: 8px; border: 1px solid color-mix(in srgb, var(--text) 25%, transparent); border-radius: 6px; background: var(--page); color: var(--text); box-shadow: 0 12px 40px rgb(0 0 0 / .35); }
+  .menu nav { display: block; }
+  .menu nav a { display: flex; min-height: 48px; padding: 0 14px; border-left: 3px solid transparent; }
+  .menu nav a[aria-current] { border-left-color: var(--fire); background: color-mix(in srgb, var(--fire) 17%, transparent); text-decoration: none; }
+  .langs { gap: 0; margin: 8px 0 0; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--middle) 45%, transparent); }
+  .langs > * { flex: 1; min-height: 48px; padding: 0 17px; }
   .hero, .top { padding-top: 20px; }
   .say { max-width: 660px; }
   .land { height: 440px; margin-top: 12px; }
@@ -179,9 +203,9 @@ main:has(#use-team:checked) .ext:not([data-use~="team"]), main:has(#use-time:che
 }
 /* La raíz, para elegir idioma si no hay JavaScript. */
 body:not([class]) { padding: 40px var(--side); background: var(--sky); }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .to-top a { transition: none; } }
 @media (forced-colors: active) {
   .stones div, .ext, .note { border: 1px solid; }
-  .button { border: 2px solid; }
+  .button, .to-top a { border: 2px solid; }
   nav a[aria-current] { outline: 2px solid; outline-offset: -2px; }
 }

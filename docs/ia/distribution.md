@@ -126,7 +126,7 @@ What is different in that copy (`app/store.js`, `kindOf` gives `store`):
 - **What it promises:** `privacy.html` says everything Atalaya keeps, where, and every time it goes out to the internet; `accessibility.html` is the accessibility statement. Change them, with their date, in the same change that makes them untrue.
 - **Publishing:** `.github/workflows/pages.yml`, on each push to `main` that touches it. The settings of the repo need Pages → Source → GitHub Actions once.
 - **Links from the page:** `docsLink('guide#keys', text)`, `data-docs="guide#import"`, `docs:` of each guide tab and `ctx.docsLink` in an extension. `web/web.test.js` fails if a section does not exist, if the two languages differ or if an extension of the repo has no explanation.
-- **Accessibility:** `node dev/a11y.js --web --lang es|en`, also in CI. There is no JavaScript, except to choose the language at the root and in the demo.
+- **Accessibility:** `node dev/a11y.js --web --lang es|en`, also in CI. JavaScript only adds comfort, in `web/web.js`: the theme button, the marked section in the index of the guide and when the button to go up shows. Everything reads the same without it. The dark colours are written once, behind `prefers-color-scheme`; `web.js` turns those rules on or off.
 
 ## Its own window
 

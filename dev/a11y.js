@@ -124,7 +124,8 @@ function overDrawing() {
     const range = document.createRange();
     range.selectNodeContents(t);
     for (const b of range.getClientRects()) for (let x = b.left; x <= b.right; x += 6) for (const y of [b.top + 2, b.top + b.height / 2, b.bottom - 2]) {
-      if (document.elementsFromPoint(x, y).some((n) => n.matches('img, svg *'))) found.add(`1.4.3 texto encima de un dibujo: "${t.data.trim().slice(0, 28)}"`);
+      // El botón de subir flota sobre el texto, pero es opaco: no se lee nada a través de su flecha.
+      if (document.elementsFromPoint(x, y).some((n) => n.matches('img, svg *') && !n.closest('.to-top'))) found.add(`1.4.3 texto encima de un dibujo: "${t.data.trim().slice(0, 28)}"`);
     }
   }
   return [...found];
@@ -195,6 +196,9 @@ async function main() {
     const runs = [...SIZES.map((size) => ({ size, theme: 'light' })), { size: SIZES[0], theme: 'dark' }, { size: SIZES[2], theme: 'dark' }];
     // Todas las de la web: una página nueva se comprueba sin apuntarla aquí.
     const pages = Object.fromEntries(Object.keys(require('../web/build.js').PAGES).map((name) => [name, `${lang}/${name}.html`]));
+    // Más abajo, con el apartado marcado en el índice y el botón de subir.
+    pages['guide, a mitad'] = `${lang}/guide.html#import`;
+    pages['menú'] = `${lang}/start.html`;
     // La demo es la página de siempre, que ya se repasa sin --web: aquí, lo que solo tiene ella.
     if (web) pages.demo = `${lang}/demo/index.html`;
     const screens = Object.entries(web ? pages : SCREENS).filter(([name]) => name.includes(only));
@@ -209,6 +213,8 @@ async function main() {
       const note = (screen, list) => { for (const x of list) { if (!found.has(x)) found.set(x, new Set()); found.get(x).add(`${screen} (${where})`); } };
       for (const [screen, steps] of screens) {
         await page.go(web ? url + steps : url);
+        // El menú de las pantallas estrechas; en las anchas no hay botón.
+        if (web && screen === 'menú') await page.run("{ const b = document.querySelector('.open-menu'); if (b.checkVisibility()) b.click(); }");
         // Lo que cada pantalla cambia no se guarda: savePrefs no llega al servidor.
         // Tampoco escucha lo que cambian las demás pestañas, que comparten el tablero: repintar a medias mueve el foco.
         if (!web) await page.run(`(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); savePrefs = () => {}; events.onmessage = null; Object.assign(prefs, { board: 'demo-web', theme: '${theme}', view: {}, groupBy: {}, filters: {}, compact: false, sideHidden: false, folded: [] }); await load(); ${steps} await w(120); })()`);
@@ -293,6 +299,8 @@ async function openTab(debug) {
     return result.value;
   };
   page.go = async (url) => {
+    // Ir a otro apartado de la misma página no la carga de nuevo: se sale antes de ella.
+    if (url.includes('#')) await page.go('about:blank');
     const done = new Promise((ok) => { loaded = ok; });
     await page.send('Page.navigate', { url });
     await done;
