@@ -221,6 +221,23 @@
     return t('hChanged', t(`${kind}_`));
   }
 
+  // Un cambio que se puede deshacer o rehacer, en una línea: el principal y cuántos más lleva la misma escritura.
+  function describeStep({ change, count = 1 }, ctx) {
+    const t = (key, ...args) => ctx.t(key.replace(/^h(?=Created|Deleted|Reordered|Changed|Ext)/, 's'), ...args);
+    const text = describeChange(change, { ...ctx, t }) || change.id || change.kind;
+    const short = text.length > 140 ? `${text.slice(0, 139)}…` : text;
+    return count > 1 ? t('andMore', short, count - 1) : short;
+  }
+
+  const reverse = (change) => ({ ...change, before: change.after, after: change.before });
+
+  // Lo que está deshecho en un historial (lo más nuevo primero): manda lo último que se hizo con cada cambio.
+  function undoneIds(entries) {
+    const last = new Map();
+    for (const { undoes, redoes } of [...entries].reverse()) if (undoes ?? redoes) last.set(undoes ?? redoes, Boolean(undoes));
+    return new Set([...last.keys()].filter((id) => last.get(id)));
+  }
+
   // Lo que le falta a un tablero para poder activar una extensión: roles de columna y otras extensiones.
   function missingFor(extension, board) {
     return {
@@ -255,7 +272,7 @@
     return { side, ring, bubble: { left: clamp(x, bubble.width, view.width), top: clamp(y, bubble.height, view.height) } };
   }
 
-  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, SWATCHES, inkFor, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, describeChange, missingFor, unfence, placeBubble };
+  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, SWATCHES, inkFor, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, describeChange, describeStep, reverse, undoneIds, missingFor, unfence, placeBubble };
   if (typeof module === 'object') module.exports = api;
   else globalThis.AtalayaLogic = api;
 })();

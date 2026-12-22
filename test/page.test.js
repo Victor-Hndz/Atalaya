@@ -7,7 +7,7 @@ const path = require('node:path');
 const logic = require('../core/page/logic.js');
 const { createServer } = require('../core/server.js');
 
-const T = { priority: 'Prioridad', high: 'Alta', medium: 'Media', low: 'Baja', epic: 'Épica', blocked_: 'Bloqueada', none: '—', owners: 'Propietarios', parent: 'Subtarea de', dependsOn: 'Depende de', subtasks_: 'Subtareas', tags: 'Etiquetas', validations: 'Validaciones', copyFooter: 'Mueve {0} en «{1}».', hCreated: 'creó {0} «{1}»', hDeleted: 'borró {0} «{1}»', hMoved: 'de «{0}» a «{1}»', hReordered: 'reordenó {0}', yes: 'sí', no: 'no' };
+const T = { priority: 'Prioridad', high: 'Alta', medium: 'Media', low: 'Baja', epic: 'Épica', blocked_: 'Bloqueada', none: '—', owners: 'Propietarios', parent: 'Subtarea de', dependsOn: 'Depende de', subtasks_: 'Subtareas', tags: 'Etiquetas', validations: 'Validaciones', copyFooter: 'Mueve {0} en «{1}».', hCreated: 'creó {0} «{1}»', sCreated: 'crear {0} «{1}»', sDeleted: 'borrar {0} «{1}»', andMore: '{0} y {1} más', hDeleted: 'borró {0} «{1}»', hMoved: 'de «{0}» a «{1}»', hReordered: 'reordenó {0}', yes: 'sí', no: 'no' };
 const t = (key, ...args) => (T[key] ?? key).replace(/\{(\d)\}/g, (_, i) => args[i] ?? '');
 const card = (fields) => ({ id: 'T-1', title: 'Uno', description: '', column: 'todo', epic: '', group: '', parent: '', priority: 'medium', tags: [], dependsOn: [], type: '', size: '', estimateH: 0, validations: [], blocked: '', owners: [], ...fields });
 const board = {
@@ -179,6 +179,17 @@ test('the history is readable: column names, translated values and person names'
     'T-1 · de «En curso» a «Hecho» · Prioridad: Baja → Alta · Propietarios: — → Eva');
   assert.equal(logic.describeChange({ kind: 'card', id: 'T-1', before, after: { ...before, order: 3 } }, hctx), 'reordenó T-1');
   assert.equal(logic.describeChange({ kind: 'card', id: 'T-1', before: null, after: before }, hctx), 'creó T-1 «Uno»');
+  // Lo mismo, como algo que se puede deshacer: el primer cambio y cuántos más lleva.
+  const step = (change, count = 1) => logic.describeStep({ change, count }, hctx);
+  assert.equal(step({ kind: 'card', id: 'T-1', before: null, after: before }), 'crear T-1 «Uno»');
+  assert.equal(step(logic.reverse({ kind: 'card', id: 'T-1', before: null, after: before }), 3), 'borrar T-1 «Uno» y 2 más');
+  assert.equal(step({ kind: 'card', id: 'T-1', before, after: { ...before, column: 'done' } }), 'T-1 · de «En curso» a «Hecho»');
+  assert.equal(step({ kind: 'card', id: 'T-1', before, after: { ...before, steps: [{}] } }), 'T-1', 'a change that is not told still says what it touches');
+});
+
+test('a change is undone or not by the last thing done with it', () => {
+  const history = [{ id: 'f', undoes: 'a' }, { id: 'e', redoes: 'b' }, { id: 'd', undoes: 'b' }, { id: 'c', undoes: 'x' }, { id: 'b' }, { id: 'a' }];
+  assert.deepEqual([...logic.undoneIds(history)].sort(), ['a', 'x']);
 });
 
 test('a form sends only what it changes, and only a field changed by both is a clash', () => {
