@@ -23,7 +23,7 @@ const port = Number(option('port', 6471));
 const lang = option('lang', 'es');
 const only = option('only', '');
 const web = args.includes('--web');
-const LIMIT_MS = 180000;
+const LIMIT_MS = 240000;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 // Lo que se mide dentro de la página. Devuelve frases con lo que falla.
@@ -306,4 +306,7 @@ async function openTab(debug) {
   return page;
 }
 
-main().catch((e) => { console.error(e.message); process.exitCode = 2; });
+// audit la usa también prerelease/browsers.js, en los demás navegadores.
+module.exports = { audit };
+
+if (require.main === module) main().catch((e) => { console.error(e.message); process.exitCode = 2; });

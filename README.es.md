@@ -66,6 +66,7 @@ Hace falta Node 22 o posterior, en Windows, macOS o Linux. No hay `npm install` 
 | `npm test` | Todos los tests |
 | `npm run types` | Comprueba los tipos. Descarga TypeScript en `dev/types/`: Atalaya no lo necesita |
 | `npm run a11y` | La comprobación de accesibilidad, con el Edge o Chrome que tengas |
+| `npm run prerelease` | Todo lo que hay que probar antes de publicar: la página en tres navegadores, la carpeta portátil en Ubuntu y Fedora (con Docker), los tests y la accesibilidad, con un solo informe. Descarga Playwright en `dev/prerelease/`: Atalaya no lo necesita |
 
 Para pasar opciones, llama a Node directamente: `node core/server.js --port 7000`, `node dev/demo.js --lang en`.
 

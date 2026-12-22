@@ -1,0 +1,8 @@
+{
+  "name": "atalaya-prerelease",
+  "private": true,
+  "description": "Playwright, only to try the page in several browsers before a release (npm run prerelease). Atalaya does not need it to run and never ships it.",
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}
