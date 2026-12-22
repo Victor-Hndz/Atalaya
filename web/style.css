@@ -91,3 +91,11 @@ th, td { text-align: left; padding: 9px 14px 9px 0; border-bottom: 1px solid var
   .ext { padding: 20px 18px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+/* La portada entra con calma, solo con CSS, y sin movimiento para quien lo pide. */
+@media (prefers-reduced-motion: no-preference) {
+  .index main > :is(h1, .lead, .actions, .small, .shot) { animation: rise-in .6s cubic-bezier(.2, .8, .2, 1) both; }
+  .index main > .lead { animation-delay: 60ms; }
+  .index main > :is(.actions, .small) { animation-delay: 120ms; }
+  .index main > .shot { animation-delay: 200ms; animation-duration: .8s; }
+}
+@keyframes rise-in { from { opacity: 0; transform: translateY(12px); } }
