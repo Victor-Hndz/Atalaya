@@ -14,6 +14,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { version: VERSION, homepage: HOMEPAGE, repository: REPOSITORY, bugs: BUGS } = require('../package.json');
+const { findBrowser } = require('../app/browser.js');
 const { createConnector } = require('../app/connect.js');
 const { createDesktop } = require('../app/desktop.js');
 const { createUpdater, relaunch, clean } = require('../app/update.js');
@@ -573,7 +574,7 @@ function createServer(dataDir, options = {}) {
   /** @param {http.IncomingMessage} req @param {http.ServerResponse} res @param {string[]} parts */
   const appRoute = async (req, res, [what, id]) => {
     const url = `http://127.0.0.1:${portOf()}`;
-    const setup = async () => ({ dataDir, system: process.platform, shortcuts: await desktop.list().catch(() => null), ai: connector.list(url), update: updater.state() });
+    const setup = async () => ({ dataDir, system: process.platform, canWindow: Boolean(findBrowser()), shortcuts: await desktop.list().catch(() => null), ai: connector.list(url), update: updater.state() });
     const route = `${req.method} ${[what, id && ':'].filter(Boolean).join('/')}`;
     if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, homepage: HOMEPAGE, repository: REPOSITORY?.url, bugs: BUGS?.url, dataDir, canStop: Boolean(options.onStop), environment: options.environment ?? null, update: updater.state().latest?.version ?? '' });
     if (route === 'GET setup') return reply(res, 200, await setup());

@@ -14,6 +14,7 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const { findBrowser } = require('../app/browser.js');
 
 const args = process.argv.slice(2);
 const option = (name, value) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : value);
@@ -23,11 +24,6 @@ const only = option('only', '');
 const web = args.includes('--web');
 const LIMIT_MS = 180000;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-
-const BROWSERS = {
-  win32: ['ProgramFiles(x86)', 'ProgramFiles', 'LOCALAPPDATA'].flatMap((v) => ['Microsoft\\Edge\\Application\\msedge.exe', 'Google\\Chrome\\Application\\chrome.exe'].map((p) => path.join(process.env[v] ?? '', p))),
-  darwin: ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'],
-}[process.platform] ?? ['/usr/bin/google-chrome', '/usr/bin/microsoft-edge', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
 
 // Lo que se mide dentro de la página. Devuelve frases con lo que falla.
 function audit({ reflow, web }) {
@@ -262,7 +258,7 @@ function serveWeb(folder) {
 }
 
 async function main() {
-  const program = BROWSERS.find((p) => fs.existsSync(p));
+  const program = findBrowser();
   if (!program) throw new Error('No encuentro Edge ni Chrome.');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-a11y-'));
   const demo = web ? serveWeb(path.join(profile, 'web')) : spawn(process.execPath, [path.join(__dirname, 'demo.js'), '--port', String(port), '--lang', lang], { stdio: 'ignore' });
