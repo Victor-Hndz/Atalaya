@@ -176,6 +176,7 @@
       if (!spent && !card.estimateH) return [];
       const over = Boolean(card.estimateH) && spent > card.estimateH;
       const text = `⏱ ${hours(ctx, spent)}${card.estimateH ? `/${hours(ctx, card.estimateH)}` : ''} h`;
+      /** @type {import('../atalaya').Badge[]} */
       const items = [{ text, title: tx(ctx, 'spent'), tone: over ? 'bad' : '' }];
       if (card.estimateH) items.push({ bar: spent / card.estimateH, over, label: text, title: tx(ctx, 'ofEstimate', hours(ctx, spent), hours(ctx, card.estimateH)) });
       return items;

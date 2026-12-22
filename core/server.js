@@ -41,6 +41,7 @@ const LOCKED = ['EPERM', 'EBUSY', 'EACCES'];
 const waitingSaves = new Map();
 const waitingLines = new Map();
 let tmpCount = 0;
+/** @type {NodeJS.Timeout | null} */
 let retryTimer = null;
 
 function sleep(ms) {
@@ -244,7 +245,7 @@ function readExtension(folder, extensions, pkg = '') {
   for (const [key, spec] of Object.entries(manifest.settings ?? {})) {
     if (!(spec.type in SETTING_TYPES)) throw new Error(`extension ${name}: setting ${key} has an unknown type`);
   }
-  for (const [kind, core] of [['card', CARD_DEFAULTS], ['epic', EPIC_DEFAULTS]]) {
+  for (const [kind, core] of Object.entries({ card: CARD_DEFAULTS, epic: EPIC_DEFAULTS })) {
     for (const [field, spec] of Object.entries(manifest.fields?.[kind] ?? {})) {
       const taken = field in core || ['id', 'createdAt', ...META].includes(field) || [...extensions.values()].some((e) => field in (e.manifest.fields?.[kind] ?? {}));
       if (taken) throw new Error(`extension ${name}: ${kind} field ${field} is already taken`);
@@ -340,7 +341,7 @@ function lockData(dataDir) {
   const attempt = (last) => new Promise((ok) => {
     const lock = net.createServer((socket) => socket.destroy()).unref();
     lock.once('listening', () => ok(true));
-    lock.once('error', (e) => {
+    lock.once('error', (/** @type {NodeJS.ErrnoException} */ e) => {
       if (e.code !== 'EADDRINUSE') {
         console.error(`Atalaya: no se puede comprobar si ${dataDir} ya está en uso: ${e.message}`);
         return ok(true);
@@ -375,6 +376,7 @@ async function readJson(req) {
 
 // options: timers (false en los tests: las tareas periódicas solo corren con runTasks), now (reloj) y services (p. ej. az falso),
 // que llegan a las extensiones en su contexto.
+/** @param {string} dataDir @param {Record<string, any>} [options] */
 function createServer(dataDir, options = {}) {
   const clients = new Set();
   const installer = createInstaller({ dataDir, ...options.install });
@@ -429,6 +431,7 @@ function createServer(dataDir, options = {}) {
   };
 
   // /api/boards/<tablero>/ext/<extensión>/<ruta…>: solo si la extensión está activa en ese tablero.
+  /** @param {http.IncomingMessage} req @param {URL} url @param {string[]} parts */
   const extensionRoute = async (req, url, [boardId, name, ...rest]) => {
     const board = getBoard(boardId);
     const ext = registry.get(name);
@@ -557,7 +560,8 @@ function createServer(dataDir, options = {}) {
     else (kind === 'package' ? unloadPackage : unloadExtension)(name);
     installer.remove(kind, name);
   };
-  const openNew = () => (options.relaunch ?? relaunch)({ dataDir, port: server.address().port });
+  const portOf = () => /** @type {net.AddressInfo} */ (server.address()).port;
+  const openNew = () => (options.relaunch ?? relaunch)({ dataDir, port: portOf() });
   if (options.timers !== false) {
     for (const ext of registry.values()) startTasks(ext);
     timers.push(setInterval(core.sweep, SWEEP_MINUTES * 60000), setTimeout(core.sweep, 3000));
@@ -566,8 +570,9 @@ function createServer(dataDir, options = {}) {
   }
 
   // La aplicación en este equipo: quién contesta (para el lanzador), accesos directos, conexión con las IA y cierre.
+  /** @param {http.IncomingMessage} req @param {http.ServerResponse} res @param {string[]} parts */
   const appRoute = async (req, res, [what, id]) => {
-    const url = `http://127.0.0.1:${server.address().port}`;
+    const url = `http://127.0.0.1:${portOf()}`;
     const setup = async () => ({ dataDir, system: process.platform, shortcuts: await desktop.list().catch(() => null), ai: connector.list(url), update: updater.state() });
     const route = `${req.method} ${[what, id && ':'].filter(Boolean).join('/')}`;
     if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, homepage: HOMEPAGE, repository: REPOSITORY?.url, bugs: BUGS?.url, dataDir, canStop: Boolean(options.onStop), environment: options.environment ?? null, update: updater.state().latest?.version ?? '' });
@@ -613,7 +618,7 @@ function createServer(dataDir, options = {}) {
     try {
       // Sin cabeceras CORS, solo con Host local y escrituras en JSON: otra web no puede leer ni escribir los tableros.
       if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host ?? '')) throw httpError('host not allowed', 403);
-      const url = new URL(req.url, 'http://127.0.0.1');
+      const url = new URL(req.url ?? '/', 'http://127.0.0.1');
       if (req.method === 'GET' && url.pathname === '/') {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
         return res.end(fs.readFileSync(PAGE));
@@ -642,7 +647,7 @@ function createServer(dataDir, options = {}) {
       }
       if (parts[0] === 'app') return await appRoute(req, res, parts.slice(1));
       if (req.method === 'GET' && ['extensions', 'packages'].includes(parts.join('/'))) return reply(res, 200, installed(parts[0]));
-      return reply(res, ...core.handle(req.method, parts, url.searchParams, req.method === 'GET' ? {} : await readJson(req)));
+      return reply(res, ...core.handle(req.method ?? '', parts, url.searchParams, req.method === 'GET' ? {} : await readJson(req)));
     } catch (e) {
       if (!e.status) console.error('Atalaya: %s %s:', req.method, req.url, e);
       return reply(res, e.status ?? 500, { error: e.message, ...e.extra });
@@ -657,9 +662,7 @@ function createServer(dataDir, options = {}) {
     retryWaiting(5000);
     return close(done);
   };
-  server.runTasks = runTasks;
-  server.updateTask = updateTask;
-  return server;
+  return Object.assign(server, { runTasks, updateTask });
 }
 
 // Antes de arrancar: las extensiones que se cargan al crear el servidor piden estas funciones al núcleo.
@@ -689,11 +692,11 @@ if (require.main === module) {
     const container = args.includes('--container') ? process.env.ATALAYA_CONTAINER || 'atalaya' : '';
     const environment = process.env.ATALAYA_ENV ? { name: process.env.ATALAYA_ENV, test: Boolean(process.env.ATALAYA_TEST) } : null;
     const server = createServer(dataDir, { onStop: container ? undefined : stop, container, environment });
-    server.once('error', (e) => {
+    server.once('error', (/** @type {NodeJS.ErrnoException} */ e) => {
       console.error(`Atalaya no arranca: ${e.code === 'EADDRINUSE' ? `el puerto ${port} está ocupado; elige otro con --port` : e.message}`);
       process.exit(1);
     });
-    server.listen(port, container ? '0.0.0.0' : '127.0.0.1', () => console.log(`Atalaya: http://127.0.0.1:${server.address().port}/ - ${dataDir}`));
+    server.listen(port, container ? '0.0.0.0' : '127.0.0.1', () => console.log(`Atalaya: http://127.0.0.1:${/** @type {net.AddressInfo} */ (server.address()).port}/ - ${dataDir}`));
     // Al cerrar se escribe lo que esperaba a que otro programa soltara un fichero.
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, stop);
   });

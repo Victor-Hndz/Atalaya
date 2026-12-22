@@ -85,10 +85,12 @@ function textFiles(formats, folders) {
   };
 }
 
+/** @param {{ folders?: Record<string, string>, home?: string, container?: string | boolean, platform?: NodeJS.Platform }} [options] */
 function createDesktop({ folders, home = os.homedir(), container = false, platform = process.platform } = {}) {
   if (container) return { list: async () => null, set: async (kind) => { throw notFound(kind); } };
   if (platform !== 'win32') return textFiles(FILES[platform] ?? FILES.linux, folders ?? foldersOf(platform, home));
   // El escritorio puede estar en OneDrive: se pregunta a Windows, una vez.
+  /** @type {Promise<Record<string, string>> | null | undefined} */
   let known = folders && Promise.resolve(folders);
   const places = () => {
     known ??= powershell("@{desktop=[Environment]::GetFolderPath('Desktop'); startup=[Environment]::GetFolderPath('Startup')} | ConvertTo-Json -Compress").then(JSON.parse);

@@ -103,6 +103,7 @@ async function seedPackage(base) {
 }
 
 // Ana comparte su primer tablero en la carpeta compartida y Luis se une desde el tablero vacío con el que arranca.
+/** @param {string[]} bases */
 async function seedSharing([ana, luis]) {
   const [first] = (await call(ana, 'GET', '/api/boards')).boards;
   const { board } = await call(ana, 'GET', `/api/boards/${first.id}`);
@@ -126,7 +127,7 @@ const servers = users.map((user, i) => {
 });
 if (two) fs.mkdirSync(shared);
 
-Promise.all(servers.map(({ server }, i) => new Promise((ok) => server.listen(port + i, '127.0.0.1', ok)))).then(async () => {
+Promise.all(servers.map(({ server }, i) => new Promise((ok) => server.listen(port + i, '127.0.0.1', () => ok(null))))).then(async () => {
   for (const s of servers) console.log(`Atalaya (demo${two ? `, ${s.user.name}` : ''}): ${s.base}/ - ${s.dataDir}`);
   try {
     if (pkg) await seedPackage(servers[0].base);

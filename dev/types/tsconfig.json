@@ -1,0 +1,19 @@
+{
+  // Los tipos del JS tal cual está, sin compilar nada: solo se comprueban (npm run types). Un fichero nuevo de estas carpetas entra solo.
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "target": "es2024",
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "module": "nodenext",
+    "types": ["node"],
+    "typeRoots": ["node_modules/@types"],
+    "strict": true,
+    "noImplicitAny": false,
+    "useUnknownInCatchVariables": false
+  },
+  "include": ["../../app/*.js", "../../core/**/*.js", "../../dev/*.js", "../../extensions/*.d.ts", "../../extensions/*/*.js", "../../mcp/*.js", "../../web/*.js"],
+  // guide.js usa las variables de index.html, que no es un fichero de JS: se prueba en el navegador. Los otros dos son para medir, y no se reparten.
+  "exclude": ["../../**/*.test.js", "../../core/page/guide.js", "../../dev/a11y.js", "../../dev/onedrive-latency.js"]
+}

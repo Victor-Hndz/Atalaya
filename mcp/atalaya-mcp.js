@@ -407,6 +407,7 @@ async function listTools() {
   return allTools(extensions ?? [], inUse(extensions ?? [])).map(({ name, description, inputSchema, readOnly }) => ({ name, description, inputSchema, ...(readOnly && { annotations: { readOnlyHint: true } }) }));
 }
 
+/** @param {{ name?: string, arguments?: Record<string, any> }} [params] */
 async function callTool({ name, arguments: args = {} } = {}) {
   const text = (value) => [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) }];
   let extensions;
@@ -434,6 +435,7 @@ async function callTool({ name, arguments: args = {} } = {}) {
   }
 }
 
+/** @param {{ uri?: string }} [params] */
 function readResource({ uri } = {}) {
   const resource = RESOURCES.find((r) => r.uri === uri);
   if (!resource) throw Object.assign(new Error(`unknown resource: ${uri}`), { code: -32002 });

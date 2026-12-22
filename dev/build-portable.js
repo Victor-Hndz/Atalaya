@@ -136,6 +136,6 @@ fs.writeFileSync(path.join(folder, OPENER), lines(START));
 fs.writeFileSync(path.join(folder, 'LEEME - README.txt'), `${windows ? '\uFEFF' : ''}${lines(README)}`);
 for (const name of [OPENER, path.join('runtime', NODE)]) fs.chmodSync(path.join(folder, name), 0o755);
 // El tar de Windows también hace zip; el de Git no. En macOS, COPYFILE_DISABLE evita los ficheros «._» con atributos del equipo.
-execFileSync(windows ? path.join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar', [windows ? '-acf' : '-czf', file, '-C', out, 'Atalaya'], { env: { ...process.env, COPYFILE_DISABLE: '1' } });
+execFileSync(windows ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar', [windows ? '-acf' : '-czf', file, '-C', out, 'Atalaya'], { env: { ...process.env, COPYFILE_DISABLE: '1' } });
 fs.writeFileSync(list, `${JSON.stringify(bom(), null, 2)}\n`);
 console.log(`${folder}\n${file} (${Math.round(fs.statSync(file).size / 1e6)} MB, Node ${process.version})`);

@@ -47,22 +47,24 @@ function dayWindow(workday, day) {
   if (!hours || !start) return null;
   const from = toMinutes(start);
   const to = special ? Math.min(toMinutes(end), from + hours * 60) : toMinutes(end);
+  /** @type {[number, number, number]} */
   const ymd = [day.getFullYear(), day.getMonth(), day.getDate()];
   return { start: new Date(...ymd, 0, from), end: new Date(...ymd, 0, to), hours };
 }
 
 // Horas de reloj en las columnas doing (el tramo abierto, hasta now). Con from, solo lo que cae desde esa fecha.
+/** @param {import('../atalaya').Card} card @param {Date} now @param {any} workday @param {Set<string>} doing @param {Date | null} [from] */
 function clockHours(card, now, workday, doing, from = null) {
   const steps = card.steps ?? [];
   const byDay = new Map();
   steps.forEach((step, i) => {
     if (!doing.has(step.column)) return;
-    const end = new Date(Math.min(steps[i + 1] ? new Date(steps[i + 1].at) : now, now));
+    const end = new Date(Math.min(steps[i + 1] ? Date.parse(steps[i + 1].at) : +now, +now));
     const start = from && new Date(step.at) < from ? from : new Date(step.at);
     for (const day = new Date(start.getFullYear(), start.getMonth(), start.getDate()); day < end; day.setDate(day.getDate() + 1)) {
       const w = dayWindow(workday, day);
       if (!w) continue;
-      const ms = Math.min(end, w.end) - Math.max(start, w.start);
+      const ms = Math.min(+end, +w.end) - Math.max(+start, +w.start);
       const key = localDate(day);
       if (ms > 0) byDay.set(key, { ms: (byDay.get(key)?.ms ?? 0) + ms, cap: w.hours * 3600000 });
     }
@@ -150,7 +152,7 @@ function summary(board, from, to, now, workday) {
   const start = new Date(`${from}T00:00:00`);
   const end = new Date(`${to}T00:00:00`);
   end.setDate(end.getDate() + 1);
-  const cut = new Date(Math.min(end, now));
+  const cut = new Date(Math.min(+end, +now));
   const doing = doingOf(board);
   const done = new Set(board.columns.filter((c) => c.role === 'done').map((c) => c.id));
   const cards = board.cards.map((c) => ({
@@ -167,6 +169,7 @@ function summary(board, from, to, now, workday) {
   };
 }
 
+/** @type {import('../atalaya').Tool['inputSchema']} */
 const WORKDAY_SCHEMA = {
   type: 'object',
   properties: {
@@ -177,6 +180,7 @@ const WORKDAY_SCHEMA = {
   },
 };
 
+/** @type {import('../atalaya').ExtensionServer} */
 module.exports = {
   onChange(changes, ctx) {
     for (const change of changes.filter((c) => c.kind === 'card')) {

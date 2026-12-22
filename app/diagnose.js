@@ -27,6 +27,7 @@ function canWrite(dir) {
 }
 
 const dataOf = (dir) => {
+  /** @type {number | null} */
   let free = null;
   try { const s = fs.statfsSync(dir); free = s.bavail * s.bsize; } catch { /* no todos los discos lo dicen */ }
   return { writable: canWrite(dir), size: sizeOf(dir), free };

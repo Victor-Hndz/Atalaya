@@ -69,7 +69,9 @@
 
   // La vista abierta (sus nodos) se repinta en cada refresco de la página con el contexto nuevo, sin tocar el formulario.
   // Mientras el servidor lee de Azure, la página se refresca cada 3 s para enterarse de cuándo termina.
+  /** @type {any} */
   let open = null;
+  /** @type {any} */
   let poll = null;
 
   function fill(ctx) {
@@ -113,6 +115,7 @@
 
   // Buscar en Azure: el resultado se guarda aquí y se repinta tras enlazar o crear, sin volver a leer de Azure; ctx se
   // renueva en cada refresco de la página.
+  /** @type {any} */
   let found = null;
 
   function itemCards(ctx, item) {

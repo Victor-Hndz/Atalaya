@@ -47,6 +47,7 @@ function filter(lang) {
 }
 
 // La ficha de una extensión o un paquete. data es su extension.json (o lo que guarda de él community.json).
+/** @param {string} lang @param {{ data: Record<string, any>, usage?: string, tools?: string[], id?: string, extra?: string[][], end?: string }} item */
 function sheet(lang, { data, usage = '', tools = [], id = '', extra = [], end = '' }) {
   const t = T[lang];
   const { title, text, for: who } = about(data, lang);
@@ -149,7 +150,7 @@ function build(out) {
     fs.mkdirSync(path.join(out, lang), { recursive: true });
     for (const page of Object.keys(PAGES)) {
       const text = read('pages', lang, `${page}.html`);
-      const [, title, description] = /^<!-- (.+?) \| (.+?) -->/.exec(text);
+      const [, title, description] = /^<!-- (.+?) \| (.+?) -->/.exec(text) ?? [];
       const fill = { version, repo: repository.url, filter: () => filter(lang), catalog: () => catalog(lang), community: () => community(lang), releases: () => releases(lang), land, door };
       const body = text.slice(text.indexOf('-->') + 3).trim().replace(/\{\{(\w+)\}\}/g, (_, key) => (typeof fill[key] === 'function' ? fill[key]() : fill[key]));
       // Un trozo de código que se mueve en horizontal se tiene que poder alcanzar con el teclado (WCAG 2.1.1), y decir qué es.

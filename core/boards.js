@@ -2,6 +2,7 @@
 // Los tableros abiertos y lo que se les puede pedir: las rutas /api/boards, /api/me y /api/prefs, cada escritura con su versión y su
 // apunte en el historial, y los ganchos de las extensiones. No sabe de ficheros ni de HTTP: guarda en el store que le dan. En el
 // servidor es el disco (server.js); en la demo de la web, la memoria del navegador (web/demo.js).
+/** @import { Board, Change, Entry, Lang, Manifest, ServerContext, ExtensionServer, User } from '../extensions/atalaya' */
 (() => {
   const {
     MODES, CARD_DEFAULTS, EPIC_DEFAULTS, SYSTEM_LANG, startTexts, httpError, newBoard, upgrade, syncCards, syncEpics,
@@ -10,13 +11,25 @@
     undoSteps, touch, renumber, slug, toMarkdown, parseImport, mergeImport, applyImport, dependencyWarnings,
   } = typeof module === 'object' ? require('./rules.js') : globalThis.AtalayaRules;
 
+  /**
+   * @typedef {{ name: string, private?: boolean, manifest: Manifest, server: ExtensionServer }} Extension
+   * @typedef {{ save(board: Board): void, log(boardId: string, entry: Entry): void, history(boardId: string): Entry[], remove(boardId: string): void, saveUser(user: User): void, savePrefs(prefs: object): void }} Store
+   */
+
   // list: los tableros guardados. registry y packages: las extensiones y los paquetes que hay, por nombre. notify(id): ese tablero ha
   // cambiado. forExtension(ext): lo que el equipo pone en el contexto de cada extensión (su carpeta, cómo escribir en ella).
+  /**
+   * @param {{ list?: Board[], user: User, prefs?: Record<string, any>, store: Store, registry?: Map<string, Extension>, packages?: Map<string, { manifest: Record<string, any> }>,
+   *   now?: () => Date, services?: Record<string, any>, notify?: (boardId: string) => void, forExtension?: (ext: Extension) => object }} options
+   */
   function createBoards({ list = [], user, prefs = {}, store, registry = new Map(), packages = new Map(), now = () => new Date(), services = {}, notify = () => {}, forExtension = () => ({}) }) {
     const nameInLogs = (ext) => (ext.private ? 'a private extension' : ext.name);
-    const activeOf = (board) => Object.keys(board.extensions).map((n) => registry.get(n)).filter(Boolean);
+    /** @param {Board} board @returns {Extension[]} */
+    const activeOf = (board) => Object.keys(board.extensions).map((n) => registry.get(n)).filter((e) => e !== undefined);
+    /** @param {Board} board @param {'card' | 'epic'} kind */
     const specsOf = (board, kind) => Object.assign({}, ...activeOf(board).map((e) => e.manifest.fields?.[kind] ?? {}));
     // Los campos de las extensiones activas que falten se rellenan con su valor por defecto, sin pasar por el historial.
+    /** @param {Board} board */
     const fillDefaults = (board) => {
       const card = fieldDefaults(specsOf(board, 'card'));
       const epic = fieldDefaults(specsOf(board, 'epic'));
@@ -26,6 +39,7 @@
     };
 
     // Extensiones de un tablero: todas existen y el tablero tiene las columnas con los roles que piden.
+    /** @param {Board} board */
     const checkExtensions = (board, map) => {
       if (!map || typeof map !== 'object' || Array.isArray(map)) throw httpError('extensions must be an object {name: settings}');
       for (const [name, settings] of Object.entries(map)) {
@@ -47,8 +61,10 @@
 
     // Lo que un paquete añade a un tablero que ya existe. Solo añade: lo que choca se queda como lo tiene el tablero (keep), y lo que
     // impide que funcione se dice antes (problems). next: las partes que cambian, [[kind, valor]…].
+    /** @param {Board} board @param {Record<string, any>} manifest @returns {{ add: object[], keep: object[], problems: string[], next: [kind: any, value: any][] }} */
     const planPackage = (board, manifest) => {
       const seed = manifest.board ?? {};
+      /** @type {[object[], object[], string[]]} */
       const [add, keep, problems] = [[], [], []];
       const after = structuredClone({ columns: board.columns, catalogs: board.catalogs, extensions: board.extensions });
       const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -88,6 +104,7 @@
           else if (!equal(mine[key], value)) keep.push({ kind: 'setting', name, key, mine: mine[key], theirs: value });
         }
       }
+      /** @type {[string, any][]} */
       const next = Object.entries(after).filter(([kind, value]) => !equal(value, board[kind]));
       for (const [name, data] of Object.entries(seed.ext ?? {})) {
         if (!Object.keys(board.ext[name] ?? {}).length) { next.push([`ext:${name}`, structuredClone(data)]); add.push({ kind: 'data', name }); }
@@ -97,11 +114,13 @@
       return { add, keep, problems, next };
     };
 
+    /** @param {string} id */
     const getBoard = (id) => {
       const board = boards.get(id);
       if (!board) throw httpError(`board not found: ${id}`, 404);
       return board;
     };
+    /** @param {Board} board */
     const find = (board, kind, id) => {
       const item = stateOf(board, kind, id);
       if (!item) throw httpError(`${kind} not found: ${id}`, 404);
@@ -110,6 +129,7 @@
 
     // Lo que recibe cada gancho de una extensión. touch y commit escriben como el núcleo. Lo que escribe una tarea periódica
     // (auto) queda con via: <extensión> y no se deshace con undo; una ruta puede marcarlo igual con commit({via}).
+    /** @param {Board} board @param {Extension} ext @param {Change[]} changes @param {{ auto?: boolean, [more: string]: any }} [options] @returns {any} */
     const context = (board, ext, changes, { auto = false, ...extra } = {}) => ({
       board,
       name: ext.name,
@@ -156,6 +176,7 @@
       ...extra,
     });
     // Crea una tarjeta sin cerrar la escritura: la usan la API y las extensiones (ctx.createCard).
+    /** @param {Board} board @param {Change[]} changes @param {Record<string, any>} body */
     const createCard = (board, changes, body) => {
       const specs = specsOf(board, 'card');
       const clean = cleanCard(body, specs);
@@ -186,6 +207,7 @@
       return card;
     };
     // Si una extensión falla a medias, lo que tocó vuelve a como estaba.
+    /** @param {Board} board @param {Change[]} changes */
     const rollback = (board, changes) => {
       for (const c of [...changes].reverse()) setState(board, c.kind, c.id, structuredClone(c.before));
       changes.length = 0;
@@ -205,16 +227,18 @@
     let written = '';
     // Lo próximo que se puede deshacer y rehacer en cada tablero, para que la página lo diga sin leer el historial cada vez.
     const steps = new Map();
-    const brief = (id, { changes: [change], changes: { length } }, back = false) => ({ id, change: back ? { ...change, before: change.after, after: change.before } : change, count: length });
+    /** @param {string} id @param {Entry} entry @param {boolean} [back] */
+    const brief = (id, { changes }, back = false) => ({ id, change: back ? { ...changes[0], before: changes[0].after, after: changes[0].before } : changes[0], count: changes.length });
     const nextSteps = (board) => {
       if (!steps.has(board.id)) {
         const { undo, redo } = undoSteps(store.history(board.id), user.id);
         const last = [...undo].at(-1);
         const undone = [...redo].at(-1);
-        steps.set(board.id, { undo: last ? brief(...last) : null, redo: undone ? brief(...undone, true) : null });
+        steps.set(board.id, { undo: last ? brief(last[0], last[1]) : null, redo: undone ? brief(undone[0], undone[1], true) : null });
       }
       return steps.get(board.id);
     };
+    /** @param {Board} board @param {Change[]} changes @param {Partial<Entry>} [extra] @param {boolean} [hooks] @param {boolean} [sweep] @returns {Entry | null} */
     const commit = (board, changes, extra = {}, hooks = !extra.undoes && !extra.redoes && !extra.foreign, sweep = false) => {
       try {
         if (hooks) for (const ext of activeOf(board)) ext.server.onChange?.(changes.slice(), context(board, ext, changes, { via: extra.via ?? '' }));
@@ -245,6 +269,7 @@
         board.people = people;
         throw e;
       }
+      /** @type {Entry} */
       const entry = { id: crypto.randomUUID(), at, by: user.id, changes: done, ...extra };
       store.log(board.id, entry);
       written = entry.id;
@@ -253,7 +278,7 @@
       notify(board.id);
       for (const ext of activeOf(board).filter((e) => e.server.onCommit)) {
         try {
-          ext.server.onCommit(entry, context(board, ext, []));
+          ext.server.onCommit?.(entry, context(board, ext, []));
         } catch (e) {
           console.error('Atalaya: onCommit of %s failed on %s:', nameInLogs(ext), board.title, ext.private ? e.message : e);
         }
@@ -261,6 +286,7 @@
       return entry;
     };
 
+    /** @param {string} route @param {string[]} ids @param {URLSearchParams} query */
     const read = (route, ids, query) => {
       switch (route) {
         case 'me': return { user };
@@ -268,7 +294,7 @@
         case 'boards': return { boards: [...boards.values()].map(({ id, title, mode }) => ({ id, title, mode })) };
         case 'boards/:': {
           const board = getBoard(ids[0]);
-          const views = Object.fromEntries(activeOf(board).filter((e) => e.server.view).map((e) => [e.name, e.server.view(context(board, e, []))]));
+          const views = Object.fromEntries(activeOf(board).filter((e) => e.server.view).map((e) => [e.name, e.server.view?.(context(board, e, []))]));
           return { board: { ...board, columns: board.columns.map(stamped), catalogs: stamped(board.catalogs) }, views, ...nextSteps(board) };
         }
         case 'boards/:/history': {
@@ -287,12 +313,13 @@
           const card = query.get('card') ?? undefined;
           if (epic) find(board, 'epic', epic);
           if (card) find(board, 'card', card);
-          return { content: toMarkdown(board, { epic, card }, specsOf(board, 'card')), filename: `${slug(board.title)}${epic || card ? `-${(epic || card).toLowerCase()}` : ''}.md` };
+          return { content: toMarkdown(board, { epic, card }, specsOf(board, 'card')), filename: `${slug(board.title)}${epic || card ? `-${(epic || card || '').toLowerCase()}` : ''}.md` };
         }
         default: throw httpError('route not found', 404);
       }
     };
 
+    /** @param {string} route @param {string[]} ids @param {Record<string, any>} body @returns {[status: number, result: Record<string, any>]} */
     const write = (route, ids, body) => {
       if (route === 'PATCH me') {
         const name = body.name === undefined ? user.name : String(body.name).trim();
@@ -548,7 +575,7 @@
         // cambió. Rehacer es lo mismo con la entrada que lo deshizo.
         case 'POST boards/:/undo':
         case 'POST boards/:/redo': {
-          const kind = route.split('/').at(-1);
+          const kind = route.endsWith('undo') ? 'undo' : 'redo';
           const found = undoSteps(store.history(board.id), user.id)[kind];
           const id = body.change ?? [...found.keys()].at(-1);
           const step = found.get(id);
@@ -589,6 +616,7 @@
 
     // Una petición: el método, los trozos de la dirección sin /api (boards/<id>/cards/<id> es la ruta "boards/:/cards/:"), lo que va detrás
     // de la interrogación (URLSearchParams) y el cuerpo. Devuelve [estado, respuesta] o lanza el error con su status.
+    /** @param {string} method @param {string[]} parts @param {URLSearchParams} query @param {Record<string, any>} body @returns {[status: number, result: Record<string, any>]} */
     const handle = (method, parts, query, body) => {
       const route = parts.map((p, i) => (i % 2 ? ':' : p)).join('/');
       const ids = parts.filter((_, i) => i % 2);

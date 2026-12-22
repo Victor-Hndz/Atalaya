@@ -10,6 +10,21 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  # TypeScript, que solo comprueba los tipos (npm run types).
+  - package-ecosystem: npm
+    directory: /dev/types
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      types:
+        patterns: ["*"]
+    # Los tipos de Node van con la versión mínima de Atalaya.
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directories: [/, /.github/scorecard]
     schedule:

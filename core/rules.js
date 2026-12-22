@@ -1,6 +1,7 @@
 'use strict';
 // Las reglas de un tablero: con qué nace, qué vale en cada campo, qué se completa o se archiva solo, qué se deshace, y cómo se exporta y
 // se importa. Funciones sobre el tablero en memoria, sin disco ni red: valen en Node y en el navegador (la demo de la web).
+/** @import { Board, Card, Catalogs, Change, Entry, Epic, FieldSpecs, Kind, Lang } from '../extensions/atalaya' */
 (() => {
   const MODES = ['private', 'shared'];
   const PRIORITIES = ['high', 'medium', 'low'];
@@ -39,6 +40,7 @@
     return Number(String(id ?? '').split('-')[1]) || 0;
   }
 
+  /** @param {string} [title] @param {Lang} [lang] @returns {Board} */
   function newBoard(title, lang) {
     const texts = startTexts(lang);
     return {
@@ -84,6 +86,7 @@
     return board;
   }
 
+  /** @param {Board} board */
   function doneColumns(board) {
     return new Set(board.columns.filter((c) => c.role === 'done').map((c) => c.id));
   }
@@ -91,6 +94,7 @@
   // Llegada a done (doneAt) y archivado de las sueltas. En cada escritura: una tarjeta que llega a done o se restaura estando
   // en done apunta la hora (salvo si la escritura ya trae otra, como la de otro equipo), y una suelta que llega se archiva si
   // el tablero no tiene plazo. Con sweep (el barrido periódico), se archivan las sueltas que llevan en done el plazo del tablero.
+  /** @param {Board} board @param {Change[]} changes @param {string} at */
   function syncCards(board, changes, at, sweep = false) {
     const done = doneColumns(board);
     for (const card of board.cards) {
@@ -111,6 +115,7 @@
 
   // Una épica con tarjetas, todas en la columna con rol done, se completa y se archiva; si vuelve a tener algo pendiente, se reabre y
   // sale del archivo: si no, lo pendiente quedaría oculto. Archivar a mano una épica sin completar no cambia aquí.
+  /** @param {Board} board @param {Change[]} changes */
   function syncEpics(board, changes) {
     const done = new Set(board.columns.filter((c) => c.role === 'done').map((c) => c.id));
     for (const epic of board.epics) {
@@ -125,6 +130,7 @@
 
   const SETTING_TYPES = { text: (v) => typeof v === 'string', number: (v) => Number.isFinite(v), boolean: (v) => typeof v === 'boolean', list: (v) => Array.isArray(v) && v.every((x) => typeof x === 'string') };
 
+  /** @param {FieldSpecs} specs */
   function fieldDefaults(specs) {
     return Object.fromEntries(Object.entries(specs).map(([f, s]) => [f, structuredClone(s.default ?? FIELD_TYPES[s.type])]));
   }
@@ -193,19 +199,20 @@
     return clean;
   }
 
+  /** @param {Board} board @param {Card} card */
   function checkCard(board, card) {
     if (!board.columns.some((c) => c.id === card.column)) throw httpError(`column not found: ${card.column}`);
     const epic = card.epic ? board.epics.find((e) => e.id === card.epic) : null;
     if (card.epic && !epic) throw httpError(`epic not found: ${card.epic}`);
     if (card.group && !epic) throw httpError('a group needs its epic');
-    if (card.group && !epic.groups.some((g) => g.code === card.group)) throw httpError(`epic ${epic.id} has no group ${card.group}`);
+    if (card.group && !epic?.groups.some((g) => g.code === card.group)) throw httpError(`epic ${card.epic} has no group ${card.group}`);
     if (card.type && !board.catalogs.types.includes(card.type)) throw httpError(`type not in the catalog: ${card.type}`);
     if (card.size && !board.catalogs.sizes.some((s) => s.id === card.size)) throw httpError(`size not in the catalog: ${card.size}`);
     for (const other of card.dependsOn) {
       if (other === card.id) throw httpError(`${card.id} cannot depend on itself`);
       if (!board.cards.some((c) => c.id === other)) throw httpError(`card not found: ${other}`);
     }
-    for (let p = card.parent; p; p = board.cards.find((c) => c.id === p)?.parent) {
+    for (let p = /** @type {string | undefined} */ (card.parent); p; p = board.cards.find((c) => c.id === p)?.parent) {
       if (p === card.id) throw httpError(`${card.id} cannot be a subtask of itself or of its subtasks`);
       if (!board.cards.some((c) => c.id === p)) throw httpError(`card not found: ${p}`);
     }
@@ -272,6 +279,7 @@
     return moves.filter(({ card, value }) => value !== card[field]);
   }
 
+  /** @param {Board} board @param {Change[]} changes @param {{ card: Card, field: string, value: any }[]} moves */
   function setInCards(board, changes, moves) {
     for (const { card, field, value } of moves) {
       touch(board, changes, 'card', card.id);
@@ -295,6 +303,7 @@
   }
 
   // Tarjetas que se pasan a una épica al crearla o editarla (cards: [ids]), p. ej. sueltas que han crecido.
+  /** @param {Board} board @param {string[]} [ids] */
   function cardsToMove(board, ids) {
     if (ids === undefined) return [];
     if (!Array.isArray(ids)) throw httpError('cards must be a list of card ids');
@@ -303,6 +312,7 @@
     return board.cards.filter((c) => ids.includes(c.id));
   }
 
+  /** @param {Board} board @param {Change[]} changes @param {Card[]} cards @param {string} epicId */
   function moveIntoEpic(board, changes, cards, epicId) {
     for (const card of cards.filter((c) => c.epic !== epicId)) {
       touch(board, changes, 'card', card.id);
@@ -310,12 +320,14 @@
     }
   }
 
+  /** @param {Board} board @param {string} column @param {string} [exceptId] */
   function endOrder(board, column, exceptId) {
     return Math.max(0, ...board.cards.filter((c) => c.column === column && c.id !== exceptId).map((c) => c.order)) + 1;
   }
 
   // Estado de lo que toca una escritura: una tarjeta o épica por id, o las columnas, los catálogos o el título, modo y plazo de archivado.
   // Los datos de tablero de una extensión van en board.ext[nombre] y su tipo es "ext:<nombre>".
+  /** @param {Board} board @param {Kind} kind @param {string | null} id @returns {any} */
   function stateOf(board, kind, id) {
     if (kind === 'card' || kind === 'epic') return board[`${kind}s`].find((x) => x.id === id) ?? null;
     if (kind === 'board') return { title: board.title, mode: board.mode, archiveAfterH: board.archiveAfterH };
@@ -323,6 +335,7 @@
     return board[kind];
   }
 
+  /** @param {Board} board @param {Kind} kind @param {string | null} id @param {any} value */
   function setState(board, kind, id, value) {
     if (kind === 'board') return Object.assign(board, value);
     if (kind.startsWith('ext:')) {
@@ -346,6 +359,7 @@
   // Guarda el estado previo de lo que se va a cambiar, una sola vez por escritura.
   // Lo que esa persona puede deshacer y rehacer, en orden: de cada cambio, la última entrada que lo hizo o lo deshizo. Un cambio
   // propio nuevo cierra el rehacer. Lo que escribe una extensión por su cuenta (via) no cuenta.
+  /** @param {Entry[]} entries @param {string} userId */
   function undoSteps(entries, userId) {
     const undo = new Map();
     const redo = new Map();
@@ -363,11 +377,13 @@
     return { undo, redo };
   }
 
+  /** @param {Board} board @param {Change[]} changes @param {Kind} kind @param {string | null} [id] */
   function touch(board, changes, kind, id = null) {
     if (!changes.some((c) => c.kind === kind && c.id === id)) changes.push({ kind, id, before: structuredClone(stateOf(board, kind, id)) });
   }
 
   // El orden es fraccionario (al soltar entre dos, la media); si dos quedan casi pegados, la columna se renumera.
+  /** @param {Board} board @param {Change[]} changes @param {string} column */
   function renumber(board, changes, column) {
     const list = board.cards.filter((c) => c.column === column).sort((a, b) => a.order - b.order);
     if (list.every((c, i) => i === 0 || c.order - list[i - 1].order >= 1e-6)) return;
@@ -396,6 +412,7 @@
   }
 
   // Las sueltas van en su sección y llevan su columna en una línea.
+  /** @param {Board} board @param {Card} card @param {FieldSpecs} specs */
   function cardToMarkdown(board, card, specs) {
     const done = board.columns.find((c) => c.id === card.column)?.role === 'done';
     const lines = [`- [${done ? 'x' : ' '}] ${card.id} ${card.title}`, ...(card.epic ? [] : [`  - column: ${card.column}`])];
@@ -411,6 +428,7 @@
     return [...lines, ''];
   }
 
+  /** @param {Epic} epic */
   function epicToMarkdown(epic) {
     const lines = [`### ${epic.id} ${epic.title}`];
     if (epic.color) lines.push(`- color: ${epic.color}`);
@@ -421,6 +439,7 @@
   }
 
   // Un tablero entero, una épica (sus tarjetas) o una tarjeta (con sus subtareas); siempre con las columnas, los catálogos y las personas.
+  /** @param {Board} board @param {{ epic?: string, card?: string }} [only] @param {FieldSpecs} [specs] */
   function toMarkdown(board, { epic, card } = {}, specs = {}) {
     let { cards, epics } = board;
     let scope = 'board';
@@ -463,6 +482,7 @@
   // Lee el Markdown a bloques: cabeceras, líneas "- campo: valor" y texto sangrado de dos espacios (la descripción).
   function fromMarkdown(text, extraFields = []) {
     const lines = text.replace(/\r\n?/g, '\n').split('\n');
+    /** @type {Record<string, any>} */
     const model = { columns: [], epics: [], cards: [] };
     let start = 0;
     const end = lines[0].trim() === '---' ? lines.findIndex((line, i) => i > 0 && line.trim() === '---') : -1;
@@ -473,9 +493,14 @@
       }
       start = end + 1;
     }
+    /** @typedef {{ kind: string, heading: string, fields: string[][], text: string[], inFields: boolean, column?: Block | null, model?: object }} Block */
+    const block = (kind, heading = '') => ({ kind, heading, fields: [], text: [], inFields: true });
+    /** @type {Block[]} */
     const items = [];
     let section = '';
+    /** @type {Block | null} */
     let item = null;
+    /** @type {Block | null} */
     let column = null;
     for (const line of lines.slice(start)) {
       let m = /^(#{1,3}) (.*)$/.exec(line);
@@ -485,16 +510,16 @@
         if (level === '#') model.title = title.trim();
         else if (level === '##') {
           section = title.trim().toLowerCase();
-          if (section === 'catalogs' || section === 'people') items.push((item = { kind: section, fields: [], text: [], inFields: true }));
+          if (section === 'catalogs' || section === 'people') items.push((item = block(section)));
         } else if (section === 'epics' || section === 'columns') {
-          items.push((item = { kind: section.slice(0, -1), heading: title.trim(), fields: [], text: [], inFields: true }));
+          items.push((item = block(section.slice(0, -1), title.trim())));
           if (item.kind === 'column') column = item;
         }
         continue;
       }
       m = /^- \[[ xX]\] (.*)$/.exec(line);
       if (m) {
-        items.push((item = { kind: 'card', heading: m[1].trim(), column: section === 'columns' ? column : null, fields: [], text: [], inFields: true }));
+        items.push((item = { ...block('card', m[1].trim()), column: section === 'columns' ? column : null }));
         continue;
       }
       if (!item) continue;
@@ -523,17 +548,17 @@
         };
       } else if (it.kind === 'people') {
         model.people = Object.fromEntries(it.fields.map(([id, value]) => {
-          const [, name, color] = /^(.*?)\s*(#[0-9a-f]{6})?$/i.exec(value);
+          const [, name, color] = /^(.*?)\s*(#[0-9a-f]{6})?$/i.exec(value) ?? [];
           return [id, { name: name || id, color }];
         }));
       } else if (it.kind === 'epic') {
-        const [, id, title] = /^(?:(E-\d+)\s+)?(.*)$/.exec(it.heading);
+        const [, id, title] = /^(?:(E-\d+)\s+)?(.*)$/.exec(it.heading) ?? [];
         const groups = it.fields.filter(([k]) => k === 'group').map(([, v]) => ({ code: v.split(/\s+/)[0], title: v.split(/\s+/).slice(1).join(' ') }));
         model.epics.push({ id, title, color: f.color, archived: f.archived === undefined ? undefined : /^(yes|true)$/i.test(f.archived), groups, description });
       } else if (it.kind === 'column') {
         model.columns.push((it.model = { id: f.id, name: it.heading, role: f.role, color: f.color }));
       } else {
-        const [, id, title] = /^(?:(T-\d+)\s+)?(.*)$/.exec(it.heading);
+        const [, id, title] = /^(?:(T-\d+)\s+)?(.*)$/.exec(it.heading) ?? [];
         const card = { id, title, description, columnOf: it.column?.model };
         for (const [key, value] of it.fields) {
           const name = cardFields[key.toLowerCase()];
@@ -573,6 +598,13 @@
   // Fusiona lo importado con una copia del tablero y dice qué se crea, cambia o ignora. Lo que falta en el fichero no se toca.
   // specs son los campos de las extensiones activas, validate sus comprobaciones de tarjeta y active sus nombres: de una exportación
   // JSON entran también sus campos readOnly y sus datos de tablero (ext).
+  /**
+   * @typedef {{ kind: string, id: string | null, title: string, fields?: string[], reason?: string }} PlanItem
+   * @typedef {{ create: PlanItem[], change: PlanItem[], ignore: PlanItem[] }} Plan
+   * @param {Board} board @param {Record<string, any>} model @param {string} userId @param {{ card: FieldSpecs, epic: FieldSpecs }} [specs]
+   * @param {(board: Board, card: Card) => void} [validate] @param {string[]} [active]
+   * @returns {{ next: Board, plan: Plan }}
+   */
   function mergeImport(board, model, userId, specs = { card: {}, epic: {} }, validate = () => {}, active = Object.keys(board.extensions ?? {})) {
     const next = structuredClone(board);
     const ignore = [];
@@ -623,7 +655,7 @@
         if (id && !/^E-\d+$/.test(id)) throw httpError(`invalid epic id: ${id}`);
         const old = next.epics.find((e) => (id ? e.id === id : e.title.toLowerCase() === clean.title?.toLowerCase()));
         if (!old && !clean.title) throw httpError('title is required');
-        const epic = old ?? { id: id || `E-${next.next.E}`, ...structuredClone(EPIC_DEFAULTS), ...fieldDefaults(specs.epic) };
+        const epic = /** @type {Epic} */ (old ?? { id: id || `E-${next.next.E}`, ...structuredClone(EPIC_DEFAULTS), ...fieldDefaults(specs.epic) });
         Object.assign(epic, clean);
         for (const group of groups) {
           const same = epic.groups.find((g) => g.code === group.code);
@@ -654,9 +686,9 @@
         if (named) clean.epic = named.id;
         const id = data.id ? String(data.id) : '';
         if (id && !/^T-\d+$/.test(id)) throw httpError(`invalid card id: ${id}`);
-        const old = id && next.cards.find((c) => c.id === id);
-        const wasIn = Boolean(old) && (clean.column === undefined || clean.column === old.column);
-        let card = old;
+        const old = id ? next.cards.find((c) => c.id === id) : undefined;
+        const wasIn = Boolean(old) && (clean.column === undefined || clean.column === old?.column);
+        let card = /** @type {Card} */ (old);
         if (old) Object.assign(old, clean);
         else {
           if (!clean.title) throw httpError('title is required');
@@ -715,6 +747,7 @@
     }
     syncEpics(next, []);
 
+    /** @type {Plan} */
     const plan = { create: [], change: [], ignore };
     next.ext ??= {};
     for (const name of model.exact ? active : []) {
@@ -736,20 +769,22 @@
   }
 
   // Pasa al tablero lo que el plan crea o cambia, con touch para que quede en el historial; el commit lo hace quien llama.
+  /** @param {Board} board @param {Board} next @param {Plan} plan @param {Change[]} changes */
   function applyImport(board, next, plan, changes) {
     const items = [...plan.create, ...plan.change];
-    for (const kind of ['columns', 'catalogs']) {
+    for (const kind of /** @type {const} */ (['columns', 'catalogs'])) {
       if (!items.some((x) => `${x.kind}s` === kind || x.kind === kind)) continue;
       touch(board, changes, kind);
-      board[kind] = structuredClone(next[kind]);
+      setState(board, kind, null, structuredClone(next[kind]));
     }
     for (const x of items.filter((i) => i.kind === 'epic' || i.kind === 'card')) {
-      touch(board, changes, x.kind, x.id);
-      setState(board, x.kind, x.id, structuredClone(stateOf(next, x.kind, x.id)));
+      const kind = /** @type {Kind} */ (x.kind);
+      touch(board, changes, kind, x.id);
+      setState(board, kind, x.id, structuredClone(stateOf(next, kind, x.id)));
     }
     for (const x of items.filter((i) => i.kind === 'ext')) {
       touch(board, changes, `ext:${x.id}`);
-      board.ext[x.id] = structuredClone(next.ext[x.id]);
+      board.ext[x.title] = structuredClone(next.ext[x.title]);
     }
     Object.assign(board.next, next.next);
     Object.assign(board.people, next.people);
@@ -757,11 +792,12 @@
   }
 
   // Aviso al llevar una tarjeta a la columna con rol doing o más allá mientras depende de tarjetas sin terminar.
+  /** @param {Board} board @param {Card} card */
   function dependencyWarnings(board, card) {
     const doing = board.columns.findIndex((c) => c.role === 'doing');
     if (board.columns.findIndex((c) => c.id === card.column) < doing) return [];
     const done = new Set(board.columns.filter((c) => c.role === 'done').map((c) => c.id));
-    const open = card.dependsOn.filter((id) => !done.has(board.cards.find((c) => c.id === id)?.column));
+    const open = card.dependsOn.filter((id) => !done.has(board.cards.find((c) => c.id === id)?.column ?? ''));
     return open.length ? [`${card.id} depends on unfinished cards: ${open.join(', ')}`] : [];
   }
 

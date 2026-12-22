@@ -49,6 +49,7 @@ function readConfig(file) {
 }
 
 // Desde un contenedor (container es su nombre) no se llega a los ficheros de las IA de fuera: solo se da el texto para copiar.
+/** @param {{ home?: string, container?: string }} [options] */
 function createConnector({ home, container = '' } = {}) {
   const entryFor = (url) => (container
     ? { command: 'docker', args: ['exec', '-i', container, 'node', SERVER] }

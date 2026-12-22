@@ -292,7 +292,7 @@
       ['left', left - gap - bubble.width >= edge, left - gap - bubble.width, top],
       ['inside', true, left + (ring.width - bubble.width) / 2, top + (ring.height - bubble.height) / 2],
     ];
-    const [side, , x, y] = places.find(([, fits]) => fits);
+    const [side, , x, y] = /** @type {[string, boolean, number, number]} */ (places.find(([, fits]) => fits));
     return { side, ring, bubble: { left: clamp(x, bubble.width, view.width), top: clamp(y, bubble.height, view.height) } };
   }
 

@@ -7,6 +7,7 @@ const { createEnvironments, VERSION } = require('../../app/docker.js');
 const of = (ctx) => createEnvironments({ lang: ctx.lang, ...ctx.services.docker });
 const act = (name) => async (ctx) => { await of(ctx)[name](ctx.params.id); return {}; };
 
+/** @type {import('../atalaya').ExtensionServer} */
 module.exports = {
   routes: {
     // inside: este servidor ya es uno de los entornos, y desde dentro no se llega a Docker.
