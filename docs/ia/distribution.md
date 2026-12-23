@@ -46,7 +46,11 @@ Write them for the person who uses Atalaya: what they notice and what they have 
 node dev/prerelease.js [--only webkit,linux] [--lang es|en] [--no-open]
 ```
 
-It tries on this computer what the CI does not, or not in one place, and leaves one report in `dist/prerelease/index.html`: what is good, what fails, **what was not tried**, and a picture of every screen in every browser and size, to look through. Run it before pushing the tag. It exits with an error if something fails, not if something is missing: read the report.
+It tries on this computer what the CI does not, or not in one place, and leaves one report in `dist/prerelease/index.html`: what is good, what fails, **what was not tried**, and a picture of every screen in every browser and size, to look through. Run it before pushing the tag.
+
+**Only with a release.** These tests are long and some cost money, so no commit and no ordinary pull request launches them, neither here nor on GitHub: a workflow that runs any of them starts from `release.yml` or by hand, never on `pull_request` or `push` to `main`. The only exception is a pull request that changes the tests themselves, to prove that they work. `ci.yml` is what every pull request gets.
+
+It exits with an error if something fails, not if something is missing: read the report.
 
 | Lane | What it tries |
 |---|---|
