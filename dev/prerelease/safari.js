@@ -254,7 +254,8 @@ async function runPart(part, { out, lang }) {
   const root = fs.mkdtempSync(path.join(process.platform === 'darwin' ? '/tmp' : os.tmpdir(), 'atalaya-safari-'));
   const web = await serveWeb(path.join(root, 'web'), 0);
   const [app, clean, normal] = await Promise.all(['recorrido', 'pantallas', 'a-mano'].map((name) => startSample(path.join(root, name), lang)));
-  const safaridriver = spawn('safaridriver', ['-p', String(PORT)], { stdio: 'ignore' });
+  const startDriver = () => spawn('safaridriver', ['-p', String(PORT)], { stdio: 'ignore' });
+  let safaridriver = startDriver();
   /** @type {any[]} */
   const checks = [];
   const group = { name: part, size, shots: `capturas/safari-${part}`, checks };
@@ -268,8 +269,10 @@ async function runPart(part, { out, lang }) {
       const { simctl } = device;
       const page = await spy(normal, `async (w) => { document.querySelector('#newCardBtn').click(); await w(1500); return { bottom: Math.round(document.querySelector('#cardForm button[value=save]').getBoundingClientRect().bottom), height: innerHeight }; }`);
       await step('en el Safari normal, «Guardar» cabe en la pantalla', async () => {
-        simctl('openurl', page.url);
-        const { bottom, height } = await page.said(240000);
+        // Recién encendido puede ir tan lento que no abra la página: se le pide otra vez.
+        let seen;
+        for (let left = 3; !seen; left--) { try { simctl('openurl', page.url); seen = await page.said(120000); } catch (e) { if (!left) throw e; } }
+        const { bottom, height } = seen;
         if (bottom > height) throw new Error(`acaba ${bottom - height} px por debajo`);
       });
       page.close();
@@ -278,7 +281,16 @@ async function runPart(part, { out, lang }) {
     /** @type {any} */
     let safari;
     // Hasta cuatro veces: a safaridriver se le acaba el tiempo mientras Safari arranca, sobre todo en un equipo recién encendido.
-    for (let left = 3; !safari; left--) { try { safari = await openSafari(wanted, { touch: Boolean(device) }); } catch (e) { if (!left) throw e; await wait(3000); } }
+    for (let left = 3; !safari; left--) {
+      try { safari = await openSafari(wanted, { touch: Boolean(device) }); } catch (e) {
+        if (!left) throw e;
+        // El intento a medias deja a Safari emparejado con esa sesión, y no admite otra: se cierran los dos.
+        safaridriver.kill();
+        try { device?.simctl('terminate', 'com.apple.mobilesafari'); } catch { /* no estaba abierto */ }
+        safaridriver = startDriver();
+        await wait(3000);
+      }
+    }
     group.name = `${device ? device.name : `macOS ${safari.capabilities['safari:platformVersion']}`}, Safari ${safari.capabilities.browserVersion}`;
     if (!device) await safari.send('POST', '/window/rect', { width: 1440, height: 900 });
     checks.push(...await runWeb({ context: safari, url: web.url, size, lang, shots }));
