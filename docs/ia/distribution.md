@@ -127,10 +127,17 @@ What is different in that copy (`app/store.js`, `kindOf` gives `store`):
 
 **To publish it** (the account belongs to the owner):
 
-1. Open an individual developer account (free) at [storedeveloper.microsoft.com](https://storedeveloper.microsoft.com) and reserve the name.
-2. Copy Name, Publisher and PublisherDisplayName from "Product identity" to `dev/store/identity.json`. The ones there now are only for trying it: with them Microsoft refuses the package.
-3. Take the `store` artifact from the run of the release (it is kept for 30 days) and upload it in Partner Center. The first time it also asks for the age rating, the screenshots and why it needs `runFullTrust` (it is a desktop program: it runs a local server and reads the files the user chooses). Say in the description that extensions are optional programs from others: policy 10.2.2 looks at code that is downloaded, and only the review will tell whether it is accepted.
+1. Done on 2026-12-23: the individual developer account (free, at [storedeveloper.microsoft.com](https://storedeveloper.microsoft.com)) and the name. "Atalaya" was taken, so only in the Store it is called **Atalaya Kanban**.
+2. Done too: `dev/store/identity.json` has that name (`title`) and the Name, Publisher and PublisherDisplayName of "Product identity". They have to be exactly those of Partner Center, or Microsoft refuses the package. They are public: they go inside it.
+3. Take the `store` artifact from the run of the release (it is kept for 30 days) and upload it in Partner Center. The first time it also asks for everything else: see the listing, below. Policy 10.2.2 looks at code that is downloaded, so the certification notes explain the extensions; only the review will tell whether it is accepted.
 4. For the next versions, only the new package.
+
+**The listing.** `node dev/store/pictures.js` makes `dist/listing/index.html`: every screen of Partner Center in its order, with what to choose, each text with a button to copy it, and the pictures of each language. Everything comes from `dev/store/listing.js` (texts, answers, screenshots and the sample board they show), and `test/listing.test.js` checks the limits of the Store. Make it again when the page changes, so the screenshots are those of the version that is sent. What to keep:
+
+- No addresses, HTML or code in the description, and no names of other products in the search terms.
+- No text in the 16:9 image, and nothing important in the bottom third of any of them: the Store writes there.
+- Do not tick "generative AI" (Atalaya has none and calls none) nor "accessibility tested" until Magnifier, high contrast and the on-screen keyboard have been tried by hand.
+- `node dev/store/pictures.js --icons` draws `dev/store/icons/`, the icons of the package in each size, with those of the light and dark taskbar. `build-store.js` indexes them with `makepri`.
 
 **Sending it from the CI** is only possible once the first one is live, and needs a Microsoft Entra application with the Manager role in Partner Center, and its four values as secrets. The way is still to be decided by the owner: the action of Microsoft is not allowed in the settings of this repository, which only admit those of GitHub.
 

@@ -336,7 +336,7 @@ async function openTab(debug) {
   return page;
 }
 
-// audit la usan también prerelease/browsers.js y android.js, en los demás navegadores.
-module.exports = { audit, serveWeb };
+// audit la usan también prerelease/browsers.js y android.js, en los demás navegadores; openTab, store/pictures.js.
+module.exports = { audit, serveWeb, openTab };
 
 if (require.main === module) main().catch((e) => { console.error(e.message); process.exitCode = 2; });

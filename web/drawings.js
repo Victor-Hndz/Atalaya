@@ -54,4 +54,5 @@ const door = () => svg('door', '0 0 360 420', `
 <path class="ladder" d="M158 170V286M202 170V286M158 184H202M158 206H202M158 228H202M158 250H202M158 272H202"/>
 `);
 
-module.exports = { land, ridge, door };
+// tower la usan también las imágenes de Microsoft Store (dev/store/pictures.js).
+module.exports = { land, ridge, door, tower };

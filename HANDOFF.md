@@ -54,12 +54,12 @@ It stays at 2.1.0 while it settles, whatever is added. Once the owner says that 
 ## Known gaps and decisions worth revisiting
 
 - Tried with Windows Narrator, not with other screen readers.
-- Its own window (`app/browser.js`): the command has been tried with a headless Edge on Windows, which opens the page. Nobody has looked at the real window yet, nor on macOS or Linux.
+- Its own window (`app/browser.js`): the command has been tried with a headless Edge on Windows, which opens the page. The owner has used the real one on Windows; nobody has on macOS or Linux.
 - The portable folder has been used on Windows only. Linux was tried in a container and macOS only in the CI: nobody has double-clicked it on a Mac. It is not signed: Windows and macOS may warn when it comes from the browser. Why, and the way out through the Microsoft Store, in [docs/ia/distribution.md](docs/ia/distribution.md).
-- Microsoft Store: the package is made and tried in the CI, with a made-up identity. Publishing it needs the owner's account, and sending it from the CI, a decision: see the same document. Not tried: its certification, nor a real update by Windows.
+- Microsoft Store: the package is made and tried in the CI, with the real identity and the name reserved there, "Atalaya Kanban" ("Atalaya" was taken). The owner still has to send it, and sending it from the CI is a decision: see the same document. Not tried: its certification, nor a real update by Windows.
 - The check-up (`app/diagnose.js`) does not look at each shared board: its own view says whether the folder answers.
 - Updates are tested with a made-up release: no real one has been published yet. The Docker image is built and checked only in the CI.
-- The entries for Claude Desktop, Antigravity, Gemini CLI, GitHub Copilot and Cursor follow their documentation and the MCP server starts from them, but they have not been tried inside each app. When an app changes the place of its settings, change `app/ai-clients.json`.
+- The entries for Claude Desktop and VS Code (GitHub Copilot) have been tried by hand inside the app, connecting and reading the boards. Those for Gemini CLI and Cursor follow their documentation and the MCP server starts from them, but nobody has tried them inside the app. When an app changes the place of its settings, change `app/ai-clients.json`.
 - The chats of Microsoft Copilot, Gemini and ChatGPT in the browser only accept remote servers, so they cannot reach a program that is local only: they get the copy and paste route.
 - Not tested against the real services: `az boards query` with actual results (only recorded answers) and OneDrive delay between two computers (`dev/onedrive-latency.js` measures it; one computer gave a median of about 2 s).
 - A board that stops sharing keeps the conflict marks of its cards, and they can only be resolved while sharing.

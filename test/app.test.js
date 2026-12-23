@@ -313,8 +313,8 @@ test('a script loaded the way of the Store runs, with its options', () => {
 });
 
 test('the manifest of the Store takes only the versions it admits, and escapes who publishes', () => {
-  const identity = { name: 'A.B', publisher: 'CN="Ana & Cia"', publisherName: 'Ana & <Cia>' };
+  const identity = { title: 'A & B', name: 'A.B', publisher: 'CN="Ana & Cia"', publisherName: 'Ana & <Cia>' };
   const text = manifestOf(identity, '2.1.0', 'x64');
-  assert.ok(text.includes('Version="2.1.0.0"') && text.includes('Publisher="CN=&quot;Ana &amp; Cia&quot;"') && text.includes('Ana &amp; &lt;Cia&gt;'));
+  assert.ok(text.includes('Version="2.1.0.0"') && text.includes('Publisher="CN=&quot;Ana &amp; Cia&quot;"') && text.includes('Ana &amp; &lt;Cia&gt;') && text.includes('<DisplayName>A &amp; B</DisplayName>') && text.includes('DisplayName="A &amp; B"'));
   for (const bad of ['0.9.0', '2.1', '2.1.0-beta.1']) assert.throws(() => manifestOf(identity, bad, 'x64'), /no admite/);
 });
