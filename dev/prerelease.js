@@ -5,7 +5,7 @@
 //   node dev/prerelease.js [--only webkit,linux] [--lang es|en] [--no-open]
 //
 // El informe queda en dist/prerelease/index.html y vale para el código tal como estaba: al cambiar algo, lo anterior deja de contar.
-// Con --only se repiten unos carriles y se conservan los demás. Nunca usa ~/.atalaya, el escritorio ni los ajustes de las IA de este equipo.
+// Con --only se repiten unos carriles y se conservan los demás. El de las IA gasta del plan de quien lo lanza: solo con --only ia. Nunca usa ~/.atalaya, el escritorio ni los ajustes de las IA de este equipo.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -25,7 +25,8 @@ const LANE_MS = 5 * 60000;
 
 /** @param {string} type */
 const browser = (type) => (/** @type {string} */ lang) => require('./prerelease/browsers.js').run({ out, type, lang });
-/** @type {Record<string, { title: string, run: (lang: string) => Promise<Group[]> }>} */
+// asked: solo si se pide por su nombre; mientras tanto sale en el informe como no ejecutado.
+/** @type {Record<string, { title: string, asked?: boolean, run: (lang: string) => Promise<Group[]> }>} */
 const LANES = {
   // El más largo, el primero.
   a11y: { title: 'Accesibilidad de la página', run: commands({ 'todas las pantallas': ['dev/a11y.js'] }) },
@@ -35,13 +36,14 @@ const LANES = {
   linux: { title: 'Ubuntu y Fedora, carpeta portátil', run: () => require('./prerelease/linux.js').run({ out }) },
   tests: { title: 'Tests y tipos, en este equipo', run: commands({ tests: ['--test', '**/*.test.js'], tipos: ['dev/types/node_modules/typescript/bin/tsc', '-p', 'dev/types'] }) },
   web: { title: 'Accesibilidad de la web', run: commands({ 'en español': ['dev/a11y.js', '--web', '--lang', 'es', '--port', '6472'], 'en inglés': ['dev/a11y.js', '--web', '--lang', 'en', '--port', '6473'] }) },
+  ia: { title: 'Encargos a una IA de verdad, por MCP', asked: true, run: () => require('./prerelease/ai.js').run({ out }) },
 };
 // Lo que ningún carril prueba todavía. Quitar de aquí lo que pase a tener el suyo.
 const MISSING = [
   'macOS, y el Safari de verdad: su prueba está en macos.yml y release.yml, sin navegador',
   'Safari en iPhone y iPad',
   'Chrome en un Android, móvil y tableta',
-  'Las IA de verdad (Claude Code, Copilot, Gemini, Cursor…): los tests solo prueban el protocolo',
+  'Las demás IA: Copilot, Antigravity, Codex, Cursor, Claude Desktop y VS Code. El carril ia solo prueba Claude Code',
   'Windows recién instalado y el paquete de Microsoft Store: lo prueba release.yml',
   'La imagen de Docker: la prueba ci.yml',
   'A mano: npm run review, un lector de pantalla, los avisos de Windows y macOS al abrir la descarga, y la ventana propia',
@@ -141,7 +143,7 @@ async function main() {
     return;
   }
 
-  const wanted = option('only', Object.keys(LANES).join()).split(',');
+  const wanted = option('only', Object.keys(LANES).filter((id) => !LANES[id].asked).join()).split(',');
   const unknown = wanted.filter((id) => !Object.hasOwn(LANES, id));
   if (unknown.length) throw new Error(`No hay ningún carril ${unknown.join(', ')}. Hay: ${Object.keys(LANES).join(', ')}.`);
   const queue = wanted.values();

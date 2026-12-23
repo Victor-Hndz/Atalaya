@@ -20,7 +20,7 @@ const INSTRUCTIONS = [
   '- Every change to a card (update_card, move_card, delete_card), an epic (save_epic, delete_epic), a column (save_column, delete_column) or the catalogs (set_catalogs) needs its current version. If it fails with 409, someone changed it: read the current one in the error, check that your change still makes sense and retry with its version. Never retry blindly.',
   '- Columns are found by role (todo, doing, done…), not by name: names are the user\'s and can change.',
   '- A card without epic is a loose card (search_cards with epic: ""). Loose cards in done are archived by the server after the board\'s archiveAfterH hours; archived cards are left out of search_cards unless asked.',
-  '- To create or change many things at once, write Markdown (resource atalaya://markdown-format) and call import_markdown: first without apply to show the plan to the user, then with apply: true.',
+  '- To create or change many things at once, write Markdown (resource atalaya://markdown-format) and call import_markdown: first without apply, show the plan to the user and stop there; only when they answer yes, call it again with apply: true.',
   '- Every write is in the history and can be undone with undo and done again with redo (own changes, the last one first).',
   '- Do not delete cards, columns or epics unless the user asked for it.',
   '- On a shared board a card may carry conflicts (get_card: card.conflicts; search_cards lists the fields): two people changed the same thing at once. Tell the user what clashed and who wrote each value. Resolve it (resolve_conflict) only when the user asks, with the value they chose.',
@@ -327,11 +327,11 @@ const TOOLS = [
   },
   {
     name: 'import_markdown',
-    description: 'Merge a Markdown (atalaya/1) or JSON export into a board, or into a new board without board. Without apply it only returns the plan {create, change, ignore}: show it to the user, then call again with apply: true. Nothing is deleted.',
+    description: 'Merge a Markdown (atalaya/1) or JSON export into a board, or into a new board without board. Without apply it only returns the plan {create, change, ignore}: show it to the user and end your turn; call again with apply: true only after they answer yes. Nothing is deleted.',
     inputSchema: schema({
       board: id('Board id. Leave it out to create a new board.'),
       content: id('The Markdown or JSON text.'),
-      apply: { type: 'boolean', description: 'Write the plan. Default false.' },
+      apply: { type: 'boolean', description: 'Write the plan, once the user has seen it and said yes. Default false.' },
       title: id('Title of the new board (only without board).'),
     }, ['content']),
     run: async ({ board, ...fields }) => (board ? api('POST', `/api/boards/${enc(board)}/import`, fields) : api('POST', '/api/boards', fields)),

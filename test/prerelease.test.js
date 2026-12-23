@@ -4,6 +4,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { stateOf, report, LANES } = require('../dev/prerelease.js');
+const { verdict, changesOf, only } = require('../dev/prerelease/ai.js');
 
 const result = (...oks) => ({ mark: 'abc', seconds: 1, groups: [{ name: 'g', checks: oks.map((ok) => ({ name: 'algo', ok, detail: ok ? '' : '<b>roto</b>' })) }] });
 const all = (value) => Object.fromEntries(Object.keys(LANES).map((id) => [id, value]));
@@ -19,4 +20,18 @@ test('the report says what failed and what is missing before anything good', () 
   const bad = report({ ...all(null), linux: result(false) }, 'abc', []);
   assert.match(bad, /Hay fallos en 1 de/);
   assert.ok(bad.includes('&lt;b&gt;roto') && !bad.includes('<b>roto'), 'what a check says is text');
+});
+
+test('an AI passes a task with two good tries, and what could not be tried decides nothing', () => {
+  assert.deepEqual([[true, true], [true, false, true], [false, true, false], [true, false], [true, null, null], [null, null]].map(verdict), [true, true, false, null, null, null]);
+});
+
+test('what an AI changed without being asked shows, also in another board', () => {
+  const board = (...cards) => ({ title: 'a', columns: [], catalogs: {}, epics: [], cards });
+  const before = { a: board({ id: 'T-1', title: 'uno', order: 1, version: 1 }, { id: 'T-2', title: 'dos' }), b: board({ id: 'T-1', title: 'otra' }) };
+  const after = { a: board({ id: 'T-1', title: 'uno', order: 5, version: 2, priority: 'high' }, { id: 'T-3', title: 'tres' }), b: board({ id: 'T-1', title: 'cambiada' }) };
+  const change = changesOf(before, after);
+  assert.deepEqual(change, { 'a T-1': ['priority'], 'a T-2': ['borrada'], 'b T-1': ['title'], 'a T-3': ['nueva'] });
+  assert.equal(only({ 'a T-1': ['priority'] }, { 'a T-1': ['priority'] }), false);
+  assert.match(String(only(change, { 'a T-1': ['priority'] })), /a T-2 \(borrada\), b T-1 \(title\), a T-3 \(nueva\)/);
 });
