@@ -3,15 +3,19 @@
 <p class="lead">En Windows son dos minutos y no hacen falta permisos de administrador.</p>
 <p>¿Quieres verla antes? <a href="demo/">Pruébala en tu navegador</a>, con datos de ejemplo y sin descargar nada.</p>
 <h2 id="windows">En Windows</h2>
+<p>Abre <strong>Terminal</strong> desde el menú Inicio (en Windows 10, <strong>PowerShell</strong>), pega esta orden y pulsa Intro:</p>
+<pre><code>cmd /c "curl -fLo Atalaya.zip {{repo}}/releases/download/v{{version}}/Atalaya-{{version}}-win-x64.zip &amp;&amp; tar -xf Atalaya.zip &amp;&amp; del Atalaya.zip &amp;&amp; Atalaya\Atalaya.cmd"</code></pre>
+<p>Descarga la carpeta <code>Atalaya</code> donde estés, que al abrir Terminal es tu carpeta de usuario, y la abre en tu navegador. Para volver a abrirla, haz doble clic en <strong>Atalaya</strong>, dentro de esa carpeta. Si ya la tienes ahí, no repitas la orden: <a href="#update">actualízala</a>.</p>
+<p>La bienvenida te ayuda con lo demás: tu nombre, un acceso directo en el escritorio, las extensiones, tu IA y un tour guiado.</p>
+<h3 id="zip">Si prefieres descargar el zip</h3>
 <ol>
 <li>Descarga <a href="{{repo}}/releases/latest">el zip de la última versión</a>, <code>Atalaya-…-win-x64.zip</code>.</li>
 <li>Haz clic derecho en el zip, <strong>Propiedades</strong>, marca <strong>Desbloquear</strong> y acepta. Así Windows no pregunta al abrirla.</li>
 <li>Extrae el zip entero donde quieras, por ejemplo en Documentos.</li>
 <li>Haz doble clic en <strong>Atalaya</strong>. Se abre en tu navegador.</li>
 </ol>
-<p>La bienvenida te ayuda con lo demás: tu nombre, un acceso directo en el escritorio, las extensiones, tu IA y un tour guiado.</p>
 <h3 id="warning">Si Windows avisa</h3>
-<p>Windows pregunta cuando abres algo descargado de internet que no lleva la firma de su autor, y Atalaya todavía no la lleva. No significa que haya encontrado nada malo. Desbloquear el zip antes de extraerlo, como en el paso 2, evita la pregunta.</p>
+<p>Windows pregunta cuando abres algo descargado de internet que no lleva la firma de su autor, y Atalaya todavía no la lleva. No significa que haya encontrado nada malo. La marca de «descargado de internet» la pone el navegador: con la orden no la hay, y desbloquear el zip antes de extraerlo, como en el paso 2, la quita.</p>
 <p>Si quieres asegurarte de que el zip es el nuestro, cada versión la construye GitHub a partir del código público y lo certifica, también las de macOS y Linux. Con la herramienta <a href="https://cli.github.com">gh</a>:</p>
 <pre><code>gh attestation verify Atalaya-{{version}}-win-x64.zip --repo Victor-Hndz/Atalaya</code></pre>
 <h2 id="docker">Con Docker</h2>
@@ -36,7 +40,7 @@
 <h2 id="repo">Desde el código</h2>
 <p>En Windows, macOS o Linux. Hace falta <a href="https://nodejs.org">Node 22</a> o posterior. No hay nada que compilar ni dependencias que instalar.</p>
 <pre><code>git clone {{repo}}
-cd atalaya
+cd Atalaya
 npm start</code></pre>
 <p>Para probarla con datos de ejemplo, que se borran al salir, también con extensiones: <code>npm run demo</code>.</p>
 <h2 id="update">Actualizar</h2>

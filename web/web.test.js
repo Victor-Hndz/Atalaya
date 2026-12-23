@@ -4,7 +4,11 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
+const http = require('node:http');
 const path = require('node:path');
+const { spawn, execFileSync } = require('node:child_process');
+const { fileOf } = require('../app/update.js');
+const { version } = require('../package.json');
 const { build, bundled, LANGS, PAGES } = require('./build.js');
 
 let out;
@@ -70,6 +74,41 @@ test('the demo of the web is the page of Atalaya with the rules of the board, an
     assert.equal((await api('GET', `${url}/history`)).body.entries.length, 3);
     assert.equal((await api('GET', '/api/app')).body.environment.demo, true);
     assert.equal((await api('GET', '/api/app/setup')).status, 404);
+  }
+});
+
+const commands = (lang) => all(html(`${lang}/start.html`), /<pre><code>([^<]*releases\/download[^<]*)<\/code>/g).map((x) => x.replaceAll('&amp;', '&'));
+
+test('the commands to install download the files that a release publishes, and the README gives the same one', () => {
+  const files = [['win32', 'x64'], ['darwin', 'arm64'], ['darwin', 'x64'], ['linux', 'x64']].map(([system, arch]) => `/releases/download/v${version}/${fileOf(version, system, arch)}`);
+  assert.deepEqual(commands('es'), commands('en'));
+  assert.deepEqual(commands('es').map((x) => /\/releases\S+/.exec(x)[0]), files);
+  for (const name of ['README.md', 'README.es.md']) assert.ok(fs.readFileSync(path.join(__dirname, '..', name), 'utf8').includes(commands('es')[0]), name);
+});
+
+test('the command for Windows leaves only the folder and opens it; if the download fails, it leaves nothing', { skip: process.platform !== 'win32' }, async () => {
+  const system = path.join(process.env.SystemRoot, 'System32');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya orden-'));
+  fs.mkdirSync(path.join(dir, 'Atalaya'));
+  fs.writeFileSync(path.join(dir, 'Atalaya', 'Atalaya.cmd'), '@echo off\r\necho si> "%~dp0abierta"\r\n');
+  execFileSync(path.join(system, 'tar.exe'), ['-acf', 'x.zip', 'Atalaya'], { cwd: dir });
+  const zip = fs.readFileSync(path.join(dir, 'x.zip'));
+  // GitHub contesta con otra dirección, donde está el fichero.
+  const server = http.createServer((req, res) => (req.url === '/file' ? res.end(zip) : req.url === '/ok' ? res.writeHead(302, { location: '/file' }).end() : res.writeHead(404).end('Not Found'))).listen(0, '127.0.0.1');
+  await new Promise((ok) => server.once('listening', ok));
+  // El PATH de una consola recién abierta: el tar de Git, si va delante, no sabe de zips.
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toUpperCase() !== 'PATH')), PATH: system };
+  const paste = (where) => new Promise((ok) => {
+    const cwd = fs.mkdtempSync(path.join(dir, 'aqui '));
+    const shell = spawn(path.join(system, 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-Command', '-'], { cwd, env, stdio: ['pipe', 'ignore', 'ignore'] });
+    shell.on('exit', () => ok(fs.readdirSync(cwd, { recursive: true }).sort()));
+    shell.stdin.end(`${commands('es')[0].replace(/https:\S+/, `http://127.0.0.1:${server.address().port}${where}`)}\r\n`);
+  });
+  try {
+    assert.deepEqual(await Promise.all([paste('/ok'), paste('/nada')]), [['Atalaya', 'Atalaya\\Atalaya.cmd', 'Atalaya\\abierta'], []]);
+  } finally {
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 
