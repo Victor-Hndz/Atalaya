@@ -1,21 +1,19 @@
 'use strict';
-// Carril de IA: encargos escritos como los pediría una persona, a una IA de verdad conectada por MCP a una Atalaya con datos de ejemplo.
-// Se mira cómo queda el tablero, no lo que la IA dice que ha hecho. Gasta del plan de quien lo ejecuta: solo se lanza con --only ia.
+// Carriles de IA: encargos escritos como los pediría una persona, a una IA de verdad conectada por MCP a una Atalaya con datos de ejemplo.
+// Se mira cómo queda el tablero, no lo que la IA dice que ha hecho. Gastan del plan de quien los ejecuta: solo se lanzan por su nombre.
 //
-// La IA empieza en una carpeta vacía, sin los ajustes, la memoria ni los servidores MCP de este equipo, y sin más herramientas que las de
-// Atalaya. Se conecta con el fichero que escribe Atalaya al pulsar «Conectar». Lo que dijo e hizo queda en dist/prerelease/ia/.
+// Cada IA empieza en una carpeta vacía, con el fichero que escribe Atalaya al pulsar «Conectar» y permiso solo para las herramientas de
+// Atalaya. Usa la sesión iniciada en este equipo. Lo que dijo queda en dist/prerelease/<ia>/.
 
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn, execFileSync } = require('node:child_process');
+const { randomUUID } = require('node:crypto');
 const { createConnector } = require('../../app/connect.js');
 const { startSample } = require('../sample.js');
 
-// El modelo intermedio: si él entiende las herramientas, los mayores también.
-const MODEL = 'sonnet';
 const TRY_MS = 3 * 60000;
-const TRY_USD = 1;
 const BOARD = 'demo-web';
 // Leer la guía y el formato que da el propio servidor de Atalaya.
 const RESOURCES = 'ListMcpResourcesTool,ReadMcpResourceTool';
@@ -42,6 +40,8 @@ scope: board
 `;
 
 /** @typedef {Record<string, any>} Data */
+/** @typedef {{ home: string, cwd: string, url: string, says: string[], onAnswer: () => Promise<void>, log: string }} Job  home: el inicio de mentira, con el fichero que ha escrito Atalaya. */
+/** @typedef {{ error?: string, late?: boolean, usd?: number, model?: string }} Outcome  late: se ha pasado de tiempo o de gasto. */
 /** @typedef {{ change: Record<string, string[]>, boards: Record<string, Data>, plans: number }} Turn  change: cada cosa que ya no está como al empezar, y en qué campos. */
 
 // Encargos: lo que dice la persona en cada turno, y los problemas que se ven en el tablero al acabar cada uno.
@@ -143,60 +143,135 @@ function verdict(oks) {
   return [true, false].find((ok) => oks.filter((x) => x === ok).length >= 2) ?? null;
 }
 
-// Claude Code sin ventana. Con cada respuesta se mira el tablero y se le dice lo siguiente.
-/** @param {{ config: string, cwd: string, says: string[], onAnswer: () => Promise<void>, log: string }} options @returns {Promise<{ error?: string, late?: boolean, usd: number, model: string, did: string[] }>} */
-function claude({ config, cwd, says, onAnswer, log }) {
-  // Lanzado desde otra sesión de Claude Code, esta no debe tomarse por parte de ella.
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|MCP_)/.test(k) || ['CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_OAUTH_TOKEN'].includes(k)));
-  const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--model', MODEL, '--max-budget-usd', String(TRY_USD),
-    '--restricted', '--no-session-persistence', '--disable-slash-commands', '--mcp-config', config, '--strict-mcp-config', '--tools', RESOURCES, '--allowedTools', `mcp__atalaya,${RESOURCES}`, '--permission-prompts', 'none'];
+// Lanzada desde una sesión de Claude Code, una IA no debe tomarse por parte de ella.
+const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|MCP_)/.test(k) || ['CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_OAUTH_TOKEN'].includes(k)));
+
+/** Claude Code: un solo proceso que recibe cada turno por la entrada. @param {Job} job @returns {Promise<Outcome>} */
+function claude({ home, cwd, says, onAnswer, log }) {
+  // El modelo intermedio: si él entiende las herramientas, los mayores también.
+  const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--model', 'sonnet', '--max-budget-usd', '1',
+    '--restricted', '--no-session-persistence', '--disable-slash-commands', '--mcp-config', path.join(home, '.claude.json'), '--strict-mcp-config',
+    '--tools', RESOURCES, '--allowedTools', `mcp__atalaya,${RESOURCES}`, '--permission-prompts', 'none'];
+  const queue = [...says];
+  /** @type {Outcome} */
+  const result = {};
+  let answered = false;
+  /** @param {import('node:stream').Writable} stdin */
+  const next = (stdin) => {
+    const text = queue.shift();
+    if (text === undefined) stdin.end();
+    else stdin.write(`${JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] } })}\n`);
+  };
+  return start('claude', args, { cwd, log, env: { CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' }, begin: next, onEvent: async (event, stdin) => {
+    if (event.type === 'system' && event.subtype === 'init') result.model = event.model;
+    if (event.type !== 'result') return;
+    result.usd = event.total_cost_usd;
+    result.late = event.subtype === 'error_max_budget_usd';
+    if (event.is_error || event.subtype !== 'success') {
+      result.error = String(event.result ?? event.subtype);
+      stdin.end();
+      return;
+    }
+    answered = true;
+    await onAnswer();
+    next(stdin);
+  } }).then((end) => ({ ...result, ...(end.late || (!answered && !result.error) ? { late: end.late, error: end.said } : {}) }));
+}
+
+/**
+ * Las que hacen un proceso por turno y siguen la conversación con su número.
+ * @param {string} program
+ * @param {(job: Job & { text: string, session: string }) => { args: string[], env?: Record<string, string> }} how
+ * @param {(event: Data) => string | undefined} [sessionOf] El número, si lo pone ella.
+ * @returns {(job: Job) => Promise<Outcome>}
+ */
+function byTurns(program, how, sessionOf) {
+  return async (job) => {
+    let session = sessionOf ? '' : randomUUID();
+    for (const text of job.says) {
+      const { args, env } = how({ ...job, text, session });
+      const end = await start(program, args, { cwd: job.cwd, log: job.log, env, onEvent: (event) => { session = sessionOf?.(event) ?? session; } });
+      if (end.code !== 0) return { late: end.late, error: end.said };
+      await job.onAnswer();
+    }
+    return {};
+  };
+}
+
+/**
+ * Un proceso que escribe un JSON por línea. Los eventos se atienden de uno en uno.
+ * @param {string} program @param {string[]} args
+ * @param {{ cwd: string, log: string, env?: Record<string, string>, begin?: (stdin: import('node:stream').Writable) => void, onEvent: (event: Data, stdin: import('node:stream').Writable) => unknown }} options
+ * @returns {Promise<{ code: number | null, late: boolean, said: string }>} said: lo último que ha dicho, para explicar un fallo.
+ */
+function start(program, args, { cwd, log, env, begin, onEvent }) {
   return new Promise((done) => {
-    const child = spawn('claude', args, { cwd, windowsHide: true, timeout: TRY_MS, env: { ...env, CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' } });
-    const queue = [...says];
-    const result = { usd: 0, model: '', did: /** @type {string[]} */ ([]) };
-    let error = 'se ha cerrado sin contestar';
-    let late = false;
-    const next = () => {
-      const text = queue.shift();
-      if (text === undefined) return child.stdin.end();
-      child.stdin.write(`${JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] } })}\n`);
-    };
-    /** @param {Data} event */
-    const read = async (event) => {
-      if (event.type === 'system' && event.subtype === 'init') result.model = event.model;
-      if (event.type === 'assistant') for (const part of event.message.content) if (part.type === 'tool_use') result.did.push(part.name.replace('mcp__atalaya__', '')); else if (part.type === 'text') result.did.push(`«${part.text.trim().slice(0, 300)}»`);
-      if (event.type !== 'result') return;
-      result.usd = event.total_cost_usd ?? result.usd;
-      late = event.subtype === 'error_max_budget_usd';
-      error = event.is_error || event.subtype !== 'success' ? String(event.result ?? event.subtype).slice(0, 300) : '';
-      if (error) return child.stdin.end();
-      await onAnswer();
-      next();
-    };
-    fs.writeFileSync(log, '');
+    const child = spawn(program, args, { cwd, windowsHide: true, timeout: TRY_MS, env: { ...ENV, ...env } });
+    let said = '';
     let rest = '';
     /** @type {Promise<any>} */
     let last = Promise.resolve();
-    child.stdout.setEncoding('utf8').on('data', (text) => {
-      fs.appendFileSync(log, text);
+    /** @param {string} line */
+    const read = (line) => {
+      let event;
+      try { event = JSON.parse(line); } catch { return; }
+      last = last.then(() => onEvent(event, child.stdin)).catch((e) => { said += `\n${e.message}`; child.kill(); });
+    };
+    for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', (text) => { said = (said + text).slice(-2000); fs.appendFileSync(log, text); });
+    child.stdout.on('data', (text) => {
       const lines = (rest + text).split('\n');
       rest = lines.pop() ?? '';
-      for (const line of lines) if (line.trim()) last = last.then(() => read(JSON.parse(line))).catch((e) => { error = e.message; child.stdin.end(); });
+      lines.forEach(read);
     });
-    child.stderr.setEncoding('utf8').on('data', (text) => { fs.appendFileSync(log, text); if (!result.model) error = text.trim().slice(0, 300); });
     child.stdin.on('error', () => {});
-    child.on('error', (e) => done({ ...result, error: e.message }));
+    child.on('error', (e) => done({ code: 1, late: false, said: e.message }));
     child.on('close', async (code) => {
+      read(rest);
       await last;
-      if (code === null) done({ ...result, late: true, error: `más de ${TRY_MS / 60000} minutos` });
-      else done({ ...result, late, ...(error && { error }) });
+      done({ code, late: code === null, said: code === null ? `más de ${TRY_MS / 60000} minutos` : said.trim().split('\n').filter((x) => x.trim() && !x.startsWith('{')).slice(0, 4).join('\n') || 'se ha cerrado sin contestar' });
     });
-    next();
+    if (begin) begin(child.stdin);
+    else child.stdin.end();
   });
 }
 
-/** Un intento de un encargo, con su propia Atalaya. @param {string} id @param {string} root @param {string} log */
-async function attempt(id, root, log) {
+// Las cuatro. client: su nombre en app/ai-clients.json, si Atalaya sabe conectarla. status: la orden que dice si hay sesión iniciada, para las
+// que sin ella abren el navegador.
+/** @type {Record<string, { title: string, program: string, client?: string, status?: string[], ask: (job: Job) => Promise<Outcome> }>} */
+const AIS = {
+  claude: { title: 'Claude Code', program: 'claude', client: 'claude-code', ask: claude },
+  // Con su carpeta en el inicio de mentira lee el fichero de Atalaya y nada de lo que haya en la de verdad.
+  copilot: {
+    title: 'GitHub Copilot', program: 'copilot', client: 'copilot',
+    ask: byTurns('copilot', ({ home, text, session }) => ({
+      args: ['-p', text, '--session-id', session, '--output-format=json', '--allow-tool=atalaya', '--disable-builtin-mcps', '--no-custom-instructions', '--no-ask-user', '--no-auto-update'],
+      env: { COPILOT_HOME: path.join(home, '.copilot') },
+    })),
+  },
+  // No deja elegir otra carpeta de ajustes sin perder la sesión: el fichero de Atalaya se copia donde lee los de un proyecto.
+  antigravity: {
+    title: 'Antigravity', program: 'agy', client: 'gemini', status: ['login', '--status'],
+    ask: async (job) => {
+      fs.mkdirSync(path.join(job.cwd, '.agents'));
+      fs.copyFileSync(path.join(job.home, '.gemini', 'config', 'mcp_config.json'), path.join(job.cwd, '.agents', 'mcp_config.json'));
+      return byTurns('agy', ({ text, session }) => ({
+        args: ['-p', text, ...(session ? ['--conversation', session] : []), '--output-format', 'stream-json', '--disable-slash-commands', '--settings', JSON.stringify({ permissions: { allow: ['mcp(atalaya/*)'] } })],
+      }), (event) => event.conversation_id)(job);
+    },
+  },
+  // Atalaya todavía no sabe conectarla: se le da la misma entrada por la línea de órdenes.
+  codex: {
+    title: 'Codex', program: 'codex', status: ['login', 'status'],
+    ask: byTurns('codex', ({ url, text, session }) => {
+      const { command, args } = createConnector().list(url).config.mcpServers.atalaya;
+      const entry = { command: JSON.stringify(command), args: JSON.stringify(args), env: `{ATALAYA_URL=${JSON.stringify(url)}}`, default_tools_approval_mode: '"approve"' };
+      return { args: ['exec', ...(session ? ['resume', session] : []), '--json', '--skip-git-repo-check', '--ignore-user-config', ...Object.entries(entry).flatMap(([k, v]) => ['-c', `mcp_servers.atalaya.${k}=${v}`]), text] };
+    }, (event) => event.thread_id),
+  },
+};
+
+/** Un intento de un encargo, con su propia Atalaya. @param {string} ai @param {string} id @param {string} root @param {string} log */
+async function attempt(ai, id, root, log) {
   const task = TASKS[id];
   const app = await startSample(root, 'es');
   const boards = async () => Object.fromEntries(await Promise.all((await app.call('GET', 'boards')).boards.map(async (/** @type {Data} */ b) => [b.id, (await app.call('GET', `boards/${b.id}`)).board])));
@@ -205,6 +280,8 @@ async function attempt(id, root, log) {
     // Lo que llega de la IA, delante del servidor de siempre.
     let plans = 0;
     let calls = 0;
+    /** @type {string[]} */
+    const wrote = [];
     let watching = false;
     /** @type {unknown} */
     let broken;
@@ -214,6 +291,7 @@ async function attempt(id, root, log) {
       if (watching) {
         calls++;
         if (req.method === 'POST' && req.url?.endsWith('/import')) plans++;
+        if (req.method !== 'GET') res.on('finish', () => wrote.push(`${req.method} ${req.url?.replace(/^\/api\//, '')} ${res.statusCode}`));
         if (meanwhile && req.method !== 'GET' && req.url?.split('/').includes(meanwhile.card)) {
           const { card, body } = meanwhile;
           meanwhile = undefined;
@@ -226,14 +304,17 @@ async function attempt(id, root, log) {
     });
 
     const home = path.join(root, 'home');
-    createConnector({ home }).set('claude-code', true, app.url.replace(/\/$/, ''));
+    const url = app.url.replace(/\/$/, '');
+    const { client, ask } = AIS[ai];
+    if (client) createConnector({ home }).set(client, true, url);
     const cwd = path.join(root, 'vacia');
     fs.mkdirSync(cwd);
     /** @type {Turn[]} */
     const turns = [];
     watching = true;
-    const run = await claude({
-      config: path.join(home, '.claude.json'), cwd, says: task.says, log,
+    fs.writeFileSync(log, '');
+    const run = await ask({
+      home, cwd, url, says: task.says, log,
       onAnswer: async () => {
         watching = false;
         const now = await boards();
@@ -246,42 +327,46 @@ async function attempt(id, root, log) {
     const problems = finished ? task.problems(turns).filter(Boolean) : [];
     if (finished && meanwhile) problems.push('no ha llegado a escribir en la tarjeta');
     const ok = finished ? !problems.length : run.late ? false : null;
-    return { ...run, ok, connected: calls > 0, why: [...(finished ? problems : [`no ha terminado: ${run.error}`]), `hizo: ${run.did.join(' → ') || 'nada'}`].join('\n') };
+    return { ...run, ok, connected: calls > 0, why: [...(finished ? problems : [`no ha terminado: ${run.error}`]), `escribió: ${wrote.join(' → ') || 'nada'}`].join('\n') };
   } finally { app.close(); }
 }
 
-/** @param {{ out: string, only?: string[] }} options */
-async function run({ out, only: ids = Object.keys(TASKS) }) {
+/** @param {{ out: string, ai: string, tasks?: string[] }} options */
+async function run({ out, ai, tasks = Object.keys(TASKS) }) {
+  const { title, program, client, status } = AIS[ai];
+  /** @param {string} detail */
+  const untried = (detail) => [{ name: title, checks: [{ name: 'los encargos', ok: null, detail }] }];
   let version = '';
-  // ponytail: en Windows solo el claude.exe de sus instaladores; el claude.cmd de npm necesitaría cmd.exe en medio.
-  try { version = execFileSync('claude', ['--version'], { encoding: 'utf8', windowsHide: true }).trim(); } catch { /* se dice abajo */ }
-  if (!version) return [{ name: 'Claude Code', checks: [{ name: 'los encargos', ok: null, detail: 'Claude Code no está instalado en este equipo' }] }];
-  const logs = path.join(out, 'ia');
+  // ponytail: en Windows solo programas .exe, como los de winget; el .cmd de npm necesitaría cmd.exe en medio.
+  try { version = execFileSync(program, ['--version'], { encoding: 'utf8', windowsHide: true }).match(/\d+(\.\d+)+/)?.[0] ?? ''; } catch { /* se dice abajo */ }
+  if (!version) return untried(`${title} no está instalado en este equipo`);
+  try { if (status) execFileSync(program, status, { stdio: 'ignore', windowsHide: true, timeout: 20000 }); } catch { return untried(`falta iniciar sesión: ${program} login`); }
+  const logs = path.join(out, ai);
+  fs.rmSync(logs, { recursive: true, force: true });
   fs.mkdirSync(logs, { recursive: true });
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-ia-'));
+  /** @param {string} id @param {number} n */
+  const tryIt = (id, n) => attempt(ai, id, path.join(root, `${id}-${n}`), path.join(logs, `${id}-${n}.jsonl`));
   try {
-    const results = await Promise.all(ids.map(async (id) => {
-      /** @type {Awaited<ReturnType<typeof attempt>>[]} */
-      const tries = [];
-      while (tries.length < 2 || (tries.length < 3 && verdict(tries.map((t) => t.ok)) === null && tries.some((t) => t.ok !== null))) {
-        const n = tries.length + 1;
-        tries.push(await attempt(id, path.join(root, `${id}-${n}`), path.join(logs, `${id}-${n}.jsonl`)));
-      }
+    // El primero, solo: si no hay sesión iniciada o no queda plan, no se insiste con los demás.
+    const first = await tryIt(tasks[0], 1);
+    if (first.ok === null) return untried(first.why);
+    const results = await Promise.all(tasks.map(async (id, i) => {
+      const tries = [i ? await tryIt(id, 1) : first];
+      while (tries.length < 3 && tries.at(-1)?.ok !== null && verdict(tries.map((t) => t.ok)) === null) tries.push(await tryIt(id, tries.length + 1));
       return { id, tries };
     }));
     const all = results.flatMap((r) => r.tries);
     const checks = results.map(({ id, tries }) => {
-      const good = tries.filter((t) => t.ok).length;
-      const wrong = tries.flatMap((t, i) => (t.ok ? [] : [`intento ${i + 1} (ia/${id}-${i + 1}.jsonl): ${t.why}`]));
-      return { name: `${TASKS[id].name} (${good} de ${tries.length})`, ok: verdict(tries.map((t) => t.ok)), ...(wrong.length && { detail: wrong.join('\n\n') }) };
+      const wrong = tries.flatMap((t, i) => (t.ok ? [] : [`intento ${i + 1} (${ai}/${id}-${i + 1}.jsonl): ${t.why}`]));
+      return { name: `${TASKS[id].name} (${tries.filter((t) => t.ok).length} de ${tries.length})`, ok: verdict(tries.map((t) => t.ok)), ...(wrong.length && { detail: wrong.join('\n\n') }) };
     });
-    const connected = all.some((t) => t.connected);
-    const usd = all.reduce((sum, t) => sum + t.usd, 0).toFixed(2).replace('.', ',');
+    const usd = all.reduce((sum, t) => sum + (t.usd ?? 0), 0);
     return [{
-      name: `Claude Code ${version.split(' ')[0]}, ${all.find((t) => t.model)?.model ?? MODEL}; ${all.length} encargos, ${usd} $ a precio de API`,
-      checks: [{ name: 'se conecta con el fichero que escribe Atalaya', ok: connected || (all.some((t) => t.ok !== null) ? false : null) }, ...checks],
+      name: [`${title} ${version}`, first.model, `${all.length} encargos`, usd && `${usd.toFixed(2).replace('.', ',')} $ a precio de API`].filter(Boolean).join(', '),
+      checks: [{ name: client ? 'se conecta con el fichero que escribe Atalaya' : 'se conecta, con la entrada puesta a mano: Atalaya aún no escribe su fichero', ok: all.some((t) => t.connected) }, ...checks],
     }];
   } finally { fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 }); }
 }
 
-module.exports = { run, verdict, changesOf, only };
+module.exports = { AIS, run, verdict, changesOf, only };

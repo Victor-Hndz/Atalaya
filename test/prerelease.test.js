@@ -10,7 +10,7 @@ const result = (...oks) => ({ mark: 'abc', seconds: 1, groups: [{ name: 'g', che
 const all = (value) => Object.fromEntries(Object.keys(LANES).map((id) => [id, value]));
 
 test('a lane is good only when everything in it was tried and passed', () => {
-  assert.deepEqual([null, result(), result(true), result(true, null), result(null, false, true)].map(stateOf), ['none', 'none', 'ok', 'part', 'bad']);
+  assert.deepEqual([null, result(), result(null), result(true), result(true, null), result(null, false, true)].map(stateOf), ['none', 'none', 'none', 'ok', 'part', 'bad']);
 });
 
 test('the report says what failed and what is missing before anything good', () => {
@@ -34,4 +34,8 @@ test('what an AI changed without being asked shows, also in another board', () =
   assert.deepEqual(change, { 'a T-1': ['priority'], 'a T-2': ['borrada'], 'b T-1': ['title'], 'a T-3': ['nueva'] });
   assert.equal(only({ 'a T-1': ['priority'] }, { 'a T-1': ['priority'] }), false);
   assert.match(String(only(change, { 'a T-1': ['priority'] })), /a T-2 \(borrada\), b T-1 \(title\), a T-3 \(nueva\)/);
+});
+
+test('what spends the plan of the user only runs when it is named', () => {
+  assert.deepEqual(Object.keys(LANES).filter((id) => LANES[id].asked), ['claude', 'copilot', 'antigravity', 'codex']);
 });
