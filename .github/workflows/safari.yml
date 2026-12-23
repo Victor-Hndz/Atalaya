@@ -1,0 +1,46 @@
+name: Safari
+
+# Safari de verdad en un Mac, y en el iPhone y el iPad de sus simuladores: el carril «safari» de dev/prerelease.js. Solo con una versión:
+# lo lanza release.yml, o quien pasa las pruebas previas. En una PR, únicamente si cambia estas pruebas. Nunca en una normal.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/safari.yml, dev/prerelease/safari.js, dev/prerelease/safari-github.js, dev/prerelease/browsers.js]
+
+permissions:
+  contents: read
+
+jobs:
+  safari:
+    # Por este nombre busca cada parte safari-github.js.
+    name: safari (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Intel: de los ARM GitHub se queda a menudo sin ninguno. En macos-26-intel, el Safari de escritorio no se deja manejar:
+        # https://github.com/actions/runner-images/issues/15262
+        include:
+          - { part: mac, os: macos-15-intel }
+          - { part: iPhone, os: macos-26-intel }
+          - { part: iPad, os: macos-26-intel }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # El commit tal como está subido, no su mezcla con main: es el que busca quien espera el resultado.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: sudo safaridriver --enable
+      - run: node dev/prerelease/safari.js ${{ matrix.part }}
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: safari-${{ matrix.part }}
+          path: dist/prerelease
+          retention-days: 7
+          # Al repetir, el resultado nuevo sustituye al anterior.
+          overwrite: true
