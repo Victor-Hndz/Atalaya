@@ -95,9 +95,12 @@
     session = null;
   }
 
+  // El color de una persona, con la claridad que hace falta para leerse en cada tema.
+  const inkOf = (p) => `oklch(from ${p.color || 'var(--muted)'} clamp(var(--ink-min), l, var(--ink-max)) c h)`;
+
   function personChip(ctx, p, text) {
     const node = ctx.el('span', 'chip', text);
-    node.style.setProperty('--c', p.color || 'var(--muted)');
+    node.style.setProperty('--c', inkOf(p));
     node.style.setProperty('--cs', `color-mix(in srgb, ${p.color || 'var(--muted)'} 16%, transparent)`);
     return node;
   }
@@ -341,7 +344,7 @@
     const node = ctx.el('span', 'chip tone-bad', tx(ctx, 'conflict'));
     for (const p of people) {
       const dot = ctx.el('span', '', ' ●');
-      dot.style.color = p.color || 'var(--muted)';
+      dot.style.color = inkOf(p);
       node.append(dot);
     }
     node.title = tx(ctx, 'conflictHint', people.map((p) => p.name).join(', '), fields.map((f) => fieldName(ctx, f)).join(', '));

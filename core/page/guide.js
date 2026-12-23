@@ -746,7 +746,13 @@ async function closeApp() {
   await savingPrefs;
   await api('POST', '/api/app/stop', {});
   if ($('guideDialog').open) $('guideDialog').close();
-  $('closedNote').hidden = false;
+  showClosed(true);
+}
+
+// El aviso tapa la página: lo que queda debajo no recibe el foco ni los atajos.
+function showClosed(on) {
+  $('closedNote').hidden = !on;
+  for (const id of ['skipLink', 'app']) $(id).inert = on;
 }
 
 // ---------- Tour ----------

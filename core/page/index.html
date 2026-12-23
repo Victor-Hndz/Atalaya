@@ -143,7 +143,7 @@ button.chip:hover { filter: brightness(.95); }
 .archive { display: grid; gap: 12px; max-width: 900px; }
 .archive .list li { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
 .archive .list .row { flex-wrap: nowrap; }
-.side .check { color: var(--muted); font-size: 12.5px; margin: 8px; display: flex; gap: 6px; align-items: center; }
+.side .check { color: var(--muted); font-size: 12.5px; margin: 8px; min-height: 24px; display: flex; gap: 6px; align-items: center; }
 .side-foot { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border); display: grid; gap: 2px; }
 .side-foot > button, .side-me > #meBtn { display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 6px 10px; }
 .ico { display: inline-flex; color: var(--muted); }
@@ -416,7 +416,7 @@ dialog.drawer form { height: 100%; grid-template-columns: minmax(0, 1fr); grid-t
 #viewDialog:has(.keys) { width: min(440px, calc(100vw - 24px)); }
 #viewDialog .box { grid-template-rows: auto minmax(0, 1fr) auto; max-height: calc(100dvh - 34px); }
 /* El margen deja sitio al anillo del foco, que si no se corta. */
-#viewBody { overflow: auto; margin: -4px; padding: 4px; display: grid; gap: 12px; align-content: start; }
+#viewBody { overflow: auto; margin: -4px; padding: 4px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
 #viewBody table, .table { border-collapse: collapse; width: 100%; font-size: 13px; }
 #viewBody th, #viewBody td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
 #viewBody th { color: var(--muted); font-size: 12px; font-weight: 600; }
@@ -536,7 +536,8 @@ details.advanced[open] { display: grid; gap: 6px; }
 #tourBubble h2 { font-size: 17px; }
 #tourBubble p { margin: 0; }
 .closed-note { position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; padding: 24px; background: var(--bg); }
-.closed-note h1, .closed-note p { margin: 0; max-width: 46ch; }
+.closed-note h2, .closed-note p { margin: 0; max-width: 46ch; }
+.closed-note h2 { font-size: 2em; }
 
 /* Avisos */
 /* Por encima del pie y de los botones de un panel, para no taparlos. */
@@ -723,7 +724,7 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
 </div>
 <div class="toasts" id="toasts" popover="manual"></div>
 <div class="sr" id="live" role="status"></div>
-<div class="closed-note" id="closedNote" role="alert" hidden><h1 data-t="closedTitle"></h1><p class="muted" data-t="closedText"></p></div>
+<div class="closed-note" id="closedNote" role="alert" hidden><h2 data-t="closedTitle"></h2><p class="muted" data-t="closedText"></p></div>
 
 <dialog id="cardDialog" class="drawer" aria-labelledby="cardHeading">
   <form id="cardForm" method="dialog">
@@ -3378,7 +3379,7 @@ document.addEventListener('keydown', (e) => {
     if (primary && !primary.disabled) primary.click();
     return;
   }
-  if (top || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  if (top || $('app').inert || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
   const letter = e.ctrlKey || e.metaKey ? e.key.toLowerCase() : '';
   if (letter === 'z' || letter === 'y') { e.preventDefault(); undo('', letter === 'y' || e.shiftKey ? 'redo' : 'undo'); return; }
   if (e.ctrlKey || e.metaKey || e.altKey || prefs.keysOff) return;
@@ -3398,7 +3399,7 @@ const events = new EventSource('/api/events');
 let connected = false;
 events.onmessage = refresh;
 events.onopen = () => {
-  $('closedNote').hidden = true;
+  showClosed(false);
   setOnline(true);
   // Solo se puede cerrar desde aquí la que se arranca como programa, no la demo.
   loadApp();

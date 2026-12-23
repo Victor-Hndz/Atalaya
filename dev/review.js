@@ -21,7 +21,7 @@ const PAGE = path.join(__dirname, 'review.html');
 const STATES = ['', 'ok', 'change'];
 const BODY_BYTES = 100000;
 // Las pantallas que enseñan una respuesta inventada: sus botones no hacen lo que harían de verdad.
-const INVENTED = /\bapi = async|\bviews\.\w+ = |\bpackages = |\bbrokenExtensions = |\bguideSetup\b|\bboard\.columns = /;
+const INVENTED = /\bapi = async|\bviews\.\w+ = |\bpackages = |\bbrokenExtensions = |\bguideSetup\b|\bboard\.(columns|ext) = /;
 
 /** @param {string} message @param {number} status */
 const fail = (message, status) => Object.assign(new Error(message), { status });
