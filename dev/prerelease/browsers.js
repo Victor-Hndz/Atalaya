@@ -7,9 +7,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { createServer } = require('../../core/server.js');
 const { findBrowser } = require('../../app/browser.js');
-const { readExamples, demoUser, fillData, fakeHome } = require('../sample.js');
+const { startSample } = require('../sample.js');
 const { SCREENS } = require('../screens.js');
 // Por su ruta, para que npm run types no entre en a11y.js, que está excluido.
 const { audit } = require(path.join(__dirname, '..', 'a11y.js'));
@@ -36,22 +35,6 @@ function playwright() {
   const lib = require(folder);
   if (!['firefox', 'webkit'].every((name) => fs.existsSync(lib[name].executablePath()))) execFileSync(process.execPath, [path.join(folder, 'cli.js'), 'install', 'firefox', 'webkit'], { stdio: 'inherit' });
   return lib;
-}
-
-// Una Atalaya con los datos de ejemplo, en un equipo de mentira.
-async function startSample(root, lang) {
-  const dataDir = path.join(root, 'datos');
-  fillData(dataDir, { user: demoUser(lang), boards: readExamples(lang), prefs: { lang, theme: 'light', board: 'demo-web' } });
-  const server = createServer(dataDir, { ...fakeHome(root), services: { docker: { run: async () => { throw Object.assign(new Error('docker is not running'), { status: 409 }); } }, places: async () => [] } });
-  await new Promise((ok) => server.listen(0, '127.0.0.1', () => ok(null)));
-  const url = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}/`;
-  const call = async (method, route, body) => {
-    const res = await fetch(`${url}api/${route}`, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
-    if (!res.ok) throw new Error(`${method} ${route}: ${res.status} ${await res.text()}`);
-    return res.json();
-  };
-  const cards = async () => (await call('GET', 'boards/demo-web')).board.cards;
-  return { url, call, cards, card: async (id) => (await cards()).find((c) => c.id === id), close: () => { server.close(); server.closeAllConnections(); } };
 }
 
 const READY = 'typeof board === "object" && Boolean(board) && Boolean(document.querySelector("#columns > *"))';

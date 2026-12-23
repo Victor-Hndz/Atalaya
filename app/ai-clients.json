@@ -16,6 +16,7 @@
     { "id": "gemini", "name": "Gemini (Antigravity)", "files": ["~/.gemini/config/mcp_config.json"] },
     { "id": "gemini-cli", "name": "Gemini CLI", "files": ["~/.gemini/settings.json"], "detect": "~/.gemini/settings.json" },
     { "id": "copilot", "name": "GitHub Copilot (VS Code, CLI)", "files": ["~/.copilot/mcp-config.json"], "entry": { "type": "stdio", "tools": ["*"] } },
+    { "id": "codex", "name": "Codex", "files": ["~/.codex/config.toml"] },
     { "id": "cursor", "name": "Cursor", "files": ["~/.cursor/mcp.json"] }
   ],
   "chats": ["Microsoft Copilot", "Gemini", "ChatGPT"]
