@@ -13,7 +13,9 @@
       invite: 'Invitar a otras personas', giveAccess: 'Da acceso a la carpeta «{0}», con permiso para editar. En OneDrive: botón derecho sobre ella y «Compartir». Si es una biblioteca de SharePoint de tu equipo, ya lo tienen.', showFolder: 'Ver la carpeta', sendInvite: 'Envíales la invitación, con los pasos y el código que abre el tablero. Mejor por un chat o un correo que dejarla en la misma carpeta.', copyInvite: 'Copiar la invitación', inviteCopied: 'Invitación copiada: pégala en un correo o un chat',
       invitation: 'Te invito al tablero «{0}» de Atalaya.\n\n1. Te he compartido la carpeta «{1}». Si es de OneDrive, ábrela en la web y pulsa «Agregar acceso directo a Mis archivos»; si no, haz que se sincronice con tu equipo.\n2. Si no tienes Atalaya, descárgala de {2}\n3. En Atalaya, abre «Extensiones», en el menú de la izquierda, y activa «Compartir tableros».\n4. Pulsa «Unirme a un tablero» y pega este mensaje entero. Si acabas de añadir la carpeta, puede tardar un minuto en llegar.\n\nCódigo: {3}\n\nEl tablero va cifrado y este código lo abre: no lo publiques.', invitationPlain: 'Te invito al tablero «{0}» de Atalaya.\n\n1. Te he compartido la carpeta «{1}». Si es de OneDrive, ábrela en la web y pulsa «Agregar acceso directo a Mis archivos»; si no, haz que se sincronice con tu equipo.\n2. Si no tienes Atalaya, descárgala de {2}\n3. En Atalaya, abre «Extensiones», en el menú de la izquierda, y activa «Compartir tableros».\n4. Pulsa «Unirme a un tablero»: «{0}» aparecerá en la lista. Si acabas de añadir la carpeta, puede tardar un minuto.',
       paste: 'Pega aquí la invitación', pasteHelp: 'El mensaje entero, o solo su código. Atalaya busca la carpeta en este equipo.', needsInvite: 'Cifrado: pega su invitación para entrar', folderIf: 'Ruta de la carpeta, si no la encuentra', others: 'Los que hay en tus carpetas',
-      sealed: 'Va cifrado: quien vea la carpeta sin la invitación no puede leerlo ni cambiarlo. Sí se ven el nombre de la carpeta y cuándo cambia.', plain: 'Va sin cifrar: se compartió con una versión anterior y lo lee quien vea la carpeta. Para cifrarlo, deja de compartirlo, compártelo otra vez, envía la invitación nueva y borra la carpeta de antes.', locked: 'Falta la clave de este tablero en este equipo, así que no se lee ni se envía nada. Pide la invitación a otra persona y únete otra vez desde un tablero nuevo.',
+      sealed: 'Va cifrado: quien vea la carpeta sin la invitación no puede leerlo ni cambiarlo. Sí se ven el nombre de la carpeta y cuándo cambia.', plain: 'Va sin cifrar: se compartió con una versión anterior y lo lee quien vea la carpeta.', encrypt: 'Cifrar este tablero', encryptConfirm: 'Se comparte de nuevo en la misma carpeta, ahora con clave. Después envía la invitación nueva a los demás: hasta que entren con ella siguen en la copia de antes, y lo que cambien allí no te llega.', encrypted: 'Ya va cifrado. Envía la invitación nueva a los demás.',
+      old: 'La copia de antes, sin cifrar, sigue en la carpeta. Cuando todos hayan entrado con la invitación nueva, bórrala.', forget: 'Borrar la copia sin cifrar', forgetConfirm: 'Se borra de la carpeta para todos y no se puede deshacer. Quien no haya entrado con la invitación nueva se queda con su tablero, pero la próxima vez que abra Atalaya volverá a escribir en la carpeta lo suyo sin cifrar.', forgotten: 'Copia sin cifrar borrada',
+      locked: 'Falta la clave de este tablero en este equipo, así que no se lee ni se envía nada. La lleva su invitación: pídesela a cualquiera que esté en el tablero.', unlock: 'Abrir el tablero', unlockHelp: 'El mensaje entero, o solo su código. Lo que hayas creado aquí mientras tanto se manda a los demás; en lo que hayas cambiado, se queda lo que tengan ellos.', unlocked: 'El tablero vuelve a estar al día',
       outTitle: 'Quitar a una persona', out: 'Quítale el acceso a la carpeta. Si además puede haber guardado una copia de la invitación y volver a ver la carpeta, comparte el tablero de nuevo: tendrá otra clave.',
       extGo: 'Con el tablero van las extensiones que tiene activas, con sus ajustes: {0}.', extPrivate: 'Extensiones privadas', extPrivateHelp: 'Si no la marcas, su nombre, sus ajustes y sus datos se quedan en este equipo.',
       extKept: 'Se quedan en este equipo', extSend: 'Compartir también', extSendConfirm: 'Su nombre, sus ajustes y sus datos en las tarjetas irán a la carpeta. No se puede quitar después: los demás ya lo tendrán.', extSent: '«{0}» ya se comparte',
@@ -48,7 +50,9 @@
       invite: 'Invite other people', giveAccess: 'Give access to the folder "{0}", with permission to edit. In OneDrive: right-click it and choose "Share". If it is a SharePoint library of your team, they already have it.', showFolder: 'See the folder', sendInvite: 'Send them the invitation, with the steps and the code that opens the board. A chat or an email is better than leaving it in the same folder.', copyInvite: 'Copy the invitation', inviteCopied: 'Invitation copied: paste it in an email or a chat',
       invitation: 'I invite you to the board "{0}" in Atalaya.\n\n1. I have shared the folder "{1}" with you. If it is in OneDrive, open it on the web and choose "Add shortcut to My files"; if not, make it sync to your computer.\n2. If you do not have Atalaya, download it from {2}\n3. In Atalaya, open "Extensions", in the menu on the left, and turn on "Share boards".\n4. Press "Join a board" and paste this whole message. If you have just added the folder, it may take a minute to arrive.\n\nCode: {3}\n\nThe board is encrypted and this code opens it: do not publish it.', invitationPlain: 'I invite you to the board "{0}" in Atalaya.\n\n1. I have shared the folder "{1}" with you. If it is in OneDrive, open it on the web and choose "Add shortcut to My files"; if not, make it sync to your computer.\n2. If you do not have Atalaya, download it from {2}\n3. In Atalaya, open "Extensions", in the menu on the left, and turn on "Share boards".\n4. Press "Join a board": "{0}" will be in the list. If you have just added the folder, it may take a minute.',
       paste: 'Paste the invitation here', pasteHelp: 'The whole message, or only its code. Atalaya looks for the folder on this computer.', needsInvite: 'Encrypted: paste its invitation to join', folderIf: 'Path of the folder, if it does not find it', others: 'The ones in your folders',
-      sealed: 'It is encrypted: whoever sees the folder without the invitation cannot read it or change it. The name of the folder and when it changes can be seen.', plain: 'It is not encrypted: it was shared with an earlier version, and whoever sees the folder can read it. To encrypt it, stop sharing it, share it again, send the new invitation and delete the earlier folder.', locked: 'The key of this board is missing on this computer, so nothing is read or sent. Ask someone else for the invitation and join again from a new board.',
+      sealed: 'It is encrypted: whoever sees the folder without the invitation cannot read it or change it. The name of the folder and when it changes can be seen.', plain: 'It is not encrypted: it was shared with an earlier version, and whoever sees the folder can read it.', encrypt: 'Encrypt this board', encryptConfirm: 'It is shared again in the same folder, now with a key. Then send the new invitation to the others: until they join with it they stay on the earlier copy, and what they change there does not reach you.', encrypted: 'It is encrypted now. Send the new invitation to the others.',
+      old: 'The earlier copy, not encrypted, is still in the folder. When everybody has joined with the new invitation, delete it.', forget: 'Delete the copy that is not encrypted', forgetConfirm: 'It is deleted from the folder for everybody and cannot be undone. Whoever has not joined with the new invitation keeps their board, but the next time they open Atalaya it will write their part to the folder again, not encrypted.', forgotten: 'Copy deleted',
+      locked: 'The key of this board is missing on this computer, so nothing is read or sent. Its invitation carries it: ask anyone on the board for it.', unlock: 'Open the board', unlockHelp: 'The whole message, or only its code. What you created here in the meantime is sent to the others; where you changed something, theirs stays.', unlocked: 'The board is up to date again',
       outTitle: 'Remove a person', out: 'Take away their access to the folder. If they may also have kept a copy of the invitation and see the folder again, share the board once more: it will have another key.',
       extGo: 'The extensions turned on in the board go with it, with their settings: {0}.', extPrivate: 'Private extensions', extPrivateHelp: 'If you do not tick it, its name, settings and data stay on this computer.',
       extKept: 'They stay on this computer', extSend: 'Share it too', extSendConfirm: 'Its name, its settings and its data in the cards will go to the folder. It cannot be taken back later: the others will already have it.', extSent: '"{0}" is now shared',
@@ -95,9 +99,12 @@
     session = null;
   }
 
+  // El color de una persona, con la claridad que hace falta para leerse en cada tema.
+  const inkOf = (p) => `oklch(from ${p.color || 'var(--muted)'} clamp(var(--ink-min), l, var(--ink-max)) c h)`;
+
   function personChip(ctx, p, text) {
     const node = ctx.el('span', 'chip', text);
-    node.style.setProperty('--c', p.color || 'var(--muted)');
+    node.style.setProperty('--c', inkOf(p));
     node.style.setProperty('--cs', `color-mix(in srgb, ${p.color || 'var(--muted)'} 16%, transparent)`);
     return node;
   }
@@ -289,15 +296,40 @@
     return list;
   }
 
+  async function changeShare(ctx, route, body, done) {
+    await ctx.api('POST', ctx.url(route), body);
+    ctx.toast(tx(ctx, done));
+    await ctx.refresh();
+    openStatus(latest);
+  }
+
+  // La invitación lleva la clave que falta: se pega aquí mismo.
+  function unlockBox(ctx) {
+    const invite = Object.assign(ctx.el('textarea'), { rows: 3, spellcheck: false });
+    const row = ctx.el('div', 'row');
+    row.append(ctx.button(tx(ctx, 'unlock'), () => ctx.run(changeShare(ctx, 'unlock', { invite: invite.value }, 'unlocked')), 'primary'));
+    return [field(ctx, tx(ctx, 'paste'), invite, tx(ctx, 'unlockHelp')), row];
+  }
+
   function openStatus(ctx) {
     const v = ctx.view;
     const epic = ctx.board.epics.find((e) => e.id === v.epic);
     const panel = ctx.el('div', 'panel');
+    // Un botón que pregunta, lo hace y vuelve a enseñar cómo queda.
+    const act = (key, route, done, className) => {
+      const row = ctx.el('div', 'row');
+      row.append(ctx.button(tx(ctx, key), async () => {
+        if (await ctx.ask({ title: tx(ctx, key), text: tx(ctx, `${key}Confirm`), ok: tx(ctx, key), danger: className === 'danger' })) ctx.run(changeShare(ctx, route, {}, done));
+      }, className));
+      return row;
+    };
     panel.append(
       ctx.el('div', 'subline', tx(ctx, 'where', v.folder)),
       ctx.el('div', 'subline', tx(ctx, 'what', v.epic ? tx(ctx, 'epic', `${v.epic} ${epic?.title ?? ''}`) : tx(ctx, 'whole'))),
       ctx.el('div', 'subline', tx(ctx, 'count', v.entries)),
       ctx.el('p', v.locked ? 'note tone-bad' : v.encrypted ? 'muted' : 'note tone-warn', tx(ctx, v.locked ? 'locked' : v.encrypted ? 'sealed' : 'plain')),
+      ...(v.locked ? unlockBox(ctx) : v.encrypted ? [] : [act('encrypt', 'encrypt', 'encrypted', 'primary')]),
+      ...(v.old ? [ctx.el('p', 'note tone-warn', tx(ctx, 'old')), act('forget', 'forget', 'forgotten', 'danger')] : []),
       ...(v.online ? [inviteBox(ctx)] : []),
       ...(v.private?.length ? [ctx.el('h3', '', tx(ctx, 'extKept')), privateList(ctx, v.private)] : []),
       ctx.el('h3', '', tx(ctx, 'people')),
@@ -341,7 +373,7 @@
     const node = ctx.el('span', 'chip tone-bad', tx(ctx, 'conflict'));
     for (const p of people) {
       const dot = ctx.el('span', '', ' ●');
-      dot.style.color = p.color || 'var(--muted)';
+      dot.style.color = inkOf(p);
       node.append(dot);
     }
     node.title = tx(ctx, 'conflictHint', people.map((p) => p.name).join(', '), fields.map((f) => fieldName(ctx, f)).join(', '));
@@ -426,7 +458,8 @@
       [/^the folder is inside a git repository .+$/, 'la carpeta está dentro de un repositorio de git que no la ignora: elige otra'],
       [/^that is not an invitation: .+$/, 'eso no es una invitación: pega el mensaje entero, con su código'], [/^that shared board is not in the folders .+$/, 'ese tablero no está todavía en las carpetas de este equipo: espera a que se sincronice o escribe la ruta de su carpeta'],
       [/^the invitation does not open that board: .+$/, 'esa invitación no abre el tablero: pide otra a quien te invitó'], [/^this board is encrypted: .+$/, 'ese tablero va cifrado: hace falta su invitación'],
-      [/^already joined in the board (.+)$/, 'ya estás en ese tablero compartido, en «$1»'], [/^this board is already shared$/, 'este tablero ya está compartido'], [/^this board is not shared$/, 'este tablero no está compartido'],
+      [/^already joined in the board (.+)$/, 'ya estás en ese tablero compartido, en «$1»'], [/^this board is already shared$/, 'este tablero ya está compartido'], [/^this board is not shared$/, 'este tablero no está compartido'], [/^this board is already encrypted$/, 'este tablero ya va cifrado'], [/^that invitation is for another board$/, 'esa invitación es de otro tablero'],
+      [/^there is no earlier copy to delete$/, 'ya no hay ninguna copia sin cifrar que borrar'], [/^this board is not missing its key$/, 'a este tablero no le falta la clave'],
       [/^join from an empty board: .+$/, 'únete desde un tablero vacío: este ya tiene tarjetas o épicas'], [/^shared board not found: .+$/, 'en esa carpeta no está ese tablero compartido'],
       [/^no conflict on (\S+) of (\S+)$/, 'ese conflicto de $2 ya está resuelto'], [/^value must be one of the values in conflict.*$/, 'elige uno de los valores en conflicto'],
     ] },

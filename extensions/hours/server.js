@@ -125,7 +125,7 @@ function normalizeWorkday(input, current, error = (m) => Object.assign(new Error
     }).sort((a, b) => a.from.localeCompare(b.from));
   }
   if (Array.isArray(input.holidays)) {
-    workday.holidays = input.holidays.map((h) => ({ date: date(h.date, 'holiday'), reason: String(h.reason ?? '') })).sort((a, b) => a.date.localeCompare(b.date));
+    workday.holidays = input.holidays.map((h) => ({ date: date(h.date, 'holiday'), reason: String(h.reason ?? ''), ...(h.auto ? { auto: true } : {}) })).sort((a, b) => a.date.localeCompare(b.date));
   }
   if (Array.isArray(input.special)) {
     workday.special = input.special.map((s) => ({
@@ -167,6 +167,59 @@ function summary(board, from, to, now, workday) {
     done: cards.filter((c) => c.steps.some((s) => done.has(s.column))).map((c) => c.id),
     blocked: board.cards.filter((c) => c.blocked).map((c) => ({ id: c.id, title: c.title, blocked: c.blocked })),
   };
+}
+
+// Los festivos de España por municipio, de festivos.io (CC BY 4.0, sacados de los boletines oficiales). Solo se piden cuando el
+// usuario pulsa el botón, y lo único que se envía es el código INE del municipio. null: ese año no está publicado.
+async function festivos(ctx, file) {
+  const failed = (why) => ctx.error(`festivos.io does not answer (${why})`, 502);
+  try {
+    const res = await (ctx.services.fetch ?? fetch)(`https://festivos.io/v1/${file}`, { headers: { 'user-agent': 'atalaya' }, signal: AbortSignal.timeout(20000) });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(String(res.status));
+    return await res.json();
+  } catch (e) {
+    throw failed(e.name === 'TimeoutError' ? 'timeout' : e.cause?.code ?? e.message);
+  }
+}
+
+// Los municipios por provincia: [{ name, towns: [[código, nombre]] }], por orden alfabético.
+async function towns(ctx) {
+  const list = (await festivos(ctx, 'ref/municipios.json'))?.municipalities;
+  if (!Array.isArray(list)) throw ctx.error('festivos.io does not answer (no towns)', 502);
+  const provinces = new Map();
+  for (const t of list) {
+    const name = String(t.province_name);
+    provinces.set(name, [...(provinces.get(name) ?? []), [String(t.ine), String(t.name)]]);
+  }
+  const byName = new Intl.Collator('es').compare;
+  return [...provinces].map(([name, items]) => ({ name, towns: items.sort((a, b) => byName(a[1], b[1])) })).sort((a, b) => byName(a.name, b.name));
+}
+
+// Los festivos de un municipio, de hoy al final del año que viene: los pasados no, que cambiarían horas ya contadas.
+// noLocal: los años publicados a los que les faltan los locales; missing: los que aún no están.
+async function holidaysOf(ctx, town) {
+  if (!/^\d{5}$/.test(String(town ?? ''))) throw ctx.error(`invalid town (${town}), use its five-digit INE code`);
+  const from = localDate(ctx.now());
+  const year = ctx.now().getFullYear();
+  /** @type {{ holidays: { date: string, reason: string, level: string }[], noLocal: number[], missing: number[] }} */
+  const found = { holidays: [], noLocal: [], missing: [] };
+  for (const y of [year, year + 1]) {
+    const list = (await festivos(ctx, `${y}/municipio/${town}.json`))?.holidays;
+    if (!Array.isArray(list)) {
+      found.missing.push(y);
+      continue;
+    }
+    if (!list.some((h) => h.level === 'local')) found.noLocal.push(y);
+    for (const h of list) {
+      if (!DATE.test(String(h.date)) || h.date < from) continue;
+      // localities: solo es festivo en esos núcleos del municipio.
+      const reason = String(h.name?.es ?? Object.values(h.name ?? {})[0] ?? '') + (h.localities?.length ? ` (${h.localities.join(', ')})` : '');
+      found.holidays.push({ date: h.date, reason, level: ['local', 'regional'].includes(h.level) ? h.level : 'national' });
+    }
+  }
+  if (found.missing.length === 2) throw ctx.error(`festivos.io has no holidays for ${town}`, 404);
+  return found;
 }
 
 /** @type {import('../atalaya').Tool['inputSchema']} */
@@ -216,6 +269,8 @@ module.exports = {
       ctx.commit();
       return { workday };
     },
+    'GET towns': async (ctx) => ({ provinces: await towns(ctx) }),
+    'GET holidays': (ctx) => holidaysOf(ctx, ctx.query.town),
     'GET summary': (ctx) => {
       const date = localDate(ctx.now());
       return summary(ctx.board, ctx.query.from ?? date, ctx.query.to ?? date, ctx.now(), workdayOf(ctx));

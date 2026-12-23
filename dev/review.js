@@ -15,13 +15,13 @@ const path = require('node:path');
 const { createServer } = require('../core/server.js');
 const { openInBrowser } = require('../app/browser.js');
 const { readExamples, demoUser, fillData, fakeHome } = require('./sample.js');
-const { GROUPS, SCREENS } = require('./screens.js');
+const { GROUPS, SCREENS, BRIEFS } = require('./screens.js');
 
 const PAGE = path.join(__dirname, 'review.html');
 const STATES = ['', 'ok', 'change'];
 const BODY_BYTES = 100000;
 // Las pantallas que enseñan una respuesta inventada: sus botones no hacen lo que harían de verdad.
-const INVENTED = /\bapi = async|\bviews\.\w+ = |\bpackages = |\bbrokenExtensions = |\bguideSetup\b|\bboard\.columns = /;
+const INVENTED = /\bapi = async|\bviews\.\w+ = |\bpackages = |\bbrokenExtensions = |\bguideSetup\b|\bboard\.(columns|ext) = /;
 
 /** @param {string} message @param {number} status */
 const fail = (message, status) => Object.assign(new Error(message), { status });
@@ -84,7 +84,7 @@ function createReview({ root, notesFile, lang: firstLang = 'es' }) {
       const route = `${req.method} ${url.pathname}`;
       if (route === 'GET /review') return res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(fs.readFileSync(PAGE));
       if (route === 'GET /review/screens') {
-        const screens = Object.entries(GROUPS).flatMap(([group, list]) => Object.entries(list).map(([name, steps]) => ({ group, name, steps, invented: INVENTED.test(steps) })));
+        const screens = Object.entries(GROUPS).flatMap(([group, list]) => Object.entries(list).map(([name, steps]) => ({ group, name, steps, brief: BRIEFS[name], invented: INVENTED.test(steps) })));
         return reply(200, { lang: firstLang, screens, notes });
       }
       if (route === 'POST /review/restart') { restart(await readJson(req)); return reply(200, {}); }

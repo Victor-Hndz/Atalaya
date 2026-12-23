@@ -2,6 +2,7 @@
 // El informe de las pruebas previas: lo que no se ha probado nunca puede pasar por bueno.
 
 const fs = require('node:fs');
+const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
@@ -9,6 +10,7 @@ const assert = require('node:assert/strict');
 const { stateOf, report, LANES } = require('../dev/prerelease.js');
 const { verdict, changesOf, only, strayed } = require('../dev/prerelease/ai.js');
 const safari = require('../dev/prerelease/safari-github.js');
+const { twiceIfLost, openSafari } = require('../dev/prerelease/safari.js');
 
 const result = (...oks) => ({ mark: 'abc', seconds: 1, groups: [{ name: 'g', checks: oks.map((ok) => ({ name: 'algo', ok, detail: ok ? '' : '<b>roto</b>' })) }] });
 const all = (value) => Object.fromEntries(Object.keys(LANES).map((id) => [id, value]));
@@ -102,4 +104,47 @@ test('Safari only tries what is on GitHub, and keeps what it already said of the
   assert.deepEqual((await onGitHub(t, [good], { pushed: 'def' })).seen, [null]);
   const again = await onGitHub(t, [good], { runs: [{ databaseId: 5, status: 'completed', conclusion: 'success' }] });
   assert.deepEqual([again.asked, again.seen], [[], [true, true, true]]);
+});
+
+test('a Safari session that dies is opened again and that part repeated, only once', async () => {
+  const go = async (/** @type {boolean[]} */ lives) => {
+    const did = [];
+    const found = await twiceIfLost(async () => { did.push('run'); return did.length; }, async () => Boolean(lives.shift()), async () => { did.push('open'); });
+    return [found, did.join(' ')];
+  };
+  assert.deepEqual(await go([true]), [1, 'run']);
+  assert.deepEqual(await go([false, false]), [3, 'run open run']);
+});
+
+test('in Safari a first page that loads too slowly is asked for once more, and pressing a link runs nothing in the page that is leaving', async (t) => {
+  // Un safaridriver de mentira: tras pulsar, y hasta que cambia la dirección, cualquier script se queda sin respuesta, como el de verdad.
+  let pressed = false;
+  let left = 2;
+  let loads = 0;
+  const ran = [];
+  const driver = http.createServer((req, res) => {
+    const answer = (/** @type {any} */ value) => res.end(JSON.stringify({ value }));
+    const route = `${req.method} ${req.url?.replace('/session/1', '')}`;
+    if (route === 'POST /session') return answer({ sessionId: '1', capabilities: {} });
+    if (route === 'POST /url' && (loads++ === 0 || loads > 2)) return answer({ error: 'timeout', message: '' });
+    if (route === 'POST /actions') pressed = true;
+    if (route === 'GET /url') {
+      if (pressed && left-- > 0) return answer({ error: 'no such window', message: '' });
+      return answer(`http://x/es/${pressed ? 'guide' : 'index'}.html`);
+    }
+    if (route === 'POST /execute/async') { const leaving = pressed && left >= 0; ran.push(leaving); return leaving ? undefined : answer({ value: pressed || [5, 5, true], errors: [] }); }
+    return answer(null);
+  });
+  await new Promise((ok) => driver.listen(4799, '127.0.0.1', () => ok(null)));
+  t.after(() => { driver.close(); driver.closeAllConnections(); });
+  const { newPage, taps } = await openSafari({}, { touch: true });
+  const page = newPage();
+  await page.goto('http://x/es/index.html');
+  assert.equal(loads, 2);
+  await assert.rejects(page.goto('http://x/es/index.html'), /timeout/);
+  assert.equal(loads, 4);
+  ran.length = 0;
+  await page.click('nav a');
+  await page.waitForURL('**/guide.html');
+  assert.deepEqual([ran, taps.missed], [[false, false], 0]);
 });

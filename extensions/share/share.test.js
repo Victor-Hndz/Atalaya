@@ -508,6 +508,7 @@ test('someone without the key cannot write anything the others accept, nor bring
   await sync('ana');
   assert.equal((await read('ana', ana)).board.title, 'Cifrado');
 
+  const key = fs.readFileSync(path.join(people.ana.dir, 'ext', 'share', share.id, 'key'), 'utf8');
   // Sin su clave (una copia a medias de los datos), el tablero sigue aquí pero no se lee ni se escribe nada en la carpeta.
   await new Promise((ok) => people.ana.server.close(ok));
   fs.rmSync(path.join(people.ana.dir, 'ext', 'share', share.id, 'key'));
@@ -518,6 +519,17 @@ test('someone without the key cannot write anything the others accept, nor bring
   const { board, views } = await read('ana', ana);
   assert.deepEqual([board.cards.map((c) => c.title), views.share.locked, views.share.online], [['Buena', 'Sin clave'], true, false]);
   assert.deepEqual(fs.readdirSync(path.join(place, share.id)).map((f) => fs.readFileSync(path.join(place, share.id, f), 'utf8')), before);
+
+  // La invitación devuelve la clave: solo la suya, y lo creado mientras tanto llega a los demás.
+  const unlock = (invite) => api('ana', 'POST', `/api/boards/${ana}/ext/share/unlock`, { invite });
+  for (const [invite, status] of [['nada', 400], [codeOf(require('node:crypto').randomUUID(), key), 409], [codeOf(share.id, newKey()), 400]]) assert.equal((await unlock(invite)).status, status);
+  assert.equal((await read('ana', ana)).views.share.locked, true);
+  assert.equal((await unlock(codeOf(share.id, key))).status, 200);
+  assert.equal((await read('ana', ana)).views.share.locked, false);
+  assert.equal((await unlock(codeOf(share.id, key))).status, 409);
+  const luis = await newBoard('luis', 'x');
+  assert.equal((await join('luis', luis, 'ana', ana, place)).status, 200);
+  assert.deepEqual((await read('luis', luis)).board.cards.map((c) => c.title), ['Buena', 'Sin clave']);
 });
 
 test('a board shared by an earlier version, not encrypted, still works and can be joined', async () => {
@@ -542,4 +554,20 @@ test('a board shared by an earlier version, not encrypted, still works and can b
   assert.match(fs.readFileSync(path.join(place, id, 'journal-luis-pc2.jsonl'), 'utf8'), /"Nueva"/);
   assert.equal((await api('luis', 'GET', `/api/boards/${luis}/ext/share/invite`)).body.code, '');
   assert.equal(PLAIN.node('Ana', 'PC 1'), 'ana-pc-1');
+
+  // Cifrarlo: se comparte otra vez en la misma carpeta y la copia de antes se queda hasta que se borra a propósito.
+  const ask = (route, body = {}) => api('luis', 'POST', `/api/boards/${luis}/ext/share/${route}`, body);
+  assert.equal((await ask('forget')).status, 409);
+  const done = (await ask('encrypt')).body.share;
+  assert.notEqual(done.id, id);
+  assert.deepEqual((await read('luis', luis)).views.share.old, true);
+  assert.equal((await ask('encrypt')).status, 409);
+  assert.ok(fs.existsSync(path.join(place, id, 'share.json')));
+  assert.doesNotMatch(fs.readdirSync(path.join(place, done.id)).map((f) => fs.readFileSync(path.join(place, done.id, f), 'utf8')).join(), /Vieja|Nueva|Luis/);
+  const again = await newBoard('ana', 'y');
+  assert.equal((await join('ana', again, 'luis', luis, place)).status, 200);
+  assert.deepEqual((await read('ana', again)).board.cards.map((c) => c.title), ['Vieja', 'Nueva']);
+  assert.equal((await ask('forget')).status, 200);
+  assert.deepEqual(fs.readdirSync(place), [done.id]);
+  assert.equal((await read('luis', luis)).views.share.old, false);
 });

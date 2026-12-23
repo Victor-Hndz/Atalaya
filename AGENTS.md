@@ -13,7 +13,7 @@ Atalaya is a local Kanban board and task manager: a small Node server with no de
 - **Generic core.** No company names, URLs, workflows or team fields in `core/` or `mcp/`. The AI apps Atalaya can connect to are data, in `app/ai-clients.json`.
 - **The user's computer is theirs.** Shortcuts and the settings of an AI app change only when the user presses the button, and only Atalaya's own entry. Tests pass `home` and `folders` to `createServer`, never the real ones.
 - **Accessible.** The page keeps WCAG 2.2 AA: everything works with the keyboard and without dragging. `node dev/a11y.js` must end without problems.
-- **Every screen is in the walkthrough.** With every change, check whether `dev/screens.js` needs something: a new view, dialog, menu or state gets its entry, and one that changes or goes away is updated. `dev/review.js` and `dev/a11y.js` only see what is there. If a new screen needs data the examples do not have, add it to `dev/examples/` in both languages.
+- **Every screen is in the walkthrough.** With every change, check whether `dev/screens.js` needs something: a new view, dialog, menu or state gets its entry and its line in `BRIEFS` (what to try there), and one that changes or goes away is updated. `dev/review.js` and `dev/a11y.js` only see what is there. If a new screen needs data the examples do not have, add it to `dev/examples/` in both languages.
 - **Code and docs for agents in English; page texts in `TEXTS`** (Spanish and English). These docs are never served by HTTP.
 
 ## Test

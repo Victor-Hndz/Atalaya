@@ -14,11 +14,11 @@ In the shared folder, one subfolder per shared board (`<folder>/<shareId>/`):
 
 `box` is encrypted (see [Security](#security)). `<node>` is 16 hexadecimal digits: an HMAC, with the key of the board, of the user id and the computer name. It is always the same for that person on that computer, different on another one, and says neither. Two people with the same user id and computer name would write the same journal.
 
-**Boards shared by earlier versions** (`format: 1`) stay as they were, with no `box`: the same content in plain JSON, and `<node>` is `<user id>-<computer name>`. They keep working and can still be joined without an invitation. They are not converted: to encrypt one, stop sharing it, share it again, send the new invitation and delete the earlier folder.
+**Boards shared by earlier versions** (`format: 1`) stay as they were, with no `box`: the same content in plain JSON, and `<node>` is `<user id>-<computer name>`. They keep working and can still be joined without an invitation. They are never converted on their own: someone on the board presses "Encrypt this board" (`encrypt`, below).
 
 Each server keeps its own journal at `<data>/ext/share/<shareId>/journal-<node>.jsonl` and copies the new bytes to the shared folder. If the copy in the folder disappears or shrinks (OneDrive restore, someone deleted it), it is written again from the local one. The board file `boards/<id>.json` is only a cache: the shared state is what the journals say.
 
-On the board, `board.extensions.share` holds the local settings `{folder, id, epic, encrypted, private}`; they are never shared. The key is not there but in `<data>/ext/share/<shareId>/key`, so it does not go out in a JSON copy, in the history or in what an AI reads.
+On the board, `board.extensions.share` holds the local settings `{folder, id, epic, encrypted, private, old}`; they are never shared. `old` is the id of the unencrypted copy still in the folder after `encrypt`. The key is not there but in `<data>/ext/share/<shareId>/key`, so it does not go out in a JSON copy, in the history or in what an AI reads.
 
 **What stays on this computer:** the settings marked `private: true` in an `extension.json`, and the private extensions (not from a public repository: [extensions.md](extensions.md)) that are not in `private`, the list of those the user chose to share. For those nothing goes to the journal: not their name, their settings, their board data nor their card fields. Without `private` (a board shared before it existed) everything goes, as always: taking it out later would look like a deletion to the others.
 
@@ -37,7 +37,7 @@ On the board, `board.extensions.share` holds the local settings `{folder, id, ep
 
 - **Taking someone out:** take away their access to the folder. If they may see it again and kept the invitation, share the board once more: a new share has a new key.
 - **Losing the key:** any member can copy the invitation again. If no computer has it, the folder cannot be read, but every member still has their own copy of the board.
-- **A computer without its key** (a partial copy of the data): `views.share.locked`. Nothing is read or written, above all nothing in plain text.
+- **A computer without its key** (a partial copy of the data): `views.share.locked`. Nothing is read or written, above all nothing in plain text. Pasting the invitation (`unlock`) puts the key back.
 - On each computer, `~/.atalaya` is not encrypted: neither the boards nor the own journal nor the key.
 - **If it changes:** the algorithm goes with `v`. Never write plain text to a board that has a key, nor accept a line without a box.
 
@@ -114,6 +114,8 @@ The server reads the shared folder every 2 seconds and appends each local write 
 - **Join** (`POST …/ext/share/join {invite, folder?}`; `invite` is the code or the whole message, and without `folder` it is looked for in the synced folders and in their direct subfolders. For one without encryption, `GET …/ext/share/folder?path=` lists and `{folder, id}` joins): only from an empty board (no cards, no epics), and only once per Atalaya (409 if another of its boards is already in it: two boards would write the same journal). The page joins from a new board when the current one is not empty.
 - **A private extension, later** (`POST …/ext/share/private {name}`): from then on it goes, with what the board already has. There is no way back, as the others already have it.
 - **Shared → private** (`POST …/ext/share/stop`): the board keeps a local copy and stops syncing; the presence file is deleted. The others keep going.
+- **Encrypt one of an earlier version** (`POST …/ext/share/encrypt`; 409 if it already is): shares it again in the same folder, with a key and a new id. The plain copy stays, because the others are still on it until they join with the new invitation; `POST …/ext/share/forget` deletes it from the folder, only when the user asks (409 if there is none).
+- **Put the key back** (`POST …/ext/share/unlock {invite}`): the invitation has to be for that board and open its `share.json` before the key is saved. Cards and epics created here meanwhile are sent; in the others, what the shared board says stays.
 - `mode` follows the extension: `shared` while sharing, `private` otherwise.
 - **JSON copy of a shared board:** a new board made from it is private and not connected to the folder (the extension is `exclusive`). Otherwise its old values would go to the journal as new changes and undo everyone's work.
 
@@ -121,7 +123,7 @@ The server reads the shared folder every 2 seconds and appends each local write 
 
 `presence-<node>.json`: `{node, by, name, color, card, field, at, until}`. The page sends `POST …/ext/share/presence {card, field}` when a card dialog opens and on focus changes, and every 20 s while it stays open. The file is written at most every 3 s and renewed every 20 s; it expires 60 s after the last renewal. Expired files and the node itself are left out.
 
-`views.share`: `{shared, id, folder, epic, node, encrypted, locked, online, entries, presence, recent, private}`. `private` are the active private extensions that are not being shared. `recent` lists cards changed by others in the last 120 s (`{by, seconds}`); what arrives when joining or starting is not marked. The page shows connected people in the header, `✎ Name` on cards being edited, a warning in a card dialog someone else edits, and a frame in the author's colour on cards changed by others.
+`views.share`: `{shared, id, folder, epic, node, encrypted, locked, online, entries, presence, recent, private, old}`. `private` are the active private extensions that are not being shared. `recent` lists cards changed by others in the last 120 s (`{by, seconds}`); what arrives when joining or starting is not marked. The page shows connected people in the header, `✎ Name` on cards being edited, a warning in a card dialog someone else edits, and a frame in the author's colour on cards changed by others.
 
 ## Writes on Windows
 

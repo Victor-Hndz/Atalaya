@@ -92,7 +92,7 @@ const move = async (id, column, at) => {
 
 before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-hours-'));
-  server = createServer(dataDir, { timers: false, now: () => clock });
+  server = createServer(dataDir, { timers: false, now: () => clock, services: { fetch: async (url) => festivos(url) } });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${server.address().port}`;
   boardId = (await call('POST', '/api/boards', { title: 'Horas' })).body.board.id;
@@ -166,4 +166,46 @@ test('the board view has today, the week clock and the spent hours; the workday 
   // Cambiar la jornada es un cambio del usuario: se deshace.
   assert.equal((await call('POST', boardUrl('/undo'))).status, 200);
   assert.equal((await call('GET', boardUrl())).body.board.ext.hours.workday?.weeklyH ?? 40, 40);
+});
+
+// Lo que contesta festivos.io en cada test: nunca se llama al de verdad.
+let festivos = () => new Response('', { status: 404 });
+const day = (date, es, level, more = {}) => ({ date, name: { es }, level, ...more });
+
+test('the holidays of a town: from today to the end of next year, saying what is missing', async () => {
+  clock = local(21, 12);
+  const asked = [];
+  const years = {
+    2026: [day('2026-12-08', 'Inmaculada', 'national'), day('2026-12-25', 'Navidad', 'national'), day('2026-12-26', 'Sant Esteve', 'regional')],
+    2027: [day('2027-05-15', 'San Isidro', 'local', { localities: ['Centro'] }), { date: '2027-06-24', name: { ca: 'Sant Joan' }, level: 'regional' }, day('ayer', 'x', 'local')],
+  };
+  festivos = (url) => {
+    asked.push(url);
+    return Response.json({ holidays: years[/v1\/(\d+)/.exec(url)[1]] });
+  };
+  const found = (await call('GET', boardUrl('/ext/hours/holidays?town=28079'))).body;
+  assert.deepEqual(asked, ['https://festivos.io/v1/2026/municipio/28079.json', 'https://festivos.io/v1/2027/municipio/28079.json']);
+  assert.deepEqual(found.holidays.map((h) => [h.date, h.reason, h.level]), [
+    ['2026-12-25', 'Navidad', 'national'], ['2026-12-26', 'Sant Esteve', 'regional'], ['2027-05-15', 'San Isidro (Centro)', 'local'], ['2027-06-24', 'Sant Joan', 'regional'],
+  ]);
+  assert.deepEqual([found.noLocal, found.missing], [[2026], []]);
+
+  // Un año sin publicar no estropea el otro; ninguno, sin conexión o un código raro, sí se dicen.
+  festivos = (url) => (url.includes('/2026/') ? Response.json({ holidays: years[2026] }) : new Response('', { status: 404 }));
+  assert.deepEqual((await call('GET', boardUrl('/ext/hours/holidays?town=28079'))).body.missing, [2027]);
+  festivos = () => new Response('', { status: 404 });
+  assert.equal((await call('GET', boardUrl('/ext/hours/holidays?town=99999'))).status, 404);
+  festivos = () => { throw new TypeError('fetch failed'); };
+  assert.equal((await call('GET', boardUrl('/ext/hours/holidays?town=28079'))).status, 502);
+  assert.equal((await call('GET', boardUrl('/ext/hours/holidays?town=../x'))).status, 400);
+});
+
+test('the towns come by province, in alphabetical order; a filled in holiday keeps its mark', async () => {
+  const town = (ine, name, province) => ({ ine, name, province_name: province });
+  festivos = () => Response.json({ municipalities: [town('28079', 'Madrid', 'Madrid'), town('28005', 'Alcalá de Henares', 'Madrid'), town('05019', 'Ávila', 'Ávila')] });
+  assert.deepEqual((await call('GET', boardUrl('/ext/hours/towns'))).body.provinces, [
+    { name: 'Ávila', towns: [['05019', 'Ávila']] }, { name: 'Madrid', towns: [['28005', 'Alcalá de Henares'], ['28079', 'Madrid']] },
+  ]);
+  const { holidays } = hours.normalizeWorkday({ holidays: [{ date: '2026-12-25', reason: 'Navidad', auto: true }, { date: '2026-12-24', reason: 'Convenio' }] }, hours.defaultWorkday());
+  assert.deepEqual(holidays, [{ date: '2026-12-24', reason: 'Convenio' }, { date: '2026-12-25', reason: 'Navidad', auto: true }]);
 });

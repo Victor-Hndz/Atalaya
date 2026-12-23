@@ -18,6 +18,10 @@ button:disabled { opacity: .5; cursor: default; }
 button.main { background: var(--accent); border-color: var(--accent); color: var(--bar); font-weight: 600; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #screen { max-width: 340px; }
+#brief { margin: 0; flex: 1 1 420px; }
+#filter { gap: 4px; }
+#filter button { min-height: 28px; padding: 2px 10px; border-color: var(--line); }
+#filter button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--bar); font-weight: 600; }
 #note { flex: 1 1 260px; }
 .push { margin-left: auto; }
 .muted { color: var(--muted); }
@@ -54,6 +58,10 @@ iframe { border: 0; width: var(--width, 100%); max-width: 100%; height: 100%; ba
     </fieldset>
     <input id="note" placeholder="Nota: qué cambiarías" aria-label="Nota">
   </div>
+  <div class="row">
+    <p id="brief"></p>
+    <div id="filter" class="row" role="group" aria-label="Qué pantallas se recorren"></div>
+  </div>
 </header>
 <main id="stage"></main>
 <script>
@@ -62,8 +70,17 @@ const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const MARKS = { ok: '✓ ', change: '✗ ' };
 const READY_MS = 10000;
+// Qué pantallas se recorren: el texto del botón y cuáles entran.
+const FILTERS = {
+  all: ['Todas', () => true],
+  ok: ['Bien', (n) => n?.state === 'ok'],
+  change: ['A cambiar', (n) => n?.state === 'change'],
+  note: ['Con nota', (n) => Boolean(n?.note.trim())],
+  unseen: ['Sin mirar', (n) => !n?.state],
+};
 let screens = [];
 let notes = {};
+let filter = 'all';
 let at = 0;
 let turn = 0;
 let saving = Promise.resolve();
@@ -79,10 +96,37 @@ async function send(method, url, body) {
 const state = () => document.querySelector('[name=state]:checked')?.value ?? '';
 const label = (screen) => `${MARKS[notes[screen.name]?.state] ?? ''}${screen.name}`;
 
-function drawCount() {
-  const list = Object.values(notes);
-  const of = (value) => list.filter((n) => n.state === value).length;
-  $('count').textContent = `${at + 1} de ${screens.length} · ${of('ok')} bien · ${of('change')} a cambiar`;
+const isIn = (screen, name = filter) => FILTERS[name][1](notes[screen.name]);
+const ahead = () => screens.findIndex((s, i) => i > at && isIn(s));
+const behind = () => screens.findLastIndex((s, i) => i < at && isIn(s));
+
+// Los botones del filtro con cuántas hay de cada, la lista de pantallas y por dónde se va. La que se está mirando sigue en la lista
+// aunque ya no entre, por ejemplo al marcarla.
+function draw() {
+  for (const node of $('filter').children) {
+    const name = node.dataset.filter;
+    const count = screens.filter((s) => isIn(s, name)).length;
+    node.textContent = `${FILTERS[name][0]} ${count}`;
+    node.disabled = !count && name !== filter;
+    node.setAttribute('aria-pressed', String(name === filter));
+  }
+  const shown = screens.map((s, i) => ({ ...s, i })).filter((s) => s.i === at || isIn(s));
+  $('screen').replaceChildren(...[...new Set(shown.map((s) => s.group))].map((group) => {
+    const box = Object.assign(document.createElement('optgroup'), { label: group });
+    box.append(...shown.filter((s) => s.group === group).map((s) => new Option(label(s), String(s.i))));
+    return box;
+  }));
+  $('screen').value = String(at);
+  $('back').disabled = behind() < 0;
+  $('next').disabled = ahead() < 0;
+  $('count').textContent = `${shown.findIndex((s) => s.i === at) + 1} de ${shown.length}`;
+}
+
+function pickFilter(name) {
+  filter = name;
+  // Si la que se ve no entra, se va a la primera que sí.
+  if (isIn(screens[at])) return draw();
+  go(screens.findIndex((s) => isIn(s)));
 }
 
 // Se guarda con cada cambio, en orden.
@@ -91,15 +135,14 @@ function save() {
   const view = [$('width'), $('theme'), $('lang')].map((s) => s.selectedOptions[0].text.toLowerCase()).join(', ');
   const body = { screen: screen.name, state: state(), note: $('note').value, view };
   notes[screen.name] = body;
-  $('screen').options[at].text = label(screen);
-  drawCount();
+  draw();
   saving = saving.then(() => send('PUT', '/review/notes', body)).catch((e) => { $('problem').textContent = `No se ha guardado la nota: ${e.message}`; });
 }
 
 function keys(e) {
   if (e.key !== 'F8' && e.key !== 'F9') return;
   e.preventDefault();
-  go(at + (e.key === 'F9' ? 1 : -1));
+  go(e.key === 'F9' ? ahead() : behind());
 }
 
 // Los datos de ejemplo recién puestos, con dos cambios para que el historial y «Deshacer» tengan algo que enseñar.
@@ -115,15 +158,13 @@ async function go(to) {
   const mine = ++turn;
   const screen = screens[at];
   history.replaceState(null, '', `#${encodeURIComponent(screen.name)}`);
-  $('back').disabled = at === 0;
-  $('next').disabled = at === screens.length - 1;
-  $('screen').selectedIndex = at;
   $('name').textContent = screen.name;
+  $('brief').textContent = screen.brief;
   $('invented').hidden = !screen.invented;
   $('problem').textContent = '';
   $('note').value = notes[screen.name]?.note ?? '';
   document.querySelector(`[name=state][value="${notes[screen.name]?.state ?? ''}"]`).checked = true;
-  drawCount();
+  draw();
   document.documentElement.style.colorScheme = $('theme').value;
   try {
     // Quitar el marco, en vez de recargarlo, evita el aviso de cambios sin guardar.
@@ -161,15 +202,15 @@ async function start() {
   const data = await send('GET', '/review/screens');
   ({ screens, notes } = data);
   $('lang').value = data.lang;
-  for (const group of new Set(screens.map((s) => s.group))) {
-    const box = Object.assign(document.createElement('optgroup'), { label: group });
-    box.append(...screens.filter((s) => s.group === group).map((s) => new Option(label(s), s.name)));
-    $('screen').append(box);
+  for (const name of Object.keys(FILTERS)) {
+    const node = Object.assign(document.createElement('button'), { type: 'button', onclick: () => pickFilter(name) });
+    node.dataset.filter = name;
+    $('filter').append(node);
   }
-  $('back').addEventListener('click', () => go(at - 1));
-  $('next').addEventListener('click', () => go(at + 1));
+  $('back').addEventListener('click', () => go(behind()));
+  $('next').addEventListener('click', () => go(ahead()));
   $('again').addEventListener('click', () => go(at));
-  $('screen').addEventListener('change', () => go($('screen').selectedIndex));
+  $('screen').addEventListener('change', () => go(Number($('screen').value)));
   for (const id of ['theme', 'lang', 'width']) $(id).addEventListener('change', () => go(at));
   $('note').addEventListener('input', save);
   for (const radio of document.querySelectorAll('[name=state]')) radio.addEventListener('change', save);

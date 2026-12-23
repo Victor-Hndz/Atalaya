@@ -64,7 +64,7 @@ const GUIDE_TEXTS = {
     tour_undo: ['Deshacer sin miedo', 'Este botón, o [[Ctrl+Z]], deshace tu último cambio, y al señalarlo dice cuál es. Con [[Ctrl+Y]] lo rehaces. En «Historial» ves quién cambió qué y cuándo.'],
     tour_settings: ['Ajustes del tablero', 'Cambia el nombre, importa o exporta. En «Catálogos» defines tus tipos de tarea y tus tallas.'],
     tour_extensions: ['Extensiones', 'Añaden funciones, como compartir el tablero o contar horas. Aquí ves cuáles tienes, cómo se usan y las activas en este tablero.'],
-    tour_me: ['Tu nombre y tu color', 'Así apareces en las tarjetas. Debajo cambias el idioma. El modo claro u oscuro se cambia arriba, con el botón del sol o la luna.'],
+    tour_me: ['Tu nombre y tu color', 'Así apareces en las tarjetas. Al lado cambias entre claro y oscuro, y debajo, el idioma.'],
     tour_guide: ['La guía, siempre a mano', 'Aquí vuelves a la bienvenida, al tour y a conectar tu IA. Eso es todo: crea tu primera tarjeta.'],
   },
   en: {
@@ -128,7 +128,7 @@ const GUIDE_TEXTS = {
     tour_undo: ['Undo without fear', 'This button, or [[Ctrl+Z]], undoes your last change, and pointing at it tells which one. [[Ctrl+Y]] redoes it. "History" shows who changed what and when.'],
     tour_settings: ['Board settings', 'Change the name, import or export. In "Catalogs" you define your task types and sizes.'],
     tour_extensions: ['Extensions', 'They add features, such as sharing the board or counting hours. Here you see which ones you have, how they are used, and turn them on in this board.'],
-    tour_me: ['Your name and colour', 'This is how you appear on the cards. Below it you change the language. Light and dark mode are switched at the top, with the sun or moon button.'],
+    tour_me: ['Your name and colour', 'This is how you appear on the cards. Next to it you switch between light and dark and, below, the language.'],
     tour_guide: ['The guide, always at hand', 'Come back here for the welcome, the tour and to connect your AI. That is all: create your first card.'],
   },
 };
@@ -746,7 +746,13 @@ async function closeApp() {
   await savingPrefs;
   await api('POST', '/api/app/stop', {});
   if ($('guideDialog').open) $('guideDialog').close();
-  $('closedNote').hidden = false;
+  showClosed(true);
+}
+
+// El aviso tapa la página: lo que queda debajo no recibe el foco ni los atajos.
+function showClosed(on) {
+  $('closedNote').hidden = !on;
+  for (const id of ['skipLink', 'app']) $(id).inert = on;
 }
 
 // ---------- Tour ----------

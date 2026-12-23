@@ -206,6 +206,8 @@
     target.setAttribute('aria-label', tx(ctx, 'target'));
     const label = ctx.el('label', 'row');
     label.append(ctx.el('span', '', tx(ctx, 'target')), target);
+    // Las tarjetas de nombre largo no ensanchan la vista en una pantalla estrecha.
+    label.style.minWidth = '0';
     const again = ctx.button(tx(ctx, 'searchAgain'), runSearch);
     const status = ctx.el('span', 'muted');
     const bar = ctx.el('div', 'row');
