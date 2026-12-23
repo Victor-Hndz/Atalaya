@@ -244,6 +244,16 @@ function startDevice(kind) {
 
 const SIZES = { mac: 'ordenador', iPhone: 'móvil', iPad: 'tableta' };
 
+// El simulador cierra Safari de vez en cuando, y sin sesión falla todo lo que queda aunque la página esté bien: se abre otra y esa parte
+// se repite, una sola vez. Si es la página la que lo tira, vuelve a pasar y sale como fallo.
+/** @template T @param {() => Promise<T>} run @param {() => Promise<boolean>} alive @param {() => Promise<void>} reopen */
+async function twiceIfLost(run, alive, reopen) {
+  const found = await run();
+  if (await alive()) return found;
+  await reopen();
+  return run();
+}
+
 /** @param {keyof typeof SIZES} part @param {{ out: string, lang: string }} options */
 async function runPart(part, { out, lang }) {
   const size = SIZES[part];
@@ -253,7 +263,7 @@ async function runPart(part, { out, lang }) {
   // En macOS la carpeta temporal de siempre es demasiado larga para el cerrojo de los datos.
   const root = fs.mkdtempSync(path.join(process.platform === 'darwin' ? '/tmp' : os.tmpdir(), 'atalaya-safari-'));
   const web = await serveWeb(path.join(root, 'web'), 0);
-  const [app, clean, normal] = await Promise.all(['recorrido', 'pantallas', 'a-mano'].map((name) => startSample(path.join(root, name), lang)));
+  const [clean, normal] = await Promise.all(['pantallas', 'a-mano'].map((name) => startSample(path.join(root, name), lang)));
   const startDriver = () => spawn('safaridriver', ['-p', String(PORT)], { stdio: 'ignore' });
   let safaridriver = startDriver();
   /** @type {any[]} */
@@ -278,34 +288,49 @@ async function runPart(part, { out, lang }) {
       page.close();
     }
     const wanted = device ? { platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': device.udid } : {};
-    /** @type {any} */
-    let safari;
+    /** @type {any[]} */
+    const sessions = [];
+    const now = () => sessions.at(-1);
+    // Un intento a medias, o una sesión que se cae, deja a Safari emparejado con ella y no admite otra: se cierran los dos.
+    const reset = async () => {
+      safaridriver.kill();
+      try { device?.simctl('terminate', 'com.apple.mobilesafari'); } catch { /* no estaba abierto */ }
+      // Lo enciende si también se ha apagado.
+      device?.simctl('bootstatus', '-b');
+      safaridriver = startDriver();
+      await wait(3000);
+    };
     // Hasta cuatro veces: a safaridriver se le acaba el tiempo mientras Safari arranca, sobre todo en un equipo recién encendido.
-    for (let left = 3; !safari; left--) {
-      try { safari = await openSafari(wanted, { touch: Boolean(device) }); } catch (e) {
-        if (!left) throw e;
-        // El intento a medias deja a Safari emparejado con esa sesión, y no admite otra: se cierran los dos.
-        safaridriver.kill();
-        try { device?.simctl('terminate', 'com.apple.mobilesafari'); } catch { /* no estaba abierto */ }
-        safaridriver = startDriver();
-        await wait(3000);
+    const open = async () => {
+      for (let left = 3; ; left--) {
+        try { sessions.push(await openSafari(wanted, { touch: Boolean(device) })); break; } catch (e) { if (!left) throw e; await reset(); }
       }
-    }
-    group.name = `${device ? device.name : `macOS ${safari.capabilities['safari:platformVersion']}`}, Safari ${safari.capabilities.browserVersion}`;
-    if (!device) await safari.send('POST', '/window/rect', { width: 1440, height: 900 });
-    checks.push(...await runWeb({ context: safari, url: web.url, size, lang, shots }));
-    checks.push(...await runJourney(safari, { type: device ? 'ios' : 'safari', size, app, shots, download: device ? readBlob : readDownloads }));
-    checks.push(...await runScreens(safari, { size, app: clean, shots, tabs: 1, ms: 45000, tries: 2 }));
-    const { all, missed } = safari.taps;
+      if (!device) await now().send('POST', '/window/rect', { width: 1440, height: 900 });
+    };
+    const alive = () => now().send('GET', '/url').then(() => true, () => false);
+    const survive = async (/** @type {() => Promise<any[]>} */ run) => { checks.push(...await twiceIfLost(run, alive, async () => { await reset(); await open(); })); };
+    await open();
+    const { capabilities } = now();
+    group.name = `${device ? device.name : `macOS ${capabilities['safari:platformVersion']}`}, Safari ${capabilities.browserVersion}`;
+    await survive(() => runWeb({ context: now(), url: web.url, size, lang, shots }));
+    await survive(async () => {
+      // Con datos nuevos cada vez: el recorrido cambia el tablero.
+      const app = await startSample(path.join(root, `recorrido-${sessions.length}`), lang);
+      try { return await runJourney(now(), { type: device ? 'ios' : 'safari', size, app, shots, download: device ? readBlob : readDownloads }); } finally { app.close(); }
+    });
+    await survive(() => runScreens(now(), { size, app: clean, shots, tabs: 1, ms: 45000, tries: 2 }));
+    const [all, missed] = ['all', 'missed'].map((key) => sessions.reduce((sum, x) => sum + x.taps[key], 0));
+    const typed = sessions.every((x) => x.typed());
+    if (sessions.length > 1) checks.push({ name: 'Safari sigue abierto hasta el final', ok: null, detail: `se cerró ${sessions.length - 1} veces y lo que se estaba probando se repitió en otra sesión` });
     if (device) checks.push({ name: 'pulsar con el dedo', ok: missed ? null : true, ...(missed && { detail: `el simulador alargó ${missed} de ${all} toques y Safari no los tomó por un clic: esos se pulsaron desde la página` }) });
-    if (device) checks.push({ name: 'escribir con el teclado', ok: safari.typed() ? true : null, ...(!safari.typed() && { detail: 'las teclas no llegan al simulador: el texto se puso desde la página' }) });
-    await safari.close();
+    if (device) checks.push({ name: 'escribir con el teclado', ok: typed ? true : null, ...(!typed && { detail: 'las teclas no llegan al simulador: el texto se puso desde la página' }) });
+    await now().close().catch(() => {});
     if (!device) for (const [name, run] of Object.entries(BY_HAND)) await step(`en el Safari normal, ${name}`, () => run(normal, root));
   } catch (e) {
     checks.push({ name: 'termina', ok: false, detail: line(e) });
   } finally {
     safaridriver.kill();
-    for (const x of [app, clean, normal]) x.close();
+    for (const x of [clean, normal]) x.close();
     web.kill();
     try { device?.simctl('shutdown'); } catch { /* el Mac se borra al terminar */ }
     fs.rmSync(root, { recursive: true, force: true });
@@ -336,7 +361,7 @@ async function readBlob(page, press) {
   return page.evaluate('window.__blob');
 }
 
-module.exports = { runPart, openSafari, PICK };
+module.exports = { runPart, openSafari, twiceIfLost, PICK };
 
 if (require.main === module) {
   const [part, lang = 'es'] = process.argv.slice(2);

@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const { stateOf, report, LANES } = require('../dev/prerelease.js');
 const { verdict, changesOf, only, strayed } = require('../dev/prerelease/ai.js');
 const safari = require('../dev/prerelease/safari-github.js');
+const { twiceIfLost } = require('../dev/prerelease/safari.js');
 
 const result = (...oks) => ({ mark: 'abc', seconds: 1, groups: [{ name: 'g', checks: oks.map((ok) => ({ name: 'algo', ok, detail: ok ? '' : '<b>roto</b>' })) }] });
 const all = (value) => Object.fromEntries(Object.keys(LANES).map((id) => [id, value]));
@@ -102,4 +103,14 @@ test('Safari only tries what is on GitHub, and keeps what it already said of the
   assert.deepEqual((await onGitHub(t, [good], { pushed: 'def' })).seen, [null]);
   const again = await onGitHub(t, [good], { runs: [{ databaseId: 5, status: 'completed', conclusion: 'success' }] });
   assert.deepEqual([again.asked, again.seen], [[], [true, true, true]]);
+});
+
+test('a Safari session that dies is opened again and that part repeated, only once', async () => {
+  const go = async (/** @type {boolean[]} */ lives) => {
+    const did = [];
+    const found = await twiceIfLost(async () => { did.push('run'); return did.length; }, async () => Boolean(lives.shift()), async () => { did.push('open'); });
+    return [found, did.join(' ')];
+  };
+  assert.deepEqual(await go([true]), [1, 'run']);
+  assert.deepEqual(await go([false, false]), [3, 'run open run']);
 });
