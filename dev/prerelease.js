@@ -46,7 +46,7 @@ const MISSING = [
   'macOS, y el Safari de verdad: su prueba está en macos.yml y release.yml, sin navegador',
   'Safari en iPhone y iPad',
   'Chrome en un Android, móvil y tableta',
-  'Las IA que solo tienen ventana, a mano: Claude Desktop, VS Code y Cursor',
+  'Las IA que solo tienen ventana, a mano: Claude Desktop, VS Code y Cursor. Y los chats del navegador (Microsoft Copilot, Gemini, ChatGPT), con copiar y pegar',
   'Windows recién instalado y el paquete de Microsoft Store: lo prueba release.yml',
   'La imagen de Docker: la prueba ci.yml',
   'A mano: npm run review, un lector de pantalla, los avisos de Windows y macOS al abrir la descarga, y la ventana propia',

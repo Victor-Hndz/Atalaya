@@ -1,10 +1,12 @@
 'use strict';
 // El informe de las pruebas previas: lo que no se ha probado nunca puede pasar por bueno.
 
+const os = require('node:os');
+const path = require('node:path');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { stateOf, report, LANES } = require('../dev/prerelease.js');
-const { verdict, changesOf, only } = require('../dev/prerelease/ai.js');
+const { verdict, changesOf, only, strayed } = require('../dev/prerelease/ai.js');
 
 const result = (...oks) => ({ mark: 'abc', seconds: 1, groups: [{ name: 'g', checks: oks.map((ok) => ({ name: 'algo', ok, detail: ok ? '' : '<b>roto</b>' })) }] });
 const all = (value) => Object.fromEntries(Object.keys(LANES).map((id) => [id, value]));
@@ -38,4 +40,11 @@ test('what an AI changed without being asked shows, also in another board', () =
 
 test('what spends the plan of the user only runs when it is named', () => {
   assert.deepEqual(Object.keys(LANES).filter((id) => LANES[id].asked), ['claude', 'copilot', 'antigravity', 'codex']);
+});
+
+test('an AI that cannot be stopped from reading other folders is caught when it does', () => {
+  const tool = (name, parameters) => ({ step_update: { tool_info: { name, parameters } } });
+  const notes = path.join(os.homedir(), '.gemini', 'antigravity-cli', 'mcp', 'atalaya');
+  assert.deepEqual([{ event: 'init' }, tool('call_mcp_tool', {}), tool('read_file', { Path: path.join(notes, 'get_card.json') })].map(strayed), [undefined, undefined, undefined]);
+  for (const bad of [tool('run_command', { CommandLine: 'whoami' }), tool('read_file', { Path: path.join(os.homedir(), '.atalaya', 'config.json') }), tool('read_file', { Path: path.join(notes, '..', '..', 'x') })]) assert.match(String(strayed(bad)), /fuera de Atalaya/);
 });

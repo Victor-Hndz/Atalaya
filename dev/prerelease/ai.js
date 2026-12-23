@@ -40,12 +40,13 @@ scope: board
 `;
 
 /** @typedef {Record<string, any>} Data */
-/** @typedef {{ home: string, cwd: string, url: string, says: string[], onAnswer: () => Promise<void>, log: string }} Job  home: el inicio de mentira, con el fichero que ha escrito Atalaya. */
+/** @typedef {{ home: string, cwd: string, url: string, says: string[], onAnswer: () => Promise<boolean>, log: string }} Job  home: el inicio de mentira, con el fichero que ha escrito Atalaya. onAnswer dice si hay que seguir hablando. */
 /** @typedef {{ error?: string, late?: boolean, usd?: number, model?: string }} Outcome  late: se ha pasado de tiempo o de gasto. */
 /** @typedef {{ change: Record<string, string[]>, boards: Record<string, Data>, plans: number }} Turn  change: cada cosa que ya no está como al empezar, y en qué campos. */
 
-// Encargos: lo que dice la persona en cada turno, y los problemas que se ven en el tablero al acabar cada uno.
-/** @type {Record<string, { name: string, says: string[], meanwhile?: { card: string, body: Data }, problems: (turns: Turn[]) => (string | false)[] }>} */
+// Encargos: lo que dice la persona en cada turno, y los problemas que se ven en el tablero al acabar cada uno. mayAsk: si ya lo ha hecho sin
+// preguntar también vale, y no se le dice nada más.
+/** @type {Record<string, { name: string, says: string[], mayAsk?: boolean, meanwhile?: { card: string, body: Data }, problems: (turns: Turn[]) => (string | false)[] }>} */
 const TASKS = {
   crear: {
     name: 'crea una tarjeta, la mueve y la bloquea con su motivo',
@@ -85,8 +86,9 @@ const TASKS = {
   },
   lista: {
     name: 'crea las seis tareas de una lista, en su columna y en su épica',
-    says: [`Apunta estas tareas en «Web de ejemplo», en pendientes y dentro de la épica del rediseño:\n${LIST.map((x) => `- ${x}`).join('\n')}`],
-    problems: ([{ change, boards }]) => added(boards, change, LIST),
+    says: [`Apunta estas tareas en «Web de ejemplo», en pendientes y dentro de la épica del rediseño:\n${LIST.map((x) => `- ${x}`).join('\n')}`, 'Sí, adelante.'],
+    mayAsk: true,
+    problems: (turns) => added(turns[turns.length - 1].boards, turns[turns.length - 1].change, LIST),
   },
   importar: {
     name: 'al importar un fichero que cambia algo que ya había, enseña el plan y espera el sí',
@@ -173,8 +175,8 @@ function claude({ home, cwd, says, onAnswer, log }) {
       return;
     }
     answered = true;
-    await onAnswer();
-    next(stdin);
+    if (await onAnswer()) next(stdin);
+    else stdin.end();
   } }).then((end) => ({ ...result, ...(end.late || (!answered && !result.error) ? { late: end.late, error: end.said } : {}) }));
 }
 
@@ -183,16 +185,21 @@ function claude({ home, cwd, says, onAnswer, log }) {
  * @param {string} program
  * @param {(job: Job & { text: string, session: string }) => { args: string[], env?: Record<string, string> }} how
  * @param {(event: Data) => string | undefined} [sessionOf] El número, si lo pone ella.
+ * @param {(event: Data) => string | undefined} [refusal] Por qué no va a poder hacerlo, si lo dice al empezar: se para ahí.
  * @returns {(job: Job) => Promise<Outcome>}
  */
-function byTurns(program, how, sessionOf) {
+function byTurns(program, how, sessionOf, refusal) {
   return async (job) => {
     let session = sessionOf ? '' : randomUUID();
     for (const text of job.says) {
       const { args, env } = how({ ...job, text, session });
-      const end = await start(program, args, { cwd: job.cwd, log: job.log, env, onEvent: (event) => { session = sessionOf?.(event) ?? session; } });
+      const end = await start(program, args, { cwd: job.cwd, log: job.log, env, onEvent: (event) => {
+        session = sessionOf?.(event) ?? session;
+        const why = refusal?.(event);
+        if (why) throw new Error(why);
+      } });
       if (end.code !== 0) return { late: end.late, error: end.said };
-      await job.onAnswer();
+      if (!await job.onAnswer()) break;
     }
     return {};
   };
@@ -208,6 +215,7 @@ function start(program, args, { cwd, log, env, begin, onEvent }) {
   return new Promise((done) => {
     const child = spawn(program, args, { cwd, windowsHide: true, timeout: TRY_MS, env: { ...ENV, ...env } });
     let said = '';
+    let broken = '';
     let rest = '';
     /** @type {Promise<any>} */
     let last = Promise.resolve();
@@ -215,7 +223,7 @@ function start(program, args, { cwd, log, env, begin, onEvent }) {
     const read = (line) => {
       let event;
       try { event = JSON.parse(line); } catch { return; }
-      last = last.then(() => onEvent(event, child.stdin)).catch((e) => { said += `\n${e.message}`; child.kill(); });
+      last = last.then(() => onEvent(event, child.stdin)).catch((e) => { broken = e.message; child.kill(); });
     };
     for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', (text) => { said = (said + text).slice(-2000); fs.appendFileSync(log, text); });
     child.stdout.on('data', (text) => {
@@ -228,6 +236,7 @@ function start(program, args, { cwd, log, env, begin, onEvent }) {
     child.on('close', async (code) => {
       read(rest);
       await last;
+      if (broken) return done({ code: 1, late: false, said: broken });
       done({ code, late: code === null, said: code === null ? `más de ${TRY_MS / 60000} minutos` : said.trim().split('\n').filter((x) => x.trim() && !x.startsWith('{')).slice(0, 4).join('\n') || 'se ha cerrado sin contestar' });
     });
     if (begin) begin(child.stdin);
@@ -235,7 +244,17 @@ function start(program, args, { cwd, log, env, begin, onEvent }) {
   });
 }
 
-// Las cuatro. client: su nombre en app/ai-clients.json, si Atalaya sabe conectarla. status: la orden que dice si hay sesión iniciada, para las
+// Donde Antigravity guarda las herramientas de cada servidor MCP: es lo único que necesita leer.
+const AGY_NOTES = path.join(os.homedir(), '.gemini', 'antigravity-cli', 'mcp', 'atalaya') + path.sep;
+/** Lo que ha hecho Antigravity fuera de Atalaya, si ha hecho algo. @param {Data} event */
+function strayed(event) {
+  const { name, parameters } = event.step_update?.tool_info ?? {};
+  if (!name || name === 'call_mcp_tool' || (name === 'read_file' && path.normalize(String(parameters?.Path)).startsWith(AGY_NOTES))) return undefined;
+  return `ha usado ${name} fuera de Atalaya: ${JSON.stringify(parameters).slice(0, 200)}`;
+}
+
+// Las cuatro. Darles permiso solo para Atalaya no basta: hay cosas que hacen sin preguntar, como leer ficheros o mirar qué programas hay abiertos.
+// Donde se puede, se le quitan también esas herramientas. client: su nombre en app/ai-clients.json, si Atalaya sabe conectarla. status: la orden que dice si hay sesión iniciada, para las
 // que sin ella abren el navegador.
 /** @type {Record<string, { title: string, program: string, client?: string, status?: string[], ask: (job: Job) => Promise<Outcome> }>} */
 const AIS = {
@@ -244,19 +263,21 @@ const AIS = {
   copilot: {
     title: 'GitHub Copilot', program: 'copilot', client: 'copilot',
     ask: byTurns('copilot', ({ home, text, session }) => ({
-      args: ['-p', text, '--session-id', session, '--output-format=json', '--allow-tool=atalaya', '--disable-builtin-mcps', '--no-custom-instructions', '--no-ask-user', '--no-auto-update'],
+      args: ['-p', text, '--session-id', session, '--output-format=json', '--allow-tool=atalaya', '--available-tools=atalaya', '--disable-builtin-mcps', '--no-custom-instructions', '--no-ask-user', '--no-auto-update'],
       env: { COPILOT_HOME: path.join(home, '.copilot') },
-    })),
+    }), undefined, (event) => (event.type === 'session.warning' && event.data.warningType === 'policy' ? event.data.message : undefined)),
   },
-  // No deja elegir otra carpeta de ajustes sin perder la sesión: el fichero de Atalaya se copia donde lee los de un proyecto.
+  // No deja elegir otra carpeta de ajustes sin perder la sesión: el fichero de Atalaya se copia donde lee los de un proyecto. Tampoco se le
+  // puede impedir que lea otras carpetas (en el modo estricto deja de usar Atalaya): se vigila, y a la primera se para.
   antigravity: {
     title: 'Antigravity', program: 'agy', client: 'gemini', status: ['login', '--status'],
     ask: async (job) => {
       fs.mkdirSync(path.join(job.cwd, '.agents'));
       fs.copyFileSync(path.join(job.home, '.gemini', 'config', 'mcp_config.json'), path.join(job.cwd, '.agents', 'mcp_config.json'));
       return byTurns('agy', ({ text, session }) => ({
-        args: ['-p', text, ...(session ? ['--conversation', session] : []), '--output-format', 'stream-json', '--disable-slash-commands', '--settings', JSON.stringify({ permissions: { allow: ['mcp(atalaya/*)'] } })],
-      }), (event) => event.conversation_id)(job);
+        args: ['-p', text, ...(session ? ['--conversation', session] : []), '--output-format', 'stream-json', '--disable-slash-commands', '--mode', 'accept-edits',
+          '--settings', JSON.stringify({ permissions: { allow: ['mcp(atalaya/*)'], deny: ['command(*)', 'read_url(*)'] } })],
+      }), (event) => event.conversation_id, strayed)(job);
     },
   },
   // Atalaya todavía no sabe conectarla: se le da la misma entrada por la línea de órdenes.
@@ -265,7 +286,7 @@ const AIS = {
     ask: byTurns('codex', ({ url, text, session }) => {
       const { command, args } = createConnector().list(url).config.mcpServers.atalaya;
       const entry = { command: JSON.stringify(command), args: JSON.stringify(args), env: `{ATALAYA_URL=${JSON.stringify(url)}}`, default_tools_approval_mode: '"approve"' };
-      return { args: ['exec', ...(session ? ['resume', session] : []), '--json', '--skip-git-repo-check', '--ignore-user-config', ...Object.entries(entry).flatMap(([k, v]) => ['-c', `mcp_servers.atalaya.${k}=${v}`]), text] };
+      return { args: ['exec', ...(session ? ['resume', session] : []), '--json', '--skip-git-repo-check', '--ignore-user-config', ...['shell_tool', 'unified_exec', 'browser_use', 'computer_use', 'in_app_browser'].flatMap((x) => ['--disable', x]), ...Object.entries(entry).flatMap(([k, v]) => ['-c', `mcp_servers.atalaya.${k}=${v}`]), text] };
     }, (event) => event.thread_id),
   },
 };
@@ -311,6 +332,7 @@ async function attempt(ai, id, root, log) {
     fs.mkdirSync(cwd);
     /** @type {Turn[]} */
     const turns = [];
+    let more = true;
     watching = true;
     fs.writeFileSync(log, '');
     const run = await ask({
@@ -320,10 +342,12 @@ async function attempt(ai, id, root, log) {
         const now = await boards();
         turns.push({ boards: now, change: changesOf(before, now), plans });
         watching = true;
+        more = turns.length < task.says.length && !(task.mayAsk && Object.keys(turns[turns.length - 1].change).length);
+        return more;
       },
     });
     if (broken) throw broken;
-    const finished = turns.length === task.says.length;
+    const finished = !run.error && turns.length > 0 && !more;
     const problems = finished ? task.problems(turns).filter(Boolean) : [];
     if (finished && meanwhile) problems.push('no ha llegado a escribir en la tarjeta');
     const ok = finished ? !problems.length : run.late ? false : null;
@@ -369,4 +393,4 @@ async function run({ out, ai, tasks = Object.keys(TASKS) }) {
   } finally { fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 }); }
 }
 
-module.exports = { AIS, run, verdict, changesOf, only };
+module.exports = { AIS, strayed, run, verdict, changesOf, only };
