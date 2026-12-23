@@ -65,6 +65,33 @@ jobs:
     if: github.event_name != 'pull_request'
     uses: ./.github/workflows/ci.yml
 
+  # Safari en Mac, iPhone y iPad, en safari.yml. Este trabajo lo lanza, vuelve a pedir un Mac si no hay ninguno libre y lo espera: un fallo
+  # para la publicación; quedarse sin Mac, no, y lo dice su informe.
+  safari:
+    needs: check
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 125
+    permissions:
+      contents: read
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: node dev/prerelease.js --only safari --no-open
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: informe-safari
+          path: dist/prerelease
+          retention-days: 30
+
   # Cada carpeta lleva el Node del equipo que la crea. En Windows sale también el paquete de Microsoft Store.
   build:
     needs: check
@@ -167,7 +194,7 @@ jobs:
 
   # Todo a la vez y solo si todo lo anterior ha ido bien. Se puede repetir: el borrador que dejó un intento fallido se rehace.
   publish:
-    needs: [check, ci, build, image, try-image]
+    needs: [check, ci, safari, build, image, try-image]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5

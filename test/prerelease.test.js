@@ -1,12 +1,14 @@
 'use strict';
 // El informe de las pruebas previas: lo que no se ha probado nunca puede pasar por bueno.
 
+const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { stateOf, report, LANES } = require('../dev/prerelease.js');
 const { verdict, changesOf, only, strayed } = require('../dev/prerelease/ai.js');
+const safari = require('../dev/prerelease/safari-github.js');
 
 const result = (...oks) => ({ mark: 'abc', seconds: 1, groups: [{ name: 'g', checks: oks.map((ok) => ({ name: 'algo', ok, detail: ok ? '' : '<b>roto</b>' })) }] });
 const all = (value) => Object.fromEntries(Object.keys(LANES).map((id) => [id, value]));
@@ -47,4 +49,57 @@ test('an AI that cannot be stopped from reading other folders is caught when it 
   const notes = path.join(os.homedir(), '.gemini', 'antigravity-cli', 'mcp', 'atalaya');
   assert.deepEqual([{ event: 'init' }, tool('call_mcp_tool', {}), tool('read_file', { Path: path.join(notes, 'get_card.json') })].map(strayed), [undefined, undefined, undefined]);
   for (const bad of [tool('run_command', { CommandLine: 'whoami' }), tool('read_file', { Path: path.join(os.homedir(), '.atalaya', 'config.json') }), tool('read_file', { Path: path.join(notes, '..', '..', 'x') })]) assert.match(String(strayed(bad)), /fuera de Atalaya/);
+});
+
+// Un GitHub de mentira: cada vez que se piden las pruebas, lo que le pasa a cada trabajo. true: bien; false: falla; null: sin Mac libre.
+async function onGitHub(t, rounds, { dirty = '', pushed = 'abc', runs = [] } = {}) {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-test-'));
+  t.after(() => fs.rmSync(out, { recursive: true, force: true }));
+  const asked = [];
+  const done = {};
+  const launch = () => { for (const [part, ok] of Object.entries(rounds[Math.min(asked.length, rounds.length - 1)])) if (done[part] !== true) done[part] = ok; };
+  if (runs.length) launch();
+  const gh = (...args) => {
+    const call = args.join(' ');
+    if (call.startsWith('auth')) return '';
+    if (call.includes('/commits/')) return pushed;
+    if (call.startsWith('run list')) return JSON.stringify(runs);
+    if (call.startsWith('workflow run')) { launch(); asked.push('nueva'); runs.push({ databaseId: 7, status: 'queued', conclusion: null }); return ''; }
+    if (call.startsWith('run rerun')) { launch(); asked.push('otra vez'); return ''; }
+    if (call.endsWith('.status')) return 'completed';
+    if (call.includes('/jobs')) return JSON.stringify({ jobs: Object.entries(done).map(([part, ok]) => ({ name: `safari (${part})`, status: 'completed', conclusion: ok ? 'success' : ok === null ? 'cancelled' : 'failure', runner_name: ok === null ? '' : 'Mac 1', html_url: 'https://example.com' })) });
+    if (call.startsWith('run download')) {
+      for (const [part, ok] of Object.entries(done)) if (ok !== null) {
+        const folder = path.join(args[args.indexOf('--dir') + 1], `safari-${part}`);
+        fs.mkdirSync(ok ? path.join(folder, 'capturas', `safari-${part}`) : folder, { recursive: true });
+        fs.writeFileSync(path.join(folder, `safari-${part}.json`), JSON.stringify({ name: part, checks: [{ name: 'algo', ok }] }));
+      }
+      return '';
+    }
+    throw new Error(call);
+  };
+  const groups = await safari.run({ out, gh, git: (...args) => (args[0] === 'status' ? dirty : args[0] === 'rev-parse' ? 'abc' : 'rama'), pause: 0 });
+  return { asked, seen: groups.map((g) => g.checks[0].ok), out };
+}
+
+test('without a free Mac, Safari is asked for again and is never a failure', async (t) => {
+  const bad = { mac: true, iPhone: null, iPad: null };
+  const second = await onGitHub(t, [bad, { mac: true, iPhone: true, iPad: true }]);
+  assert.deepEqual([second.asked, second.seen], [['nueva', 'otra vez'], [true, true, true]]);
+  assert.ok(fs.existsSync(path.join(second.out, 'capturas', 'safari-iPad')));
+  const never = await onGitHub(t, [bad]);
+  assert.deepEqual([never.asked.length, never.seen], [safari.TRIES, [true, null, null]]);
+});
+
+test('what fails in Safari is a failure and is not asked for again', async (t) => {
+  const { asked, seen } = await onGitHub(t, [{ mac: true, iPhone: false, iPad: true }]);
+  assert.deepEqual([asked, seen], [['nueva'], [true, false, true]]);
+});
+
+test('Safari only tries what is on GitHub, and keeps what it already said of the same commit', async (t) => {
+  const good = { mac: true, iPhone: true, iPad: true };
+  assert.deepEqual((await onGitHub(t, [good], { dirty: ' M a.js' })).seen, [null]);
+  assert.deepEqual((await onGitHub(t, [good], { pushed: 'def' })).seen, [null]);
+  const again = await onGitHub(t, [good], { runs: [{ databaseId: 5, status: 'completed', conclusion: 'success' }] });
+  assert.deepEqual([again.asked, again.seen], [[], [true, true, true]]);
 });

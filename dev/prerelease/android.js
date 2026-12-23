@@ -11,9 +11,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawn, execFileSync, spawnSync } = require('node:child_process');
 const { startSample } = require('../sample.js');
-const { playwright, openPage, runJourney, runScreens, until, wait, line } = require('./browsers.js');
-const { audit, serveWeb } = require(path.join(__dirname, '..', 'a11y.js'));
-const { PAGES } = require('../../web/build.js');
+const { playwright, runJourney, runScreens, runWeb, until, wait, line } = require('./browsers.js');
+const { serveWeb } = require(path.join(__dirname, '..', 'a11y.js'));
 
 const CHROME = 'com.android.chrome';
 const BOOT_MS = 170000;
@@ -172,51 +171,6 @@ async function run({ out, lang = 'es' }) {
     await phone.stop();
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
   }
-}
-
-// La web pública y su demo.
-async function runWeb({ context, url, size, lang, type, shots, picture, beforeTap }) {
-  const { page, errors } = await openPage(context, url, { beforeTap });
-  const steps = {
-    'la web: todas sus páginas': async () => {
-      const problems = [];
-      for (const name of Object.keys(PAGES)) {
-        await page.goto(`${url}${lang}/${name}.html`);
-        problems.push(...(await page.evaluate(audit, { reflow: size === 'móvil', web: true })).map((x) => `${name}: ${x}`));
-      }
-      if (problems.length) throw new Error(problems.slice(0, 3).join(' · '));
-    },
-    'la web: ir a otra página con el menú': async () => {
-      await page.goto(`${url}${lang}/index.html`);
-      if (await page.locator('.open-menu').isVisible()) await page.click('.open-menu');
-      await page.click(`nav a[href$="guide.html"]:visible`);
-      await page.waitForURL('**/guide.html');
-    },
-    'la demo: crear una tarjeta con el teclado del teléfono': async () => {
-      await page.goto(`${url}${lang}/demo/index.html`);
-      await page.waitForSelector('.card');
-      await page.click('#newCardBtn');
-      await page.click('#cardForm [name=title]');
-      await type('Desde el telefono');
-      await page.click('#cardForm button[value=save]');
-      await page.waitForSelector('.card:has-text("Desde el telefono")');
-    },
-  };
-  const checks = [];
-  for (const [name, step] of Object.entries(steps)) {
-    errors.length = 0;
-    try {
-      await step();
-      if (errors.length) throw new Error(`error en la página: ${errors[0]}`);
-      checks.push({ name, ok: true });
-    } catch (e) {
-      const shot = path.join(shots, `fallo-web-${checks.length}.png`);
-      await picture({ path: shot }).catch(() => {});
-      checks.push({ name, ok: false, detail: line(e), shot: `capturas/${path.basename(shots)}/${path.basename(shot)}` });
-    }
-  }
-  await page.close();
-  return checks;
 }
 
 module.exports = { run, findSdk, startPhone };

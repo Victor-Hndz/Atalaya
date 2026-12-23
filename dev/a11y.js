@@ -36,8 +36,27 @@ function audit({ reflow, web }) {
   const shown = (n) => n.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true }) && n.getBoundingClientRect().width > 0;
   const nodes = [...root.querySelectorAll('*')].filter((n) => !n.closest('svg') && shown(n));
 
-  const cv = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
-  const over = (color, under) => { cv.globalAlpha = 1; cv.fillStyle = `rgb(${under})`; cv.fillRect(0, 0, 1, 1); cv.fillStyle = color; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  // Los colores se mezclan aquí y no en un lienzo: leer un lienzo falla en el Safari de un iPhone o un iPad que va lento.
+  const colors = new Map();
+  // [rojo, verde, azul, opacidad], de 0 a 255 y de 0 a 1. Lo que el navegador no da en sRGB (oklch…) se le pide mezclado consigo mismo.
+  const parse = (color) => {
+    if (!colors.has(color)) {
+      const [, space, list] = /^(rgba?|color)\((?:srgb )?([-\d.e, /%]+)\)$/.exec(color) ?? [];
+      if (space) {
+        const [r, g, b, a = 1] = list.split(/[\s,/]+/).map(Number);
+        colors.set(color, [...[r, g, b].map((v) => Math.min(255, Math.max(0, space === 'color' ? v * 255 : v))), a]);
+      } else {
+        const probe = document.documentElement.appendChild(document.createElement('i'));
+        probe.style.color = `color-mix(in srgb, ${color}, ${color})`;
+        const plain = getComputedStyle(probe).color;
+        probe.remove();
+        if (plain === color) throw new Error(`no sé leer el color ${color}`);
+        colors.set(color, parse(plain));
+      }
+    }
+    return colors.get(color);
+  };
+  const over = (color, under) => { const [r, g, b, a] = parse(color); return [r, g, b].map((v, i) => Math.round(v * a + under[i] * (1 - a))); };
   const lum = (c) => { const [r, g, b] = c.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
   const chain = (n) => { const list = []; for (let x = n; x; x = x.parentElement) { list.unshift(x); if (x.matches('dialog, .menu, .toast')) break; } return list; };

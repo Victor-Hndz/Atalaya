@@ -24,7 +24,7 @@ node --test "**/*.test.js"
 
 All green before handing back, `npm run types` too (it downloads TypeScript to `dev/types/`), and `node dev/a11y.js` when the page changes (the glob also runs the tests of `extensions/`; plain `node --test` would run fixture scripts). Try the page with `node dev/demo.js` (port 6439, example data in `$TEMP/atalaya-demo-<port>`, emptied on start and deleted with Ctrl+C; `--lang es` or `--lang en`, by default the language of the system; `--package <folder>` adds a board from a package; `--dos-usuarios` starts two servers, Ana on 6439 and Luis on 6440, sharing a board through a temporary folder; `--azure-falso` answers `az` with the recorded `dev/examples/azure.json` and adds a "Demo Azure" board to try "Search Azure"), never against the user's real boards. `node dev/review.js` (port 6438) goes through every screen of `dev/screens.js`, each with fresh sample data, and keeps the user's verdicts in `dev/review-notes.json` (ignored by git): read it when the user asks to fix what they marked. `node dev/onedrive-latency.js` measures how long OneDrive takes to sync (see its header).
 
-Before a release, `node dev/prerelease.js` ([distribution.md](docs/ia/distribution.md#before-a-release)).
+Before a release, and only then, `node dev/prerelease.js` ([distribution.md](docs/ia/distribution.md#before-a-release)): no commit or ordinary pull request launches it.
 
 ## More
 
