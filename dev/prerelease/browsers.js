@@ -194,7 +194,7 @@ async function runJourney(context, { type, size, app, shots, turn = turnWindow, 
 }
 
 // Todas las pantallas: que se abran sin errores, lo que mide a11y.js y una captura para mirarlas en el informe.
-async function runScreens(context, { size, app, shots, tabs = TABS }) {
+async function runScreens(context, { size, app, shots, tabs = TABS, ms = SCREEN_MS }) {
   const pending = Object.entries(SCREENS).entries();
   const problems = new Map();
   await Promise.all(Array.from({ length: tabs }, async () => {
@@ -206,7 +206,7 @@ async function runScreens(context, { size, app, shots, tabs = TABS }) {
         await go();
         // Como en a11y.js: lo que elige una pantalla no se guarda, así que cada una empieza igual, ni se escucha a la otra pestaña, que comparte el tablero.
         const open = page.evaluate(`(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); savePrefs = () => {}; events.onmessage = null; ${steps} await w(120); })()`);
-        await Promise.race([open, wait(SCREEN_MS).then(() => { throw new Error(`no se abre en ${SCREEN_MS / 1000} s`); })]);
+        await Promise.race([open, wait(ms).then(() => { throw new Error(`no se abre en ${ms / 1000} s`); })]);
         note(await page.evaluate(audit, { reflow: size === 'móvil', web: false }));
         note(errors.map((x) => `error en la página: ${x}`));
         await page.screenshot({ path: `${shots}/${i}.jpg`, type: 'jpeg', quality: 60 });

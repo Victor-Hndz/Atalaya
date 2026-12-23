@@ -12,12 +12,18 @@ permissions:
 
 jobs:
   safari:
+    # Por este nombre busca cada parte safari-github.js.
+    name: safari (${{ matrix.part }})
     strategy:
       fail-fast: false
       matrix:
-        part: [mac, iPhone, iPad]
-    # Intel: de los ARM GitHub se queda a menudo sin ninguno.
-    runs-on: macos-26-intel
+        # Intel: de los ARM GitHub se queda a menudo sin ninguno. En macos-26-intel, el Safari de escritorio no se deja manejar:
+        # https://github.com/actions/runner-images/issues/15262
+        include:
+          - { part: mac, os: macos-15-intel }
+          - { part: iPhone, os: macos-26-intel }
+          - { part: iPad, os: macos-26-intel }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

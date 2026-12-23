@@ -71,7 +71,7 @@ async function onGitHub(t, rounds, { dirty = '', pushed = 'abc', runs = [] } = {
     if (call.startsWith('run download')) {
       for (const [part, ok] of Object.entries(done)) if (ok !== null) {
         const folder = path.join(args[args.indexOf('--dir') + 1], `safari-${part}`);
-        fs.mkdirSync(path.join(folder, 'capturas', `safari-${part}`), { recursive: true });
+        fs.mkdirSync(ok ? path.join(folder, 'capturas', `safari-${part}`) : folder, { recursive: true });
         fs.writeFileSync(path.join(folder, `safari-${part}.json`), JSON.stringify({ name: part, checks: [{ name: 'algo', ok }] }));
       }
       return '';

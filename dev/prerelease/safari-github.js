@@ -57,7 +57,8 @@ async function run({ out, gh = cli('gh'), git = cli('git'), pause = 30000 }) {
       const from = path.join(folder, `safari-${part}`);
       const file = path.join(from, `safari-${part}.json`);
       if (fs.existsSync(file)) {
-        fs.cpSync(path.join(from, 'capturas'), path.join(out, 'capturas'), { recursive: true });
+        // Sin capturas, si ni siquiera se abrió Safari.
+        if (fs.existsSync(path.join(from, 'capturas'))) fs.cpSync(path.join(from, 'capturas'), path.join(out, 'capturas'), { recursive: true });
         return JSON.parse(fs.readFileSync(file, 'utf8'));
       }
       const job = jobs.find((j) => j.name.includes(part));

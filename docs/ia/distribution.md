@@ -22,7 +22,7 @@ Merge into `main` the pull request that raises `version` (with its `docs/release
 
 The files and the image get an attestation: `gh attestation verify <file> --repo <owner>/<repo>` proves that GitHub built it from this code. Each one says what it carries (SBOM): each folder in a `.cdx.json` with its name, next to it in the release (CycloneDX: Atalaya, Node and the libraries inside Node, from `process.versions`; `bom()` in `dev/build-portable.js`), and the image in its own attestation (`docker buildx imagetools inspect <image> --format "{{ json .SBOM }}"`).
 
-What is tried on each system is in `.github/test/`, used by `ci.yml` (Linux and Windows), `macos.yml` and `release.yml`. macOS is apart because GitHub sometimes has no Mac free and cancels the job after 15 minutes: read its annotation before looking for a bug, and run it again. It runs on each pull request, not on `main`.
+What is tried on each system is in `.github/test/`, used by `ci.yml` (Linux and Windows), `macos.yml` and `release.yml`. macOS is apart because GitHub sometimes has no Mac free and cancels the job after 15 minutes: read its annotation before looking for a bug, and run it again. It runs on each pull request, not on `main`, and on an Intel Mac: the ARM ones run out far more often, so they are kept for what needs them, the ARM folder that `release.yml` builds and tries.
 
 The `Dockerfile` pins `node:24-alpine` by digest: a fix in that image only arrives by merging the pull request that Dependabot opens each week.
 

@@ -48,6 +48,7 @@ async function openSafari(wanted, { touch }) {
 
   // Toques dados, y los que el simulador, por ir lento, alargó hasta que Safari los tomó por una pulsación larga.
   const taps = { all: 0, missed: 0 };
+  let typed = true;
 
   const newPage = () => {
     let patience = 8000;
@@ -82,17 +83,27 @@ async function openSafari(wanted, { touch }) {
       const top = document.elementFromPoint(x, y);
       return a === x && b === y && top && (n.contains(top) || top.contains(n)) ? [Math.round(x), Math.round(y)] : null;
     })()`));
-    const keys = (/** @type {string} */ text) => { const list = [...text]; return send('POST', '/actions', { actions: [{ type: 'key', id: 'teclado', actions: list.flatMap((value) => [{ type: 'keyDown', value }, { type: 'keyUp', value }]) }] }); };
+    // En el campo que tiene el foco. Si las teclas no llegan, se rellena desde la página y el informe lo cuenta.
+    const keys = async (/** @type {string} */ text) => {
+      const field = await send('GET', '/element/active');
+      await send('POST', `/element/${field[ELEMENT]}/value`, { text });
+      for (let i = 0; i < 30; i++) { if (await evaluate(`document.activeElement.value === ${JSON.stringify(text)}`)) return; await wait(100); }
+      typed = false;
+      await evaluate(`(() => { const n = document.activeElement; n.value = ${JSON.stringify(text)}; n.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    };
     const page = {
       evaluate,
       close: async () => {},
-      setDefaultTimeout: (/** @type {number} */ ms) => { patience = ms; },
+      // Un simulador va más despacio, y eso no es un fallo.
+      setDefaultTimeout: (/** @type {number} */ ms) => { patience = touch ? Math.max(ms, 20000) : ms; },
       emulateMedia: async () => { still = true; },
       on: (/** @type {string} */ event, /** @type {(x: any) => void} */ tell) => { (heard[event] ??= []).push(tell); },
       goto: async (/** @type {string} */ url) => {
         await send('POST', '/url', { url });
         await evaluate(`(() => { window.__errors = []; addEventListener('error', (e) => __errors.push(e.message)); addEventListener('unhandledrejection', (e) => __errors.push(String(e.reason)));
-          if (${still}) document.head.append(Object.assign(document.createElement('style'), { textContent: '*, *::before, *::after { animation: none !important; transition: none !important }' })); })()`);
+          if (!${still}) return;
+          const media = matchMedia; window.matchMedia = (q) => (q.includes('reduced-motion') ? { matches: true, addEventListener() {}, removeEventListener() {} } : media.call(window, q));
+          document.head.append(Object.assign(document.createElement('style'), { textContent: '*, *::before, *::after, dialog::backdrop { animation: none !important; transition: none !important }' })); })()`);
       },
       waitForFunction: (/** @type {string} */ code) => waitFor(code, () => evaluate(`Boolean(${code})`)),
       waitForSelector: (/** @type {string} */ css) => waitFor(css, () => evaluate(`Boolean((${PICK})(${JSON.stringify(css)}, true))`)),
@@ -134,7 +145,7 @@ async function openSafari(wanted, { touch }) {
     };
     return page;
   };
-  return { capabilities, send, newPage, taps, close: () => send('DELETE', '') };
+  return { capabilities, send, newPage, taps, typed: () => typed, close: () => send('DELETE', '') };
 }
 
 // La misma página, pasando por aquí para meterle un script nuestro que cuenta lo que ve: así se prueba el Safari normal, sin safaridriver.
@@ -196,15 +207,17 @@ send(.leftMouseUp, ${to}, 300000)
   } finally { page.close(); }
 }
 
+// Los de tamaño normal: el iPad grande enseña la página como un ordenador.
+const MODELS = { iPhone: /^iPhone \d+$/, iPad: /^iPad \(/ };
 // Un aparato de cada, con el iOS más nuevo de los que trae este Mac.
-/** @param {string} kind */
+/** @param {keyof typeof MODELS} kind */
 function startDevice(kind) {
   /** @type {Record<string, { name: string, udid: string }[]>} */
   const all = JSON.parse(sh('xcrun', ['simctl', 'list', 'devices', 'available', '-j'])).devices;
   const numbers = (/** @type {string} */ id) => (/iOS-(\d+)-(\d+)/.exec(id) ?? []).slice(1).map(Number);
-  const [system] = Object.keys(all).filter((id) => numbers(id).length && all[id].some((d) => d.name.startsWith(kind))).sort((a, b) => numbers(b)[0] - numbers(a)[0] || numbers(b)[1] - numbers(a)[1]);
+  const [system] = Object.keys(all).filter((id) => numbers(id).length && all[id].some((d) => MODELS[kind].test(d.name))).sort((a, b) => numbers(b)[0] - numbers(a)[0] || numbers(b)[1] - numbers(a)[1]);
   if (!system) throw new Error(`este Mac no trae ningún simulador de ${kind}`);
-  const { name, udid } = /** @type {{ name: string, udid: string }} */ (all[system].find((d) => d.name.startsWith(kind)));
+  const { name, udid } = /** @type {{ name: string, udid: string }} */ (all[system].find((d) => MODELS[kind].test(d.name)));
   sh('xcrun', ['simctl', 'boot', udid]);
   sh('xcrun', ['simctl', 'bootstatus', udid, '-b'], 10 * 60000);
   return { name: `${name}, iOS ${numbers(system).join('.')}`, simctl: (/** @type {string} */ command, /** @type {string[]} */ ...args) => sh('xcrun', ['simctl', command, udid, ...args], 180000), udid };
@@ -251,9 +264,10 @@ async function runPart(part, { out, lang }) {
     if (!device) await safari.send('POST', '/window/rect', { width: 1440, height: 900 });
     checks.push(...await runWeb({ context: safari, url: web.url, size, lang, shots }));
     checks.push(...await runJourney(safari, { type: device ? 'ios' : 'safari', size, app, shots, download: device ? readBlob : readDownloads }));
-    checks.push(...await runScreens(safari, { size, app: clean, shots, tabs: 1 }));
+    checks.push(...await runScreens(safari, { size, app: clean, shots, tabs: 1, ms: 45000 }));
     const { all, missed } = safari.taps;
     if (device) checks.push({ name: 'pulsar con el dedo', ok: missed ? null : true, ...(missed && { detail: `el simulador alargó ${missed} de ${all} toques y Safari no los tomó por un clic: esos se pulsaron desde la página` }) });
+    if (device) checks.push({ name: 'escribir con el teclado', ok: safari.typed() ? true : null, ...(!safari.typed() && { detail: 'las teclas no llegan al simulador: el texto se puso desde la página' }) });
     await safari.close();
     if (!device) await step('mover arrastrando, con el ratón en el Safari normal', () => dragByHand(byHand, root));
   } catch (e) {
