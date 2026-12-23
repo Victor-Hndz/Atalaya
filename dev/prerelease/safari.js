@@ -55,6 +55,7 @@ async function openSafari(wanted, { touch }) {
     let still = false;
     /** @type {Record<string, ((x: any) => void)[]>} */
     const heard = {};
+    // Los valores van en «arg», nunca dentro del código: si code es un texto, los lee en arguments[0].
     const evaluate = async (/** @type {any} */ code, /** @type {any} */ arg = null) => {
       const call = typeof code === 'function' ? `(${code})(arguments[0])` : `(${code})`;
       const { value, thrown, errors } = await send('POST', '/execute/async', { args: [arg], script: `const done = arguments[arguments.length - 1]; const end = (r) => done({ ...r, errors: (window.__errors ?? []).splice(0) }); try { Promise.resolve(${call}).then((value) => end({ value }), (e) => end({ thrown: \`\${e} \${e?.stack ?? ''}\` })); } catch (e) { end({ thrown: \`\${e} \${e?.stack ?? ''}\` }); }` });
@@ -72,7 +73,7 @@ async function openSafari(wanted, { touch }) {
     };
     // Quieto, a la vista y sin nada encima: lo mismo que espera Playwright antes de pulsar.
     const spot = (/** @type {string} */ css) => waitFor(`se puede pulsar ${css}`, () => evaluate(`(async () => {
-      const n = (${PICK})(${JSON.stringify(css)}, true);
+      const n = (${PICK})(arguments[0], true);
       if (!n || n.disabled) return null;
       if (window.__clicks === undefined) { window.__clicks = 0; addEventListener('click', () => { window.__clicks++; }, true); }
       const box = () => { const r = n.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
@@ -82,15 +83,16 @@ async function openSafari(wanted, { touch }) {
       const [a, b] = box();
       const top = document.elementFromPoint(x, y);
       return a === x && b === y && top && (n.contains(top) || top.contains(n)) ? [Math.round(x), Math.round(y)] : null;
-    })()`));
+    })()`, css));
     // En el campo que tiene el foco. Si las teclas no llegan, se rellena desde la página y el informe lo cuenta.
     const keys = async (/** @type {string} */ text) => {
       const field = await send('GET', '/element/active');
       await send('POST', `/element/${field[ELEMENT]}/value`, { text });
-      for (let i = 0; i < 30; i++) { if (await evaluate(`document.activeElement.value === ${JSON.stringify(text)}`)) return; await wait(100); }
+      for (let i = 0; i < 30; i++) { if (await evaluate('document.activeElement.value === arguments[0]', text)) return; await wait(100); }
       typed = false;
-      await evaluate(`(() => { const n = document.activeElement; n.value = ${JSON.stringify(text)}; n.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+      await evaluate(`(() => { const n = document.activeElement; n.value = arguments[0]; n.dispatchEvent(new Event('input', { bubbles: true })); })()`, text);
     };
+    const seen = (/** @type {string} */ css) => evaluate(`Boolean((${PICK})(arguments[0], true))`, css);
     const page = {
       evaluate,
       close: async () => {},
@@ -107,9 +109,9 @@ async function openSafari(wanted, { touch }) {
           document.head.append(Object.assign(document.createElement('style'), { textContent: '*, *::before, *::after, dialog::backdrop { animation: none !important; transition: none !important }' })); })()`);
       },
       waitForFunction: (/** @type {string} */ code) => waitFor(code, () => evaluate(`Boolean(${code})`)),
-      waitForSelector: (/** @type {string} */ css) => waitFor(css, () => evaluate(`Boolean((${PICK})(${JSON.stringify(css)}, true))`)),
-      waitForURL: (/** @type {string} */ end) => waitFor(end, () => evaluate(`location.pathname.endsWith(${JSON.stringify(end.replace('**', ''))})`)),
-      locator: (/** @type {string} */ css) => ({ isVisible: () => evaluate(`Boolean((${PICK})(${JSON.stringify(css)}, true))`) }),
+      waitForSelector: (/** @type {string} */ css) => waitFor(css, () => seen(css)),
+      waitForURL: (/** @type {string} */ end) => waitFor(end, () => evaluate('location.pathname.endsWith(arguments[0])', end.replace('**', ''))),
+      locator: (/** @type {string} */ css) => ({ isVisible: () => seen(css) }),
       click: async (/** @type {string} */ css) => {
         taps.all++;
         for (let left = 2; ; left--) {
@@ -125,13 +127,13 @@ async function openSafari(wanted, { touch }) {
         }
         // Se sigue con un clic de la propia página, para probar lo demás, y el informe lo cuenta.
         taps.missed++;
-        await evaluate(`(${PICK})(${JSON.stringify(css)}, true).click()`);
+        await evaluate(`(${PICK})(arguments[0], true).click()`, css);
       },
       fill: async (/** @type {string} */ css, /** @type {string} */ text) => {
         await page.waitForSelector(css);
-        await evaluate(`(() => { const n = (${PICK})(${JSON.stringify(css)}, true); n.focus(); n.value = ${JSON.stringify(text)}; for (const e of ['input', 'change']) n.dispatchEvent(new Event(e, { bubbles: true })); })()`);
+        await evaluate(`(() => { const n = (${PICK})(arguments[0].css, true); n.focus(); n.value = arguments[0].text; for (const e of ['input', 'change']) n.dispatchEvent(new Event(e, { bubbles: true })); })()`, { css, text });
       },
-      focus: async (/** @type {string} */ css) => { await page.waitForSelector(css); await evaluate(`(${PICK})(${JSON.stringify(css)}, true).focus()`); },
+      focus: async (/** @type {string} */ css) => { await page.waitForSelector(css); await evaluate(`(${PICK})(arguments[0], true).focus()`, css); },
       type: keys,
       keyboard: { press: async (/** @type {string} */ combo) => {
         const CODES = { Alt: '\uE00A', Shift: '\uE008', Control: '\uE009', ArrowRight: '\uE014', ArrowLeft: '\uE012', Enter: '\uE007', Escape: '\uE00C' };
