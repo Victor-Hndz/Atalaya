@@ -143,11 +143,13 @@ const JOURNEY = {
     await page.waitForSelector('.card:has-text("De otra persona")');
   } },
   'el tema sigue al recargar': { run: async ({ page, app, go }) => {
-    await page.click('#themeBtn');
+    // Está en el menú lateral, que en un móvil hay que abrir.
+    const change = async () => { if (await page.isVisible('#menuBtn')) await page.click('#menuBtn'); await page.click('#themeBtn'); };
+    await change();
     await until('la preferencia está guardada', async () => (await app.call('GET', 'prefs')).prefs.theme === 'dark');
     await go();
     if (await page.evaluate('document.documentElement.dataset.theme') !== 'dark') throw new Error('vuelve al tema claro');
-    await page.click('#themeBtn');
+    await change();
   } },
   'girar el dispositivo': { on: ['tableta', 'móvil'], run: async ({ page, turn }) => {
     const back = await turn(page);

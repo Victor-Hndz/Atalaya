@@ -8,7 +8,8 @@
       summary: 'Resumen', summaryHint: 'Lo hecho hoy o esta semana, listo para copiar (R)', save: 'Guardar', from: 'Desde', to: 'Hasta', saved: 'Jornada guardada',
       day: 'Día', start: 'Entrada', end: 'Salida', break: 'Pausa (min)', hours: 'Horas', free: 'Libre', weekly: 'Total semanal', working: 'Día con jornada',
       workdayHelp: 'Las horas de cada día son la salida menos la entrada y la pausa. El reloj de una tarjeta en curso solo corre en esa franja, como mucho esas horas, y nunca en festivos, vacaciones ni días sin jornada.',
-      special: 'Jornadas especiales (cada año; una por línea: desde | hasta | horas de L M X J V S D)', vacations: 'Vacaciones (una por línea: desde | hasta | tipo | estado)', holidays: 'Festivos (uno por línea: fecha | motivo)',
+      special: 'Jornadas especiales', specialHelp: 'Se repiten cada año, por ejemplo la de verano. Pon las horas de cada día.', specialAdd: 'Añadir una jornada especial', vacations: 'Vacaciones', vacationsAdd: 'Añadir vacaciones', holidays: 'Festivos', holidaysAdd: 'Añadir un festivo',
+      none: 'Ninguna.', noneHoliday: 'Ninguno.', date: 'Fecha', kind: 'Tipo (opcional)', reason: 'Motivo (opcional)', remove: 'Quitar', monthDay: 'día', month: 'mes', until: 'a',
       imported: 'Importada el {0}.', periodToday: 'Hoy', periodYesterday: 'Ayer', periodWeek: 'Esta semana', periodLast: 'Semana pasada', period: 'Periodo',
       clockH: 'de reloj', touched: 'tarjetas tocadas', done: 'terminadas', blocked: 'Bloqueadas', nothing: 'Nada que contar en este periodo.', copy: 'Copiar resumen', copied: 'Resumen copiado',
       days: ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'],
@@ -19,7 +20,8 @@
       summary: 'Summary', summaryHint: 'What was done today or this week, ready to copy (R)', save: 'Save', from: 'From', to: 'To', saved: 'Workday saved',
       day: 'Day', start: 'Start', end: 'End', break: 'Break (min)', hours: 'Hours', free: 'Off', weekly: 'Weekly total', working: 'Working day',
       workdayHelp: 'The hours of each day are the end minus the start and the break. The clock of a card in progress only runs within that slot, at most those hours, and never on holidays, vacations or days off.',
-      special: 'Special workdays (every year; one per line: from | to | hours of M T W T F S S)', vacations: 'Vacations (one per line: from | to | type | status)', holidays: 'Holidays (one per line: date | reason)',
+      special: 'Special workdays', specialHelp: 'They repeat every year, such as summer hours. Set the hours of each day.', specialAdd: 'Add a special workday', vacations: 'Vacations', vacationsAdd: 'Add vacations', holidays: 'Holidays', holidaysAdd: 'Add a holiday',
+      none: 'None.', noneHoliday: 'None.', date: 'Date', kind: 'Type (optional)', reason: 'Reason (optional)', remove: 'Remove', monthDay: 'day', month: 'month', until: 'to',
       imported: 'Imported on {0}.', periodToday: 'Today', periodYesterday: 'Yesterday', periodWeek: 'This week', periodLast: 'Last week', period: 'Period',
       clockH: 'on the clock', touched: 'cards touched', done: 'done', blocked: 'Blocked', nothing: 'Nothing to report in this period.', copy: 'Copy summary', copied: 'Summary copied',
       days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
@@ -30,7 +32,6 @@
   const dayNames = (ctx) => TEXTS[ctx.lang]?.days ?? TEXTS.en.days;
   const hours = (ctx, n) => (Math.round((n ?? 0) * 100) / 100).toLocaleString(ctx.lang);
   const minutes = (clock) => (clock ? Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3)) : NaN);
-  const lines = (text) => text.split('\n').map((l) => l.split('|').map((x) => x.trim())).filter(([a]) => a);
   const ymd = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset); return d.toLocaleDateString('sv'); };
 
   function field(ctx, label, input, wide = true) {
@@ -39,6 +40,101 @@
     return node;
   }
 
+  // Una lista con sus filas y el botón de añadir. make da los campos de una fila ({ nodes, read }) a partir de un elemento o de {}.
+  function dateList(ctx, { title, help = '', none, add, items, make }) {
+    const section = ctx.el('section', 'panel dates');
+    const list = ctx.el('ul', 'rows');
+    const rows = new Map();
+    const insert = (item) => {
+      const li = ctx.el('li');
+      const { nodes, read } = make(item);
+      const away = ctx.button('×', () => { rows.delete(li); li.remove(); plus.focus(); }, 'ghost away');
+      away.title = `${tx(ctx, 'remove')}: ${title}`;
+      away.setAttribute('aria-label', away.title);
+      // La X, al final de la primera línea.
+      li.append(...nodes.filter((n) => !n.classList.contains('week')), away, ...nodes.filter((n) => n.classList.contains('week')));
+      rows.set(li, read);
+      list.append(li);
+      return li;
+    };
+    items.forEach(insert);
+    const plus = ctx.button(`＋ ${add}`, () => insert({}).querySelector('input, select').focus());
+    section.append(ctx.el('h3', '', title), ...(help ? [ctx.el('p', 'muted', help)] : []), list, ctx.el('p', 'muted', none), plus);
+    return { node: section, read: () => [...rows.values()].map((read) => read()) };
+  }
+
+  function dateInput(ctx, label, value = '') {
+    const input = Object.assign(ctx.el('input'), { type: 'date', value, required: true });
+    input.setAttribute('aria-label', label);
+    return input;
+  }
+
+  function textInput(ctx, label, value = '') {
+    const input = Object.assign(ctx.el('input'), { type: 'text', value, placeholder: label });
+    input.setAttribute('aria-label', label);
+    return input;
+  }
+
+  // Un día del año sin año (MM-DD), con dos listas.
+  function monthDay(ctx, label, value) {
+    const [m, d] = value.split('-').map(Number);
+    const day = ctx.el('select');
+    const month = ctx.el('select');
+    day.append(...Array.from({ length: 31 }, (_, i) => new Option(String(i + 1), String(i + 1))));
+    month.append(...Array.from({ length: 12 }, (_, i) => new Option(new Date(2024, i, 1).toLocaleDateString(ctx.lang, { month: 'long' }), String(i + 1))));
+    [day.value, month.value] = [String(d), String(m)];
+    day.setAttribute('aria-label', `${label}, ${tx(ctx, 'monthDay')}`);
+    month.setAttribute('aria-label', `${label}, ${tx(ctx, 'month')}`);
+    // Sin días que ese mes no tiene (2024 es bisiesto: el 29 de febrero vale).
+    const fit = () => {
+      const last = new Date(2024, Number(month.value), 0).getDate();
+      for (const option of day.options) option.disabled = Number(option.value) > last;
+      if (Number(day.value) > last) day.value = String(last);
+    };
+    month.addEventListener('change', fit);
+    fit();
+    return { nodes: [day, month], read: () => [month, day].map((x) => x.value.padStart(2, '0')).join('-') };
+  }
+
+  const specialList = (ctx, items) => dateList(ctx, {
+    title: tx(ctx, 'special'), help: tx(ctx, 'specialHelp'), none: tx(ctx, 'none'), add: tx(ctx, 'specialAdd'), items,
+    make: ({ from = '07-01', to = '08-31', hours: byDay = { monday: 7, tuesday: 7, wednesday: 7, thursday: 7, friday: 7 } }) => {
+      const [start, end] = [monthDay(ctx, tx(ctx, 'from'), from), monthDay(ctx, tx(ctx, 'to'), to)];
+      const week = ctx.el('div', 'week');
+      const inputs = DAYS.map((name, i) => {
+        const input = Object.assign(ctx.el('input'), { type: 'number', min: 0, max: 24, step: 'any', value: byDay[name] ?? 0, required: true });
+        input.setAttribute('aria-label', `${dayNames(ctx)[i]}, ${tx(ctx, 'hours')}`);
+        const label = ctx.el('label');
+        label.append(ctx.el('span', '', dayNames(ctx)[i].slice(0, 3)), input);
+        week.append(label);
+        return input;
+      });
+      return { nodes: [...start.nodes, ctx.el('span', 'muted', tx(ctx, 'until')), ...end.nodes, week], read: () => ({ from: start.read(), to: end.read(), hours: Object.fromEntries(DAYS.map((name, i) => [name, Number(inputs[i].value)])) }) };
+    },
+  });
+
+  const vacationList = (ctx, items) => dateList(ctx, {
+    title: tx(ctx, 'vacations'), none: tx(ctx, 'none'), add: tx(ctx, 'vacationsAdd'), items,
+    make: ({ from, to, type, status = '' }) => {
+      const start = dateInput(ctx, tx(ctx, 'from'), from);
+      const end = dateInput(ctx, tx(ctx, 'to'), to);
+      const kind = textInput(ctx, tx(ctx, 'kind'), type);
+      const follow = () => { end.min = start.value; if (!end.value || end.value < start.value) end.value = start.value; };
+      start.addEventListener('change', follow);
+      end.min = start.value;
+      return { nodes: [start, ctx.el('span', 'muted', tx(ctx, 'until')), end, kind, ...(status ? [ctx.el('span', 'chip', status)] : [])], read: () => ({ from: start.value, to: end.value, type: kind.value.trim(), status }) };
+    },
+  });
+
+  const holidayList = (ctx, items) => dateList(ctx, {
+    title: tx(ctx, 'holidays'), none: tx(ctx, 'noneHoliday'), add: tx(ctx, 'holidaysAdd'), items,
+    make: ({ date, reason }) => {
+      const day = dateInput(ctx, tx(ctx, 'date'), date);
+      const why = textInput(ctx, tx(ctx, 'reason'), reason);
+      return { nodes: [day, why], read: () => ({ date: day.value, reason: why.value.trim() }) };
+    },
+  });
+
   async function openWorkday(ctx) {
     const { workday } = await ctx.api('GET', ctx.url('workday'));
     const grid = ctx.el('div', 'workday');
@@ -46,12 +142,12 @@
     const rows = DAYS.map((name, i) => {
       const day = workday.days[name];
       const dayName = dayNames(ctx)[i];
-      const check = Object.assign(ctx.el('input'), { type: 'checkbox', checked: Boolean(day.start), title: tx(ctx, 'working') });
+      const check = Object.assign(ctx.el('input'), { type: 'checkbox', className: 'switch', checked: Boolean(day.start), title: tx(ctx, 'working') });
       const label = ctx.el('label', 'check');
       label.append(check, dayName);
       const [start, end, pause] = [['time', day.start], ['time', day.end], ['number', day.start ? day.breakMin : '']].map(([type, value], j) => {
-        const input = Object.assign(ctx.el('input'), { type, value });
-        if (type === 'number') Object.assign(input, { min: 0, max: 600, step: 5 });
+        const input = Object.assign(ctx.el('input'), { type, value, required: true });
+        if (type === 'number') Object.assign(input, { min: 0, max: 600, step: 'any' });
         input.setAttribute('aria-label', `${dayName}, ${tx(ctx, ['start', 'end', 'break'][j])}`);
         return input;
       });
@@ -77,20 +173,19 @@
     };
     grid.addEventListener('input', update);
     update();
-    const area = (value, rowsCount, placeholder) => Object.assign(ctx.el('textarea'), { value, rows: rowsCount, spellcheck: false, placeholder });
-    const special = area(workday.special.map((s) => `${s.from} | ${s.to} | ${DAYS.map((d) => s.hours[d] ?? 0).join(' ')}`).join('\n'), 2, '07-01 | 08-31 | 7 7 7 7 7 0 0');
-    const vacations = area(workday.vacations.map((v) => [v.from, v.to, v.type, v.status].join(' | ').replace(/( \| )+$/, '')).join('\n'), 3, '2026-12-24 | 2026-12-31');
-    const holidays = area(workday.holidays.map((h) => `${h.date} | ${h.reason}`).join('\n'), 3, '2026-12-25 | …');
-    const save = ctx.button(tx(ctx, 'save'), () => ctx.run(ctx.api('PUT', ctx.url('workday'), {
+    const [special, vacations, holidays] = [specialList(ctx, workday.special), vacationList(ctx, workday.vacations), holidayList(ctx, workday.holidays)];
+    const form = ctx.el('form', 'stack');
+    form.addEventListener('submit', (e) => e.preventDefault());
+    const save = ctx.button(tx(ctx, 'save'), () => form.reportValidity() && ctx.run(ctx.api('PUT', ctx.url('workday'), {
       days: Object.fromEntries(rows.map((r) => [r.name, r.check.checked ? { start: r.start.value, end: r.end.value, breakMin: Number(r.pause.value) || 0 } : { start: '', end: '' }])),
-      special: lines(special.value).map(([from, to, h = '']) => ({ from, to, hours: Object.fromEntries(h.split(/\s+/).map((n, i) => [DAYS[i], Number(n.replace(',', '.')) || 0]).filter(([d]) => d)) })),
-      vacations: lines(vacations.value).map(([from, to, type = '', status = '']) => ({ from, to: to || from, type, status })),
-      holidays: lines(holidays.value).map(([date, reason = '']) => ({ date, reason })),
+      special: special.read(), vacations: vacations.read(), holidays: holidays.read(),
     }).then(() => { ctx.toast(tx(ctx, 'saved')); ctx.closeView(); })), 'primary');
     const foot = ctx.el('div', 'row');
     foot.append(ctx.el('span', 'muted', workday.importedAt ? tx(ctx, 'imported', new Date(workday.importedAt).toLocaleString(ctx.lang)) : ''), ctx.el('span', 'spacer'), save);
-    ctx.openView(tx(ctx, 'workday'), ctx.el('p', 'muted', tx(ctx, 'workdayHelp')), grid, totalBox,
-      field(ctx, tx(ctx, 'special'), special), field(ctx, tx(ctx, 'vacations'), vacations), field(ctx, tx(ctx, 'holidays'), holidays), foot);
+    const lists = ctx.el('div', 'panels');
+    lists.append(vacations.node, holidays.node);
+    form.append(grid, totalBox, lists, special.node, foot);
+    ctx.openView(tx(ctx, 'workday'), ctx.el('p', 'muted', tx(ctx, 'workdayHelp')), form);
   }
 
   function summaryText(ctx, s, name) {

@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createReview } = require('../dev/review.js');
-const { SCREENS } = require('../dev/screens.js');
+const { SCREENS, BRIEFS } = require('../dev/screens.js');
 
 let root;
 let server;
@@ -36,6 +36,8 @@ test('it serves the real app and every screen, in order', async () => {
   assert.match(await (await fetch(`${base}/`)).text(), /<title>/);
   const { body } = await call('GET', '/review/screens');
   assert.deepEqual(body.screens.map((s) => s.name), Object.keys(SCREENS));
+  assert.deepEqual(Object.keys(BRIEFS).sort(), Object.keys(SCREENS).sort(), 'every screen says what to look at');
+  for (const { name, brief } of body.screens) assert.ok(brief.length > 20 && brief.length <= 220, name);
   for (const { name, steps } of body.screens) assert.doesNotThrow(() => new Function(`return async () => { ${steps} }`), name);
 });
 

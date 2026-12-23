@@ -202,30 +202,31 @@
 
   const META = ['version', 'updatedAt', 'updatedBy', 'order'];
 
+  // El valor de un campo, como se lee: en el historial y al chocar dos cambios.
+  function showValue(field, value, { t, board, person }) {
+    if (value === '' || value === null || value === undefined || (Array.isArray(value) && !value.length)) return t('none');
+    if (field === 'column') return board.columns.find((c) => c.id === value)?.name ?? value;
+    if (field === 'epic') return board.epics.find((e) => e.id === value)?.title ?? value;
+    if (field === 'priority') return t(value);
+    if (field === 'owners' || field === 'creator') return [].concat(value).map((p) => person(p).name).join(', ');
+    if (field === 'validations') return `✓ ${value.filter((v) => v.ok).length}/${value.length}`;
+    if (typeof value === 'boolean') return t(value ? 'yes' : 'no');
+    if (Array.isArray(value)) return value.map((x) => (typeof x === 'object' ? x.name ?? x.code ?? x.id ?? JSON.stringify(x) : x)).join(', ');
+    if (typeof value === 'object') return JSON.stringify(value);
+    const text = String(value).replace(/\s+/g, ' ');
+    return text.length > 60 ? `${text.slice(0, 59)}…` : text;
+  }
+
   // Un cambio del historial en una frase. ctx: {t, board, person(id), label(field), skip(field)}.
   function describeChange(change, ctx) {
-    const { t, board } = ctx;
+    const { t } = ctx;
     const { kind, id, before, after } = change;
-    const columnName = (value) => board.columns.find((c) => c.id === value)?.name ?? value;
-    const epicName = (value) => board.epics.find((e) => e.id === value)?.title ?? value;
-    const show = (field, value) => {
-      if (value === '' || value === null || value === undefined || (Array.isArray(value) && !value.length)) return t('none');
-      if (field === 'column') return columnName(value);
-      if (field === 'epic') return epicName(value);
-      if (field === 'priority') return t(value);
-      if (field === 'owners' || field === 'creator') return [].concat(value).map((p) => ctx.person(p).name).join(', ');
-      if (field === 'validations') return `✓ ${value.filter((v) => v.ok).length}/${value.length}`;
-      if (typeof value === 'boolean') return t(value ? 'yes' : 'no');
-      if (Array.isArray(value)) return value.map((x) => (typeof x === 'object' ? x.name ?? x.code ?? x.id ?? JSON.stringify(x) : x)).join(', ');
-      if (typeof value === 'object') return JSON.stringify(value);
-      const text = String(value).replace(/\s+/g, ' ');
-      return text.length > 60 ? `${text.slice(0, 59)}…` : text;
-    };
+    const show = (field, value) => showValue(field, value, ctx);
     if (kind === 'card' || kind === 'epic') {
       if (!before) return t('hCreated', id, after.title);
       if (!after) return t('hDeleted', id, before.title);
       const fields = Object.keys({ ...before, ...after }).filter((k) => !META.includes(k) && !ctx.skip?.(k) && JSON.stringify(before[k]) !== JSON.stringify(after[k]));
-      const parts = fields.map((k) => (k === 'column' ? t('hMoved', columnName(before.column), columnName(after.column)) : `${ctx.label(k)}: ${show(k, before[k])} → ${show(k, after[k])}`));
+      const parts = fields.map((k) => (k === 'column' ? t('hMoved', show(k, before[k]), show(k, after[k])) : `${ctx.label(k)}: ${show(k, before[k])} → ${show(k, after[k])}`));
       if (!parts.length) return JSON.stringify(before.order) !== JSON.stringify(after.order) ? t('hReordered', id) : '';
       return `${id} · ${parts.join(' · ')}`;
     }
@@ -310,7 +311,7 @@
     return { side, ring, bubble: { left: clamp(x, bubble.width, view.width), top: clamp(y, bubble.height, view.height) } };
   }
 
-  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, SWATCHES, inkFor, hexToHsl, hslToHex, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, describeChange, describeStep, reverse, undoneIds, missingFor, howBlocks, unfence, placeBubble };
+  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, SWATCHES, inkFor, hexToHsl, hslToHex, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, showValue, describeChange, describeStep, reverse, undoneIds, missingFor, howBlocks, unfence, placeBubble };
   if (typeof module === 'object') module.exports = api;
   else globalThis.AtalayaLogic = api;
 })();

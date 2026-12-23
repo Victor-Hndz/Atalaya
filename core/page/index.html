@@ -63,6 +63,11 @@ a { color: var(--accent); }
 input, select, textarea { background-color: var(--surface); border: 1px solid var(--field); border-radius: 10px; padding: 7px 10px; min-width: 0; transition: border-color .15s, box-shadow .15s; }
 ::placeholder { color: var(--muted); opacity: 1; }
 input[type=checkbox], input[type=radio] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+/* Un interruptor: una casilla que se enciende y se apaga en el momento. */
+input.switch[type=checkbox] { appearance: none; position: relative; flex: none; width: 36px; height: 20px; padding: 0; border-radius: 99px; background: var(--surface-2); cursor: pointer; transition: background .2s, border-color .2s; }
+.switch::before { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--field); transition: translate .2s var(--curve), background .2s; }
+input.switch[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); }
+.switch:checked::before { background: var(--on-accent); translate: 16px 0; }
 input[type=color] { padding: 2px; width: 44px; height: 34px; cursor: pointer; }
 textarea { width: 100%; resize: vertical; }
 select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a93' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 9px center; background-size: 13px; padding-right: 28px; text-overflow: ellipsis; cursor: pointer; }
@@ -118,7 +123,7 @@ button.chip:hover { filter: brightness(.95); }
 .board-name b { font-size: 14px; font-weight: 600; color: var(--text); padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board-name small { font-size: 12px; font-weight: 400; color: var(--muted); }
 .tile { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 9px; font-size: 14px; font-weight: 700; }
-#boardMenu { width: 270px; max-height: min(70vh, calc(100dvh - 16px)); overflow-y: auto; }
+#boardMenu { max-height: min(70vh, calc(100dvh - 16px)); overflow-y: auto; }
 #boardMenu button { border-radius: 10px; padding: 7px 8px; }
 #boardMenu button[aria-current=true] { background: var(--accent-soft); }
 #boardMenu button[aria-current=true] > .i { color: var(--accent); }
@@ -139,11 +144,16 @@ button.chip:hover { filter: brightness(.95); }
 .nav .line b { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav small { color: var(--muted); font-size: 12px; }
 .nav.archived { color: var(--muted); }
+.fixed.waiting .to-archive { border-radius: 10px; outline: 2px dashed var(--accent); outline-offset: -2px; }
+.fixed .to-archive.over { background: var(--accent-soft); }
 .side ul.fixed { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
 .archive { display: grid; gap: 12px; max-width: 900px; }
 .archive .list li { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
 .archive .list .row { flex-wrap: nowrap; }
-.side .check { color: var(--muted); font-size: 12.5px; margin: 8px; min-height: 24px; display: flex; gap: 6px; align-items: center; }
+.show-archived { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 10px; color: var(--muted); font-weight: 600; cursor: pointer; }
+.show-archived:hover { background: var(--surface-2); }
+.show-archived .grow { flex: 1; }
+.nav.archived .bar > span { opacity: .55; }
 .side-foot { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border); display: grid; gap: 2px; }
 .side-foot > button, .side-me > #meBtn { display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 6px 10px; }
 .ico { display: inline-flex; color: var(--muted); }
@@ -172,7 +182,8 @@ main { display: flex; flex-direction: column; min-width: 0; height: 100dvh; over
 .app.no-side #menuBtn { display: inline-flex; }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 20px 12px; border-bottom: 1px solid var(--border); }
 .search { position: relative; display: flex; flex: 1 1 140px; max-width: 340px; }
-#viewBtn { margin-left: auto; }
+#foldAllBtn, #viewBtn { margin-left: auto; }
+#foldAllBtn:not([hidden]) + #viewBtn { margin-left: 0; }
 #filtersBtn { display: none; }
 .more-filters { display: contents; }
 #filterCount { font-size: 12.5px; color: var(--muted); }
@@ -194,6 +205,7 @@ main { display: flex; flex-direction: column; min-width: 0; height: 100dvh; over
 .menu:not(:popover-open) { pointer-events: none; }
 .menu .field { margin-bottom: 6px; }
 .menu b { padding: 2px 8px; font-size: 12px; color: var(--muted); }
+.menu .board-name b { padding: 0; font-size: 14px; color: var(--text); }
 .menu button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 6px 8px; text-align: left; }
 .menu button[aria-current=true] { font-weight: 600; }
 .menu hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--border); }
@@ -229,7 +241,9 @@ main { display: flex; flex-direction: column; min-width: 0; height: 100dvh; over
 .lane button.fold { border: 0; background: transparent; padding: 4px; color: var(--muted); transition: transform .2s var(--curve); }
 .lane.folded button.fold { transform: rotate(-90deg); }
 .lane h2 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px; min-width: 0; }
-.lane h2 span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lane h2 .chip { font-weight: 600; flex: none; }
+.lane h2 .chip .i { width: 12px; height: 12px; }
+.lane h2 .dot + span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lane .bar { width: 120px; flex: none; }
 .lane small { color: var(--muted); white-space: nowrap; }
 .cell { min-height: 56px; border-radius: var(--radius); background: color-mix(in srgb, var(--surface-2) 55%, transparent); border: 1px solid color-mix(in srgb, var(--border) 60%, transparent); padding: 6px; display: grid; gap: 8px; align-content: start; transition: background .2s, outline-color .2s; outline: 2px dashed transparent; outline-offset: -2px; min-width: 0; }
@@ -285,6 +299,10 @@ main { display: flex; flex-direction: column; min-width: 0; height: 100dvh; over
 .card.is-blocked { background: linear-gradient(var(--c5-soft), var(--c5-soft)) padding-box; border-color: color-mix(in srgb, var(--c5) 45%, var(--border)); }
 .card.is-done { background: color-mix(in srgb, var(--surface) 55%, var(--bg)); box-shadow: none; }
 .card.is-done .title { color: var(--muted); }
+/* Archivada y a la vista: con el borde de puntos y sin levantar, que se note que no es del tablero de ahora. */
+.card.is-archived { background: transparent; border: 1px dashed var(--field); box-shadow: none; }
+.card.is-archived::before { opacity: .55; }
+.card.is-archived .title { font-weight: 500; }
 .card.drop-before { box-shadow: 0 -3px 0 var(--accent), var(--shadow); }
 .cell.drop-end { box-shadow: inset 0 -3px 0 var(--accent); }
 .card .top { display: flex; gap: 6px; align-items: center; min-width: 0; flex-wrap: wrap; }
@@ -315,6 +333,8 @@ main { display: flex; flex-direction: column; min-width: 0; height: 100dvh; over
 .board.compact .card .title { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .board.compact .card .mini { display: inline-flex; }
 .card .mini { display: none; }
+/* Más bajo que en la tarjeta entera: lo que sobresale de ella se recorta (content-visibility). */
+.board.compact .card .more { top: -3px; }
 
 /* Diálogos */
 /* position e inset propios: al cerrarse deja de ser modal, y sin ellos saltaría de sitio mientras sale. */
@@ -355,6 +375,12 @@ dialog.drawer.grown, dialog.drawer.grown::backdrop { transition: none; }
 ::view-transition-old(card), ::view-transition-new(card) { width: 100%; height: 100%; object-fit: none; object-position: top left; animation-duration: .32s; }
 dialog.drawer form { height: 100%; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; padding: 0; gap: 0; }
 .drawer-top { display: flex; align-items: center; gap: 8px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+/* La franja de color de la épica, como en la tarjeta; el bloqueo, en rojo. */
+#cardForm::before { content: ""; position: absolute; z-index: 1; inset: 0 auto 0 0; width: 6px; background: var(--epic, transparent); }
+#cardForm.is-blocked .drawer-top { background: var(--c5-soft); border-color: color-mix(in srgb, var(--c5) 45%, var(--border)); }
+#cardForm.is-blocked .drawer-top select { border-color: var(--c5); }
+#cardForm.is-blocked [name=blocked] { border-color: var(--c5); background: var(--c5-soft); }
+#blockedNote { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .drawer-top select { flex: 0 1 auto; min-width: 0; max-width: 50%; }
 .drawer-top .spacer { min-width: 4px; }
 .drawer-body { overflow-y: auto; padding: 16px 18px 24px; display: grid; gap: 18px; align-content: start; grid-template-columns: minmax(0, 1fr); }
@@ -472,11 +498,33 @@ ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 10px; }
 details.box { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
 details.box summary { cursor: pointer; font-weight: 600; min-height: 24px; }
 details.box[open] { display: grid; gap: 10px; }
-.workday { display: grid; grid-template-columns: minmax(96px, auto) repeat(3, minmax(0, 1fr)) 64px; gap: 6px 10px; align-items: center; font-size: 13px; }
-.workday > b { color: var(--muted); font-size: 12px; font-weight: 600; }
-.workday input:not([type=checkbox]) { width: 100%; }
-.workday .h { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.workday { display: grid; grid-template-columns: minmax(130px, 1fr) repeat(3, minmax(0, 112px)) 72px; gap: 8px 10px; align-items: center; font-size: 13.5px; }
+.workday > b { color: var(--muted); font-size: 12px; font-weight: 600; text-align: center; }
+.workday > b:first-child { text-align: left; }
+.workday .check { gap: 10px; min-height: 36px; font-weight: 600; }
+/* Horas y cifras sin los adornos del navegador: se escriben, y con las flechas del teclado suben y bajan. */
+:is(.workday, .week) input:not([type=checkbox]) { width: 100%; text-align: center; font-variant-numeric: tabular-nums; appearance: textfield; }
+:is(.workday, .week) :is(::-webkit-calendar-picker-indicator, ::-webkit-inner-spin-button) { display: none; }
+.workday ::-webkit-datetime-edit { padding: 0; margin: auto; }
+.workday input:disabled { border-color: var(--border); background: var(--surface-2); color: transparent; }
+.workday .h { text-align: center; font-variant-numeric: tabular-nums; font-weight: 700; padding: 5px 0; border-radius: 99px; background: var(--c2-soft); color: var(--c2); }
 .workday .off { color: var(--muted); }
+.workday .h.off { background: var(--surface-2); font-weight: 600; }
+/* Vacaciones, festivos y jornadas especiales: una fila por cada una. */
+.dates { align-content: start; }
+.dates > button { justify-self: start; }
+.dates .rows li { flex-wrap: wrap; gap: 6px; padding: 8px; border-radius: 12px; background: var(--bg); }
+.dates .rows input { margin: 0; }
+.dates .rows input[type=date] { flex: 1 1 max(110px, 40%); min-width: 0; max-width: 150px; padding-inline: 8px; }
+.dates .rows input[type=text] { flex: 1 1 120px; }
+.dates .rows input[type=date]:first-child + input[type=text] { flex-basis: 150px; }
+.dates .rows select { width: auto; }
+.dates .rows:not(:empty) + p { display: none; }
+.dates p { margin: 0; }
+.dates .away { margin-left: auto; }
+.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; flex: 1 1 100%; }
+.week label { display: grid; gap: 2px; font-size: 12px; color: var(--muted); text-align: center; }
+.week input:not([type=checkbox]) { padding: 6px 2px; color: var(--text); font-size: 14px; }
 .total { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 12px; background: var(--surface-2); font-weight: 600; }
 .list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: baseline; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
@@ -538,6 +586,13 @@ details.advanced[open] { display: grid; gap: 6px; }
 .closed-note { position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; padding: 24px; background: var(--bg); }
 .closed-note h2, .closed-note p { margin: 0; max-width: 46ch; }
 .closed-note h2 { font-size: 2em; }
+.night { width: min(300px, 62vw, 42vh); margin-bottom: 10px; }
+.night .sky { fill: var(--accent-soft); }
+.night .moon { fill: #f0ab3c; }
+.night .star { fill: var(--accent); opacity: .7; }
+.night .far { fill: color-mix(in srgb, var(--accent) 22%, var(--accent-soft)); }
+.night .tower { fill: var(--accent); }
+.night .near { fill: color-mix(in srgb, var(--accent) 40%, var(--accent-soft)); }
 
 /* Avisos */
 /* Por encima del pie y de los botones de un panel, para no taparlos. */
@@ -601,7 +656,6 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
   .workday > :first-child { display: none; }
   .workday > .check { grid-column: 1 / -1; margin-top: 6px; }
   .workday input:not([type=checkbox]) { padding: 6px; }
-  .workday ::-webkit-calendar-picker-indicator { display: none; }
   .list li, .archive .list li { grid-template-columns: auto minmax(0, 1fr); }
   .list li > .row, .list li > button { grid-column: 2; justify-self: start; }
   /* Con letras anchas la etiqueta no cabe en una línea: parte su texto en vez de empujar la fila. */
@@ -623,6 +677,8 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
 /* Contraste alto de Windows: quita fondos y sombras, así que lo elegido se marca con un borde. */
 @media (forced-colors: active) {
   [aria-pressed=true], .nav[aria-current=true], .toggle:has(:checked) { outline: 2px solid Highlight; outline-offset: -2px; }
+  .switch::before { background: CanvasText; }
+  input.switch[type=checkbox]:checked { background: Highlight; }
   .bar, .card-bar { border: 1px solid; }
   .bar > span, .card-bar > span { background: Highlight; }
 }
@@ -647,7 +703,7 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
     <h2><span data-t="epics"></span><button type="button" class="icon ghost" id="newEpicBtn" data-i="plus" data-tt="newEpic" data-tl="newEpic"></button></h2>
     <ul id="epicList"></ul>
     <ul id="fixedList" class="fixed"></ul>
-    <label class="check"><input type="checkbox" id="showArchived"><span data-t="showArchived"></span></label>
+    <label class="show-archived"><span data-i="eye"></span><span class="grow" data-t="showArchived"></span><input type="checkbox" class="switch" id="showArchived"></label>
     <div class="side-foot">
       <button type="button" class="ghost" id="boardBtn"><span class="ico" data-i="sliders"></span><span data-t="boardSettings"></span></button>
       <button type="button" class="ghost" id="extBtn"><span class="ico" data-i="puzzle"></span><span data-t="extensions"></span></button>
@@ -657,6 +713,7 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
       <button type="button" class="ghost" id="closeBtn" hidden><span class="ico" data-i="power"></span><span data-t="closeApp"></span></button>
       <div class="side-me">
         <button type="button" class="ghost" id="meBtn" data-tt="me"></button>
+        <button type="button" class="icon ghost" id="themeBtn"></button>
       </div>
       <div id="langs"></div>
     </div>
@@ -678,9 +735,9 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
       </div>
       <div class="actions">
         <span id="extHeader" class="row"></span>
-        <button type="button" class="icon" id="themeBtn"></button>
         <button type="button" id="undoBtn" data-tt="undoHint"><span class="ico" data-i="undo"></span><span data-t="undo"></span></button>
         <button type="button" class="icon" id="redoBtn" data-i="redo" data-tl="redo" hidden></button>
+        <button type="button" id="archiveEpicBtn" hidden></button>
         <button type="button" id="editEpicBtn" hidden data-t="editEpic"></button>
         <button type="button" id="toEpicBtn" hidden data-t="toEpic"></button>
         <button type="button" class="primary" id="newCardBtn"><span data-i="plus"></span><span data-t="newCardTitle"></span><kbd class="hint" aria-hidden="true">N</kbd></button>
@@ -699,6 +756,7 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
       </div>
       <span id="filterCount" role="status"></span>
       <button type="button" class="ghost" id="clearBtn" data-t="clear"></button>
+      <button type="button" id="foldAllBtn" hidden></button>
       <button type="button" id="viewBtn" popovertarget="viewMenu"><span class="ico" data-i="eye"></span><span data-t="viewMenu"></span></button>
     </div>
     <div class="menu" id="viewMenu" popover role="group" data-tl="viewMenu">
@@ -724,7 +782,20 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
 </div>
 <div class="toasts" id="toasts" popover="manual"></div>
 <div class="sr" id="live" role="status"></div>
-<div class="closed-note" id="closedNote" role="alert" hidden><h2 data-t="closedTitle"></h2><p class="muted" data-t="closedText"></p></div>
+<div class="closed-note" id="closedNote" role="alert" hidden>
+  <svg class="night" viewBox="0 0 240 200" aria-hidden="true">
+    <clipPath id="nightSky"><circle cx="120" cy="100" r="96"/></clipPath>
+    <g clip-path="url(#nightSky)">
+      <path class="sky" d="M0 0h240v200H0z"/>
+      <path class="moon" d="M168 34a20 20 0 1 0 22 30 17 17 0 0 1-22-30z"/>
+      <path class="star" d="M60 62l1.600 4.400 4.400 1.600-4.400 1.600-1.600 4.400-1.600-4.400-4.400-1.600 4.400-1.600zM88 32l1.200 3.300 3.300 1.200-3.300 1.200-1.200 3.300-1.200-3.300-3.300-1.200 3.300-1.200zM192 92l1.200 3.300 3.300 1.200-3.300 1.200-1.200 3.300-1.200-3.300-3.300-1.200 3.300-1.200z"/>
+      <path class="far" d="M0 150C40 128 74 146 112 134S190 118 240 138v62H0z"/>
+      <path class="tower" fill-rule="evenodd" transform="translate(69 48) scale(3.200)" d="M8 3h4v3h2V3h4v3h2V3h4l4 26h-7l-1-7h-8l-1 7H4zM14 11l-1 6h6l-1-6z"/>
+      <path class="near" d="M0 168c50-22 96-30 142-26s74 14 98 24v34H0z"/>
+    </g>
+  </svg>
+  <h2 data-t="closedTitle"></h2><p class="muted" data-t="closedText"></p>
+</div>
 
 <dialog id="cardDialog" class="drawer" aria-labelledby="cardHeading">
   <form id="cardForm" method="dialog">
@@ -740,6 +811,7 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
     </div>
     <div class="drawer-body">
       <button type="button" class="link" id="parentLink" hidden></button>
+      <p class="note tone-bad" id="blockedNote" hidden></p>
       <input name="title" class="big-title" required data-tl="title" data-tp="titlePlaceholder">
       <div class="section"><h3 data-t="classification"></h3>
         <div class="fields">
@@ -939,6 +1011,7 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
     <select name="choice" id="askChoice" data-tl="answer"></select>
     <div class="foot">
       <button type="button" id="askCancel" data-close></button>
+      <button value="other" id="askOther" formnovalidate></button>
       <button value="ok" class="primary" id="askOk"></button>
     </div>
   </form>
@@ -1012,7 +1085,7 @@ const TEXTS = {
     dependsOn: 'Depende de', owner: 'Propietario', validations: 'Validaciones', creator: 'Creador', addTo: 'Añadir a {0}', removeFrom: 'Quitar «{0}»', depHint: 'Escribe parte del título o su id', addDep: 'Añadir dependencia', removeDep: 'Quitar la dependencia', noSuchCard: 'Ninguna tarjeta, o más de una, coincide con «{0}»: elígela de la lista',
     none: '—', newSubtask: '＋ Subtarea', subtaskTitle: 'Título de la subtarea', confirmDeleteCard: '¿Borrar {0}? Se puede deshacer desde el historial.',
     metaLine: 'Creada por {0} el {1} · Última edición: {2} el {3} · Versión {4}',
-    conflict: 'Alguien ha cambiado {0} mientras editabas. Puedes guardar tus cambios encima o descartarlos y ver los nuevos.',
+    conflict: '{0} ha guardado otra cosa mientras editabas. «Ver lo nuevo» descarta tus cambios; «Guardar lo mío» pisa los suyos en estos campos:', theirs: 'Guardado: {0}', mine: 'Lo tuyo: {0}', someone: 'Alguien',
     newEpic: 'Nueva épica', editEpic: 'Editar épica', groups_: 'Grupos', types_: 'Tipos de tarea', sizes_: 'Tallas y sus horas', validations_: 'Validaciones de una tarjeta nueva', code: 'Código', hours: 'Horas',
     inUse: 'Tarjetas con «{0}»: {1}. Cambiarlas a', choose: 'Elige…', leaveNone: 'Dejarlas sin ninguno', keepRow: 'No quitar', rowNeedsName: 'Escribe un nombre', rowRepeated: 'Ya hay otro con ese nombre',
     boardHistory: 'Historial del tablero', cardHistory: 'Historial de {0}', noHistory: 'Sin cambios todavía',
@@ -1067,7 +1140,7 @@ const TEXTS = {
     importTarget: 'Destino', importMerge: 'Fusionar en este tablero', importNew: 'Tablero nuevo', preview: 'Ver cambios', apply: 'Aplicar',
     plan_create: 'Crea', plan_change: 'Cambia', plan_ignore: 'Ignora', unchanged: 'sin cambios', imported: 'Importado: {0} nuevos, {1} cambiados',
     card_: 'tarjeta', column_: 'columna', epic_: 'épica', ext_: 'extensión', extension_: 'extensión', 'stays only on the original board': 'se queda solo en el tablero original', 'extension not installed': 'extensión no instalada aquí', accept: 'Aceptar', yes: 'sí', no: 'no', answer: 'Respuesta',
-    conflictTitle: 'Conflicto de edición', keepMine: 'Guardar lo mío', seeTheirs: 'Ver lo nuevo',
+    conflictTitle: 'Conflicto de edición', keepMine: 'Guardar lo mío', seeTheirs: 'Ver lo nuevo', keepEditing: 'Seguir editando',
     blockedField: 'Bloqueada (motivo)', blockedHint: 'vacío si no lo está', blocked_: 'Bloqueada',
     extensions: 'Extensiones', importExport: 'Importar y exportar', deleteBoard: 'Borrar el tablero', none_: 'ninguna',
     package: 'Paquete', noPackage: '(sin paquete)', newBoardPackage: 'Paquete del nuevo tablero',
@@ -1081,7 +1154,7 @@ const TEXTS = {
     copyFailed: 'El navegador no deja copiar: abre la página en 127.0.0.1 o localhost', copyFooter: 'Mueve la tarjeta {0} en el tablero «{1}» de Atalaya según avances.',
     subtasks_: 'Subtareas', classification: 'Clasificación', planning: 'Planificación', links: 'Enlaces', more: 'Seguimiento',
     unsavedTitle: 'Cambios sin guardar', unsavedText: 'Hay cambios sin guardar. ¿Salir sin guardarlos?', discard: 'Salir sin guardar',
-    themeDark: 'Pasar a modo oscuro', themeLight: 'Pasar a modo claro', menu: 'Mostrar el menú (M)', hideSide: 'Ocultar el menú (M)', language: 'Idioma', fold: 'Plegar', unfold: 'Desplegar',
+    themeDark: 'Pasar a modo oscuro', themeLight: 'Pasar a modo claro', menu: 'Mostrar el menú (M)', hideSide: 'Ocultar el menú (M)', language: 'Idioma', fold: 'Plegar', unfold: 'Desplegar', foldAll: 'Plegar todo', unfoldAll: 'Desplegar todo',
     newInLane: 'Nueva tarjeta en este carril', quickAdd: '＋ Añadir', quickAddLabel: 'Título de la nueva tarjeta en {0}',
     hCreated: 'creó {0} «{1}»', hDeleted: 'borró {0} «{1}»', hMoved: 'de «{0}» a «{1}»', hReordered: 'reordenó {0}', hExt: 'cambió los datos de {0}', hChanged: 'cambió {0}', sCreated: 'crear {0} «{1}»', sDeleted: 'borrar {0} «{1}»', sReordered: 'reordenar {0}', sExt: 'cambiar los datos de {0}', sChanged: 'cambiar {0}',
     online: 'En marcha en este equipo', onlineDemo: 'En marcha en esta pestaña', offline: 'Sin conexión con Atalaya. Reintentando…', sourceCode: 'Código fuente',
@@ -1089,7 +1162,7 @@ const TEXTS = {
     today: 'Hoy', yesterday: 'Ayer', parentLink: '↑ Subtarea de {0} · {1}', depOpen: 'sin terminar', depDone: 'terminada',
     validationsCount: 'Validaciones · {0}/{1}', groups: 'Grupos', order: 'Orden', mode_: 'Modo', via: 'vía {0}',
     loose: 'Sueltas', looseHint: 'Tarjetas sin épica', archive: 'Archivo', archiveHint: 'Épicas y tarjetas archivadas', archiveEpics: 'Épicas', archiveLoose: 'Sueltas', archiveAll: 'Todas',
-    archiveSearch: 'Buscar en el archivo', archiveEmpty: 'Nada archivado aquí.', archiveCount: '{0} archivadas', restore: 'Restaurar', open: 'Abrir', see: 'Ver', cardsCount: '{0} tarjetas',
+    archiveSearch: 'Buscar en el archivo', archiveEmpty: 'Nada archivado aquí.', archiveCount: '{0} archivadas', restore: 'Restaurar', archiveIt: 'Archivar', archivedDone: '{0} archivada', restoredDone: '{0} restaurada', dragToArchive: 'Arrástrala al Archivo para archivarla', open: 'Abrir', see: 'Ver', cardsCount: '{0} tarjetas',
     archivedCard: 'Archivada', archivedCardHint: 'Fuera del tablero; se ve en el Archivo', archiveAfterH: 'Archivar sueltas hechas tras (h)', archiveAfterHelp: '0: al llegar a la columna de hechas',
     groupTag: 'Por etiqueta', groupOwner: 'Por propietario', noTag: 'Sin etiqueta',
     toEpic: 'Pasar a épica…', toEpicTitle: 'Pasar sueltas a una épica', toEpicTarget: 'Épica', toEpicNew: '＋ Crear épica con estas', toEpicName: 'Título de la épica nueva',
@@ -1111,7 +1184,7 @@ const TEXTS = {
     dependsOn: 'Depends on', owner: 'Owner', validations: 'Validations', creator: 'Creator', addTo: 'Add to {0}', removeFrom: 'Remove "{0}"', depHint: 'Type part of the title or its id', addDep: 'Add dependency', removeDep: 'Remove the dependency', noSuchCard: 'No card, or more than one, matches "{0}": choose it from the list',
     none: '—', newSubtask: '＋ Subtask', subtaskTitle: 'Subtask title', confirmDeleteCard: 'Delete {0}? It can be undone from the history.',
     metaLine: 'Created by {0} on {1} · Last edit: {2} on {3} · Version {4}',
-    conflict: 'Someone changed {0} while you were editing. You can save your changes on top or discard them and see the new ones.',
+    conflict: '{0} saved something else while you were editing. "See theirs" discards your changes; "Save mine" replaces theirs in these fields:', theirs: 'Saved: {0}', mine: 'Yours: {0}', someone: 'Someone',
     newEpic: 'New epic', editEpic: 'Edit epic', groups_: 'Groups', types_: 'Task types', sizes_: 'Sizes and their hours', validations_: 'Validations of a new card', code: 'Code', hours: 'Hours',
     inUse: 'Cards with "{0}": {1}. Change them to', choose: 'Choose…', leaveNone: 'Leave them without one', keepRow: 'Keep it', rowNeedsName: 'Write a name', rowRepeated: 'There is another one with that name',
     boardHistory: 'Board history', cardHistory: 'History of {0}', noHistory: 'No changes yet',
@@ -1133,7 +1206,7 @@ const TEXTS = {
     importTarget: 'Target', importMerge: 'Merge into this board', importNew: 'New board', preview: 'Show changes', apply: 'Apply',
     plan_create: 'Creates', plan_change: 'Changes', plan_ignore: 'Ignores', unchanged: 'unchanged', imported: 'Imported: {0} new, {1} changed',
     card_: 'card', column_: 'column', epic_: 'epic', ext_: 'extension', extension_: 'extension', accept: 'OK', yes: 'yes', no: 'no', answer: 'Answer',
-    conflictTitle: 'Edit conflict', keepMine: 'Save mine', seeTheirs: 'See theirs',
+    conflictTitle: 'Edit conflict', keepMine: 'Save mine', seeTheirs: 'See theirs', keepEditing: 'Keep editing',
     blockedField: 'Blocked (reason)', blockedHint: 'empty if it is not', blocked_: 'Blocked',
     extensions: 'Extensions', importExport: 'Import and export', deleteBoard: 'Delete the board', none_: 'none',
     package: 'Package', noPackage: '(no package)', newBoardPackage: 'Package of the new board',
@@ -1147,7 +1220,7 @@ const TEXTS = {
     copyFailed: 'The browser does not allow copying: open the page on 127.0.0.1 or localhost', copyFooter: 'Move card {0} on the Atalaya board "{1}" as you progress.',
     subtasks_: 'Subtasks', classification: 'Classification', planning: 'Planning', links: 'Links', more: 'Tracking',
     unsavedTitle: 'Unsaved changes', unsavedText: 'There are unsaved changes. Leave without saving them?', discard: 'Leave without saving',
-    themeDark: 'Switch to dark mode', themeLight: 'Switch to light mode', menu: 'Show the menu (M)', hideSide: 'Hide the menu (M)', language: 'Language', fold: 'Fold', unfold: 'Unfold',
+    themeDark: 'Switch to dark mode', themeLight: 'Switch to light mode', menu: 'Show the menu (M)', hideSide: 'Hide the menu (M)', language: 'Language', fold: 'Fold', unfold: 'Unfold', foldAll: 'Fold all', unfoldAll: 'Unfold all',
     newInLane: 'New card in this lane', quickAdd: '＋ Add', quickAddLabel: 'Title of the new card in {0}',
     hCreated: 'created {0} "{1}"', hDeleted: 'deleted {0} "{1}"', hMoved: 'from "{0}" to "{1}"', hReordered: 'reordered {0}', hExt: 'changed the data of {0}', hChanged: 'changed {0}', sCreated: 'create {0} "{1}"', sDeleted: 'delete {0} "{1}"', sReordered: 'reorder {0}', sExt: 'change the data of {0}', sChanged: 'change {0}',
     online: 'Running on this computer', onlineDemo: 'Running in this tab', offline: 'No connection with Atalaya. Retrying…', sourceCode: 'Source code',
@@ -1155,7 +1228,7 @@ const TEXTS = {
     today: 'Today', yesterday: 'Yesterday', parentLink: '↑ Subtask of {0} · {1}', depOpen: 'not done', depDone: 'done',
     validationsCount: 'Validations · {0}/{1}', groups: 'Groups', order: 'Order', mode_: 'Mode', via: 'via {0}',
     loose: 'Loose', looseHint: 'Cards without epic', archive: 'Archive', archiveHint: 'Archived epics and cards', archiveEpics: 'Epics', archiveLoose: 'Loose', archiveAll: 'All',
-    archiveSearch: 'Search the archive', archiveEmpty: 'Nothing archived here.', archiveCount: '{0} archived', restore: 'Restore', open: 'Open', see: 'View', cardsCount: '{0} cards',
+    archiveSearch: 'Search the archive', archiveEmpty: 'Nothing archived here.', archiveCount: '{0} archived', restore: 'Restore', archiveIt: 'Archive', archivedDone: '{0} archived', restoredDone: '{0} restored', dragToArchive: 'Drag it to the Archive to archive it', open: 'Open', see: 'View', cardsCount: '{0} cards',
     archivedCard: 'Archived', archivedCardHint: 'Off the board; shown in the Archive', archiveAfterH: 'Archive done loose cards after (h)', archiveAfterHelp: '0: as they reach the done column',
     groupTag: 'By tag', groupOwner: 'By owner', noTag: 'No tag',
     toEpic: 'Move to epic…', toEpicTitle: 'Move loose cards to an epic', toEpicTarget: 'Epic', toEpicNew: '＋ Create an epic with them', toEpicName: 'Title of the new epic',
@@ -1481,8 +1554,8 @@ function setupDialog(dialog) {
 }
 
 // Diálogo propio en lugar de prompt y confirm: devuelve el texto escrito (o true) al aceptar y null al cancelar.
-// Con choices ([[valor, texto]…]) enseña un desplegable y devuelve el valor elegido.
-function ask({ title, text = '', input = false, choices = null, ok = t('accept'), cancel = t('cancel'), danger = false, value = '' }) {
+// Con choices ([[valor, texto]…]) enseña un desplegable y devuelve el valor elegido. Con other, un tercer botón, que devuelve 'other'.
+function ask({ title, text = '', input = false, choices = null, other = '', ok = t('accept'), cancel = t('cancel'), danger = false, value = '' }) {
   const dialog = $('askDialog');
   const answer = $('askForm').answer;
   $('askTitle').textContent = title;
@@ -1497,10 +1570,12 @@ function ask({ title, text = '', input = false, choices = null, ok = t('accept')
   $('askOk').textContent = ok;
   $('askOk').className = danger ? 'primary danger' : 'primary';
   $('askCancel').textContent = cancel;
+  $('askOther').textContent = other;
+  $('askOther').hidden = !other;
   dialog.returnValue = '';
   openDialog(dialog, input ? answer : choices ? $('askChoice') : $('askOk'));
   return new Promise((resolve) => dialog.addEventListener('close', () => {
-    resolve(dialog.returnValue !== 'ok' ? null : input ? answer.value.trim() || null : choices ? $('askChoice').value : true);
+    resolve(dialog.returnValue === 'other' ? 'other' : dialog.returnValue !== 'ok' ? null : input ? answer.value.trim() || null : choices ? $('askChoice').value : true);
   }, { once: true }));
 }
 
@@ -1836,6 +1911,34 @@ function navItem({ title, count, color, symbol, bar, current, onClick, hint, cla
   return li;
 }
 
+const setArchived = (kind, item, archived) => run(api('PATCH', boardUrl(`/${kind}s/${encodeURIComponent(item.id)}`), { archived, version: item.version })
+  .then(({ change }) => toast(t(archived ? 'archivedDone' : 'restoredDone', item.id), change)));
+
+// Arrastrar una épica hasta el Archivo la archiva. Sin arrastrar: el botón «Archivar» de la épica.
+function dragToArchive(node, epic) {
+  node.draggable = true;
+  node.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/x-epic', epic.id); e.dataTransfer.effectAllowed = 'move'; $('fixedList').classList.add('waiting'); });
+  node.addEventListener('dragend', () => { $('fixedList').classList.remove('waiting'); clearDrop(); });
+}
+
+function dropToArchive(node) {
+  node.classList.add('to-archive');
+  node.addEventListener('dragover', (e) => {
+    if (!e.dataTransfer.types.includes('text/x-epic')) return;
+    e.preventDefault();
+    node.classList.add('over');
+  });
+  node.addEventListener('dragleave', () => node.classList.remove('over'));
+  node.addEventListener('drop', (e) => {
+    const epic = epicOf(e.dataTransfer.getData('text/x-epic'));
+    if (!epic) return;
+    e.preventDefault();
+    clearDrop();
+    setArchived('epic', epic, true);
+  });
+  return node;
+}
+
 function renderSide() {
   renderBoards();
   const view = currentView();
@@ -1846,16 +1949,18 @@ function renderSide() {
   const archived = L.archiveList(board, 'all', '').length;
   $('fixedList').replaceChildren(
     navItem({ title: t('loose'), symbol: 'loose', count: `${looseDone}/${loose.length}`, bar: [looseDone, loose.length], current: view === L.LOOSE, onClick: () => setView(L.LOOSE), hint: t('looseHint') }),
-    navItem({ title: t('archive'), symbol: 'archive', count: String(archived), current: view === L.ARCHIVE, onClick: () => setView(L.ARCHIVE), hint: t('archiveHint') }),
+    dropToArchive(navItem({ title: t('archive'), symbol: 'archive', count: String(archived), current: view === L.ARCHIVE, onClick: () => setView(L.ARCHIVE), hint: t('archiveHint') })),
   );
   $('epicList').replaceChildren(...board.epics.filter((e) => showArchived || !e.archived || e.id === view).map((e) => {
     const own = board.cards.filter((c) => c.epic === e.id);
     const done = own.filter(isDone).length;
-    return navItem({
-      title: e.title, count: `${e.completed ? '✓ ' : ''}${done}/${own.length}`, color: e.color, bar: [done, own.length], current: view === e.id,
+    const item = navItem({
+      title: e.title, count: `${e.completed ? '✓ ' : ''}${done}/${own.length}`, color: e.color, symbol: e.archived ? 'archive' : '', bar: [done, own.length], current: view === e.id,
       onClick: () => setView(e.id), className: e.archived ? 'archived' : '',
-      hint: [e.id, e.completed ? t('completed') : '', e.archived ? t('archived') : ''].filter(Boolean).join(' · '),
+      hint: [e.id, e.completed ? t('completed') : '', e.archived ? t('archived') : t('dragToArchive')].filter(Boolean).join(' · '),
     });
+    if (!e.archived) dragToArchive(item, e);
+    return item;
   }));
   $('showArchived').checked = showArchived;
   $('meBtn').replaceChildren(avatar(me.id), el('span', '', me.name));
@@ -1876,7 +1981,8 @@ function renderHead() {
   if (steps.redo) $('redoBtn').title = t('redoStep', describeStep(steps.redo));
   else if (document.activeElement === $('redoBtn')) $('undoBtn').focus({ preventScroll: true });
   $('redoBtn').hidden = !steps.redo;
-  $('editEpicBtn').hidden = !epic;
+  $('editEpicBtn').hidden = $('archiveEpicBtn').hidden = !epic;
+  $('archiveEpicBtn').replaceChildren(icon('archive'), t(epic?.archived ? 'restore' : 'archiveIt'));
   $('toEpicBtn').hidden = view !== L.LOOSE;
   $('newCardBtn').hidden = view === L.ARCHIVE;
   $('filters').hidden = view === L.ARCHIVE;
@@ -1954,8 +2060,10 @@ function renderBoard() {
   addWrap.append(iconButton('plus', t('newColumn'), addColumn));
   nodes.push(addWrap);
   const celebrate = lastColumns ? L.newlyDone(lastColumns, board.cards, doneColumns()) : new Set();
-  for (const lane of L.lanes(visible, board.epics, groupMode(), epicView(), { noGroup: t('noGroup'), noEpic: t('noEpic'), noTag: t('noTag'), noOwner: t('noOwner'), person: (id) => person(id).name })) {
-    const folded = prefs.folded.includes(`${board.id}|${lane.key}`);
+  const lanes = L.lanes(visible, board.epics, groupMode(), epicView(), { noGroup: t('noGroup'), noEpic: t('noEpic'), noTag: t('noTag'), noOwner: t('noOwner'), person: (id) => person(id).name });
+  showFoldAll(visible.length ? lanes.filter((lane) => lane.title) : []);
+  for (const lane of lanes) {
+    const folded = prefs.folded.includes(foldKey(lane));
     if (lane.title && visible.length) nodes.push(laneHead(lane, folded));
     for (const [x, { column, narrow }] of shown.entries()) {
       const cell = el('div', `cell${narrow ? ' narrow' : ''}${folded ? ' folded' : ''}`);
@@ -2046,12 +2154,12 @@ function archiveRow({ kind, item }) {
     dot.style.background = item.color || 'var(--muted)';
     const own = board.cards.filter((c) => c.epic === item.id);
     sub.textContent = [t('cardsCount', own.length), item.completed ? `✓ ${t('completed')}` : t('notCompleted')].join(' · ');
-    actions.append(button(t('see'), () => setView(item.id), 'ghost'), button(t('restore'), () => run(api('PATCH', boardUrl(`/epics/${encodeURIComponent(item.id)}`), { archived: false, version: item.version }))));
+    actions.append(button(t('see'), () => setView(item.id), 'ghost'), button(t('restore'), () => setArchived('epic', item, false)));
   } else {
     const epic = epicOf(item.epic);
     if (epic?.color) dot.style.background = epic.color;
     sub.textContent = [board.columns.find((c) => c.id === item.column)?.name, epic ? `${t('epic')} «${epic.title}»` : t('loose')].filter(Boolean).join(' · ');
-    actions.append(button(t('open'), () => openCard(item.id), 'ghost'), button(t('restore'), () => run(api('PATCH', boardUrl(`/cards/${encodeURIComponent(item.id)}`), { archived: false, version: item.version }))));
+    actions.append(button(t('open'), () => openCard(item.id), 'ghost'), button(t('restore'), () => setArchived('card', item, false)));
   }
   li.append(dot, el('span', '', `${item.id} · ${item.title}`), actions, sub);
   return li;
@@ -2085,10 +2193,27 @@ function columnHead(column, count, narrow) {
   return head;
 }
 
+const foldKey = (lane) => `${board.id}|${lane.key}`;
+
+// Con varios carriles, un botón los pliega todos o, si ya lo están, los despliega.
+function showFoldAll(lanes) {
+  const keys = lanes.map(foldKey);
+  const open = keys.some((key) => !prefs.folded.includes(key));
+  const node = $('foldAllBtn');
+  node.hidden = keys.length < 2;
+  node.replaceChildren(icon(open ? 'foldAll' : 'unfoldAll'), el('span', '', t(open ? 'foldAll' : 'unfoldAll')));
+  node.onclick = () => {
+    const others = prefs.folded.filter((key) => !keys.includes(key));
+    prefs.folded = open ? [...others, ...keys] : others;
+    savePrefs();
+    renderBoard();
+  };
+}
+
 function laneHead(lane, folded) {
   const head = el('div', `lane${folded ? ' folded' : ''}`);
   const fold = iconButton('chevron', `${t(folded ? 'unfold' : 'fold')}: ${lane.title}`, () => {
-    const key = `${board.id}|${lane.key}`;
+    const key = foldKey(lane);
     prefs.folded = prefs.folded.includes(key) ? prefs.folded.filter((x) => x !== key) : [...prefs.folded, key];
     savePrefs();
     renderBoard();
@@ -2099,6 +2224,7 @@ function laneHead(lane, folded) {
   if (lane.color) dot.style.background = lane.color;
   h2.append(dot, el('span', '', lane.title));
   h2.title = lane.title;
+  if (groupMode() === 'epic' && epicOf(lane.key.split(':')[0])?.archived) h2.lastChild.after(iconText('archive', t('archivedTag'), 'chip'));
   const done = lane.cards.filter(isDone).length;
   const plus = iconButton('plus', `${t('newInLane')}: ${lane.title}`, () => openCard(null, laneFields(lane.key)));
   const inner = el('div', 'lane-in');
@@ -2141,7 +2267,8 @@ function renderCard(card, celebrate) {
 
   const top = el('div', 'top');
   top.append(el('span', 'id', card.id));
-  if (card.archived) top.append(el('span', 'chip', t('archivedTag')));
+  node.classList.toggle('is-archived', Boolean(card.archived || epic?.archived));
+  if (card.archived) top.append(iconText('archive', t('archivedTag'), 'chip'));
   // Un tono por tipo según su sitio en el catálogo; el rojo se deja para la prioridad y los bloqueos.
   if (card.type) top.append(el('span', `chip ${['t1', 't3', 't2', 't4'][Math.max(0, board.catalogs.types.indexOf(card.type)) % 4]}`, card.type));
   if (card.priority !== 'medium') top.append(el('span', `chip ${card.priority === 'high' ? 't5' : ''}`, `${card.priority === 'high' ? '▲' : '▼'} ${t(card.priority)}`));
@@ -2383,7 +2510,7 @@ function renameColumn(nameNode, column) {
   const finish = (save) => {
     if (done) return;
     done = true;
-    if (save && input.value.trim() && input.value.trim() !== column.name) run(patchVersioned('column', column, { name: input.value.trim() }, renderBoard));
+    if (save && input.value.trim() && input.value.trim() !== column.name) run(patchVersioned('column', column, { name: input.value.trim() }, renderBoard).then((saved) => saved ?? renderBoard()));
     else renderBoard();
   };
   input.addEventListener('keydown', (e) => {
@@ -2627,7 +2754,8 @@ function descendants(id) {
 // Abre el detalle de una tarjeta (id) o de una nueva (id null, con base: columna, épica, grupo, padre…).
 async function openCard(id, base = {}) {
   const dialog = $('cardDialog');
-  if (dialog.open && !(await requestCloseCard())) return;
+  // Si ya se ha decidido ver lo nuevo (snapshots.delete), se cambia en su sitio, sin cerrar y volver a abrir.
+  if (dialog.open && snapshots.has(dialog) && !(await requestCloseCard())) return;
   const card = id ? board.cards.find((c) => c.id === id) : null;
   if (id && !card) return;
   const fresh = { id: '', title: '', description: '', column: board.columns[0].id, epic: epicView(), group: '', archived: false, parent: '', priority: 'medium', tags: [], dependsOn: [], type: '', size: '', estimateH: 0, validations: [], blocked: '', owners: [me.id], ...base };
@@ -2655,6 +2783,7 @@ async function openCard(id, base = {}) {
   $('depInput').value = '';
   form.blocked.value = values.blocked ?? '';
   form.archived.checked = Boolean(values.archived);
+  paintCardForm();
   const parent = board.cards.find((c) => c.id === values.parent);
   $('parentLink').hidden = !parent || !card;
   $('parentLink').textContent = parent ? t('parentLink', parent.id, parent.title) : '';
@@ -2691,6 +2820,18 @@ async function openCard(id, base = {}) {
     openDialog(dialog, form.title);
     dialog.querySelector('.drawer-body').scrollTop = 0;
   });
+}
+
+// El color de la épica y el bloqueo, también mientras se cambian.
+function paintCardForm() {
+  const form = $('cardForm');
+  const reason = form.blocked.value.trim();
+  const color = epicOf(form.epic.value)?.color;
+  if (color) form.style.setProperty('--epic', color);
+  else form.style.removeProperty('--epic');
+  form.classList.toggle('is-blocked', Boolean(reason));
+  $('blockedNote').hidden = !reason;
+  $('blockedNote').textContent = `⛔ ${t('blocked_')}: ${reason}`;
 }
 
 const requestCloseCard = () => requestClose($('cardDialog')).then((closed) => closed);
@@ -2821,7 +2962,7 @@ function readCardForm() {
 }
 
 // Guarda lo cambiado de una tarjeta, una épica, una columna o los catálogos con la versión que se abrió. Si otro guardó antes, se reintenta sola cuando no tocó
-// los mismos campos; si los tocó, se pregunta. Devuelve null si se prefiere ver lo nuevo (lo enseña showTheirs).
+// los mismos campos; si los tocó, se pregunta. Devuelve null si no se ha guardado: se sigue editando, o se ve lo nuevo (lo enseña showTheirs).
 async function patchVersioned(kind, original, patch, showTheirs) {
   const [method, url] = kind === 'catalogs' ? ['PUT', boardUrl('/catalogs')] : ['PATCH', boardUrl(`/${kind}s/${encodeURIComponent(original.id)}`)];
   try {
@@ -2830,13 +2971,18 @@ async function patchVersioned(kind, original, patch, showTheirs) {
     const current = e.data?.[kind];
     if (e.status !== 409 || !current) throw e;
     const clashes = L.clashingFields(patch, original, current);
-    if (clashes.length && !(await ask({ title: t('conflictTitle'), text: t('conflict', clashes.map(fieldLabel).join(', ')), ok: t('keepMine'), cancel: t('seeTheirs') }))) {
+    if (clashes.length) {
+      const list = clashes.map((k) => `${fieldLabel(k)}\n· ${t('theirs', L.showValue(k, current[k], historyCtx()))}\n· ${t('mine', L.showValue(k, patch[k], historyCtx()))}`).join('\n\n');
+      const answer = await ask({ title: t('conflictTitle'), text: `${t('conflict', current.updatedBy ? person(current.updatedBy).name : t('someone'))}\n\n${list}`, ok: t('keepMine'), other: t('seeTheirs'), cancel: t('keepEditing') });
+      if (!answer) return null;
+      if (answer === true) return patchVersioned(kind, current, patch, showTheirs);
       if (kind === 'catalogs') board.catalogs = current;
       else board[`${kind}s`] = board[`${kind}s`].map((x) => (x.id === current.id ? current : x));
       showTheirs(current);
       return null;
     }
-    return api(method, url, { ...patch, version: current.version });
+    // Por si alguien más guarda entre medias.
+    return patchVersioned(kind, current, patch, showTheirs);
   }
 }
 
@@ -3211,6 +3357,7 @@ $('toTopBtn').addEventListener('click', () => {
 $('allBtn').addEventListener('click', () => setView(''));
 $('newEpicBtn').addEventListener('click', () => openEpics(''));
 $('editEpicBtn').addEventListener('click', () => openEpics(currentView()));
+$('archiveEpicBtn').addEventListener('click', () => { const epic = epicOf(currentView()); setArchived('epic', epic, !epic.archived); });
 $('toEpicBtn').addEventListener('click', openToEpic);
 $('toEpicForm').target.addEventListener('change', () => { $('toEpicNameLabel').hidden = Boolean($('toEpicForm').target.value); });
 $('boardBtn').addEventListener('click', openBoard);
@@ -3266,6 +3413,7 @@ for (const [id, opener] of [['viewMenu', () => $('viewBtn')], ['cardMenu', () =>
   $(id).addEventListener('beforetoggle', (e) => {
     if (e.newState !== 'open') return;
     if (id === 'cardMenu') fillCardMenu();
+    if (id === 'boardMenu') $(id).style.width = `${$('board').offsetWidth}px`;
     placeMenu($(id), opener());
   });
   // Ya abierto se sabe su alto. El foco entra en el menú: con el teclado se sigue desde ahí.
@@ -3313,7 +3461,8 @@ $('ownerInput').addEventListener('keydown', (e) => {
   addOwner();
 });
 $('parentLink').addEventListener('click', () => openCard($('parentLink').dataset.id));
-$('cardForm').epic.addEventListener('change', () => fillGroups($('cardForm'), $('cardForm').epic.value, ''));
+$('cardForm').epic.addEventListener('change', () => { fillGroups($('cardForm'), $('cardForm').epic.value, ''); paintCardForm(); });
+$('cardForm').blocked.addEventListener('input', paintCardForm);
 $('addDepBtn').addEventListener('click', () => addDep() && $('depInput').focus());
 $('depInput').addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.ctrlKey || e.metaKey) return;

@@ -417,6 +417,22 @@ function sharedRuntime(ctx) {
   return rt;
 }
 
+// Empieza a compartir en folder, con una clave nueva, y vuelca allí el estado del tablero.
+function startShare(ctx, { folder, epic, epicTitle, private: going, old = '' }) {
+  const id = crypto.randomUUID();
+  const key = newKey();
+  saveKey(ctx, id, key);
+  const info = boxOf(id, key).seal('share', { title: ctx.board.title, epic, epicTitle, by: ctx.user.id, name: ctx.user.name });
+  ctx.writeJson(path.join(folder, id, 'share.json'), { format: FORMAT, id, createdAt: ctx.now().toISOString(), ...info });
+  setShare(ctx, { folder, id, epic, encrypted: true, private: going, ...(old && { old }) });
+  const rt = runtimeOf(ctx);
+  const hlc = J.tick(rt.state.clock, ctx.now().getTime(), rt.node);
+  record(ctx, rt, hlc, snapshotOps(ctx, rt, hlc), { snapshot: true });
+  rt.applied = true;
+  writePresence(ctx, rt);
+  return ctx.board.extensions.share;
+}
+
 /** @type {import('../atalaya').ExtensionServer} */
 module.exports = {
   onChange(changes, ctx) {
@@ -445,7 +461,7 @@ module.exports = {
     if (!rt) return { shared: false, private: ctx.unshared().extensions.map((e) => e.name) };
     const now = ctx.now().getTime();
     return {
-      shared: true, id: rt.id, folder: rt.folder, epic: rt.epic, node: rt.node, encrypted: rt.box !== PLAIN || rt.locked, locked: rt.locked, online: rt.online, entries: rt.entries.size, presence: rt.presence,
+      shared: true, id: rt.id, folder: rt.folder, epic: rt.epic, node: rt.node, encrypted: rt.box !== PLAIN || rt.locked, locked: rt.locked, old: Boolean(ctx.board.extensions.share.old), online: rt.online, entries: rt.entries.size, presence: rt.presence,
       private: unsharedOf(ctx, rt).names,
       recent: Object.fromEntries([...rt.recent].map(([id, mark]) => [id, { by: mark.by, seconds: Math.max(0, RECENT_S - Math.round((now - mark.at) / 1000)) }])),
     };
@@ -481,17 +497,53 @@ module.exports = {
       const epicTitle = epic ? ctx.board.epics.find((e) => e.id === epic)?.title : '';
       if (epicTitle === undefined) throw ctx.error(`epic not found: ${epic}`);
       if (ctx.body.create === true) folder = path.join(folder, folderName(ctx.board.title));
-      const id = crypto.randomUUID();
-      const key = newKey();
-      saveKey(ctx, id, key);
-      const info = boxOf(id, key).seal('share', { title: ctx.board.title, epic, epicTitle, by: ctx.user.id, name: ctx.user.name });
-      ctx.writeJson(path.join(folder, id, 'share.json'), { format: FORMAT, id, createdAt: ctx.now().toISOString(), ...info });
-      setShare(ctx, { folder, id, epic, encrypted: true, private: names(ctx.body.private) });
-      const rt = runtimeOf(ctx);
-      const hlc = J.tick(rt.state.clock, ctx.now().getTime(), rt.node);
-      record(ctx, rt, hlc, snapshotOps(ctx, rt, hlc), { snapshot: true });
-      rt.applied = true;
-      writePresence(ctx, rt);
+      return { share: startShare(ctx, { folder, epic, epicTitle, private: names(ctx.body.private) }) };
+    },
+    // Cifra uno compartido con una versión anterior: lo comparte otra vez, con clave, en la misma carpeta. La copia de antes (old) se
+    // queda hasta que se borre con forget: los demás siguen en ella mientras no entren con la invitación nueva.
+    'POST encrypt': (ctx) => {
+      const rt = sharedRuntime(ctx);
+      if (rt.locked || rt.key) throw ctx.error('this board is already encrypted', 409);
+      syncBoard(ctx);
+      if (!rt.online) throw ctx.error(`folder not found: ${rt.folder}`);
+      const epicTitle = rt.epic ? ctx.board.epics.find((e) => e.id === rt.epic)?.title ?? '' : '';
+      // Lo que ya iba a la carpeta sigue yendo.
+      const { names: kept } = unsharedOf(ctx, rt);
+      const going = ctx.unshared().extensions.map((e) => e.name).filter((name) => !kept.includes(name));
+      const share = startShare(ctx, { folder: rt.folder, epic: rt.epic, epicTitle, private: going, old: rt.id });
+      fs.rmSync(path.join(shareDir(rt), `presence-${rt.node}.json`), { force: true });
+      return { share };
+    },
+    // Borra de la carpeta la copia sin cifrar que dejó encrypt.
+    'POST forget': (ctx) => {
+      const rt = sharedRuntime(ctx);
+      const { old = '', ...share } = ctx.board.extensions.share;
+      if (!ID.test(old) || old === rt.id) throw ctx.error('there is no earlier copy to delete', 409);
+      if (!rt.online) throw ctx.error(`folder not found: ${rt.folder}`);
+      fs.rmSync(path.join(rt.folder, old), { recursive: true, force: true, maxRetries: 3 });
+      ctx.set('extensions', null, { ...ctx.board.extensions, share });
+      ctx.commit({ via: 'share' });
+      return { share };
+    },
+    // Falta la clave en este equipo: la pone la invitación. Lo creado aquí mientras tanto se manda; lo cambiado se queda como lo tienen
+    // los demás.
+    'POST unlock': (ctx) => {
+      const rt = sharedRuntime(ctx);
+      if (!rt.locked) throw ctx.error('this board is not missing its key', 409);
+      const code = readCode(ctx.body.invite);
+      if (!code) throw ctx.error('that is not an invitation: paste it whole');
+      if (code.id !== rt.id) throw ctx.error('that invitation is for another board', 409);
+      const file = path.join(rt.folder, rt.id, 'share.json');
+      if (!fs.existsSync(file)) throw ctx.error(`shared board not found: ${rt.id}`, 404);
+      try { boxOf(rt.id, code.key).open('share', JSON.parse(fs.readFileSync(file, 'utf8'))); } catch { throw ctx.error('the invitation does not open that board: ask for it again'); }
+      saveKey(ctx, rt.id, code.key);
+      runtimes.delete(ctx.board);
+      const open = runtimeOf(ctx);
+      const hlc = J.tick(open.state.clock, ctx.now().getTime(), open.node);
+      const made = (kind, list) => list.filter((x) => !open.state.objects.has(J.objectKey(kind, x.id))).flatMap((x) => opsOf(open, { kind, id: x.id, before: null, after: x }, hlc, unsharedOf(ctx, open)));
+      const ops = [...made('epic', ctx.board.epics), ...made('card', ctx.board.cards)];
+      if (ops.length) record(ctx, open, hlc, ops);
+      syncBoard(ctx);
       return { share: ctx.board.extensions.share };
     },
     // El código de la invitación, para dársela a otra persona: con él y la carpeta se lee y se cambia todo. Vacío si no va cifrado.
