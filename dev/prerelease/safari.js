@@ -122,7 +122,15 @@ async function openSafari(wanted, { touch }) {
       on: (/** @type {string} */ event, /** @type {(x: any) => void} */ tell) => { (heard[event] ??= []).push(tell); },
       goto: async (/** @type {string} */ url) => {
         // Tras pasar de una página a otra con un enlace, por un momento Safari dice que no tiene ventana.
-        for (let left = 5; ; left--) { try { await send('POST', '/url', { url }); break; } catch (e) { if (!left || !/no such window/.test(String(e))) throw e; await wait(500); } }
+        // Y un simulador recién encendido puede no cargar a tiempo la primera página: se le pide otra vez, una sola.
+        for (let left = 5, slow = touch; ; left--) {
+          try { await send('POST', '/url', { url }); break; } catch (e) {
+            const late = /^Error: timeout:/.test(String(e));
+            if (!left || !(late ? slow : /no such window/.test(String(e)))) throw e;
+            if (late) slow = false;
+            await wait(500);
+          }
+        }
         await evaluate(`(() => { window.__errors = []; addEventListener('error', (e) => __errors.push(e.message)); addEventListener('unhandledrejection', (e) => __errors.push(String(e.reason)));
           if (!${still}) return;
           const media = matchMedia; window.matchMedia = (q) => (q.includes('reduced-motion') ? { matches: true, addEventListener() {}, removeEventListener() {} } : media.call(window, q));

@@ -116,15 +116,17 @@ test('a Safari session that dies is opened again and that part repeated, only on
   assert.deepEqual(await go([false, false]), [3, 'run open run']);
 });
 
-test('pressing a link in Safari runs nothing in the page that is leaving: it hangs safaridriver', async (t) => {
+test('in Safari a first page that loads too slowly is asked for once more, and pressing a link runs nothing in the page that is leaving', async (t) => {
   // Un safaridriver de mentira: tras pulsar, y hasta que cambia la dirección, cualquier script se queda sin respuesta, como el de verdad.
   let pressed = false;
   let left = 2;
+  let loads = 0;
   const ran = [];
   const driver = http.createServer((req, res) => {
     const answer = (/** @type {any} */ value) => res.end(JSON.stringify({ value }));
     const route = `${req.method} ${req.url?.replace('/session/1', '')}`;
     if (route === 'POST /session') return answer({ sessionId: '1', capabilities: {} });
+    if (route === 'POST /url' && (loads++ === 0 || loads > 2)) return answer({ error: 'timeout', message: '' });
     if (route === 'POST /actions') pressed = true;
     if (route === 'GET /url') {
       if (pressed && left-- > 0) return answer({ error: 'no such window', message: '' });
@@ -135,8 +137,13 @@ test('pressing a link in Safari runs nothing in the page that is leaving: it han
   });
   await new Promise((ok) => driver.listen(4799, '127.0.0.1', () => ok(null)));
   t.after(() => { driver.close(); driver.closeAllConnections(); });
-  const { newPage, taps } = await openSafari({}, { touch: false });
+  const { newPage, taps } = await openSafari({}, { touch: true });
   const page = newPage();
+  await page.goto('http://x/es/index.html');
+  assert.equal(loads, 2);
+  await assert.rejects(page.goto('http://x/es/index.html'), /timeout/);
+  assert.equal(loads, 4);
+  ran.length = 0;
   await page.click('nav a');
   await page.waitForURL('**/guide.html');
   assert.deepEqual([ran, taps.missed], [[false, false], 0]);
