@@ -10,6 +10,9 @@
       workdayHelp: 'Las horas de cada día son la salida menos la entrada y la pausa. El reloj de una tarjeta en curso solo corre en esa franja, como mucho esas horas, y nunca en festivos, vacaciones ni días sin jornada.',
       special: 'Jornadas especiales', specialHelp: 'Se repiten cada año, por ejemplo la de verano. Pon las horas de cada día.', specialAdd: 'Añadir una jornada especial', vacations: 'Vacaciones', vacationsAdd: 'Añadir vacaciones', holidays: 'Festivos', holidaysAdd: 'Añadir un festivo',
       none: 'Ninguna.', noneHoliday: 'Ninguno.', date: 'Fecha', kind: 'Tipo (opcional)', reason: 'Motivo (opcional)', remove: 'Quitar', monthDay: 'día', month: 'mes', until: 'a',
+      fill: 'Rellenar los de España', fillHelp: 'Los nacionales, autonómicos y locales de tu municipio, de hoy al final del año que viene. Se piden a {0} (CC BY 4.0), que los saca de los boletines oficiales y solo recibe el código del municipio.',
+      province: 'Provincia', town: 'Municipio', choose: 'Elige…', fillGo: 'Rellenar', loading: 'Cargando los municipios…', local: 'locales', regional: 'autonómicos', national: 'nacionales',
+      filled: '{0} festivos de {1}: {2}. Compáralos con tu calendario laboral y pulsa «Guardar».', noLocal: 'De {0} faltan los locales: añádelos a mano.', missing: 'Los de {0} aún no están publicados.',
       imported: 'Importada el {0}.', periodToday: 'Hoy', periodYesterday: 'Ayer', periodWeek: 'Esta semana', periodLast: 'Semana pasada', period: 'Periodo',
       clockH: 'de reloj', touched: 'tarjetas tocadas', done: 'terminadas', blocked: 'Bloqueadas', nothing: 'Nada que contar en este periodo.', copy: 'Copiar resumen', copied: 'Resumen copiado',
       days: ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'],
@@ -22,6 +25,9 @@
       workdayHelp: 'The hours of each day are the end minus the start and the break. The clock of a card in progress only runs within that slot, at most those hours, and never on holidays, vacations or days off.',
       special: 'Special workdays', specialHelp: 'They repeat every year, such as summer hours. Set the hours of each day.', specialAdd: 'Add a special workday', vacations: 'Vacations', vacationsAdd: 'Add vacations', holidays: 'Holidays', holidaysAdd: 'Add a holiday',
       none: 'None.', noneHoliday: 'None.', date: 'Date', kind: 'Type (optional)', reason: 'Reason (optional)', remove: 'Remove', monthDay: 'day', month: 'month', until: 'to',
+      fill: 'Fill in those of Spain', fillHelp: 'The national, regional and local ones of your town, from today to the end of next year. They are asked to {0} (CC BY 4.0), which takes them from the official gazettes and only receives the code of the town.',
+      province: 'Province', town: 'Town', choose: 'Choose…', fillGo: 'Fill in', loading: 'Loading the towns…', local: 'local', regional: 'regional', national: 'national',
+      filled: '{0} holidays of {1}: {2}. Compare them with your work calendar and press "Save".', noLocal: 'The local ones of {0} are missing: add them by hand.', missing: 'Those of {0} are not published yet.',
       imported: 'Imported on {0}.', periodToday: 'Today', periodYesterday: 'Yesterday', periodWeek: 'This week', periodLast: 'Last week', period: 'Period',
       clockH: 'on the clock', touched: 'cards touched', done: 'done', blocked: 'Blocked', nothing: 'Nothing to report in this period.', copy: 'Copy summary', copied: 'Summary copied',
       days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
@@ -60,7 +66,9 @@
     items.forEach(insert);
     const plus = ctx.button(`＋ ${add}`, () => insert({}).querySelector('input, select').focus());
     section.append(ctx.el('h3', '', title), ...(help ? [ctx.el('p', 'muted', help)] : []), list, ctx.el('p', 'muted', none), plus);
-    return { node: section, read: () => [...rows.values()].map((read) => read()) };
+    const read = () => [...rows.values()].map((one) => one());
+    const replace = (next) => { rows.clear(); list.replaceChildren(); next.forEach(insert); };
+    return { node: section, read, replace };
   }
 
   function dateInput(ctx, label, value = '') {
@@ -128,12 +136,74 @@
 
   const holidayList = (ctx, items) => dateList(ctx, {
     title: tx(ctx, 'holidays'), none: tx(ctx, 'noneHoliday'), add: tx(ctx, 'holidaysAdd'), items,
-    make: ({ date, reason }) => {
+    make: ({ date, reason = '', auto = false }) => {
       const day = dateInput(ctx, tx(ctx, 'date'), date);
       const why = textInput(ctx, tx(ctx, 'reason'), reason);
-      return { nodes: [day, why], read: () => ({ date: day.value, reason: why.value.trim() }) };
+      return { nodes: [day, why], read: () => ({ date: day.value, reason: why.value.trim(), ...(auto && day.value === date && why.value.trim() === reason ? { auto } : {}) }) };
     },
   });
+
+  // Rellena los festivos con los del municipio, sin guardar. Los que puso antes y siguen igual (auto) se cambian por los nuevos;
+  // los escritos a mano se quedan. El municipio se recuerda en este navegador y no en el tablero, que puede estar compartido.
+  function fillHolidays(ctx, list) {
+    const KEY = 'atalaya.hours.town';
+    const box = ctx.el('div', 'stack fill');
+    const [before, after] = tx(ctx, 'fillHelp', '|').split('|');
+    const help = ctx.el('p', 'muted');
+    help.append(before, Object.assign(ctx.el('a', '', 'festivos.io'), { href: 'https://festivos.io', target: '_blank', rel: 'noopener' }), after);
+    const status = ctx.el('p');
+    status.setAttribute('role', 'status');
+    const fields = ctx.el('div', 'fields');
+    const choose = async () => {
+      open.disabled = true;
+      status.textContent = tx(ctx, 'loading');
+      const { provinces } = await ctx.api('GET', ctx.url('towns')).catch((e) => { status.textContent = ''; open.disabled = false; throw e; });
+      status.textContent = '';
+      const [province, town] = [ctx.el('select'), ctx.el('select')];
+      const options = (items) => [new Option(tx(ctx, 'choose'), ''), ...items];
+      province.append(...options(provinces.map((p, i) => new Option(p.name, String(i)))));
+      const go = ctx.button(tx(ctx, 'fillGo'), () => ctx.run(fill()));
+      const showTowns = () => {
+        town.replaceChildren(...options((provinces[Number(province.value || -1)]?.towns ?? []).map(([code, name]) => new Option(name, code))));
+        // Ceuta y Melilla: una provincia con un solo municipio.
+        if (town.options.length === 2) town.selectedIndex = 1;
+        town.disabled = !province.value;
+        go.disabled = !town.value;
+      };
+      const saved = localStorage.getItem(KEY);
+      const at = provinces.findIndex((p) => p.towns.some(([code]) => code === saved));
+      province.value = at < 0 ? '' : String(at);
+      showTowns();
+      if (at >= 0) town.value = saved;
+      go.disabled = !town.value;
+      province.addEventListener('change', showTowns);
+      town.addEventListener('change', () => { go.disabled = !town.value; });
+      const fill = async () => {
+        go.disabled = true;
+        const name = town.selectedOptions[0].text;
+        try {
+          const found = await ctx.api('GET', ctx.url(`holidays?town=${town.value}`));
+          localStorage.setItem(KEY, town.value);
+          const kept = list.read().filter((h) => !h.auto || h.date < ymd(0));
+          const added = found.holidays.filter((h) => !kept.some((k) => k.date === h.date));
+          list.replace([...kept, ...added.map(({ date, reason }) => ({ date, reason, auto: true }))].sort((a, b) => a.date.localeCompare(b.date)));
+          const levels = ['national', 'regional', 'local'].map((level) => [found.holidays.filter((h) => h.level === level).length, tx(ctx, level)]).filter(([n]) => n);
+          status.textContent = [
+            tx(ctx, 'filled', found.holidays.length, name, levels.map((l) => l.join(' ')).join(', ')),
+            ...['noLocal', 'missing'].map((key) => found[key].length && tx(ctx, key, found[key].join(', '))),
+          ].filter(Boolean).join(' ');
+        } finally {
+          go.disabled = !town.value;
+        }
+      };
+      fields.append(field(ctx, tx(ctx, 'province'), province, false), field(ctx, tx(ctx, 'town'), town, false), go);
+      open.replaceWith(fields);
+      (at < 0 ? province : go).focus();
+    };
+    const open = ctx.button(tx(ctx, 'fill'), () => ctx.run(choose()));
+    box.append(help, open, status);
+    list.node.querySelector('h3').after(box);
+  }
 
   async function openWorkday(ctx) {
     const { workday } = await ctx.api('GET', ctx.url('workday'));
@@ -174,6 +244,7 @@
     grid.addEventListener('input', update);
     update();
     const [special, vacations, holidays] = [specialList(ctx, workday.special), vacationList(ctx, workday.vacations), holidayList(ctx, workday.holidays)];
+    fillHolidays(ctx, holidays);
     const form = ctx.el('form', 'stack');
     form.addEventListener('submit', (e) => e.preventDefault());
     const save = ctx.button(tx(ctx, 'save'), () => form.reportValidity() && ctx.run(ctx.api('PUT', ctx.url('workday'), {
@@ -182,9 +253,7 @@
     }).then(() => { ctx.toast(tx(ctx, 'saved')); ctx.closeView(); })), 'primary');
     const foot = ctx.el('div', 'row');
     foot.append(ctx.el('span', 'muted', workday.importedAt ? tx(ctx, 'imported', new Date(workday.importedAt).toLocaleString(ctx.lang)) : ''), ctx.el('span', 'spacer'), save);
-    const lists = ctx.el('div', 'panels');
-    lists.append(vacations.node, holidays.node);
-    form.append(grid, totalBox, lists, special.node, foot);
+    form.append(grid, totalBox, vacations.node, holidays.node, special.node, foot);
     ctx.openView(tx(ctx, 'workday'), ctx.el('p', 'muted', tx(ctx, 'workdayHelp')), form);
   }
 
@@ -265,6 +334,7 @@
       [/^spentH must be .+$/, 'las horas tienen que ser un número, 0 o más'], [/invalid time \((.*?)\).*$/, 'hora no válida ($1): escríbela como 08:30'], [/invalid date \((.*?)\).*$/, 'fecha no válida ($1)'],
       [/^(\S+): the end must be after the start$/, 'la salida tiene que ser después de la entrada'], [/^(\S+): the break \((.+?) min\) does not fit .+$/, 'la pausa de $2 min no cabe entre la entrada y la salida'],
       [/^vacation: (\S+) is after (\S+)$/, 'en las vacaciones, $1 es después de $2'], [/^(\S+): hours between 0 and 24$/, '$1: las horas van de 0 a 24'],
+      [/^festivos\.io does not answer \((.+)\)$/, 'festivos.io no contesta ($1): mira si tienes conexión y prueba otra vez'], [/^festivos\.io has no holidays for .+$/, 'festivos.io no tiene los festivos de ese municipio'],
     ] },
     badges(card, ctx) {
       const spent = ctx.view.spentH?.[card.id] ?? 0;
