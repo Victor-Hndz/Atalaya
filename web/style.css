@@ -6,7 +6,7 @@
   color-scheme: light dark;
   --page: #f6f8f4; --text: #1d2a20; --soft: #44543f; --link: #22552f; --fire: #b43a07; --on-fire: #ffffff; --deep: #2c472b; --on-deep: #f2f5ea;
   --sky: #cfe4ee; --sky-low: #eef3ea; --far: #a9c0b8; --middle: #87a487; --close: #64865a; --front: #3f5f3a; --olives: #46683f;
-  --stone: #ecd9a6; --shade: #d2b878; --joint: #a38a50; --hole: #35382c;
+  --stone: #ecd9a6; --shade: #d2b878; --joint: #a38a50; --hole: #35382c; --key: #ffffff;
   /* El peor fondo del cielo para el texto: el que mide dev/a11y.js, que no lee degradados. */
   --sky-worst: var(--sky);
   --side: max(28px, calc(50% - 640px));
@@ -15,7 +15,7 @@
   :root {
     --page: #111b30; --text: #e9edf6; --soft: #b9c3d8; --link: #ffc987; --fire: #ffab45; --on-fire: #1c1305; --deep: #0b1322; --on-deep: #e9edf6;
     --sky: #101c38; --sky-low: #2b3a5e; --far: #22304f; --middle: #1a2742; --close: #142036; --front: #0e1829; --olives: #0f1a2d;
-    --stone: #4a5470; --shade: #39425b; --joint: #2c3449; --hole: #ffb95a;
+    --stone: #4a5470; --shade: #39425b; --joint: #2c3449; --hole: #ffb95a; --key: #263250;
     --sky-worst: var(--sky-low);
   }
 }
@@ -34,13 +34,17 @@ p, ul, ol, dl, table, pre { margin: 0 0 1em; }
 p, li, dd { max-width: 62ch; overflow-wrap: anywhere; }
 ul, ol { padding-left: 1.4em; }
 li { margin-bottom: .35em; }
-code, pre, kbd { font-family: Consolas, ui-monospace, "SF Mono", Menlo, monospace; font-size: .88em; }
-code { background: color-mix(in srgb, var(--middle) 26%, transparent); padding: .1em .35em; }
-pre { background: var(--deep); color: var(--on-deep); padding: 16px 18px; overflow-x: auto; max-width: 760px; }
+code, pre { font-family: Consolas, ui-monospace, "SF Mono", Menlo, monospace; font-size: .88em; }
+code { background: color-mix(in srgb, var(--text) 11%, transparent); padding: .1em .35em; border-radius: 3px; }
+pre { background: var(--deep); color: var(--on-deep); padding: 16px 18px; max-width: 760px; border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
 pre code { background: none; padding: 0; font-size: 1em; }
-kbd { display: inline-block; padding: 0 .45em; border: 1.5px solid var(--soft); border-radius: 3px; line-height: 1.5; }
+/* Una tecla: clara, con su canto debajo. Las que se pulsan a la vez no se separan al cambiar de línea (build.js las junta). */
+kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 8px; border: 1px solid var(--soft); border-radius: 6px; background: var(--key); box-shadow: 0 2px 0 var(--soft); color: var(--text); font: 600 14px/1 "Libre Franklin", system-ui, sans-serif; white-space: nowrap; vertical-align: 1px; }
+.combo { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.plus { font-size: 14px; }
 table { border-collapse: collapse; }
 th, td { text-align: left; vertical-align: top; padding: 9px 18px 9px 0; border-bottom: 3px solid color-mix(in srgb, var(--shade) 60%, transparent); }
+th:last-child, td:last-child { padding-right: 0; }
 summary { cursor: pointer; min-height: 32px; font-weight: 700; }
 img, svg { max-width: 100%; }
 img { height: auto; }
@@ -68,7 +72,7 @@ img { height: auto; }
 /* La cabecera va sobre el cielo, que empieza en el fondo de la página. */
 body > header { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 30px; padding: 22px var(--side); }
 body > header a { color: var(--text); }
-.brand { display: inline-flex; align-items: center; gap: 10px; min-height: 32px; font-size: 31px; text-decoration: none; }
+.brand { display: inline-flex; align-items: center; gap: 10px; height: 34px; font-size: 31px; text-decoration: none; }
 nav { display: flex; flex-wrap: wrap; gap: 0 24px; }
 nav a, .langs > *, body > footer a { display: inline-flex; align-items: center; min-height: 32px; }
 nav a { text-decoration: none; }
@@ -101,17 +105,17 @@ body > footer a { color: inherit; }
 .say h1 { font-size: clamp(46px, 7.2vw, 100px); }
 .say .lead { margin-bottom: 24px; }
 .say .small { color: var(--text); margin: 0; }
-.land { display: block; width: 100%; max-width: none; margin: -20vw 0 -1px; }
+.land { display: block; width: 100%; max-width: none; margin: -20vw 0 -2px; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; max-width: none; }
 .actions > a:not(.button) { display: inline-flex; align-items: center; min-height: 32px; }
 .button { display: inline-flex; align-items: center; min-height: 52px; padding: 8px 24px; border-radius: 4px; background: var(--fire); color: var(--on-fire); font-weight: 700; font-size: 18px; text-decoration: none; }
 .button:hover { text-decoration: underline; }
 .button.plain { background: transparent; color: var(--link); border: 2px solid; }
 /* El tablero, visto desde lo alto de la torre. Su captura acaba en una zona vacía: tras las almenas no asoma ninguna letra. */
-.view { background: var(--front); padding: 56px var(--side) 0; }
+.view { position: relative; background: var(--front); padding: 56px var(--side) 0; }
 .view img { display: block; width: 100%; }
 .parapet { position: relative; height: 62px; margin-top: -40px; background: repeating-linear-gradient(90deg, var(--stone) 0 84px, transparent 84px 136px) 50% 0 / 136px 40px repeat-x, linear-gradient(var(--stone), var(--stone)) 0 40px / 100% 22px no-repeat; }
-.wall { background: var(--stone); padding-top: 44px; }
+.wall { background: var(--stone); margin-top: -1px; padding-top: 45px; }
 .wall h2, .yours h2 { font-size: clamp(38px, 4.6vw, 62px); }
 .wall h2 { margin: 0 var(--side) 34px; }
 /* Cada cosa que hace, un sillar. */
@@ -144,7 +148,7 @@ body > footer a { color: inherit; }
 .toc { display: block; font-size: 16px; }
 .toc ul { list-style: none; padding: 0; margin: 0; columns: 2 200px; }
 .toc li { margin: 0; }
-.toc a { display: flex; color: var(--soft); padding: 2px 12px; border-left: 3px solid color-mix(in srgb, var(--middle) 45%, transparent); }
+.toc a { display: flex; color: var(--soft); padding: 2px 12px; border-left: 3px solid color-mix(in srgb, var(--soft) 28%, transparent); }
 .toc a:hover { background: color-mix(in srgb, var(--fire) 9%, transparent); color: var(--text); }
 .toc a[aria-current] { border-left-color: var(--fire); background: color-mix(in srgb, var(--fire) 17%, transparent); color: var(--text); text-decoration: none; }
 @media (min-width: 960px) {
@@ -162,7 +166,7 @@ body > footer a { color: inherit; }
 .facts span { display: block; }
 .ext > .facts + p { grid-row: 1 / span 2; font-size: 19px; line-height: 1.45; }
 .ext dl { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 4px 16px; font-size: 16px; }
-.ext dt { font: inherit; letter-spacing: 0; word-spacing: 0; }
+.ext dt { font: inherit; font-weight: 700; letter-spacing: 0; word-spacing: 0; }
 .ext dd { margin: 0; }
 .filter { display: flex; flex-wrap: wrap; gap: 4px 22px; border: 0; padding: 0; margin: 0 0 22px; }
 .filter legend { float: left; padding: 0; margin-right: 22px; line-height: 32px; }
@@ -194,7 +198,9 @@ main:has(#use-team:checked) .ext:not([data-use~="team"]), main:has(#use-time:che
   .stones div { padding: 24px var(--side); border-top: 5px solid var(--shade); }
   .yours { display: block; padding-top: 10px; }
   .door { width: 220px; margin: 20px auto 0; }
-  .page { padding: 10px var(--side) 60px; }
+  .page { padding: 24px var(--side) 60px; }
+  .page > h2:first-child, .toc { margin-top: 8px; }
+  .filter legend { float: none; width: 100%; }
   .ext { display: block; background: color-mix(in srgb, var(--far) 22%, var(--page)); border-top: 6px solid var(--stone); padding: 20px 18px 8px; }
   .facts span { display: inline-block; margin-right: 1em; }
   .ext dl { display: block; }
