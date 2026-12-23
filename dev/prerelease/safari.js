@@ -24,9 +24,15 @@ const sh = (program, args, ms = 120000) => execFileSync(program, args, { encodin
 /** @param {string} method @param {string} route @param {any} [body] @param {number} [ms] */
 async function driver(method, route, body, ms = 60000) {
   const what = `${method} ${route.replace(/^\/session\/[^/]+/, '')}`;
-  const res = await fetch(`http://127.0.0.1:${port}${route}`, { method, body: body && JSON.stringify(body), headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(ms) })
-    .catch((e) => { throw new Error(`safaridriver no contesta a ${what}: ${e.name === 'TimeoutError' ? `${ms / 1000} s` : e.cause?.code ?? e.message}`); });
-  const { value } = await res.json();
+  // Con http y no con fetch: si safaridriver se cierra justo al conectar, el fetch de Node tira el proceso entero (setTypeOfService EINVAL).
+  const text = await new Promise((ok, fail) => {
+    const req = http.request({ host: '127.0.0.1', port, path: route, method, agent: false, headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(ms) }, (res) => {
+      let all = '';
+      res.setEncoding('utf8').on('data', (d) => { all += d; }).on('end', () => ok(all)).on('error', fail);
+    });
+    req.on('error', fail).end(body && JSON.stringify(body));
+  }).catch((e) => { throw Object.assign(new Error(`safaridriver no contesta a ${what}: ${e.name === 'AbortError' ? `${ms / 1000} s` : e.code ?? e.message}`), { hung: e.name === 'AbortError' }); });
+  const { value } = JSON.parse(text);
   if (value?.error) throw new Error(`${value.error}: ${value.message} (${what})`);
   return value;
 }
@@ -46,8 +52,15 @@ const PICK = `(css, seen) => {
 /** Una sesión de safaridriver que se usa como un contexto de Playwright: newPage() y cerrar. Solo hay una ventana. @param {any} wanted @param {{ touch: boolean }} options */
 async function openSafari(wanted, { touch }) {
   const { sessionId, capabilities } = await driver('POST', '/session', { capabilities: { alwaysMatch: { browserName: 'safari', ...wanted } } }, 180000);
-  const send = (/** @type {string} */ method, /** @type {string} */ route, /** @type {any} */ body = undefined, /** @type {number | undefined} */ ms = undefined) => driver(method, `/session/${sessionId}${route}`, body, ms);
-  await send('POST', '/timeouts', { script: 30000, pageLoad: 60000 });
+  const ask = (/** @type {string} */ method, /** @type {string} */ route, /** @type {any} */ body = undefined, /** @type {number | undefined} */ ms = undefined) => driver(method, `/session/${sessionId}${route}`, body, ms);
+  // Un minuto sin contestar es una sesión colgada, y no vuelve: lo que quede falla enseguida, para abrir otra en vez de agotar el tiempo.
+  /** @type {Error | undefined} */
+  let lost;
+  const send = async (/** @type {string} */ method, /** @type {string} */ route, /** @type {any} */ body = undefined, /** @type {number | undefined} */ ms = undefined) => {
+    if (lost) throw lost;
+    try { return await ask(method, route, body, ms); } catch (e) { if (/** @type {any} */ (e).hung && !ms) lost = /** @type {Error} */ (e); throw e; }
+  };
+  await send('POST', '/timeouts', { script: 30000, pageLoad: 45000 });
 
   // Toques dados, y los que el simulador, por ir lento, alargó hasta que Safari los tomó por una pulsación larga.
   const taps = { all: 0, missed: 0 };
