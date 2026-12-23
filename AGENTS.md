@@ -55,7 +55,7 @@ Before a release, and only then, `node dev/prerelease.js` ([distribution.md](doc
 | `mcp/atalaya-mcp.js` | MCP server (stdio), a client of the HTTP API; adds the tools of the extensions |
 | `extensions/` | Generic extensions (`git`, `github`, `hours`, `azure-prs` with "Search Azure", `share`, `docker`), each with its tests, and `atalaya.d.ts`, the types of their contract |
 | `web/` | The public web (GitHub Pages): pages in Spanish and English, its drawings, fonts and screenshots, the catalog of extensions, the demo that runs in the browser (`demo.js`), `build.js` and `community.js` (adds and checks those of other people) |
-| `dev/` | Demo (`demo.js`), every screen by hand with next and back (`review.js`, `review.html`), the list of screens (`screens.js`), the accessibility check (`a11y.js`), everything to try before a release (`prerelease.js`, `prerelease/`), the portable folder of each system (`build-portable.js`), the package for Microsoft Store (`build-store.js`, `store/`), the check of what was published (`check-release.js`), the type check (`types/`) and the OneDrive measuring script |
+| `dev/` | Demo (`demo.js`), every screen by hand with next and back (`review.js`, `review.html`), the list of screens (`screens.js`), the accessibility check (`a11y.js`), everything to try before a release (`prerelease.js`, `prerelease/`), the portable folder of each system (`build-portable.js`), the package for Microsoft Store and its listing (`build-store.js`, `store/`), the check of what was published (`check-release.js`), the type check (`types/`) and the OneDrive measuring script |
 | `test/` | `node:test` suites |
 | `docs/ia/` | Docs for AI agents |
 | `docs/releases/` | What each version changes and asks for, in both languages: no release without it |
