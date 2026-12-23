@@ -79,6 +79,14 @@ It exits with an error if something fails, not if something is missing: read the
 - **A browser chat is tried by hand too**: in the demo, "Copy the board", paste it in the chat with a request that changes one card and adds two, and paste the answer in Import. The plan must show only that. Chats ask to verify that a person is there: no script does it.
 - `linux` cannot use the distribution's desktop: it checks that the menu entry is written, not how it looks.
 
+## The OpenSSF badge
+
+`.bestpractices.json` holds the answers for the "passing" level of [bestpractices.dev](https://www.bestpractices.dev): the site reads it and fills in the form as proposals, and the owner checks and signs them. It can only be asked for once a version is published.
+
+- Two answers are missing on purpose, `know_secure_design` and `know_common_errors`: they are about what the owner knows, so only the owner can give them.
+- Two that are only suggested say "Unmet", both about dynamic analysis. They do not stop the badge.
+- When something changes that an answer mentions (coverage, algorithms, first bug report), change it here and press "Save (and continue) 🤖" on the site.
+
 ## The portable folder
 
 `node dev/build-portable.js` makes the one of the system it runs on, with the Node that runs it (`runtime/`), so each one is built on its system.
