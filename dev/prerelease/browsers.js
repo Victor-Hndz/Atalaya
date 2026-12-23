@@ -11,6 +11,7 @@ const { findBrowser } = require('../../app/browser.js');
 const { startSample } = require('../sample.js');
 const { SCREENS } = require('../screens.js');
 // Por su ruta, para que npm run types no entre en a11y.js, que está excluido.
+const { PAGES } = require('../../web/build.js');
 const { audit } = require(path.join(__dirname, '..', 'a11y.js'));
 
 const SIZES = {
@@ -70,8 +71,8 @@ const until = async (what, ok) => {
 };
 
 // El recorrido común. Cada paso empieza con la página recién abierta y su propia tarjeta, para que un fallo no arrastre a los demás.
-// skip dice por qué un motor no puede probarlo: sale en el informe como no probado, nunca como bueno.
-/** @type {Record<string, { on?: string[], skip?: Record<string, string>, run: (t: any) => Promise<void> }>} */
+// skip dice por qué un motor no puede probarlo: sale en el informe como no probado, nunca como bueno. without: ese carril lo prueba de otra forma.
+/** @type {Record<string, { on?: string[], without?: string[], skip?: Record<string, string>, run: (t: any) => Promise<void> }>} */
 const JOURNEY = {
   'crear una tarjeta': { run: async ({ page, app }) => {
     await page.click('#newCardBtn');
@@ -112,7 +113,7 @@ const JOURNEY = {
     await until('pasa a la columna siguiente', async () => (await app.card('T-2')).column === 'doing');
     await until('el foco sigue en la tarjeta', () => page.evaluate('document.activeElement?.closest(".card")?.dataset.id === "T-2"'));
   } },
-  'mover arrastrando': { on: ['ordenador'], skip: process.platform === 'win32' ? { webkit: 'el WebKit de Windows no entrega los tipos propios al arrastrar; hay que probarlo en Safari' } : {}, run: async ({ page, app }) => {
+  'mover arrastrando': { on: ['ordenador'], without: ['safari'], skip: process.platform === 'win32' ? { webkit: 'el WebKit de Windows no entrega los tipos propios al arrastrar; en Safari lo prueba el carril safari' } : {}, run: async ({ page, app }) => {
     const card = page.locator('.card[data-id=T-1]');
     await card.scrollIntoViewIfNeeded();
     const lane = await card.evaluate((n) => n.closest('.cell').dataset.lane);
@@ -149,7 +150,7 @@ const JOURNEY = {
     if (await page.evaluate('document.documentElement.dataset.theme') !== 'dark') throw new Error('vuelve al tema claro');
     await page.click('#themeBtn');
   } },
-  'girar el dispositivo': { on: ['tableta', 'móvil'], run: async ({ page, turn }) => {
+  'girar el dispositivo': { on: ['tableta', 'móvil'], skip: { ios: 'el simulador no se puede girar desde un programa; hay que probarlo en un iPhone' }, run: async ({ page, turn }) => {
     const back = await turn(page);
     await until('la página está apaisada', () => page.evaluate('innerWidth > innerHeight'));
     // Hasta que cabe: el navegador recoloca sus barras después de girar.
@@ -174,7 +175,7 @@ async function runJourney(context, { type, size, app, shots, turn = turnWindow, 
   const { page, errors, go } = await openPage(context, app.url, { beforeTap });
   const checks = [];
   for (const [name, step] of Object.entries(JOURNEY)) {
-    if (step.on && !step.on.includes(size)) continue;
+    if ((step.on && !step.on.includes(size)) || step.without?.includes(type)) continue;
     if (step.skip?.[type]) { checks.push({ name, ok: null, detail: step.skip[type] }); continue; }
     errors.length = 0;
     try {
@@ -222,6 +223,52 @@ async function runScreens(context, { size, app, shots, tabs = TABS }) {
   return [...problems].map(([problem, where]) => ({ name: 'pantallas', ok: false, detail: `${problem} — ${where.slice(0, 3).join(', ')}${where.length > 3 ? ` y ${where.length - 3} más` : ''}` }));
 }
 
+// La web pública y su demo: es lo que se abre en un móvil. type: escribir con el teclado del aparato, si no es el de la página.
+/** @param {{ context: any, url: string, size: string, lang: string, shots: string, type?: (text: string) => Promise<void>, picture?: (options: { path: string }) => Promise<any>, beforeTap?: (page: any) => Promise<void> }} options */
+async function runWeb({ context, url, size, lang, type, shots, picture, beforeTap }) {
+  const { page, errors } = await openPage(context, url, { beforeTap });
+  const steps = {
+    'la web: todas sus páginas': async () => {
+      const problems = [];
+      for (const name of Object.keys(PAGES)) {
+        await page.goto(`${url}${lang}/${name}.html`);
+        problems.push(...(await page.evaluate(audit, { reflow: size === 'móvil', web: true })).map((x) => `${name}: ${x}`));
+      }
+      if (problems.length) throw new Error(problems.slice(0, 3).join(' · '));
+    },
+    'la web: ir a otra página con el menú': async () => {
+      await page.goto(`${url}${lang}/index.html`);
+      if (await page.locator('.open-menu').isVisible()) await page.click('.open-menu');
+      await page.click(`nav a[href$="guide.html"]:visible`);
+      await page.waitForURL('**/guide.html');
+    },
+    'la demo: crear una tarjeta': async () => {
+      await page.goto(`${url}${lang}/demo/index.html`);
+      await page.waitForSelector('.card');
+      await page.click('#newCardBtn');
+      await page.click('#cardForm [name=title]');
+      await (type ?? page.type)('Desde el telefono');
+      await page.click('#cardForm button[value=save]');
+      await page.waitForSelector('.card:has-text("Desde el telefono")');
+    },
+  };
+  const checks = [];
+  for (const [name, step] of Object.entries(steps)) {
+    errors.length = 0;
+    try {
+      await step();
+      if (errors.length) throw new Error(`error en la página: ${errors[0]}`);
+      checks.push({ name, ok: true });
+    } catch (e) {
+      const shot = path.join(shots, `fallo-web-${checks.length}.png`);
+      await (picture ?? page.screenshot)({ path: shot }).catch(() => {});
+      checks.push({ name, ok: false, detail: line(e), shot: `capturas/${path.basename(shots)}/${path.basename(shot)}` });
+    }
+  }
+  await page.close();
+  return checks;
+}
+
 /** Un solo navegador: prerelease.js abre un proceso para cada uno, que en el mismo se estorban. @param {{ out: string, type: string, lang?: string }} options */
 async function run({ out, type, lang = 'es' }) {
   const lib = playwright();
@@ -249,4 +296,4 @@ async function run({ out, type, lang = 'es' }) {
   }
 }
 
-module.exports = { run, playwright, openPage, runJourney, runScreens, until, wait, line };
+module.exports = { run, playwright, openPage, runJourney, runScreens, runWeb, until, wait, line };

@@ -1,0 +1,305 @@
+'use strict';
+// Safari de verdad en un Mac, y en el iPhone y el iPad de sus simuladores. Corre en los Mac de GitHub (.github/workflows/safari.yml):
+//
+//   node dev/prerelease/safari.js mac|iPhone|iPad [es|en]
+//
+// Playwright no maneja Safari: se usa safaridriver, el programa de Apple que ya trae macOS, con una página que se maneja igual que la de
+// Playwright, para que el recorrido de browsers.js sirva tal cual. Lo que safaridriver no sabe hacer se prueba en el Safari normal.
+
+const fs = require('node:fs');
+const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
+const { spawn, execFileSync } = require('node:child_process');
+const { startSample } = require('../sample.js');
+const { serveWeb } = require(path.join(__dirname, '..', 'a11y.js'));
+const { runJourney, runScreens, runWeb, until, wait, line } = require('./browsers.js');
+
+const PORT = 4799;
+const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf';
+/** @param {string} program @param {string[]} args @param {number} [ms] */
+const sh = (program, args, ms = 120000) => execFileSync(program, args, { encoding: 'utf8', timeout: ms, maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+
+/** @param {string} method @param {string} route @param {any} [body] @param {number} [ms] */
+async function driver(method, route, body, ms = 60000) {
+  const res = await fetch(`http://127.0.0.1:${PORT}${route}`, { method, body: body && JSON.stringify(body), headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(ms) });
+  const { value } = await res.json();
+  if (value?.error) throw new Error(`${value.error}: ${value.message}`);
+  return value;
+}
+
+// En la página: el elemento de un selector, con los dos añadidos de Playwright que se usan aquí. Con «seen», solo si se ve.
+const PICK = `(css, seen) => {
+  for (const one of css.split(', ')) {
+    const text = /:has-text\\("(.*?)"\\)/.exec(one)?.[1];
+    const visible = seen || one.includes(':visible');
+    for (const n of document.querySelectorAll(one.replace(/:has-text\\(".*?"\\)|:visible/g, ''))) {
+      if ((!text || n.textContent.includes(text)) && (!visible || n.checkVisibility({ visibilityProperty: true }))) return n;
+    }
+  }
+  return null;
+}`;
+
+/** Una sesión de safaridriver que se usa como un contexto de Playwright: newPage() y cerrar. Solo hay una ventana. @param {any} wanted @param {{ touch: boolean }} options */
+async function openSafari(wanted, { touch }) {
+  const { sessionId, capabilities } = await driver('POST', '/session', { capabilities: { alwaysMatch: { browserName: 'safari', ...wanted } } }, 180000);
+  const send = (/** @type {string} */ method, /** @type {string} */ route, /** @type {any} */ body = undefined) => driver(method, `/session/${sessionId}${route}`, body);
+  await send('POST', '/timeouts', { script: 30000, pageLoad: 60000 });
+
+  // Toques dados, y los que el simulador, por ir lento, alargó hasta que Safari los tomó por una pulsación larga.
+  const taps = { all: 0, missed: 0 };
+
+  const newPage = () => {
+    let patience = 8000;
+    let still = false;
+    /** @type {Record<string, ((x: any) => void)[]>} */
+    const heard = {};
+    const evaluate = async (/** @type {any} */ code, /** @type {any} */ arg = null) => {
+      const call = typeof code === 'function' ? `(${code})(arguments[0])` : `(${code})`;
+      const { value, error, errors } = await send('POST', '/execute/async', { args: [arg], script: `const done = arguments[arguments.length - 1]; const end = (r) => done({ ...r, errors: (window.__errors ?? []).splice(0) }); try { Promise.resolve(${call}).then((value) => end({ value }), (e) => end({ error: String(e) })); } catch (e) { end({ error: String(e) }); }` });
+      for (const message of errors) for (const tell of heard.pageerror ?? []) tell(new Error(message));
+      if (error) throw new Error(error);
+      return value;
+    };
+    const waitFor = async (/** @type {string} */ what, /** @type {() => Promise<any>} */ ok) => {
+      for (const end = Date.now() + patience; ;) {
+        const value = await ok();
+        if (value) return value;
+        if (Date.now() > end) throw new Error(`no se cumple en ${patience / 1000} s: ${what}`);
+        await wait(100);
+      }
+    };
+    // Quieto, a la vista y sin nada encima: lo mismo que espera Playwright antes de pulsar.
+    const spot = (/** @type {string} */ css) => waitFor(`se puede pulsar ${css}`, () => evaluate(`(async () => {
+      const n = (${PICK})(${JSON.stringify(css)}, true);
+      if (!n || n.disabled) return null;
+      if (window.__clicks === undefined) { window.__clicks = 0; addEventListener('click', () => { window.__clicks++; }, true); }
+      const box = () => { const r = n.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+      let [x, y] = box();
+      if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) { n.scrollIntoView({ block: 'center', inline: 'center' }); [x, y] = box(); }
+      await new Promise((r) => setTimeout(r, 80));
+      const [a, b] = box();
+      const top = document.elementFromPoint(x, y);
+      return a === x && b === y && top && (n.contains(top) || top.contains(n)) ? [Math.round(x), Math.round(y)] : null;
+    })()`));
+    const keys = (/** @type {string} */ text) => { const list = [...text]; return send('POST', '/actions', { actions: [{ type: 'key', id: 'teclado', actions: list.flatMap((value) => [{ type: 'keyDown', value }, { type: 'keyUp', value }]) }] }); };
+    const page = {
+      evaluate,
+      close: async () => {},
+      setDefaultTimeout: (/** @type {number} */ ms) => { patience = ms; },
+      emulateMedia: async () => { still = true; },
+      on: (/** @type {string} */ event, /** @type {(x: any) => void} */ tell) => { (heard[event] ??= []).push(tell); },
+      goto: async (/** @type {string} */ url) => {
+        await send('POST', '/url', { url });
+        await evaluate(`(() => { window.__errors = []; addEventListener('error', (e) => __errors.push(e.message)); addEventListener('unhandledrejection', (e) => __errors.push(String(e.reason)));
+          if (${still}) document.head.append(Object.assign(document.createElement('style'), { textContent: '*, *::before, *::after { animation: none !important; transition: none !important }' })); })()`);
+      },
+      waitForFunction: (/** @type {string} */ code) => waitFor(code, () => evaluate(`Boolean(${code})`)),
+      waitForSelector: (/** @type {string} */ css) => waitFor(css, () => evaluate(`Boolean((${PICK})(${JSON.stringify(css)}, true))`)),
+      waitForURL: (/** @type {string} */ end) => waitFor(end, () => evaluate(`location.pathname.endsWith(${JSON.stringify(end.replace('**', ''))})`)),
+      locator: (/** @type {string} */ css) => ({ isVisible: () => evaluate(`Boolean((${PICK})(${JSON.stringify(css)}, true))`) }),
+      click: async (/** @type {string} */ css) => {
+        taps.all++;
+        for (let left = 2; ; left--) {
+          const [x, y] = await spot(css);
+          const before = await evaluate('window.__clicks');
+          // Sin pausa entre bajar y subir, y soltando lo que quedara de antes.
+          await send('POST', '/actions', { actions: [{ type: 'pointer', id: touch ? 'dedo' : 'raton', parameters: { pointerType: touch ? 'touch' : 'mouse' }, actions: [{ type: 'pointerMove', x, y, duration: 0, origin: 'viewport' }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }] }] });
+          await send('DELETE', '/actions');
+          // Sin contador: el clic ha llevado a otra página.
+          for (let i = 0; i < 25; i++) { const now = await evaluate('window.__clicks ?? null'); if (now === null || now > before) return; await wait(100); }
+          await evaluate('getSelection().removeAllRanges()');
+          if (!left) break;
+        }
+        // Se sigue con un clic de la propia página, para probar lo demás, y el informe lo cuenta.
+        taps.missed++;
+        await evaluate(`(${PICK})(${JSON.stringify(css)}, true).click()`);
+      },
+      fill: async (/** @type {string} */ css, /** @type {string} */ text) => {
+        await page.waitForSelector(css);
+        await evaluate(`(() => { const n = (${PICK})(${JSON.stringify(css)}, true); n.focus(); n.value = ${JSON.stringify(text)}; for (const e of ['input', 'change']) n.dispatchEvent(new Event(e, { bubbles: true })); })()`);
+      },
+      focus: async (/** @type {string} */ css) => { await page.waitForSelector(css); await evaluate(`(${PICK})(${JSON.stringify(css)}, true).focus()`); },
+      type: keys,
+      keyboard: { press: async (/** @type {string} */ combo) => {
+        const CODES = { Alt: '\uE00A', Shift: '\uE008', Control: '\uE009', ArrowRight: '\uE014', ArrowLeft: '\uE012', Enter: '\uE007', Escape: '\uE00C' };
+        const list = combo.split('+').map((k) => CODES[/** @type {keyof typeof CODES} */ (k)] ?? k);
+        await send('POST', '/actions', { actions: [{ type: 'key', id: 'teclado', actions: [...list.map((value) => ({ type: 'keyDown', value })), ...list.toReversed().map((value) => ({ type: 'keyUp', value }))] }] });
+      } },
+      screenshot: async (/** @type {{ path: string, type?: string }} */ { path: file, type }) => {
+        fs.writeFileSync(`${file}.png`, Buffer.from(await send('GET', '/screenshot'), 'base64'));
+        // Las del iPad pesan varios megas cada una.
+        if (type === 'jpeg') { sh('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '60', '-Z', '1400', `${file}.png`, '--out', file]); fs.rmSync(`${file}.png`); } else fs.renameSync(`${file}.png`, file);
+      },
+    };
+    return page;
+  };
+  return { capabilities, send, newPage, taps, close: () => send('DELETE', '') };
+}
+
+// La misma página, pasando por aquí para meterle un script nuestro que cuenta lo que ve: así se prueba el Safari normal, sin safaridriver.
+/** @param {any} app @param {string} code */
+async function spy(app, code) {
+  const target = new URL(app.url);
+  /** @type {any[]} */
+  const said = [];
+  const server = http.createServer((req, res) => {
+    if (req.url === '/__dato') {
+      let body = '';
+      req.on('data', (d) => { body += d; }).on('end', () => { said.push(JSON.parse(body)); res.end('{}'); });
+      return;
+    }
+    const up = http.request({ host: '127.0.0.1', port: target.port, path: req.url, method: req.method, headers: { ...req.headers, host: target.host, ...(req.headers.origin && { origin: target.origin }), 'accept-encoding': 'identity' } }, (from) => {
+      if (!from.headers['content-type']?.includes('text/html')) { res.writeHead(from.statusCode ?? 500, from.headers); from.pipe(res); return; }
+      let html = '';
+      from.setEncoding('utf8').on('data', (d) => { html += d; }).on('end', () => {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+        res.end(`${html}<script>(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); while (!document.querySelector('.card')) await w(100); await w(1500); const dato = await (${code})(w); await fetch('/__dato', { method: 'POST', body: JSON.stringify(dato) }); })()</script>`);
+      });
+    });
+    up.on('error', () => res.destroy());
+    req.pipe(up);
+  }).listen(0, '127.0.0.1');
+  await new Promise((ok) => server.once('listening', () => ok(null)));
+  return {
+    url: `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}/`,
+    said: async (/** @type {number} */ ms) => { for (const end = Date.now() + ms; !said.length;) { if (Date.now() > end) throw new Error('la página no contesta'); await wait(300); } return said[0]; },
+    close: () => { server.close(); server.closeAllConnections(); },
+  };
+}
+
+// safaridriver no sabe arrastrar: selecciona el texto. Con el ratón del sistema en el Safari normal es como lo hace una persona.
+/** @param {any} app @param {string} root */
+async function dragByHand(app, root) {
+  const page = await spy(app, `async () => {
+    const card = document.querySelector('.card[data-id=T-1]');
+    card.scrollIntoView({ block: 'center' });
+    const from = card.getBoundingClientRect();
+    const to = document.querySelector('.cell[data-column=review][data-lane="' + card.closest('.cell').dataset.lane + '"]').getBoundingClientRect();
+    return { x: screenX + from.x + from.width / 2, y: screenY + outerHeight - innerHeight + from.y + 12, to: screenX + to.x + to.width / 2 };
+  }`);
+  try {
+    sh('open', ['-a', 'Safari', page.url]);
+    const { x, y, to } = await page.said(60000);
+    const file = path.join(root, 'raton.swift');
+    fs.writeFileSync(file, `import CoreGraphics
+import Foundation
+func send(_ type: CGEventType, _ x: Double, _ pause: UInt32) { CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: x, y: ${y}), mouseButton: .left)!.post(tap: .cghidEventTap); usleep(pause) }
+send(.mouseMoved, ${x}, 300000)
+send(.leftMouseDown, ${x}, 500000)
+for i in 1...30 { send(.leftMouseDragged, ${x} + ${to - x} * Double(i) / 30, 40000) }
+usleep(600000)
+send(.leftMouseUp, ${to}, 300000)
+`);
+    sh('swift', [file], 180000);
+    await until('T-1 está en la columna donde se ha soltado', async () => (await app.card('T-1')).column === 'review');
+  } finally { page.close(); }
+}
+
+// Un aparato de cada, con el iOS más nuevo de los que trae este Mac.
+/** @param {string} kind */
+function startDevice(kind) {
+  /** @type {Record<string, { name: string, udid: string }[]>} */
+  const all = JSON.parse(sh('xcrun', ['simctl', 'list', 'devices', 'available', '-j'])).devices;
+  const numbers = (/** @type {string} */ id) => (/iOS-(\d+)-(\d+)/.exec(id) ?? []).slice(1).map(Number);
+  const [system] = Object.keys(all).filter((id) => numbers(id).length && all[id].some((d) => d.name.startsWith(kind))).sort((a, b) => numbers(b)[0] - numbers(a)[0] || numbers(b)[1] - numbers(a)[1]);
+  if (!system) throw new Error(`este Mac no trae ningún simulador de ${kind}`);
+  const { name, udid } = /** @type {{ name: string, udid: string }} */ (all[system].find((d) => d.name.startsWith(kind)));
+  sh('xcrun', ['simctl', 'boot', udid]);
+  sh('xcrun', ['simctl', 'bootstatus', udid, '-b'], 10 * 60000);
+  return { name: `${name}, iOS ${numbers(system).join('.')}`, simctl: (/** @type {string} */ command, /** @type {string[]} */ ...args) => sh('xcrun', ['simctl', command, udid, ...args], 180000), udid };
+}
+
+const SIZES = { mac: 'ordenador', iPhone: 'móvil', iPad: 'tableta' };
+
+/** @param {keyof typeof SIZES} part @param {{ out: string, lang: string }} options */
+async function runPart(part, { out, lang }) {
+  const size = SIZES[part];
+  const shots = path.join(out, 'capturas', `safari-${part}`);
+  fs.rmSync(shots, { recursive: true, force: true });
+  fs.mkdirSync(shots, { recursive: true });
+  // En macOS la carpeta temporal de siempre es demasiado larga para el cerrojo de los datos.
+  const root = fs.mkdtempSync(path.join(process.platform === 'darwin' ? '/tmp' : os.tmpdir(), 'atalaya-safari-'));
+  const web = await serveWeb(path.join(root, 'web'), 0);
+  const [app, clean, byHand] = await Promise.all(['recorrido', 'pantallas', 'a-mano'].map((name) => startSample(path.join(root, name), lang)));
+  const safaridriver = spawn('safaridriver', ['-p', String(PORT)], { stdio: 'ignore' });
+  /** @type {any[]} */
+  const checks = [];
+  const group = { name: part, size, shots: `capturas/safari-${part}`, checks };
+  const step = async (/** @type {string} */ name, /** @type {() => any} */ run) => { try { await run(); checks.push({ name, ok: true }); return true; } catch (e) { checks.push({ name, ok: false, detail: line(e) }); return false; } };
+  let device;
+  try {
+    if (part !== 'mac') {
+      device = startDevice(part);
+      group.name = device.name;
+      // Además de probarlo, calienta: la primera vez Safari tarda más de lo que safaridriver le espera. Aquí sí salen la barra de direcciones y el teclado.
+      const { simctl } = device;
+      const page = await spy(byHand, `async (w) => { document.querySelector('#newCardBtn').click(); await w(1500); return { bottom: Math.round(document.querySelector('#cardForm button[value=save]').getBoundingClientRect().bottom), height: innerHeight }; }`);
+      await step('en el Safari normal, «Guardar» cabe en la pantalla', async () => {
+        simctl('openurl', page.url);
+        const { bottom, height } = await page.said(240000);
+        if (bottom > height) throw new Error(`acaba ${bottom - height} px por debajo`);
+      });
+      page.close();
+    }
+    const wanted = device ? { platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': device.udid } : {};
+    /** @type {any} */
+    let safari;
+    // Hasta cuatro veces: a safaridriver se le acaba el tiempo mientras Safari arranca, sobre todo en un equipo recién encendido.
+    for (let left = 3; !safari; left--) { try { safari = await openSafari(wanted, { touch: Boolean(device) }); } catch (e) { if (!left) throw e; await wait(3000); } }
+    group.name = `${device ? device.name : `macOS ${safari.capabilities['safari:platformVersion']}`}, Safari ${safari.capabilities.browserVersion}`;
+    if (!device) await safari.send('POST', '/window/rect', { width: 1440, height: 900 });
+    checks.push(...await runWeb({ context: safari, url: web.url, size, lang, shots }));
+    checks.push(...await runJourney(safari, { type: device ? 'ios' : 'safari', size, app, shots, download: device ? readBlob : readDownloads }));
+    checks.push(...await runScreens(safari, { size, app: clean, shots, tabs: 1 }));
+    const { all, missed } = safari.taps;
+    if (device) checks.push({ name: 'pulsar con el dedo', ok: missed ? null : true, ...(missed && { detail: `el simulador alargó ${missed} de ${all} toques y Safari no los tomó por un clic: esos se pulsaron desde la página` }) });
+    await safari.close();
+    if (!device) await step('mover arrastrando, con el ratón en el Safari normal', () => dragByHand(byHand, root));
+  } catch (e) {
+    checks.push({ name: 'termina', ok: false, detail: line(e) });
+  } finally {
+    safaridriver.kill();
+    for (const x of [app, clean, byHand]) x.close();
+    web.kill();
+    try { device?.simctl('shutdown'); } catch { /* el Mac se borra al terminar */ }
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+  for (const c of checks) if ('shot' in c && path.isAbsolute(c.shot)) c.shot = path.relative(out, c.shot).split(path.sep).join('/');
+  return group;
+}
+
+/** @param {any} _page @param {() => Promise<void>} press */
+async function readDownloads(_page, press) {
+  const folder = path.join(os.homedir(), 'Downloads');
+  const before = new Set(fs.readdirSync(folder));
+  await press();
+  let name;
+  await until('el fichero está en Descargas', () => { name = fs.readdirSync(folder).find((f) => !before.has(f) && f.endsWith('.json')); return Boolean(name); });
+  const file = path.join(folder, String(name));
+  const content = fs.readFileSync(file, 'utf8');
+  fs.rmSync(file);
+  return content;
+}
+
+// En el iPhone y el iPad, lo que se guarda queda dentro del simulador: se lee el contenido antes de que Safari lo descargue.
+/** @param {any} page @param {() => Promise<void>} press */
+async function readBlob(page, press) {
+  await page.evaluate("(() => { const make = URL.createObjectURL; URL.createObjectURL = (b) => { b.text().then((t) => { window.__blob = t; }); return make.call(URL, b); }; HTMLAnchorElement.prototype.click = () => {}; })()");
+  await press();
+  await page.waitForFunction('window.__blob');
+  return page.evaluate('window.__blob');
+}
+
+module.exports = { runPart, openSafari, PICK };
+
+if (require.main === module) {
+  const [part, lang = 'es'] = process.argv.slice(2);
+  if (!Object.hasOwn(SIZES, part)) throw new Error(`Uso: node dev/prerelease/safari.js ${Object.keys(SIZES).join('|')}`);
+  const out = path.join(__dirname, '..', '..', 'dist', 'prerelease');
+  runPart(/** @type {keyof typeof SIZES} */ (part), { out, lang }).then((group) => {
+    fs.writeFileSync(path.join(out, `safari-${part}.json`), JSON.stringify(group));
+    for (const c of group.checks) console.log(`${c.ok === null ? '–' : c.ok ? '✓' : '✗'} ${c.name}${c.detail ? `: ${c.detail}` : ''}`);
+    process.exit(group.checks.some((c) => c.ok === false) ? 1 : 0);
+  });
+}
