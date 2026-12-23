@@ -145,7 +145,7 @@ const CHOICES = {
     ['¿Accede a información personal, la recopila o la transmite?', 'Sí. Guarda el nombre de la persona y sus tableros en su equipo, y a un programa de escritorio la Store le exige siempre la política de privacidad.'],
     ['Teléfono y dirección', 'Opcional en una cuenta individual. No hace falta.'],
     ['Permite hacer compras', 'Sin marcar.'],
-    ['Se ha probado que cumple las directrices de accesibilidad', 'Marcado solo si antes de enviar se han probado a mano Narrador, la Lupa, el teclado en pantalla, el contraste alto y la escala al 200 %. Hasta ahora, solo Narrador y el teclado.'],
+    ['Se ha probado que cumple las directrices de accesibilidad', 'Marcado: probado a mano el 23-12-2026 con Narrador, la Lupa, el teclado en pantalla, el contraste alto, la escala al 200 % y solo el teclado. Si la página cambia mucho, hay que repetirlo.'],
     ['Instalar en otras unidades', 'Marcado, como viene.'],
     ['Copias de seguridad automáticas en OneDrive', 'Como viene. Los tableros están en la carpeta del usuario, no en los datos de la aplicación.'],
     ['Entrada de lápiz', 'Sin marcar.'],

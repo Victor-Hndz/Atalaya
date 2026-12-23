@@ -53,7 +53,7 @@ It stays at 2.1.0 while it settles, whatever is added. Once the owner says that 
 
 ## Known gaps and decisions worth revisiting
 
-- Tried with Windows Narrator, not with other screen readers.
+- Tried by hand with the accessibility aids of Windows, Narrator among them, not with other screen readers.
 - Its own window (`app/browser.js`): the command has been tried with a headless Edge on Windows, which opens the page. The owner has used the real one on Windows; nobody has on macOS or Linux.
 - The portable folder has been used on Windows only. Linux was tried in a container and macOS only in the CI: nobody has double-clicked it on a Mac. It is not signed: Windows and macOS may warn when it comes from the browser. Why, and the way out through the Microsoft Store, in [docs/ia/distribution.md](docs/ia/distribution.md).
 - Microsoft Store: the package is made and tried in the CI, with the real identity and the name reserved there, "Atalaya Kanban" ("Atalaya" was taken). The owner still has to send it, and sending it from the CI is a decision: see the same document. Not tried: its certification, nor a real update by Windows.

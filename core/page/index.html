@@ -683,6 +683,11 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
 /* Contraste alto de Windows: quita fondos y sombras, así que lo elegido se marca con un borde. */
 @media (forced-colors: active) {
   [aria-pressed=true], .nav[aria-current=true], .toggle:has(:checked) { outline: 2px solid Highlight; outline-offset: -2px; }
+  /* Lo elegido que además tiene el foco: si no, se vería igual con él que sin él. */
+  :is([aria-pressed=true], .nav[aria-current=true]):focus-visible, .toggle:has(:checked:focus-visible) { outline: 6px double Highlight; outline-offset: 0; }
+  /* Aquí el color es lo que se elige: Windows no lo cambia por los del tema. */
+  .dots button, .other-color::before, .picker-now, .picker input[type=range] { forced-color-adjust: none; }
+  .dots button { border-color: Canvas; box-shadow: 0 0 0 1px CanvasText; }
   .switch::before { background: CanvasText; }
   input.switch[type=checkbox]:checked { background: Highlight; }
   .bar, .card-bar { border: 1px solid; }
@@ -1133,7 +1138,7 @@ const TEXTS = {
     envTest: 'Entorno de pruebas «{0}»: sus datos son aparte y se pueden vaciar.', envOwn: 'Entorno «{0}»: sus datos son aparte.',
     envDemo: 'Demo: pruébalo todo sin miedo. Los cambios se quedan en esta pestaña y se pierden al recargar.', envGet: 'Usar Atalaya en tu equipo',
     moreOnWeb: 'Más en la web ↗', newVersion: 'Versión {0} disponible', updatedReload: 'Atalaya se ha actualizado: guarda lo que estés haciendo y recarga la página',
-    cardMenu: 'Mover y más', moveTo: 'Mover {0} a', moveUp: 'Subir', moveDown: 'Bajar', movedTo: '{0} movida a «{1}»', movedIn: '{0}: puesto {1} de {2}', skip: 'Ir al tablero', newTab: 'Se abre en otra pestaña',
+    cardMenu: 'Mover y más', moveTo: 'Mover {0} a', moveUp: 'Subir', moveDown: 'Bajar', movedTo: '{0} movida a «{1}»', cardCreated: '{0} creada: {1}', saved: 'Guardado', movedIn: '{0}: puesto {1} de {2}', skip: 'Ir al tablero', newTab: 'Se abre en otra pestaña',
     filters: 'Filtros', filterCount: '{0} de {1} tarjetas', help: 'Ayuda', reportBug: 'Avisar de un fallo',
     singleKeys: 'Usar los atajos de una sola tecla', singleKeysHelp: 'Quítalos si usas dictado por voz o se activan sin querer. Los demás siguen funcionando.',
     swatchNames: ['azul', 'turquesa', 'verde', 'lima', 'mostaza', 'naranja', 'rojo', 'rosa', 'morado', 'gris',
@@ -1199,7 +1204,7 @@ const TEXTS = {
     envTest: 'Test environment "{0}": its data is separate and can be emptied.', envOwn: 'Environment "{0}": its data is separate.',
     envDemo: 'Demo: try everything without fear. Your changes stay in this tab and are lost when you reload.', envGet: 'Use Atalaya on your computer',
     moreOnWeb: 'More on the web ↗', newVersion: 'Version {0} available', updatedReload: 'Atalaya has been updated: save what you are doing and reload the page',
-    cardMenu: 'Move and more', moveTo: 'Move {0} to', moveUp: 'Move up', moveDown: 'Move down', movedTo: '{0} moved to "{1}"', movedIn: '{0}: place {1} of {2}', skip: 'Skip to the board', newTab: 'Opens in a new tab',
+    cardMenu: 'Move and more', moveTo: 'Move {0} to', moveUp: 'Move up', moveDown: 'Move down', movedTo: '{0} moved to "{1}"', cardCreated: '{0} created: {1}', saved: 'Saved', movedIn: '{0}: place {1} of {2}', skip: 'Skip to the board', newTab: 'Opens in a new tab',
     filters: 'Filters', filterCount: '{0} of {1} cards', help: 'Help', reportBug: 'Report a bug',
     singleKeys: 'Use the single-key shortcuts', singleKeysHelp: 'Turn them off if you use voice dictation or they fire by accident. The others keep working.',
     swatchNames: ['blue', 'turquoise', 'green', 'lime', 'mustard', 'orange', 'red', 'pink', 'purple', 'grey',
@@ -1338,12 +1343,16 @@ function iconText(name, text, className = '') {
 }
 
 // Lo dice un lector de pantalla. Va dentro del diálogo de encima: lo de fuera no se lee mientras está abierto.
+let spoken = { message: '', at: 0 };
+let speaking = 0;
 function say(message) {
+  spoken = { message, at: Date.now() };
   const live = $('live');
   const host = stack.at(-1) ?? document.body;
   if (live.parentElement !== host) host.append(live);
   live.textContent = '';
-  setTimeout(() => { live.textContent = message; }, 80);
+  clearTimeout(speaking);
+  speaking = setTimeout(() => { live.textContent = message; }, 80);
 }
 
 // Con change (lo que apunta en el historial una escritura), el aviso deja deshacer (o rehacer) justo ese cambio.
@@ -1550,6 +1559,8 @@ function setupDialog(dialog) {
     if (dialog.open) return;
     if (stack.includes(dialog)) stack.splice(stack.indexOf(dialog), 1);
     snapshots.delete(dialog);
+    // Lo que se acaba de decir estaba dentro de este diálogo, que ya no se lee: se dice otra vez fuera.
+    if (Date.now() - spoken.at < 1000) say(spoken.message);
     const opener = openers.get(dialog);
     openers.delete(dialog);
     // Si el que lo abrió se ha vuelto a pintar (una tarjeta), se busca el nuevo por su id.
@@ -1591,8 +1602,10 @@ function onSave(formId, save) {
     if (e.submitter?.value !== 'save' && e.submitter) return;
     e.preventDefault();
     const dialog = $(formId).closest('dialog');
+    const before = spoken;
     Promise.resolve(save()).then((keep) => {
       if (keep === false) return;
+      if (spoken === before) say(t('saved'));
       snapshots.delete(dialog);
       return closeDialog(dialog, 'save');
     }).catch((err) => toast(`${t('error')}: ${fromServer(err.message)}`));
@@ -2482,6 +2495,12 @@ function warn(result) {
   return result;
 }
 
+// Quien no ve la tarjeta nueva en el tablero se entera de que se ha creado, y de los avisos.
+function sayCreated(result) {
+  warn(result);
+  say([t('cardCreated', result.card.id, result.card.title), ...(result.warnings ?? []).map(fromServer)].join(' · '));
+}
+
 // Alta rápida en una celda: Intro crea, Escape o salir sin texto cancela.
 function quickAdd(cell, value = '') {
   const form = el('form', 'quick-form');
@@ -2500,7 +2519,7 @@ function quickAdd(cell, value = '') {
     const title = input.value.trim();
     if (!title) return;
     input.value = '';
-    run(api('POST', boardUrl('/cards'), { title, column: cell.dataset.column, ...laneFields(cell.dataset.lane) }).then(warn).catch((err) => { input.value = title; throw err; }));
+    run(api('POST', boardUrl('/cards'), { title, column: cell.dataset.column, ...laneFields(cell.dataset.lane) }).then(sayCreated).catch((err) => { input.value = title; throw err; }));
   });
 }
 
@@ -3000,7 +3019,7 @@ async function saveCard() {
   const values = readCardForm();
   if (!editing) {
     const fields = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== '' && !(Array.isArray(v) && !v.length) && v !== 0));
-    warn(await api('POST', boardUrl('/cards'), { ...fields, owners: values.owners }));
+    sayCreated(await api('POST', boardUrl('/cards'), { ...fields, owners: values.owners }));
     return;
   }
   const patch = L.changedFields(values, { ...editing, validations: cardValidations(editing) });
