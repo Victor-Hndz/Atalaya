@@ -29,11 +29,20 @@
 
 ## Empezar en Windows
 
+Abre Terminal desde el menú Inicio (en Windows 10, PowerShell), pega esta orden y pulsa Intro. Descarga la carpeta `Atalaya` en tu carpeta de usuario y la abre en tu navegador:
+
+```
+cmd /c "curl -fLo Atalaya.zip https://github.com/Victor-Hndz/Atalaya/releases/download/v2.1.0/Atalaya-2.1.0-win-x64.zip && tar -xf Atalaya.zip && del Atalaya.zip && Atalaya\Atalaya.cmd"
+```
+
+La bienvenida te ayuda con lo demás: tu nombre, un acceso directo en el escritorio, las extensiones, tu IA y un tour guiado.
+
+O con el zip:
+
 1. Descarga `Atalaya-…-win-x64.zip` de la [última versión](https://github.com/Victor-Hndz/Atalaya/releases/latest).
 2. Extrae el zip entero donde quieras y haz doble clic en `Atalaya`. Se abre en tu navegador.
-3. La bienvenida te ayuda con lo demás: tu nombre, un acceso directo en el escritorio, las extensiones, tu IA y un tour guiado.
 
-Windows puede preguntar la primera vez, porque el zip viene de internet y no va firmado. Para que no lo haga: antes de extraerlo, clic derecho en el zip, «Propiedades», marca «Desbloquear» y acepta. Cada versión publicada la construye GitHub a partir de este código, y cualquiera puede comprobarlo: `gh attestation verify Atalaya-….zip --repo Victor-Hndz/Atalaya`.
+Con el zip, Windows puede preguntar la primera vez, porque viene de internet y no va firmado. Para que no lo haga: antes de extraerlo, clic derecho en el zip, «Propiedades», marca «Desbloquear» y acepta. Cada versión publicada la construye GitHub a partir de este código, y cualquiera puede comprobarlo: `gh attestation verify Atalaya-….zip --repo Victor-Hndz/Atalaya`.
 
 Para actualizar, elige en «Guía y ayuda», «En tu equipo», si quieres que Atalaya te avise de las versiones nuevas o las instale sola; hasta entonces no busca ninguna. A mano: cierra Atalaya desde su menú y cambia la carpeta por la nueva. Tus datos no están en ella.
 

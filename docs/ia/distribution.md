@@ -4,7 +4,7 @@ Four ways, with the same code and no build: the portable folder for Windows, mac
 
 ## A release
 
-Merge into `main` the pull request that raises `version` (with its `docs/releases/`), then tag that commit `v<version>` at once: the web already links to the files of that version. `release.yml` does the rest, and what fails, fails before anybody sees the version:
+Merge into `main` the pull request that raises `version` (with its `docs/releases/`), then tag that commit `v<version>` at once: the web and the README already link to the files of that version (the command for Windows of both READMEs carries the number: a test says so). `release.yml` does the rest, and what fails, fails before anybody sees the version:
 
 | Job | What it does |
 |---|---|
@@ -101,9 +101,10 @@ Apple's Gatekeeper checks what carries the quarantine mark, which browsers add: 
 
 What the user sees is not a detection: Defender finds nothing in the zip (checked on 2.1.0 with `MpCmdRun -Scan -ScanType 3`), and `runtime/node.exe` keeps the valid signature of the OpenJS Foundation. Windows marks what the browser downloads (Mark of the Web), Explorer copies the mark to what it extracts, and opening a marked `Atalaya.cmd`, which nobody signs, asks first. With Smart App Control on, it is refused.
 
-- **Without spending anything (what the README says):** right click on the zip, Properties, Unblock, before extracting. There is no mark, so there is no question. What Atalaya downloads by itself (updates) has no mark either.
+- **With a command (what the web and the README give first):** `curl.exe` adds no mark, so there is no question. It is one line that works the same in PowerShell 5.1, PowerShell 7 and `cmd` (`cmd /c "… && …"`: PowerShell 5.1 has no `&&`, and its `curl` is something else). It saves the zip, extracts it, deletes it and opens Atalaya, and stops at the first thing that fails. **Do not pipe the zip into `tar`** as on macOS and Linux: `tar` cannot read a zip well that way and leaves files out (9 of 77). Tried on Windows 11 with a local server and a stand-in for `Atalaya.cmd`; `web/web.test.js` pastes it into PowerShell.
+- **With the zip, without spending anything:** right click on the zip, Properties, Unblock, before extracting. There is no mark, so there is no question. What Atalaya downloads by itself (updates) has no mark either.
 - **Do not** hide it: no launcher that removes marks on its own, no self-extracting `.exe`. An unsigned `.exe` gets a worse warning than a `.cmd`, and tricks are what malware does.
-- **To make it go away for everyone** somebody has to vouch for the publisher. It needs an account in the owner's name, so it is the owner's step:
+- **To make it go away for everyone** somebody has to vouch for the publisher. It needs an account in the owner's name, so it is the owner's step. No certificate does it from the first day: reputation builds with time, and the expensive ones (EV) no longer skip the warning either ([Microsoft](https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation), read through a search engine). Only the Store does:
 
 | Option | Cost | Result |
 |---|---|---|

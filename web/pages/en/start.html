@@ -3,15 +3,19 @@
 <p class="lead">On Windows it takes two minutes and needs no administrator rights.</p>
 <p>Do you want to see it first? <a href="demo/">Try it in your browser</a>, with sample data and without downloading anything.</p>
 <h2 id="windows">On Windows</h2>
+<p>Open <strong>Terminal</strong> from the Start menu (on Windows 10, <strong>PowerShell</strong>), paste this command and press Enter:</p>
+<pre><code>cmd /c "curl -fLo Atalaya.zip {{repo}}/releases/download/v{{version}}/Atalaya-{{version}}-win-x64.zip &amp;&amp; tar -xf Atalaya.zip &amp;&amp; del Atalaya.zip &amp;&amp; Atalaya\Atalaya.cmd"</code></pre>
+<p>It downloads the <code>Atalaya</code> folder wherever you are, which is your user folder when you open Terminal, and opens it in your browser. To open it again, double-click <strong>Atalaya</strong>, inside that folder. If you already have it there, do not repeat the command: <a href="#update">update it</a>.</p>
+<p>The welcome helps you with the rest: your name, a desktop shortcut, the extensions, your AI and a guided tour.</p>
+<h3 id="zip">If you prefer to download the zip</h3>
 <ol>
 <li>Download <a href="{{repo}}/releases/latest">the zip of the latest version</a>, <code>Atalaya-…-win-x64.zip</code>.</li>
 <li>Right click on the zip, <strong>Properties</strong>, tick <strong>Unblock</strong> and accept. That way Windows does not ask when you open it.</li>
 <li>Extract the whole zip wherever you like, for example in Documents.</li>
 <li>Double-click <strong>Atalaya</strong>. It opens in your browser.</li>
 </ol>
-<p>The welcome helps you with the rest: your name, a desktop shortcut, the extensions, your AI and a guided tour.</p>
 <h3 id="warning">If Windows warns you</h3>
-<p>Windows asks when you open something downloaded from the internet without the signature of its author, and Atalaya does not have one yet. It does not mean that it has found anything bad. Unblocking the zip before extracting it, as in step 2, avoids the question.</p>
+<p>Windows asks when you open something downloaded from the internet without the signature of its author, and Atalaya does not have one yet. It does not mean that it has found anything bad. The browser is what adds the "downloaded from the internet" mark: with the command there is none, and unblocking the zip before extracting it, as in step 2, removes it.</p>
 <p>If you want to be sure that the zip is ours, GitHub builds each version from the public code and certifies it. With the <a href="https://cli.github.com">gh</a> tool:</p>
 <pre><code>gh attestation verify Atalaya-{{version}}-win-x64.zip --repo Victor-Hndz/Atalaya</code></pre>
 <h2 id="docker">With Docker</h2>
@@ -36,7 +40,7 @@
 <h2 id="repo">From the code</h2>
 <p>On Windows, macOS or Linux. You need <a href="https://nodejs.org">Node 22</a> or later. There is nothing to build and no dependencies to install.</p>
 <pre><code>git clone {{repo}}
-cd atalaya
+cd Atalaya
 npm start</code></pre>
 <p>To try it with sample data, which is deleted when you leave, with extensions too: <code>npm run demo</code>.</p>
 <h2 id="update">Update</h2>
