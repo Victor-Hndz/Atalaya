@@ -98,6 +98,8 @@ function audit({ reflow, web }) {
     for (const a of ['aria-labelledby', 'aria-describedby', 'aria-controls']) for (const id of (n.getAttribute(a) ?? '').split(/\s+/).filter(Boolean)) if (!document.getElementById(id)) problems.add(`4.1.2 ${a} apunta a nada: ${id}`);
   }
   if (!web && document.documentElement.scrollHeight > innerHeight) problems.add('la página entera se mueve: algo se sale del alto de la ventana');
+  // En un teléfono, 100vh cuenta también lo que tapa la barra de direcciones.
+  if (!web) for (const n of document.querySelectorAll('dialog[open], .app')) if (n.getBoundingClientRect().bottom > innerHeight + 1) problems.add(`acaba ${Math.round(n.getBoundingClientRect().bottom - innerHeight)} px por debajo de la pantalla: ${name(n)}`);
   if (!document.documentElement.lang) problems.add('3.1.1 falta el idioma');
   const levels = [...(top ?? document).querySelectorAll('h1, h2, h3, h4, h5, h6')].filter((h) => shown(h) && (top || !h.closest('dialog'))).map((h) => [Number(h.tagName[1]), h]);
   if (!menu) levels.forEach(([level, h], i) => { if (level > (levels[i - 1]?.[0] ?? (top ? 1 : level)) + 1) problems.add(`1.3.1 título que salta de nivel: ${name(h)}`); });
@@ -162,7 +164,7 @@ const WIDTHS = [320, 375, 640, 820, 821, 1000, 1280, 1600, 1920, 2560, 3440, 384
 const SIZES = [{ width: 1440, height: 900 }, { width: 1100, height: 800 }, { width: 375, height: 812 }, { width: 320, height: 640 }, { width: 320, height: 256 }];
 
 // La web pública, servida desde la memoria: solo se contesta con los ficheros que ha creado, nunca con una ruta que llegue de fuera.
-function serveWeb(folder) {
+async function serveWeb(folder, at) {
   const { build } = require('../web/build.js');
   build(folder);
   const files = new Map(fs.readdirSync(folder, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => {
@@ -174,15 +176,16 @@ function serveWeb(folder) {
     const name = req.url.endsWith('/') ? `${req.url}index.html` : req.url;
     if (!files.has(name)) return res.writeHead(404).end();
     res.writeHead(200, { 'content-type': types[path.extname(name)] ?? 'application/octet-stream' }).end(files.get(name));
-  }).listen(port, '127.0.0.1');
-  return { kill: () => { server.close(); server.closeAllConnections(); } };
+  }).listen(at, '127.0.0.1');
+  await new Promise((ok) => server.once('listening', ok));
+  return { url: `http://127.0.0.1:${server.address().port}/`, kill: () => { server.close(); server.closeAllConnections(); } };
 }
 
 async function main() {
   const program = findBrowser();
   if (!program) throw new Error('No encuentro Edge ni Chrome.');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-a11y-'));
-  const demo = web ? serveWeb(path.join(profile, 'web')) : spawn(process.execPath, [path.join(__dirname, 'demo.js'), '--port', String(port), '--lang', lang], { stdio: 'ignore' });
+  const demo = web ? await serveWeb(path.join(profile, 'web'), port) : spawn(process.execPath, [path.join(__dirname, 'demo.js'), '--port', String(port), '--lang', lang], { stdio: 'ignore' });
   const browser = spawn(program, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   let said = '';
   browser.stderr.on('data', (text) => { said = `${said}${text}`.slice(-2000); });
@@ -314,7 +317,7 @@ async function openTab(debug) {
   return page;
 }
 
-// audit la usa también prerelease/browsers.js, en los demás navegadores.
-module.exports = { audit };
+// audit la usan también prerelease/browsers.js y android.js, en los demás navegadores.
+module.exports = { audit, serveWeb };
 
 if (require.main === module) main().catch((e) => { console.error(e.message); process.exitCode = 2; });
