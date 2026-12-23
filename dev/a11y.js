@@ -36,8 +36,16 @@ function audit({ reflow, web }) {
   const shown = (n) => n.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true }) && n.getBoundingClientRect().width > 0;
   const nodes = [...root.querySelectorAll('*')].filter((n) => !n.closest('svg') && shown(n));
 
-  const cv = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
-  const over = (color, under) => { cv.globalAlpha = 1; cv.fillStyle = `rgb(${under})`; cv.fillRect(0, 0, 1, 1); cv.fillStyle = color; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  const canvas = () => Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  let cv = canvas();
+  const paint = (color, under) => { cv.globalAlpha = 1; cv.fillStyle = `rgb(${under})`; cv.fillRect(0, 0, 1, 1); cv.fillStyle = color; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  // Cada mezcla se lee una sola vez: tras miles de lecturas, el Safari del iPad deja de darlas, y hace falta otro lienzo.
+  const mixed = new Map();
+  const over = (color, under) => {
+    const key = `${color}|${under}`;
+    if (!mixed.has(key)) { try { mixed.set(key, paint(color, under)); } catch { cv = canvas(); mixed.set(key, paint(color, under)); } }
+    return mixed.get(key);
+  };
   const lum = (c) => { const [r, g, b] = c.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
   const chain = (n) => { const list = []; for (let x = n; x; x = x.parentElement) { list.unshift(x); if (x.matches('dialog, .menu, .toast')) break; } return list; };
