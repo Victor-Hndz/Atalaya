@@ -295,7 +295,7 @@ async function runPart(part, { out, lang }) {
     if (!device) await safari.send('POST', '/window/rect', { width: 1440, height: 900 });
     checks.push(...await runWeb({ context: safari, url: web.url, size, lang, shots }));
     checks.push(...await runJourney(safari, { type: device ? 'ios' : 'safari', size, app, shots, download: device ? readBlob : readDownloads }));
-    checks.push(...await runScreens(safari, { size, app: clean, shots, tabs: 1, ms: 45000 }));
+    checks.push(...await runScreens(safari, { size, app: clean, shots, tabs: 1, ms: 45000, tries: 2 }));
     const { all, missed } = safari.taps;
     if (device) checks.push({ name: 'pulsar con el dedo', ok: missed ? null : true, ...(missed && { detail: `el simulador alargó ${missed} de ${all} toques y Safari no los tomó por un clic: esos se pulsaron desde la página` }) });
     if (device) checks.push({ name: 'escribir con el teclado', ok: safari.typed() ? true : null, ...(!safari.typed() && { detail: 'las teclas no llegan al simulador: el texto se puso desde la página' }) });

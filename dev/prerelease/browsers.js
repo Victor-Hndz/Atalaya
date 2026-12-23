@@ -194,12 +194,13 @@ async function runJourney(context, { type, size, app, shots, turn = turnWindow, 
 }
 
 // Todas las pantallas: que se abran sin errores, lo que mide a11y.js y una captura para mirarlas en el informe.
-async function runScreens(context, { size, app, shots, tabs = TABS, ms = SCREEN_MS }) {
+// tries: un simulador se queda parado a veces, y solo por eso se abre otra vez la misma.
+async function runScreens(context, { size, app, shots, tabs = TABS, ms = SCREEN_MS, tries = 1 }) {
   const pending = Object.entries(SCREENS).entries();
   const problems = new Map();
   await Promise.all(Array.from({ length: tabs }, async () => {
     let { page, errors, go } = await openPage(context, app.url, { still: true });
-    for (const [i, [name, steps]] of pending) {
+    for (const [i, [name, steps]] of pending) for (let left = tries - 1; left >= 0; left--) {
       const note = (list) => { for (const x of list) problems.set(x, [...(problems.get(x) ?? []), name]); };
       errors.length = 0;
       try {
@@ -210,8 +211,10 @@ async function runScreens(context, { size, app, shots, tabs = TABS, ms = SCREEN_
         note(await page.evaluate(audit, { reflow: size === 'móvil', web: false }));
         note(errors.map((x) => `error en la página: ${x}`));
         await page.screenshot({ path: `${shots}/${i}.jpg`, type: 'jpeg', quality: 60 });
+        break;
       } catch (e) {
-        note([`no se abre: ${line(e)}`]);
+        const slow = /no se abre en/.test(String(e));
+        if (!slow || !left) { note([`no se abre: ${line(e)}`]); left = 0; }
         await page.close().catch(() => {});
         ({ page, errors, go } = await openPage(context, app.url, { still: true }));
       }
