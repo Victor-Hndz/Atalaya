@@ -28,7 +28,7 @@ const LANE_MS = 5 * 60000;
 /** @param {string} type */
 const browser = (type) => (/** @type {string} */ lang) => require('./prerelease/browsers.js').run({ out, type, lang });
 // asked: solo si se pide por su nombre; mientras tanto sale en el informe como no ejecutado.
-/** @type {Record<string, { title: string, asked?: boolean, run: (lang: string) => Promise<Group[]> }>} */
+/** @type {Record<string, { title: string, asked?: boolean, ms?: number, alone?: boolean, run: (lang: string) => Promise<Group[]> }>} */
 const LANES = {
   // El más largo, el primero.
   a11y: { title: 'Accesibilidad de la página', run: commands({ 'todas las pantallas': ['dev/a11y.js'] }) },
@@ -38,6 +38,8 @@ const LANES = {
   linux: { title: 'Ubuntu y Fedora, carpeta portátil', run: () => require('./prerelease/linux.js').run({ out }) },
   tests: { title: 'Tests y tipos, en este equipo', run: commands({ tests: ['--test', '**/*.test.js'], tipos: ['dev/types/node_modules/typescript/bin/tsc', '-p', 'dev/types'] }) },
   web: { title: 'Accesibilidad de la web', run: commands({ 'en español': ['dev/a11y.js', '--web', '--lang', 'es', '--port', '6472'], 'en inglés': ['dev/a11y.js', '--web', '--lang', 'en', '--port', '6473'] }) },
+  // Con más tiempo, porque antes arranca un teléfono, y sin nadie más: con otros a la vez no da abasto y falla por tiempo.
+  android: { title: 'Chrome en un Android', ms: 8 * 60000, alone: true, run: (lang) => require('./prerelease/android.js').run({ out, lang }) },
   // Encargos a una IA de verdad, por MCP.
   ...Object.fromEntries(Object.entries(AIS).map(([ai, { title }]) => [ai, { title: `${title}, con encargos por MCP`, asked: true, run: () => runAi({ out, ai }) }])),
 };
@@ -45,7 +47,7 @@ const LANES = {
 const MISSING = [
   'macOS, y el Safari de verdad: su prueba está en macos.yml y release.yml, sin navegador',
   'Safari en iPhone y iPad',
-  'Chrome en un Android, móvil y tableta',
+  'Samsung Internet y Firefox en un Android, y un teléfono de verdad en la mano',
   'Las IA que solo tienen ventana, a mano: Claude Desktop, VS Code y Cursor. Y los chats del navegador (Microsoft Copilot, Gemini, ChatGPT), con copiar y pegar',
   'Windows recién instalado y el paquete de Microsoft Store: lo prueba release.yml',
   'La imagen de Docker: la prueba ci.yml',
@@ -66,14 +68,14 @@ function commands(list) {
   };
 }
 
-/** @param {string[]} args @returns {Promise<{ code: number | null, said: string }>} */
-function start(args) {
+/** @param {string[]} args @param {number} [ms] @returns {Promise<{ code: number | null, said: string }>} */
+function start(args, ms = LANE_MS) {
   return new Promise((done) => {
-    const child = spawn(process.execPath, args, { cwd: root, windowsHide: true, timeout: LANE_MS });
+    const child = spawn(process.execPath, args, { cwd: root, windowsHide: true, timeout: ms });
     let said = '';
     for (const stream of [child.stdout, child.stderr]) stream.setEncoding('utf8').on('data', (text) => { said += text; });
     child.on('error', (e) => done({ code: 1, said: e.message }));
-    child.on('close', (code) => done({ code: code ?? 1, said: code === null ? `${said}\nparado: más de ${LANE_MS / 60000} minutos` : said }));
+    child.on('close', (code) => done({ code: code ?? 1, said: code === null ? `${said}\nparado: más de ${ms / 60000} minutos` : said }));
   });
 }
 
@@ -149,17 +151,18 @@ async function main() {
   const wanted = option('only', Object.keys(LANES).filter((id) => !LANES[id].asked).join()).split(',');
   const unknown = wanted.filter((id) => !Object.hasOwn(LANES, id));
   if (unknown.length) throw new Error(`No hay ningún carril ${unknown.join(', ')}. Hay: ${Object.keys(LANES).join(', ')}.`);
-  const queue = wanted.values();
-  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
-    for (const id of queue) {
-      fs.rmSync(fileOf(id), { force: true });
-      const { said } = await start([__filename, '--lane', id, '--lang', lang]);
-      const result = resultOf(id, mark);
-      // Sin resultado: se ha caído, o alguien ha cambiado el código mientras tanto.
-      if (!result) fs.writeFileSync(fileOf(id), JSON.stringify({ mark, seconds: 0, groups: [{ name: 'el carril', checks: [{ name: 'termina con el mismo código', ok: false, detail: said.trim().slice(-800) || 'el código ha cambiado mientras se probaba' }] }] }));
-      console.log(`${WORDS[stateOf(resultOf(id, mark))]}  ${LANES[id].title}`);
-    }
-  }));
+  /** @param {string} id */
+  const runLane = async (id) => {
+    fs.rmSync(fileOf(id), { force: true });
+    const { said } = await start([__filename, '--lane', id, '--lang', lang], LANES[id].ms);
+    const result = resultOf(id, mark);
+    // Sin resultado: se ha caído, o alguien ha cambiado el código mientras tanto.
+    if (!result) fs.writeFileSync(fileOf(id), JSON.stringify({ mark, seconds: 0, groups: [{ name: 'el carril', checks: [{ name: 'termina con el mismo código', ok: false, detail: said.trim().slice(-800) || 'el código ha cambiado mientras se probaba' }] }] }));
+    console.log(`${WORDS[stateOf(resultOf(id, mark))]}  ${LANES[id].title}`);
+  };
+  const queue = wanted.filter((id) => !LANES[id].alone).values();
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => { for (const id of queue) await runLane(id); }));
+  for (const id of wanted.filter((x) => LANES[x].alone)) await runLane(id);
 
   const results = Object.fromEntries(Object.keys(LANES).map((id) => [id, resultOf(id, mark)]));
   const file = path.join(out, 'index.html');

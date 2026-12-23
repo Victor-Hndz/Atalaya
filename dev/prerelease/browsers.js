@@ -38,9 +38,20 @@ function playwright() {
 }
 
 const READY = 'typeof board === "object" && Boolean(board) && Boolean(document.querySelector("#columns > *"))';
-async function openPage(context, url) {
+// beforeTap: tocar con el dedo en vez de hacer clic, y lo que hay que hacer antes.
+/** @param {any} context @param {string} url @param {{ beforeTap?: (page: any) => Promise<void>, still?: boolean }} [options]  still: sin animaciones, para medir. */
+async function openPage(context, url, { beforeTap, still } = {}) {
   const page = await context.newPage();
-  page.setDefaultTimeout(8000);
+  // El teclado puede salir justo después de mirar si está: entonces no se llega a tocar, y se repite.
+  if (beforeTap) page.click = async (selector) => {
+    for (let left = 2; ; left--) {
+      await beforeTap(page);
+      try { return await page.tap(selector, { timeout: 6000 }); } catch (e) { if (!left) throw e; }
+    }
+  };
+  // Un teléfono virtual va más despacio, y eso no es un fallo.
+  page.setDefaultTimeout(beforeTap ? 20000 : 8000);
+  if (still) await page.emulateMedia({ reducedMotion: 'reduce' });
   const errors = [];
   page.on('pageerror', (e) => errors.push(line(e)));
   page.on('console', (m) => {
@@ -54,7 +65,7 @@ async function openPage(context, url) {
 }
 
 const until = async (what, ok) => {
-  for (let i = 0; i < 60; i++) { if (await ok()) return; await wait(50); }
+  for (let i = 0; i < 200; i++) { if (await ok()) return; await wait(50); }
   throw new Error(`no se cumple: ${what}`);
 };
 
@@ -115,11 +126,10 @@ const JOURNEY = {
     await page.mouse.up();
     await until('T-1 está en la columna donde se ha soltado', async () => (await app.card('T-1')).column === 'review');
   } },
-  'exportar e importar': { run: async ({ page, app, touch }) => {
+  'exportar e importar': { run: async ({ page, app, touch, download }) => {
     if (touch) await page.click('#menuBtn');
     await page.click('#boardBtn');
-    const [file] = await Promise.all([page.waitForEvent('download'), page.click('#exportJsonBtn')]);
-    const content = fs.readFileSync(await file.path(), 'utf8');
+    const content = await download(page, () => page.click('#exportJsonBtn'));
     const { title } = await app.card('T-4');
     if (!content.includes(JSON.stringify(title))) throw new Error('al fichero le falta una tarjeta');
     await page.click('#importBtn');
@@ -139,19 +149,29 @@ const JOURNEY = {
     if (await page.evaluate('document.documentElement.dataset.theme') !== 'dark') throw new Error('vuelve al tema claro');
     await page.click('#themeBtn');
   } },
-  'girar el dispositivo': { on: ['tableta', 'móvil'], run: async ({ page }) => {
-    const { width, height } = page.viewportSize();
-    await page.setViewportSize({ width: height, height: width });
-    await wait(200);
-    const over = await page.evaluate('[document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]');
-    await page.setViewportSize({ width, height });
-    if (over.some((x) => x > 0)) throw new Error(`se sale de la pantalla: ${over}`);
+  'girar el dispositivo': { on: ['tableta', 'móvil'], run: async ({ page, turn }) => {
+    const back = await turn(page);
+    await until('la página está apaisada', () => page.evaluate('innerWidth > innerHeight'));
+    // Hasta que cabe: el navegador recoloca sus barras después de girar.
+    try { await until('girada, cabe en la pantalla', () => page.evaluate('document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight')); } finally { await back(); }
   } },
 };
 
-async function runJourney(browser, type, size, app, shots) {
-  const context = await browser.newContext({ ...SIZES[size], colorScheme: 'light' });
-  const { page, errors, go } = await openPage(context, app.url);
+// Girar, donde solo es cambiar la ventana de tamaño.
+async function turnWindow(page) {
+  const { width, height } = page.viewportSize();
+  await page.setViewportSize({ width: height, height: width });
+  return () => page.setViewportSize({ width, height });
+}
+
+async function readDownload(page, press) {
+  const [file] = await Promise.all([page.waitForEvent('download'), press()]);
+  return fs.readFileSync(await file.path(), 'utf8');
+}
+
+/** @param {any} context @param {{ type: string, size: string, app: any, shots: string, turn?: (page: any) => Promise<() => any>, download?: (page: any, press: () => Promise<void>) => Promise<string>, picture?: (options: { path: string }) => Promise<any>, beforeTap?: (page: any) => Promise<void> }} options */
+async function runJourney(context, { type, size, app, shots, turn = turnWindow, download = readDownload, picture, beforeTap }) {
+  const { page, errors, go } = await openPage(context, app.url, { beforeTap });
   const checks = [];
   for (const [name, step] of Object.entries(JOURNEY)) {
     if (step.on && !step.on.includes(size)) continue;
@@ -159,26 +179,25 @@ async function runJourney(browser, type, size, app, shots) {
     errors.length = 0;
     try {
       await go();
-      await step.run({ page, app, go, touch: size !== 'ordenador' });
+      await step.run({ page, app, go, turn, download, touch: size !== 'ordenador' });
       if (errors.length) throw new Error(`error en la página: ${errors[0]}`);
       checks.push({ name, ok: true });
     } catch (e) {
       const shot = `${shots}/fallo-${checks.length}.png`;
-      await page.screenshot({ path: shot }).catch(() => {});
+      await (picture ? picture({ path: shot }) : page.screenshot({ path: shot })).catch(() => {});
       checks.push({ name, ok: false, detail: line(e), shot });
     }
   }
-  await context.close();
+  await page.close();
   return checks;
 }
 
 // Todas las pantallas: que se abran sin errores, lo que mide a11y.js y una captura para mirarlas en el informe.
-async function runScreens(browser, size, app, shots) {
-  const context = await browser.newContext({ ...SIZES[size], colorScheme: 'light', reducedMotion: 'reduce' });
+async function runScreens(context, { size, app, shots, tabs = TABS }) {
   const pending = Object.entries(SCREENS).entries();
   const problems = new Map();
-  await Promise.all(Array.from({ length: TABS }, async () => {
-    let { page, errors, go } = await openPage(context, app.url);
+  await Promise.all(Array.from({ length: tabs }, async () => {
+    let { page, errors, go } = await openPage(context, app.url, { still: true });
     for (const [i, [name, steps]] of pending) {
       const note = (list) => { for (const x of list) problems.set(x, [...(problems.get(x) ?? []), name]); };
       errors.length = 0;
@@ -193,11 +212,11 @@ async function runScreens(browser, size, app, shots) {
       } catch (e) {
         note([`no se abre: ${line(e)}`]);
         await page.close().catch(() => {});
-        ({ page, errors, go } = await openPage(context, app.url));
+        ({ page, errors, go } = await openPage(context, app.url, { still: true }));
       }
     }
+    await page.close();
   }));
-  await context.close();
   const total = Object.keys(SCREENS).length;
   if (!problems.size) return [{ name: `las ${total} pantallas`, ok: true }];
   return [...problems].map(([problem, where]) => ({ name: 'pantallas', ok: false, detail: `${problem} — ${where.slice(0, 3).join(', ')}${where.length > 3 ? ` y ${where.length - 3} más` : ''}` }));
@@ -217,7 +236,9 @@ async function run({ out, type, lang = 'es' }) {
       fs.mkdirSync(shots, { recursive: true });
       const apps = await Promise.all(['recorrido', 'pantallas'].map((part) => startSample(path.join(root, `${i}-${part}`), lang)));
       try {
-        const [journey, screens] = await Promise.all([runJourney(browser, type, size, apps[0], shots), runScreens(browser, size, apps[1], shots)]);
+        const contexts = await Promise.all(apps.map(() => browser.newContext({ ...SIZES[size], colorScheme: 'light' })));
+        const [journey, screens] = await Promise.all([runJourney(contexts[0], { type, size, app: apps[0], shots }), runScreens(contexts[1], { size, app: apps[1], shots })]);
+        for (const context of contexts) await context.close();
         const checks = [...journey, ...screens].map((c) => ('shot' in c ? { ...c, shot: path.relative(out, c.shot).split(path.sep).join('/') } : c));
         return { name: `${size}, versión ${browser.version()}`, size, shots: `capturas/${type}-${i}`, checks };
       } finally { for (const app of apps) app.close(); }
@@ -228,4 +249,4 @@ async function run({ out, type, lang = 'es' }) {
   }
 }
 
-module.exports = { run };
+module.exports = { run, playwright, openPage, runJourney, runScreens, until, wait, line };
