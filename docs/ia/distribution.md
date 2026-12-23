@@ -137,7 +137,7 @@ What is different in that copy (`app/store.js`, `kindOf` gives `store`):
 
 - No addresses, HTML or code in the description, and no names of other products in the search terms.
 - No text in the 16:9 image, and nothing important in the bottom third of any of them: the Store writes there.
-- Do not tick "generative AI" (Atalaya has none and calls none) nor "accessibility tested" until Magnifier, high contrast and the on-screen keyboard have been tried by hand.
+- Do not tick "generative AI" (Atalaya has none and calls none). "Accessibility tested" is ticked because it was tried by hand with the aids of Windows ([accessibility.md](accessibility.md)): repeat it when the page changes a lot.
 - `node dev/store/pictures.js --icons` draws `dev/store/icons/`, the icons of the package in each size, with those of the light and dark taskbar. `build-store.js` indexes them with `makepri`.
 
 **Sending it from the CI** is only possible once the first one is live, and needs a Microsoft Entra application with the Manager role in Partner Center, and its four values as secrets. The way is still to be decided by the owner: the action of Microsoft is not allowed in the settings of this repository, which only admit those of GitHub.

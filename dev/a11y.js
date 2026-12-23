@@ -273,6 +273,10 @@ async function main() {
       }
       note('consola', page.errors.map((x) => `error en la página: ${x}`));
     }));
+    if (!web && !only) {
+      const page = await openTab(debug);
+      for (const x of await spokenAndForced(page, url)) found.set(x, new Set(['tema de contraste y avisos']));
+    }
     clearTimeout(late);
     for (const [problem, places] of [...found].sort(([a], [b]) => a.localeCompare(b))) console.log(`${problem}\n    ${[...places].slice(0, 3).join(' · ')}${places.size > 3 ? ` · y ${places.size - 3} más` : ''}`);
     console.log(`\n${found.size ? `${found.size} problemas` : 'Sin problemas'} en ${checks} pantallas (${screens.length} por ${runs.length} tamaños y temas).`);
@@ -283,6 +287,26 @@ async function main() {
     await wait(500);
     for (const folder of [profile, path.join(os.tmpdir(), `atalaya-demo-${port}`)]) try { fs.rmSync(folder, { recursive: true, force: true, maxRetries: 5 }); } catch { /* Windows puede tardar en soltarla. */ }
   }
+}
+
+// Con un tema de contraste de Windows, los colores que se eligen se distinguen y el foco se ve también en lo elegido. Y guardar una tarjeta
+// nueva se dice en voz alta fuera del diálogo que se cierra.
+async function spokenAndForced(page, url) {
+  const problems = [];
+  await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'active' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await page.go(url);
+  await page.run("savePrefs = () => {}; openMe(); $('meSwatches').querySelector('.dots button').click();");
+  const colors = await page.run("[...document.querySelectorAll('#meSwatches .dots button')].map((b) => getComputedStyle(b).backgroundColor)");
+  if (new Set(colors).size !== colors.length) problems.push(`1.4.11 con un tema de contraste, ${colors.length} colores para elegir se ven como ${new Set(colors).size}`);
+  await page.key('Tab', 9);
+  const ring = (focused) => page.run(`(() => { const b = document.querySelector('#meSwatches [aria-pressed=true]'); b.${focused ? 'focus({ focusVisible: true })' : 'blur()'}; const s = getComputedStyle(b); return s.outline + s.outlineOffset; })()`);
+  if (await ring(false) === await ring(true)) problems.push('2.4.7 con un tema de contraste, el foco no se ve en lo elegido');
+  await page.go(url);
+  await page.run("openCard(null).then(() => { $('cardForm').title.value = 'Se dice'; $('cardForm').requestSubmit(); })");
+  await wait(1000);
+  const said = await page.run("$('live').closest('dialog') ? '' : $('live').textContent");
+  if (!said.includes('Se dice')) problems.push(`4.1.3 al guardar una tarjeta nueva se dice: "${said}"`);
+  return problems;
 }
 
 // Conexión con el navegador por su protocolo de depuración, con el WebSocket de Node.
