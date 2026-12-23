@@ -74,3 +74,12 @@ test('each thing that can go wrong has its check', () => {
   assert.equal(ids({ data: { writable: true, size: 0, free: 1 } })[0], 'dDataSpace');
   assert.equal(ids({ data: { writable: true, size: 0, free: null } })[0], 'dData');
 });
+
+test('the answers for the OpenSSF badge have a value it admits and point to files that exist', () => {
+  const root = path.join(__dirname, '..');
+  const answers = Object.entries(JSON.parse(fs.readFileSync(path.join(root, '.bestpractices.json'), 'utf8')));
+  for (const [key, value] of answers) {
+    if (key.endsWith('_status')) assert.ok(['Met', 'Unmet', 'N/A'].includes(value), key);
+    for (const [, file] of value.matchAll(/\/(?:blob|tree)\/main\/([^\s,]+)/g)) assert.ok(fs.existsSync(path.join(root, file.replace(/\.$/, ''))), `${key}: ${file}`);
+  }
+});
