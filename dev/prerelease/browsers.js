@@ -107,7 +107,7 @@ const JOURNEY = {
     await page.click('#undoBtn');
     await until('vuelve a su columna', async () => (await app.card('T-1')).column === column);
   } },
-  'mover con el teclado': { on: ['ordenador'], run: async ({ page, app }) => {
+  'mover con el teclado': { on: ['ordenador'], without: ['safari'], run: async ({ page, app }) => {
     await page.focus('.card[data-id=T-2] .title');
     await page.keyboard.press('Alt+ArrowRight');
     await until('pasa a la columna siguiente', async () => (await app.card('T-2')).column === 'doing');

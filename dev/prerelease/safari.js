@@ -57,9 +57,9 @@ async function openSafari(wanted, { touch }) {
     const heard = {};
     const evaluate = async (/** @type {any} */ code, /** @type {any} */ arg = null) => {
       const call = typeof code === 'function' ? `(${code})(arguments[0])` : `(${code})`;
-      const { value, error, errors } = await send('POST', '/execute/async', { args: [arg], script: `const done = arguments[arguments.length - 1]; const end = (r) => done({ ...r, errors: (window.__errors ?? []).splice(0) }); try { Promise.resolve(${call}).then((value) => end({ value }), (e) => end({ error: String(e) })); } catch (e) { end({ error: String(e) }); }` });
+      const { value, thrown, errors } = await send('POST', '/execute/async', { args: [arg], script: `const done = arguments[arguments.length - 1]; const end = (r) => done({ ...r, errors: (window.__errors ?? []).splice(0) }); try { Promise.resolve(${call}).then((value) => end({ value }), (e) => end({ thrown: \`\${e} \${e?.stack ?? ''}\` })); } catch (e) { end({ thrown: \`\${e} \${e?.stack ?? ''}\` }); }` });
       for (const message of errors) for (const tell of heard.pageerror ?? []) tell(new Error(message));
-      if (error) throw new Error(error);
+      if (thrown) throw new Error(thrown);
       return value;
     };
     const waitFor = async (/** @type {string} */ what, /** @type {() => Promise<any>} */ ok) => {
@@ -99,7 +99,8 @@ async function openSafari(wanted, { touch }) {
       emulateMedia: async () => { still = true; },
       on: (/** @type {string} */ event, /** @type {(x: any) => void} */ tell) => { (heard[event] ??= []).push(tell); },
       goto: async (/** @type {string} */ url) => {
-        await send('POST', '/url', { url });
+        // Tras pasar de una página a otra con un enlace, por un momento Safari dice que no tiene ventana.
+        for (let left = 5; ; left--) { try { await send('POST', '/url', { url }); break; } catch (e) { if (!left || !/no such window/.test(String(e))) throw e; await wait(500); } }
         await evaluate(`(() => { window.__errors = []; addEventListener('error', (e) => __errors.push(e.message)); addEventListener('unhandledrejection', (e) => __errors.push(String(e.reason)));
           if (!${still}) return;
           const media = matchMedia; window.matchMedia = (q) => (q.includes('reduced-motion') ? { matches: true, addEventListener() {}, removeEventListener() {} } : media.call(window, q));
@@ -179,33 +180,49 @@ async function spy(app, code) {
   };
 }
 
-// safaridriver no sabe arrastrar: selecciona el texto. Con el ratón del sistema en el Safari normal es como lo hace una persona.
-/** @param {any} app @param {string} root */
-async function dragByHand(app, root) {
-  const page = await spy(app, `async () => {
+// safaridriver no sabe arrastrar (selecciona el texto) ni combinar teclas. Con el ratón y el teclado del sistema, en el Safari normal, es
+// como lo hace una persona. where: dónde se pulsa, contado desde la página; swift: lo que se hace ahí.
+/** @param {any} app @param {string} root @param {string} where @param {(at: Record<string, number>) => string} swift @param {() => Promise<boolean>} done */
+async function byHand(app, root, where, swift, done) {
+  const page = await spy(app, `async () => { const top = screenY + outerHeight - innerHeight; ${where} }`);
+  try {
+    sh('open', ['-a', 'Safari', page.url]);
+    const file = path.join(root, 'a-mano.swift');
+    fs.writeFileSync(file, `import CoreGraphics
+import Foundation
+func mouse(_ type: CGEventType, _ x: Double, _ y: Double, _ pause: UInt32) { CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: .left)!.post(tap: .cghidEventTap); usleep(pause) }
+func key(_ code: CGKeyCode, _ flags: CGEventFlags) { for down in [true, false] { let e = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)!; e.flags = flags; e.post(tap: .cghidEventTap); usleep(80000) } }
+${swift(await page.said(60000))}
+`);
+    sh('swift', [file], 180000);
+    await until('queda guardado', done);
+  } finally { page.close(); }
+}
+
+const BY_HAND = {
+  'mover arrastrando, con el ratón': (/** @type {any} */ app, /** @type {string} */ root) => byHand(app, root, `
     const card = document.querySelector('.card[data-id=T-1]');
     card.scrollIntoView({ block: 'center' });
     const from = card.getBoundingClientRect();
     const to = document.querySelector('.cell[data-column=review][data-lane="' + card.closest('.cell').dataset.lane + '"]').getBoundingClientRect();
-    return { x: screenX + from.x + from.width / 2, y: screenY + outerHeight - innerHeight + from.y + 12, to: screenX + to.x + to.width / 2 };
-  }`);
-  try {
-    sh('open', ['-a', 'Safari', page.url]);
-    const { x, y, to } = await page.said(60000);
-    const file = path.join(root, 'raton.swift');
-    fs.writeFileSync(file, `import CoreGraphics
-import Foundation
-func send(_ type: CGEventType, _ x: Double, _ pause: UInt32) { CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: x, y: ${y}), mouseButton: .left)!.post(tap: .cghidEventTap); usleep(pause) }
-send(.mouseMoved, ${x}, 300000)
-send(.leftMouseDown, ${x}, 500000)
-for i in 1...30 { send(.leftMouseDragged, ${x} + ${to - x} * Double(i) / 30, 40000) }
+    return { x: screenX + from.x + from.width / 2, y: top + from.y + 12, to: screenX + to.x + to.width / 2 };`,
+  ({ x, y, to }) => `mouse(.mouseMoved, ${x}, ${y}, 300000)
+mouse(.leftMouseDown, ${x}, ${y}, 500000)
+for i in 1...30 { mouse(.leftMouseDragged, ${x} + ${to - x} * Double(i) / 30, ${y}, 40000) }
 usleep(600000)
-send(.leftMouseUp, ${to}, 300000)
-`);
-    sh('swift', [file], 180000);
-    await until('T-1 está en la columna donde se ha soltado', async () => (await app.card('T-1')).column === 'review');
-  } finally { page.close(); }
-}
+mouse(.leftMouseUp, ${to}, ${y}, 300000)`,
+  async () => (await app.card('T-1')).column === 'review'),
+  // Se pulsa antes en el título de la página, para que las teclas vayan a ella y no a la barra de direcciones.
+  'mover con el teclado': (/** @type {any} */ app, /** @type {string} */ root) => byHand(app, root, `
+    addEventListener('mouseup', () => setTimeout(() => document.querySelector('.card[data-id=T-2] .title').focus(), 200));
+    const title = document.querySelector('h1').getBoundingClientRect();
+    return { x: screenX + title.x + 10, y: top + title.y + title.height / 2 };`,
+  ({ x, y }) => `mouse(.mouseMoved, ${x}, ${y}, 300000)
+mouse(.leftMouseDown, ${x}, ${y}, 80000)
+mouse(.leftMouseUp, ${x}, ${y}, 800000)
+key(124, .maskAlternate)`,
+  async () => (await app.card('T-2')).column === 'doing'),
+};
 
 // Los de tamaño normal: el iPad grande enseña la página como un ordenador.
 const MODELS = { iPhone: /^iPhone \d+$/, iPad: /^iPad \(/ };
@@ -234,7 +251,7 @@ async function runPart(part, { out, lang }) {
   // En macOS la carpeta temporal de siempre es demasiado larga para el cerrojo de los datos.
   const root = fs.mkdtempSync(path.join(process.platform === 'darwin' ? '/tmp' : os.tmpdir(), 'atalaya-safari-'));
   const web = await serveWeb(path.join(root, 'web'), 0);
-  const [app, clean, byHand] = await Promise.all(['recorrido', 'pantallas', 'a-mano'].map((name) => startSample(path.join(root, name), lang)));
+  const [app, clean, normal] = await Promise.all(['recorrido', 'pantallas', 'a-mano'].map((name) => startSample(path.join(root, name), lang)));
   const safaridriver = spawn('safaridriver', ['-p', String(PORT)], { stdio: 'ignore' });
   /** @type {any[]} */
   const checks = [];
@@ -247,7 +264,7 @@ async function runPart(part, { out, lang }) {
       group.name = device.name;
       // Además de probarlo, calienta: la primera vez Safari tarda más de lo que safaridriver le espera. Aquí sí salen la barra de direcciones y el teclado.
       const { simctl } = device;
-      const page = await spy(byHand, `async (w) => { document.querySelector('#newCardBtn').click(); await w(1500); return { bottom: Math.round(document.querySelector('#cardForm button[value=save]').getBoundingClientRect().bottom), height: innerHeight }; }`);
+      const page = await spy(normal, `async (w) => { document.querySelector('#newCardBtn').click(); await w(1500); return { bottom: Math.round(document.querySelector('#cardForm button[value=save]').getBoundingClientRect().bottom), height: innerHeight }; }`);
       await step('en el Safari normal, «Guardar» cabe en la pantalla', async () => {
         simctl('openurl', page.url);
         const { bottom, height } = await page.said(240000);
@@ -269,12 +286,12 @@ async function runPart(part, { out, lang }) {
     if (device) checks.push({ name: 'pulsar con el dedo', ok: missed ? null : true, ...(missed && { detail: `el simulador alargó ${missed} de ${all} toques y Safari no los tomó por un clic: esos se pulsaron desde la página` }) });
     if (device) checks.push({ name: 'escribir con el teclado', ok: safari.typed() ? true : null, ...(!safari.typed() && { detail: 'las teclas no llegan al simulador: el texto se puso desde la página' }) });
     await safari.close();
-    if (!device) await step('mover arrastrando, con el ratón en el Safari normal', () => dragByHand(byHand, root));
+    if (!device) for (const [name, run] of Object.entries(BY_HAND)) await step(`en el Safari normal, ${name}`, () => run(normal, root));
   } catch (e) {
     checks.push({ name: 'termina', ok: false, detail: line(e) });
   } finally {
     safaridriver.kill();
-    for (const x of [app, clean, byHand]) x.close();
+    for (const x of [app, clean, normal]) x.close();
     web.kill();
     try { device?.simctl('shutdown'); } catch { /* el Mac se borra al terminar */ }
     fs.rmSync(root, { recursive: true, force: true });
