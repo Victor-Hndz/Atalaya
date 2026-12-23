@@ -245,3 +245,7 @@ test('how an extension is used is read as text: paragraphs, lists, bold, code an
   assert.ok(blocks[1].items[0].some((x) => x.text?.includes('<b>vez</b>')));
   assert.deepEqual(L.howBlocks(''), []);
 });
+
+test('full heights leave out the address bar of a phone', () => {
+  for (const file of ['core/page/index.html', 'web/style.css']) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), /\b100vh\b/, file);
+});
