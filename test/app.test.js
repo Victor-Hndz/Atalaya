@@ -86,6 +86,41 @@ test('an AI that is not installed yet can be prepared, each one in its own file'
   assert.equal((await api('PUT', '/ai/unknown', { on: true })).status, 404);
 });
 
+test('Codex: only its own table changes in the TOML, and everything else stays letter by letter', async () => {
+  const file = path.join(home, '.codex', 'config.toml');
+  const text = () => fs.readFileSync(file, 'utf8');
+  const codex = async (on) => ai((await (on === undefined ? api('GET', '/setup') : api('PUT', '/ai/codex', { on }))).body, 'codex');
+  assert.equal((await codex(true)).state, 'connected', 'without a file yet');
+  assert.equal(text(), `[mcp_servers.atalaya]\ncommand = ${JSON.stringify(process.execPath)}\nargs = [${JSON.stringify(MCP)}]\nenv = { ATALAYA_URL = "${base}" }\n`);
+
+  for (const eol of ['\n', '\r\n']) {
+    const mine = ['# mine', 'model = "x" # why', 'note = """', '[mcp_servers.atalaya]', '"""', '', '[mcp_servers.other]', "command = 'y'", ''].join(eol);
+    const after = ['# about the profile', '[profiles.a]', 'list = [', '  "b",', ']', ''].join(eol);
+    fs.writeFileSync(file, mine + after);
+    assert.equal((await codex()).state, 'none', 'a table inside a text is not a table');
+    assert.equal((await codex(true)).state, 'connected');
+    assert.ok(text().startsWith(mine + after));
+    assert.equal((await codex(false)).state, 'none');
+    assert.equal(text(), mine + after);
+
+    const old = ['[mcp_servers.atalaya] # old', "command = 'node'", 'args = [', "  '/old/mcp/atalaya-mcp.js', # here", ']', '[mcp_servers.atalaya.env]', 'ATALAYA_URL = "http://127.0.0.1:6499"', '', ''].join(eol);
+    fs.writeFileSync(file, mine + old + after);
+    const { state, other } = await codex();
+    assert.deepEqual([state, other], ['other', { folder: path.resolve('/old'), url: 'http://127.0.0.1:6499' }]);
+    assert.equal((await codex(true)).state, 'connected');
+    assert.equal(text().split('ATALAYA_URL').length, 2, 'the old one goes away, with its subtables');
+    assert.equal((await codex(false)).state, 'none');
+    assert.equal(text().replace(/\s+/g, ' '), (mine + after).replace(/\s+/g, ' '));
+  }
+
+  for (const odd of ['mcp_servers = { other = { command = "x" } }\n', '[mcp_servers]\natalaya = { command = "x" }\n', 'mcp_servers.atalaya.command = "x"\n', 'a = """\nnot closed\n']) {
+    fs.writeFileSync(file, odd);
+    assert.equal((await codex()).state, 'unreadable', odd);
+    assert.equal((await api('PUT', '/ai/codex', { on: true })).status, 409);
+    assert.equal(text(), odd);
+  }
+});
+
 test('a config file that is not plain JSON is left as it was', async () => {
   const file = path.join(home, '.cursor', 'mcp.json');
   fs.mkdirSync(path.dirname(file), { recursive: true });

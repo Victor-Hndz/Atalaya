@@ -254,9 +254,9 @@ function strayed(event) {
 }
 
 // Las cuatro. Darles permiso solo para Atalaya no basta: hay cosas que hacen sin preguntar, como leer ficheros o mirar qué programas hay abiertos.
-// Donde se puede, se le quitan también esas herramientas. client: su nombre en app/ai-clients.json, si Atalaya sabe conectarla. status: la orden que dice si hay sesión iniciada, para las
+// Donde se puede, se le quitan también esas herramientas. client: su nombre en app/ai-clients.json. status: la orden que dice si hay sesión iniciada, para las
 // que sin ella abren el navegador.
-/** @type {Record<string, { title: string, program: string, client?: string, status?: string[], ask: (job: Job) => Promise<Outcome> }>} */
+/** @type {Record<string, { title: string, program: string, client: string, status?: string[], ask: (job: Job) => Promise<Outcome> }>} */
 const AIS = {
   claude: { title: 'Claude Code', program: 'claude', client: 'claude-code', ask: claude },
   // Con su carpeta en el inicio de mentira lee el fichero de Atalaya y nada de lo que haya en la de verdad.
@@ -280,14 +280,17 @@ const AIS = {
       }), (event) => event.conversation_id, strayed)(job);
     },
   },
-  // Atalaya todavía no sabe conectarla: se le da la misma entrada por la línea de órdenes.
+  // No lee otra carpeta de ajustes sin perder la sesión: el fichero de Atalaya se copia donde lee los de un proyecto en el que se confía.
   codex: {
-    title: 'Codex', program: 'codex', status: ['login', 'status'],
-    ask: byTurns('codex', ({ url, text, session }) => {
-      const { command, args } = createConnector().list(url).config.mcpServers.atalaya;
-      const entry = { command: JSON.stringify(command), args: JSON.stringify(args), env: `{ATALAYA_URL=${JSON.stringify(url)}}`, default_tools_approval_mode: '"approve"' };
-      return { args: ['exec', ...(session ? ['resume', session] : []), '--json', '--skip-git-repo-check', '--ignore-user-config', ...['shell_tool', 'unified_exec', 'browser_use', 'computer_use', 'in_app_browser'].flatMap((x) => ['--disable', x]), ...Object.entries(entry).flatMap(([k, v]) => ['-c', `mcp_servers.atalaya.${k}=${v}`]), text] };
-    }, (event) => event.thread_id),
+    title: 'Codex', program: 'codex', client: 'codex', status: ['login', 'status'],
+    ask: async (job) => {
+      fs.mkdirSync(path.join(job.cwd, '.codex'));
+      fs.copyFileSync(path.join(job.home, '.codex', 'config.toml'), path.join(job.cwd, '.codex', 'config.toml'));
+      const set = [`projects={${JSON.stringify(job.cwd)}={trust_level="trusted"}}`, 'mcp_servers.atalaya.default_tools_approval_mode="approve"'];
+      return byTurns('codex', ({ text, session }) => ({
+        args: ['exec', ...(session ? ['resume', session] : []), '--json', '--skip-git-repo-check', '--ignore-user-config', ...['shell_tool', 'unified_exec', 'browser_use', 'computer_use', 'in_app_browser'].flatMap((x) => ['--disable', x]), ...set.flatMap((x) => ['-c', x]), text],
+      }), (event) => event.thread_id)(job);
+    },
   },
 };
 
@@ -327,7 +330,7 @@ async function attempt(ai, id, root, log) {
     const home = path.join(root, 'home');
     const url = app.url.replace(/\/$/, '');
     const { client, ask } = AIS[ai];
-    if (client) createConnector({ home }).set(client, true, url);
+    createConnector({ home }).set(client, true, url);
     const cwd = path.join(root, 'vacia');
     fs.mkdirSync(cwd);
     /** @type {Turn[]} */
@@ -357,7 +360,7 @@ async function attempt(ai, id, root, log) {
 
 /** @param {{ out: string, ai: string, tasks?: string[] }} options */
 async function run({ out, ai, tasks = Object.keys(TASKS) }) {
-  const { title, program, client, status } = AIS[ai];
+  const { title, program, status } = AIS[ai];
   /** @param {string} detail */
   const untried = (detail) => [{ name: title, checks: [{ name: 'los encargos', ok: null, detail }] }];
   let version = '';
@@ -388,7 +391,7 @@ async function run({ out, ai, tasks = Object.keys(TASKS) }) {
     const usd = all.reduce((sum, t) => sum + (t.usd ?? 0), 0);
     return [{
       name: [`${title} ${version}`, first.model, `${all.length} encargos`, usd && `${usd.toFixed(2).replace('.', ',')} $ a precio de API`].filter(Boolean).join(', '),
-      checks: [{ name: client ? 'se conecta con el fichero que escribe Atalaya' : 'se conecta, con la entrada puesta a mano: Atalaya aún no escribe su fichero', ok: all.some((t) => t.connected) }, ...checks],
+      checks: [{ name: 'se conecta con el fichero que escribe Atalaya', ok: all.some((t) => t.connected) }, ...checks],
     }];
   } finally { fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 }); }
 }

@@ -17,6 +17,7 @@
 | Gemini (Antigravity) | `~/.gemini/config/mcp_config.json` |
 | Gemini CLI (company licences) | `~/.gemini/settings.json` |
 | GitHub Copilot (VS Code and CLI) | `~/.copilot/mcp-config.json` |
+| Codex | `~/.codex/config.toml` (only the table `[mcp_servers.atalaya]`; if the servers are written in another way, it changes nothing and says so) |
 | Cursor | `~/.cursor/mcp.json` |
 
 The browser chats (**Microsoft Copilot**, Gemini, ChatGPT) and Copilot Studio only accept remote MCP servers, and Atalaya is local only. For them the same tab has a copy and paste route: "Copy the board" copies it as Markdown with instructions, and the answer of the chat goes into Import, which shows the changes before applying them.
@@ -87,6 +88,19 @@ Start it from the file (Start link) or "MCP: List Servers", then use Copilot Cha
 ## Gemini (Antigravity) and Gemini CLI
 
 Antigravity: `~/.gemini/config/mcp_config.json`. Gemini CLI: `~/.gemini/settings.json`. The same `mcpServers` entry as Claude Desktop in both.
+
+## Codex
+
+`~/.codex/config.toml`:
+
+```toml
+[mcp_servers.atalaya]
+command = "node"
+args = ["/path/to/Atalaya/mcp/atalaya-mcp.js"]
+env = { ATALAYA_URL = "http://127.0.0.1:6431" }
+```
+
+Check with `codex mcp list`.
 
 ## Cursor
 

@@ -7,6 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { clients: CLIENTS, chats } = require('./ai-clients.json');
 const { commandOf, fromStore, load } = require('./store.js');
+const toml = require('./toml-entry.js');
 
 const SCRIPT = 'mcp/atalaya-mcp.js';
 const SERVER = path.join(__dirname, '..', SCRIPT);
@@ -40,14 +41,35 @@ function configFile(client, home) {
   return files.find((f) => fs.existsSync(f)) ?? files.find((f) => fs.existsSync(path.dirname(f))) ?? files.at(-1);
 }
 
+const textOf = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '') : '');
+const isToml = (file) => file.endsWith('.toml');
+
 function readConfig(file) {
-  const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '') : '';
+  const text = textOf(file);
   let config;
   try {
     config = text.trim() ? JSON.parse(text) : {};
   } catch { /* se avisa abajo */ }
   if (!config || typeof config !== 'object' || Array.isArray(config)) throw fail(`${file} is not plain JSON: add Atalaya to it by hand`, 409);
   return config;
+}
+
+// El texto del fichero con esa entrada, o sin la que hubiera; undefined si no hay nada que quitar.
+function jsonWith(file, entry) {
+  const config = readConfig(file);
+  const { [NAME]: previous, ...others } = config.mcpServers ?? {};
+  if (!entry && !previous) return undefined;
+  config.mcpServers = entry ? { ...others, [NAME]: entry } : others;
+  return `${JSON.stringify(config, null, 2)}\n`;
+}
+
+function tomlWith(file, entry) {
+  const text = textOf(file);
+  try {
+    return entry || toml.read(text) ? toml.write(text, entry) : undefined;
+  } catch {
+    throw fail(`${file} has the MCP servers written in a way Atalaya does not change: add Atalaya to it by hand`, 409);
+  }
 }
 
 // Desde un contenedor (container es su nombre) no se llega a los ficheros de las IA de fuera: solo se da el texto para copiar.
@@ -66,7 +88,7 @@ function createConnector({ home, container = '', store = fromStore() } = {}) {
   const stateOf = (file, url) => {
     let entry;
     try {
-      entry = readConfig(file).mcpServers?.[NAME];
+      entry = isToml(file) ? toml.read(textOf(file)) : readConfig(file).mcpServers?.[NAME];
     } catch {
       return { state: 'unreadable' };
     }
@@ -94,16 +116,15 @@ function createConnector({ home, container = '', store = fromStore() } = {}) {
     set(id, on, url) {
       const { client, file: link } = find(id);
       const file = fs.existsSync(link) ? fs.realpathSync(link) : link;
-      const config = readConfig(file);
-      const { [NAME]: previous, ...others } = config.mcpServers ?? {};
-      if (!on && !previous) return;
-      config.mcpServers = on ? { ...others, [NAME]: { ...client.entry, ...entryFor(url) } } : others;
+      const next = on ? { ...client.entry, ...entryFor(url) } : undefined;
+      const text = isToml(file) ? tomlWith(file, next) : jsonWith(file, next);
+      if (text === undefined) return;
       fs.mkdirSync(path.dirname(file), { recursive: true });
       const existed = fs.existsSync(file);
       if (existed && !fs.existsSync(`${file}.before-atalaya`)) fs.copyFileSync(file, `${file}.before-atalaya`);
       const tmp = `${file}.atalaya-${process.pid}.tmp`;
       try {
-        fs.writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`, { mode: existed ? fs.statSync(file).mode : 0o600, flush: true });
+        fs.writeFileSync(tmp, text, { mode: existed ? fs.statSync(file).mode : 0o600, flush: true });
         fs.renameSync(tmp, file);
       } catch (e) {
         fs.rmSync(tmp, { force: true });
