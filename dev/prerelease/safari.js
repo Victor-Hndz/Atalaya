@@ -22,7 +22,8 @@ const sh = (program, args, ms = 120000) => execFileSync(program, args, { encodin
 
 /** @param {string} method @param {string} route @param {any} [body] @param {number} [ms] */
 async function driver(method, route, body, ms = 60000) {
-  const res = await fetch(`http://127.0.0.1:${PORT}${route}`, { method, body: body && JSON.stringify(body), headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(ms) });
+  const res = await fetch(`http://127.0.0.1:${PORT}${route}`, { method, body: body && JSON.stringify(body), headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(ms) })
+    .catch((e) => { throw e.name === 'TimeoutError' ? new Error(`safaridriver no contesta en ${ms / 1000} s a ${method} ${route.replace(/^\/session\/[^/]+/, '')}`) : e; });
   const { value } = await res.json();
   if (value?.error) throw new Error(`${value.error}: ${value.message}`);
   return value;
@@ -43,7 +44,7 @@ const PICK = `(css, seen) => {
 /** Una sesión de safaridriver que se usa como un contexto de Playwright: newPage() y cerrar. Solo hay una ventana. @param {any} wanted @param {{ touch: boolean }} options */
 async function openSafari(wanted, { touch }) {
   const { sessionId, capabilities } = await driver('POST', '/session', { capabilities: { alwaysMatch: { browserName: 'safari', ...wanted } } }, 180000);
-  const send = (/** @type {string} */ method, /** @type {string} */ route, /** @type {any} */ body = undefined) => driver(method, `/session/${sessionId}${route}`, body);
+  const send = (/** @type {string} */ method, /** @type {string} */ route, /** @type {any} */ body = undefined, /** @type {number | undefined} */ ms = undefined) => driver(method, `/session/${sessionId}${route}`, body, ms);
   await send('POST', '/timeouts', { script: 30000, pageLoad: 60000 });
 
   // Toques dados, y los que el simulador, por ir lento, alargó hasta que Safari los tomó por una pulsación larga.
@@ -71,7 +72,9 @@ async function openSafari(wanted, { touch }) {
         await wait(100);
       }
     };
-    // Quieto, a la vista y sin nada encima: lo mismo que espera Playwright antes de pulsar.
+    // La dirección, sin ejecutar nada en la página. Mientras cambia de una a otra, Safari puede decir que no tiene ventana.
+    const address = () => send('GET', '/url', undefined, 10000).catch(() => '');
+    // Quieto, a la vista y sin nada encima: lo mismo que espera Playwright antes de pulsar. Lo último: si es un enlace a otra página.
     const spot = (/** @type {string} */ css) => waitFor(`se puede pulsar ${css}`, () => evaluate(`(async () => {
       const n = (${PICK})(arguments[0], true);
       if (!n || n.disabled) return null;
@@ -82,7 +85,9 @@ async function openSafari(wanted, { touch }) {
       await new Promise((r) => setTimeout(r, 80));
       const [a, b] = box();
       const top = document.elementFromPoint(x, y);
-      return a === x && b === y && top && (n.contains(top) || top.contains(n)) ? [Math.round(x), Math.round(y)] : null;
+      const link = n.closest('a[href]');
+      const leaves = Boolean(link && !link.target && !link.hasAttribute('download') && link.origin + link.pathname !== location.origin + location.pathname);
+      return a === x && b === y && top && (n.contains(top) || top.contains(n)) ? [Math.round(x), Math.round(y), leaves] : null;
     })()`, css));
     // En el campo que tiene el foco. Si las teclas no llegan, se rellena desde la página y el informe lo cuenta.
     const keys = async (/** @type {string} */ text) => {
@@ -110,24 +115,34 @@ async function openSafari(wanted, { touch }) {
       },
       waitForFunction: (/** @type {string} */ code) => waitFor(code, () => evaluate(`Boolean(${code})`)),
       waitForSelector: (/** @type {string} */ css) => waitFor(css, () => seen(css)),
-      waitForURL: (/** @type {string} */ end) => waitFor(end, () => evaluate('location.pathname.endsWith(arguments[0])', end.replace('**', ''))),
+      waitForURL: (/** @type {string} */ end) => waitFor(end, async () => (await address()).split(/[?#]/)[0].endsWith(end.replace('**', ''))),
       locator: (/** @type {string} */ css) => ({ isVisible: () => seen(css) }),
       click: async (/** @type {string} */ css) => {
         taps.all++;
         for (let left = 2; ; left--) {
-          const [x, y] = await spot(css);
-          const before = await evaluate('window.__clicks');
+          const [x, y, leaves] = await spot(css);
+          const before = leaves ? await address() : await evaluate('window.__clicks');
           // Sin pausa entre bajar y subir, y soltando lo que quedara de antes.
-          await send('POST', '/actions', { actions: [{ type: 'pointer', id: touch ? 'dedo' : 'raton', parameters: { pointerType: touch ? 'touch' : 'mouse' }, actions: [{ type: 'pointerMove', x, y, duration: 0, origin: 'viewport' }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }] }] });
-          await send('DELETE', '/actions');
-          // Sin contador: el clic ha llevado a otra página.
-          for (let i = 0; i < 25; i++) { const now = await evaluate('window.__clicks ?? null'); if (now === null || now > before) return; await wait(100); }
+          const tap = () => send('POST', '/actions', { actions: [{ type: 'pointer', id: touch ? 'dedo' : 'raton', parameters: { pointerType: touch ? 'touch' : 'mouse' }, actions: [{ type: 'pointerMove', x, y, duration: 0, origin: 'viewport' }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }] }] }, leaves ? 15000 : undefined);
+          if (leaves) {
+            // La página se va: ejecutar algo en ella mientras tanto deja colgado a safaridriver, o tira la sesión. Se mira solo la dirección.
+            await tap().catch(() => {});
+            let gone = false;
+            for (let i = 0; i < 50 && !gone; i++) { const now = await address(); gone = Boolean(now) && now !== before; if (!gone) await wait(100); }
+            await send('DELETE', '/actions', undefined, 10000).catch(() => {});
+            if (gone) return;
+          } else {
+            await tap();
+            await send('DELETE', '/actions');
+            for (let i = 0; i < 25; i++) { if (await evaluate('window.__clicks') > before) return; await wait(100); }
+          }
           await evaluate('getSelection().removeAllRanges()');
           if (!left) break;
         }
         // Se sigue con un clic de la propia página, para probar lo demás, y el informe lo cuenta.
         taps.missed++;
-        await evaluate(`(${PICK})(arguments[0], true).click()`, css);
+        // Con espera, para que la página conteste antes de irse si es un enlace.
+        await evaluate(`(() => { const n = (${PICK})(arguments[0], true); setTimeout(() => n.click(), 50); })()`, css);
       },
       fill: async (/** @type {string} */ css, /** @type {string} */ text) => {
         await page.waitForSelector(css);
@@ -321,6 +336,7 @@ async function runPart(part, { out, lang }) {
     await survive(() => runScreens(now(), { size, app: clean, shots, tabs: 1, ms: 45000, tries: 2 }));
     const [all, missed] = ['all', 'missed'].map((key) => sessions.reduce((sum, x) => sum + x.taps[key], 0));
     const typed = sessions.every((x) => x.typed());
+    if (!device && missed) checks.push({ name: 'pulsar con el ratón', ok: null, detail: `Safari no tomó por un clic ${missed} de ${all}: esos se pulsaron desde la página` });
     if (sessions.length > 1) checks.push({ name: 'Safari sigue abierto hasta el final', ok: null, detail: `se cerró ${sessions.length - 1} veces y lo que se estaba probando se repitió en otra sesión` });
     if (device) checks.push({ name: 'pulsar con el dedo', ok: missed ? null : true, ...(missed && { detail: `el simulador alargó ${missed} de ${all} toques y Safari no los tomó por un clic: esos se pulsaron desde la página` }) });
     if (device) checks.push({ name: 'escribir con el teclado', ok: typed ? true : null, ...(!typed && { detail: 'las teclas no llegan al simulador: el texto se puso desde la página' }) });

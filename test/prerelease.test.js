@@ -2,6 +2,7 @@
 // El informe de las pruebas previas: lo que no se ha probado nunca puede pasar por bueno.
 
 const fs = require('node:fs');
+const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
@@ -9,7 +10,7 @@ const assert = require('node:assert/strict');
 const { stateOf, report, LANES } = require('../dev/prerelease.js');
 const { verdict, changesOf, only, strayed } = require('../dev/prerelease/ai.js');
 const safari = require('../dev/prerelease/safari-github.js');
-const { twiceIfLost } = require('../dev/prerelease/safari.js');
+const { twiceIfLost, openSafari } = require('../dev/prerelease/safari.js');
 
 const result = (...oks) => ({ mark: 'abc', seconds: 1, groups: [{ name: 'g', checks: oks.map((ok) => ({ name: 'algo', ok, detail: ok ? '' : '<b>roto</b>' })) }] });
 const all = (value) => Object.fromEntries(Object.keys(LANES).map((id) => [id, value]));
@@ -113,4 +114,30 @@ test('a Safari session that dies is opened again and that part repeated, only on
   };
   assert.deepEqual(await go([true]), [1, 'run']);
   assert.deepEqual(await go([false, false]), [3, 'run open run']);
+});
+
+test('pressing a link in Safari runs nothing in the page that is leaving: it hangs safaridriver', async (t) => {
+  // Un safaridriver de mentira: tras pulsar, cualquier script se queda sin respuesta, como el de verdad.
+  let pressed = false;
+  let left = 2;
+  const ran = [];
+  const driver = http.createServer((req, res) => {
+    const answer = (/** @type {any} */ value) => res.end(JSON.stringify({ value }));
+    const route = `${req.method} ${req.url?.replace('/session/1', '')}`;
+    if (route === 'POST /session') return answer({ sessionId: '1', capabilities: {} });
+    if (route === 'POST /actions') pressed = true;
+    if (route === 'GET /url') {
+      if (pressed && left-- > 0) return answer({ error: 'no such window', message: '' });
+      return answer(`http://x/es/${pressed ? 'guide' : 'index'}.html`);
+    }
+    if (route === 'POST /execute/async') { ran.push(pressed); return pressed ? undefined : answer({ value: [5, 5, true], errors: [] }); }
+    return answer(null);
+  });
+  await new Promise((ok) => driver.listen(4799, '127.0.0.1', () => ok(null)));
+  t.after(() => { driver.close(); driver.closeAllConnections(); });
+  const { newPage, taps } = await openSafari({}, { touch: false });
+  const page = newPage();
+  await page.click('nav a');
+  await page.waitForURL('**/guide.html');
+  assert.deepEqual([ran, taps.missed], [[false], 0]);
 });
