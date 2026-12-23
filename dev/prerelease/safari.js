@@ -279,8 +279,21 @@ async function runPart(part, { out, lang }) {
   const root = fs.mkdtempSync(path.join(process.platform === 'darwin' ? '/tmp' : os.tmpdir(), 'atalaya-safari-'));
   const web = await serveWeb(path.join(root, 'web'), 0);
   const [clean, normal] = await Promise.all(['pantallas', 'a-mano'].map((name) => startSample(path.join(root, name), lang)));
-  const startDriver = () => spawn('safaridriver', ['-p', String(PORT)], { stdio: 'ignore' });
-  let safaridriver = startDriver();
+  // Hasta que contesta: con el anterior aún en el puerto, el nuevo se cerraría sin decir nada.
+  const startDriver = async () => {
+    const child = spawn('safaridriver', ['-p', String(PORT)], { stdio: 'ignore' });
+    await until('safaridriver arranca', () => driver('GET', '/status', undefined, 2000).then(() => true, () => false));
+    return child;
+  };
+  const stopDriver = async (/** @type {import('node:child_process').ChildProcess} */ child) => {
+    if (child.exitCode !== null || child.signalCode) return;
+    const gone = new Promise((ok) => child.once('exit', ok));
+    child.kill('SIGKILL');
+    await gone;
+  };
+  let safaridriver = await startDriver();
+  // Sale según pasa, con la hora de GitHub: el resto del informe solo se escribe al final.
+  const say = (/** @type {string} */ text) => console.log(`· ${text}`);
   /** @type {any[]} */
   const checks = [];
   const group = { name: part, size, shots: `capturas/safari-${part}`, checks };
@@ -306,24 +319,32 @@ async function runPart(part, { out, lang }) {
     /** @type {any[]} */
     const sessions = [];
     const now = () => sessions.at(-1);
-    // Un intento a medias, o una sesión que se cae, deja a Safari emparejado con ella y no admite otra: se cierran los dos.
-    const reset = async () => {
-      safaridriver.kill();
-      try { device?.simctl('terminate', 'com.apple.mobilesafari'); } catch { /* no estaba abierto */ }
-      // Lo enciende si también se ha apagado.
-      device?.simctl('bootstatus', '-b');
-      safaridriver = startDriver();
-      await wait(3000);
+    // Un intento a medias, o una sesión que se cae, deja a Safari emparejado con ella y no admite otra: se cierran los dos. Safari se abre
+    // antes de pedir la sesión, que en frío tarda más de lo que safaridriver le espera. Con restart, además se reinicia el simulador.
+    const reset = async (/** @type {boolean} */ restart) => {
+      await stopDriver(safaridriver);
+      if (device) {
+        const { simctl } = device;
+        const quiet = (/** @type {string} */ command, /** @type {string[]} */ ...args) => { try { simctl(command, ...args); } catch { /* ya estaba cerrado */ } };
+        if (restart) quiet('shutdown'); else quiet('terminate', 'com.apple.mobilesafari');
+        simctl('bootstatus', '-b');
+        quiet('openurl', clean.url);
+        await wait(restart ? 30000 : 10000);
+      }
+      safaridriver = await startDriver();
     };
-    // Hasta cuatro veces: a safaridriver se le acaba el tiempo mientras Safari arranca, sobre todo en un equipo recién encendido.
     const open = async () => {
       for (let left = 3; ; left--) {
-        try { sessions.push(await openSafari(wanted, { touch: Boolean(device) })); break; } catch (e) { if (!left) throw e; await reset(); }
+        try { sessions.push(await openSafari(wanted, { touch: Boolean(device) })); say('sesión de Safari abierta'); break; } catch (e) {
+          say(`Safari no abre la sesión: ${line(e)}`);
+          if (!left) throw e;
+          await reset(left < 3);
+        }
       }
       if (!device) await now().send('POST', '/window/rect', { width: 1440, height: 900 });
     };
     const alive = () => now().send('GET', '/url').then(() => true, () => false);
-    const survive = async (/** @type {() => Promise<any[]>} */ run) => { checks.push(...await twiceIfLost(run, alive, async () => { await reset(); await open(); })); };
+    const survive = async (/** @type {() => Promise<any[]>} */ run) => { checks.push(...await twiceIfLost(run, alive, async () => { say('se ha caído la sesión de Safari'); await reset(false); await open(); })); };
     await open();
     const { capabilities } = now();
     group.name = `${device ? device.name : `macOS ${capabilities['safari:platformVersion']}`}, Safari ${capabilities.browserVersion}`;
