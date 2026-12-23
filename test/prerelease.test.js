@@ -117,7 +117,7 @@ test('a Safari session that dies is opened again and that part repeated, only on
 });
 
 test('pressing a link in Safari runs nothing in the page that is leaving: it hangs safaridriver', async (t) => {
-  // Un safaridriver de mentira: tras pulsar, cualquier script se queda sin respuesta, como el de verdad.
+  // Un safaridriver de mentira: tras pulsar, y hasta que cambia la dirección, cualquier script se queda sin respuesta, como el de verdad.
   let pressed = false;
   let left = 2;
   const ran = [];
@@ -130,7 +130,7 @@ test('pressing a link in Safari runs nothing in the page that is leaving: it han
       if (pressed && left-- > 0) return answer({ error: 'no such window', message: '' });
       return answer(`http://x/es/${pressed ? 'guide' : 'index'}.html`);
     }
-    if (route === 'POST /execute/async') { ran.push(pressed); return pressed ? undefined : answer({ value: [5, 5, true], errors: [] }); }
+    if (route === 'POST /execute/async') { const leaving = pressed && left >= 0; ran.push(leaving); return leaving ? undefined : answer({ value: pressed || [5, 5, true], errors: [] }); }
     return answer(null);
   });
   await new Promise((ok) => driver.listen(4799, '127.0.0.1', () => ok(null)));
@@ -139,5 +139,5 @@ test('pressing a link in Safari runs nothing in the page that is leaving: it han
   const page = newPage();
   await page.click('nav a');
   await page.waitForURL('**/guide.html');
-  assert.deepEqual([ran, taps.missed], [[false], 0]);
+  assert.deepEqual([ran, taps.missed], [[false, false], 0]);
 });

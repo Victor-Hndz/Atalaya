@@ -15,17 +15,19 @@ const { startSample } = require('../sample.js');
 const { serveWeb } = require(path.join(__dirname, '..', 'a11y.js'));
 const { runJourney, runScreens, runWeb, until, wait, line } = require('./browsers.js');
 
-const PORT = 4799;
+// Cada safaridriver, en un puerto nuevo: al cerrarlo, un proceso suyo puede quedarse con el anterior.
+let port = 4799;
 const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf';
 /** @param {string} program @param {string[]} args @param {number} [ms] */
 const sh = (program, args, ms = 120000) => execFileSync(program, args, { encoding: 'utf8', timeout: ms, maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
 /** @param {string} method @param {string} route @param {any} [body] @param {number} [ms] */
 async function driver(method, route, body, ms = 60000) {
-  const res = await fetch(`http://127.0.0.1:${PORT}${route}`, { method, body: body && JSON.stringify(body), headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(ms) })
-    .catch((e) => { throw e.name === 'TimeoutError' ? new Error(`safaridriver no contesta en ${ms / 1000} s a ${method} ${route.replace(/^\/session\/[^/]+/, '')}`) : e; });
+  const what = `${method} ${route.replace(/^\/session\/[^/]+/, '')}`;
+  const res = await fetch(`http://127.0.0.1:${port}${route}`, { method, body: body && JSON.stringify(body), headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(ms) })
+    .catch((e) => { throw new Error(`safaridriver no contesta a ${what}: ${e.name === 'TimeoutError' ? `${ms / 1000} s` : e.cause?.code ?? e.message}`); });
   const { value } = await res.json();
-  if (value?.error) throw new Error(`${value.error}: ${value.message}`);
+  if (value?.error) throw new Error(`${value.error}: ${value.message} (${what})`);
   return value;
 }
 
@@ -126,11 +128,12 @@ async function openSafari(wanted, { touch }) {
           const tap = () => send('POST', '/actions', { actions: [{ type: 'pointer', id: touch ? 'dedo' : 'raton', parameters: { pointerType: touch ? 'touch' : 'mouse' }, actions: [{ type: 'pointerMove', x, y, duration: 0, origin: 'viewport' }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }] }] }, leaves ? 15000 : undefined);
           if (leaves) {
             // La página se va: ejecutar algo en ella mientras tanto deja colgado a safaridriver, o tira la sesión. Se mira solo la dirección.
+            // Se suelta enseguida: si no, en el simulador es una pulsación larga.
             await tap().catch(() => {});
+            await send('DELETE', '/actions', undefined, 10000).catch(() => {});
             let gone = false;
             for (let i = 0; i < 50 && !gone; i++) { const now = await address(); gone = Boolean(now) && now !== before; if (!gone) await wait(100); }
-            await send('DELETE', '/actions', undefined, 10000).catch(() => {});
-            if (gone) return;
+            if (gone) return void await waitFor('la página nueva está cargada', () => evaluate('document.readyState === "complete"'));
           } else {
             await tap();
             await send('DELETE', '/actions');
@@ -279,21 +282,35 @@ async function runPart(part, { out, lang }) {
   const root = fs.mkdtempSync(path.join(process.platform === 'darwin' ? '/tmp' : os.tmpdir(), 'atalaya-safari-'));
   const web = await serveWeb(path.join(root, 'web'), 0);
   const [clean, normal] = await Promise.all(['pantallas', 'a-mano'].map((name) => startSample(path.join(root, name), lang)));
-  // Hasta que contesta: con el anterior aún en el puerto, el nuevo se cerraría sin decir nada.
+  // Sale según pasa, con la hora de GitHub: el resto del informe solo se escribe al final.
+  const say = (/** @type {string} */ text) => console.log(`· ${text}`);
+  // Hasta que contesta. Recién cerrado el anterior, a veces se cierra solo nada más arrancar: se vuelve a intentar.
   const startDriver = async () => {
-    const child = spawn('safaridriver', ['-p', String(PORT)], { stdio: 'ignore' });
-    await until('safaridriver arranca', () => driver('GET', '/status', undefined, 2000).then(() => true, () => false));
-    return child;
+    for (let left = 5; ; left--) {
+      const child = spawn('safaridriver', ['-p', String(port)], { stdio: ['ignore', 'ignore', 'pipe'] });
+      let said = '';
+      child.stderr.on('data', (d) => { said += d; });
+      child.on('error', (e) => { said += e.message; });
+      for (const end = Date.now() + 20000; Date.now() < end && child.exitCode === null && !child.signalCode; await wait(200)) {
+        if (await driver('GET', '/status', undefined, 5000).then(() => true, () => false)) return child;
+      }
+      const why = `safaridriver no arranca en el puerto ${port}: ${child.exitCode === null ? 'no contesta' : `se cierra con ${child.exitCode}`} ${line(new Error(said.trim()))}`;
+      say(why);
+      await stopDriver(child);
+      if (!left) throw new Error(why);
+      port++;
+      await wait(5000);
+    }
   };
   const stopDriver = async (/** @type {import('node:child_process').ChildProcess} */ child) => {
     if (child.exitCode !== null || child.signalCode) return;
     const gone = new Promise((ok) => child.once('exit', ok));
-    child.kill('SIGKILL');
+    child.kill();
+    const slow = setTimeout(() => child.kill('SIGKILL'), 5000);
     await gone;
+    clearTimeout(slow);
   };
   let safaridriver = await startDriver();
-  // Sale según pasa, con la hora de GitHub: el resto del informe solo se escribe al final.
-  const say = (/** @type {string} */ text) => console.log(`· ${text}`);
   /** @type {any[]} */
   const checks = [];
   const group = { name: part, size, shots: `capturas/safari-${part}`, checks };
@@ -323,6 +340,7 @@ async function runPart(part, { out, lang }) {
     // antes de pedir la sesión, que en frío tarda más de lo que safaridriver le espera. Con restart, además se reinicia el simulador.
     const reset = async (/** @type {boolean} */ restart) => {
       await stopDriver(safaridriver);
+      port++;
       if (device) {
         const { simctl } = device;
         const quiet = (/** @type {string} */ command, /** @type {string[]} */ ...args) => { try { simctl(command, ...args); } catch { /* ya estaba cerrado */ } };
