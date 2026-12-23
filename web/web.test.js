@@ -73,6 +73,14 @@ test('the demo of the web is the page of Atalaya with the rules of the board, an
   }
 });
 
+test('keys pressed together stay together, with a plus after the first one', () => {
+  for (const lang of ['es', 'en']) {
+    const guide = html(`${lang}/guide.html`);
+    assert.ok(guide.includes('<span class="combo"><kbd>Alt</kbd><span class="plus">+</span><kbd>↑</kbd> <kbd>↓</kbd></span></td>'), lang);
+    assert.ok(guide.includes('<td><kbd>N</kbd></td>'), lang);
+  }
+});
+
 test('the web loads nothing from other servers, and each font comes with its license', () => {
   const css = html('style.css');
   const files = all(css, /url\(["']?([^"')]+)/g);
