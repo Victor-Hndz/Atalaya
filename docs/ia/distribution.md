@@ -40,6 +40,26 @@ One release with one file per system, never one release per system: Atalaya upda
 
 Write them for the person who uses Atalaya: what they notice and what they have to do, not what changed in the code.
 
+## Before a release
+
+```
+node dev/prerelease.js [--only webkit,linux] [--lang es|en] [--no-open]
+```
+
+It tries on this computer what the CI does not, or not in one place, and leaves one report in `dist/prerelease/index.html`: what is good, what fails, **what was not tried**, and a picture of every screen in every browser and size, to look through. Run it before pushing the tag. It exits with an error if something fails, not if something is missing: read the report.
+
+| Lane | What it tries |
+|---|---|
+| `chromium`, `firefox`, `webkit` | At computer, tablet and phone size: a common journey (create, edit, two people at once, move with the menu, the keyboard and the mouse, undo, export and import, live changes, theme, turning the device), checked against the API, and every screen of `dev/screens.js` with the measures of `dev/a11y.js` |
+| `linux` | The portable folder, built in a Linux container, on a clean Ubuntu and Fedora without Node and as a normal user: open, save, MCP, applications menu, reopen, update with a made-up release. It needs Docker |
+| `tests`, `a11y`, `web` | The tests and the types; the accessibility check of the page and of the web |
+
+- **A result is only for the code it tried**: the content of the files, committed or not. After any change the lanes are back to "not run". `--only` repeats some and keeps the others.
+- **WebKit is not Safari.** Playwright's WebKit for Windows does not deliver custom types when dragging, so there that step is reported as not tried.
+- A new step of the journey goes in `JOURNEY` (`dev/prerelease/browsers.js`), a new lane in `LANES` and what no lane tries in `MISSING` (`dev/prerelease.js`). A step that a browser cannot try gets a `skip` with the reason, never a silent pass.
+- Playwright and its browsers stay inside `dev/prerelease/node_modules/`: in the folder it shares with the whole computer, installing deletes browsers that it believes nobody uses.
+- `linux` cannot use the distribution's desktop: it checks that the menu entry is written, not how it looks.
+
 ## The portable folder
 
 `node dev/build-portable.js` makes the one of the system it runs on, with the Node that runs it (`runtime/`), so each one is built on its system.

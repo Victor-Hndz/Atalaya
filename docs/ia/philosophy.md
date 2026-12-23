@@ -16,7 +16,7 @@ Atalaya is a Kanban board that one person runs on their own machine, and that pe
 
 | Rule | Where it is enforced |
 |---|---|
-| No dependencies, no build step | Review: no `package.json` dependencies, no bundler. TypeScript only checks, from `dev/types/` |
+| No dependencies, no build step | Review: no `package.json` dependencies, no bundler. TypeScript only checks, from `dev/types/`, and Playwright only tests, from `dev/prerelease/` |
 | The rules of the board touch neither the disk nor the network: the server and the demo of the web run the same code | `core/rules.js`, `core/boards.js`; `web/web.test.js` runs them without a server |
 | Only the server writes the data | `core/server.js` (`diskStore`) and `commit` in `core/boards.js`; MCP and page use HTTP |
 | Only one server per data folder | `lockData` in `core/server.js`; `test/server.test.js` |

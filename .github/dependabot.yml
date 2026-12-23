@@ -25,6 +25,14 @@ updates:
     ignore:
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+  # Playwright, que solo prueba la página en otros navegadores (npm run prerelease).
+  - package-ecosystem: npm
+    directory: /dev/prerelease
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
   - package-ecosystem: docker
     directories: [/, /.github/scorecard]
     schedule:
