@@ -67,7 +67,15 @@
     const head = ctx.el('div', 'row');
     head.append(ctx.el('h3', '', labelOf(env)), ctx.el('span', `chip tone-${env.test ? 'warn' : 'info'}`, tx(ctx, env.test ? 'test' : 'own')),
       ctx.el('span', `chip${ready ? ' tone-ok' : ''}`, tx(ctx, ready ? 'running' : env.running ? 'noAnswer' : 'stopped')), ctx.el('span', 'spacer'));
-    if (ready) head.append(Object.assign(ctx.el('a', 'button', tx(ctx, 'open')), { href: env.url, target: '_blank', rel: 'noopener', title: tx(ctx, 'newTab'), ariaLabel: `${tx(ctx, 'open')}: ${labelOf(env)}` }));
+    if (ready) {
+      const open = Object.assign(ctx.el('a', 'button', tx(ctx, 'open')), { href: env.url, target: '_blank', rel: 'noopener', title: tx(ctx, 'newTab'), ariaLabel: `${tx(ctx, 'open')}: ${labelOf(env)}` });
+      // Con el pase que da la clave de ese entorno a su página: vale una vez, así que se pide al pulsar.
+      open.addEventListener('click', (e) => {
+        e.preventDefault();
+        ctx.run(ctx.api('POST', route('/link'), {}).then(({ url }) => { window.open(url, '_blank', 'noopener'); }));
+      });
+      head.append(open);
+    }
     head.append(env.running ? action(ctx, env, 'stop', () => post('stop', () => tx(ctx, 'stoppedDone', labelOf(env)))) : action(ctx, env, 'start', () => post('start', () => tx(ctx, 'started', labelOf(env))), 'primary'));
     item.append(head, ctx.el('div', 'subline', [env.url, env.version && `Atalaya ${env.version}`].filter(Boolean).join(' · ')));
     if (ready && env.version !== version) item.append(ctx.button(tx(ctx, 'update', version), () => post('update', () => tx(ctx, 'updated', labelOf(env)))));

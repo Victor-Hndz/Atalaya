@@ -591,6 +591,7 @@ details.advanced[open] { display: grid; gap: 6px; }
 .closed-note { position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; padding: 24px; background: var(--bg); }
 .closed-note h2, .closed-note p { margin: 0; max-width: 46ch; }
 .closed-note h2 { font-size: 2em; }
+.closed-note code { padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; user-select: all; }
 .night { width: min(300px, 62vw, 42vh); margin-bottom: 10px; }
 .night .sky { fill: var(--accent-soft); }
 .night .moon { fill: #f0ab3c; }
@@ -807,6 +808,9 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
     </g>
   </svg>
   <h2 data-t="closedTitle"></h2><p class="muted" data-t="closedText"></p>
+</div>
+<div class="closed-note" id="lockedNote" role="alert" hidden>
+  <h2></h2><p class="muted"></p><code hidden></code><button type="button" class="primary" hidden></button>
 </div>
 
 <dialog id="cardDialog" class="drawer" aria-labelledby="cardHeading">
@@ -1105,6 +1109,7 @@ const TEXTS = {
     blocked: 'Depende de tarjetas sin terminar', subtasks: 'subtareas', moveHint: 'Arrastra para mover · Alt+flechas para moverla con el teclado · Intro para abrir',
     // Lo que dice el servidor y se puede ver en la página. Lo que no esté aquí sale como llega.
     server: [
+      [/^it has just been opened$/, 'se acaba de abrir: míralo en tu navegador'], [/^the settings of (.+) are only changed from its own panel$/, 'los ajustes de $1 solo se cambian desde su panel'],
       [/^(\S+) depends on unfinished cards: (.+)$/, '$1 depende de tarjetas sin terminar: $2'],
       [/^(\S+) cannot depend on itself$/, '$1 no puede depender de sí misma'],
       [/^(\S+) cannot be a subtask of itself or of its subtasks$/, '$1 no puede ser subtarea de sí misma ni de sus subtareas'],
@@ -1375,9 +1380,23 @@ function toast(message, change = '', kind = 'undo') {
   leave(Math.max(change ? 9000 : 5000, message.length * 90));
 }
 
+// La clave de Atalaya (app/key.js) en este navegador. Llega con el pase de la dirección que abre el acceso directo: vale una vez.
+let apiKey = stored('key');
+async function takeKey() {
+  const ticket = new URLSearchParams(location.hash.slice(1)).get('ticket');
+  if (!ticket) return;
+  history.replaceState(null, '', location.pathname);
+  const found = await api('POST', '/api/app/key', { ticket }).catch(() => null);
+  if (found) localStorage.setItem('atalaya.key', apiKey = found.key);
+}
+// Un script y los avisos del servidor no llevan cabeceras: la clave va en la dirección.
+const withKey = (url) => (apiKey ? `${url}?key=${apiKey}` : url);
+
 async function api(method, url, body) {
-  const res = await fetch(url, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const headers = { 'content-type': 'application/json', ...(apiKey && { 'x-atalaya-key': apiKey }) };
+  const res = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   const data = await res.json();
+  if (res.status === 401) showLocked();
   if (!res.ok) throw Object.assign(new Error(data.error), { status: res.status, data });
   return data;
 }
@@ -1682,7 +1701,7 @@ function loadScripts() {
   // Se guarda la promesa: dos refrescos a la vez esperan al mismo fichero.
   const load = (name) => new Promise((done) => {
     const script = el('script');
-    script.src = `/ext/${encodeURIComponent(name)}/page.js`;
+    script.src = withKey(`/ext/${encodeURIComponent(name)}/page.js`);
     script.onload = done;
     script.onerror = done;
     document.head.append(script);
@@ -1867,7 +1886,7 @@ async function load() {
   newsAfterUpdate(appVersion);
   // «Instalar en Atalaya», en el catálogo de la web: solo deja la dirección escrita. Mirar qué es y aceptarlo sigue siendo cosa del usuario.
   const wanted = new URLSearchParams(location.hash.slice(1)).get('install');
-  if (wanted) {
+  if (/^https:\/\/github\.com\//.test(wanted ?? '')) {
     history.replaceState(null, '', location.pathname);
     installSource = wanted;
     openExtensions(INSTALL);
@@ -3570,19 +3589,26 @@ document.addEventListener('keydown', (e) => {
   }
 });
 // Al volver a conectar (el servidor se ha reiniciado) se lee todo otra vez y se manda lo que quedó sin guardar.
-const events = new EventSource('/api/events');
 let connected = false;
-events.onmessage = refresh;
-events.onopen = () => {
-  showClosed(false);
-  setOnline(true);
-  // Solo se puede cerrar desde aquí la que se arranca como programa, no la demo.
-  loadApp();
-  if (connected) refresh();
-  connected = true;
-};
-events.addEventListener('app', loadApp);
-events.onerror = () => setOnline(false);
+let events;
+function connect() {
+  events = new EventSource(withKey('/api/events'));
+  events.onmessage = refresh;
+  events.onopen = () => {
+    showClosed(false);
+    setOnline(true);
+    // Solo se puede cerrar desde aquí la que se arranca como programa, no la demo.
+    loadApp();
+    if (connected) refresh();
+    connected = true;
+  };
+  events.addEventListener('app', loadApp);
+  events.onerror = () => setOnline(false);
+}
+// Otra pestaña ha recibido la clave: esta también la tiene ya.
+window.addEventListener('storage', (e) => { if (e.key === 'atalaya.key' && e.newValue && !$('lockedNote').hidden) location.reload(); });
+// La dirección con el pase, pegada en esta misma pestaña: el navegador no la recarga.
+window.addEventListener('hashchange', () => { if (location.hash.startsWith('#ticket=')) location.reload(); });
 
 // Dentro de un entorno de Docker con nombre: {name, test}. O en la demo de la web (web/demo.js): {name, demo}, sin un equipo detrás ni
 // extensiones.
@@ -3600,9 +3626,10 @@ function showEnvironment(value) {
 
 let appVersion = '';
 function loadApp() {
-  return api('GET', '/api/app').then(({ canStop, version, homepage, repository, bugs, update, environment: where }) => {
+  return api('GET', '/api/app').then(({ canStop, version, homepage, repository, bugs, update, environment: where, locked }) => {
     // Se ha actualizado con la página abierta: la nueva trae la suya. Con algo a medio escribir, no se pierde.
     if (appVersion && appVersion !== version) return stack.some(isDirty) ? toast(t('updatedReload')) : location.reload();
+    if (locked) return showLocked();
     appVersion = version;
     showEnvironment(where);
     newsAfterUpdate(version);
@@ -3623,7 +3650,7 @@ function loadApp() {
   }).catch(() => {});
 }
 applyTheme();
-refresh();
+takeKey().then(() => { connect(); refresh(); });
 </script>
 </body>
 </html>

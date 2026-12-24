@@ -24,6 +24,7 @@ module.exports = {
     'DELETE environments/:id': act('remove'),
     'POST environments/:id/start': act('start'),
     'POST environments/:id/stop': act('stop'),
+    'POST environments/:id/link': async (ctx) => ({ url: await of(ctx).link(ctx.params.id) }),
     'POST environments/:id/update': act('update'),
     'POST environments/:id/empty': act('empty'),
     'POST environments/:id/backup': async (ctx) => ({ path: await of(ctx).backup(ctx.params.id, path.join(ctx.dir, 'backups', `${ctx.params.id}-${ctx.now().toISOString().replace(/\D/g, '').slice(0, 14)}`)) }),

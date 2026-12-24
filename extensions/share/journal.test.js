@@ -263,3 +263,17 @@ test('the hybrid clock always moves forward, also when the computer clock goes b
   assert.ok(third > J.formatHlc(5000, 3, 'luis-pc'));
   assert.equal(J.hlcTime(third), new Date(5000).toISOString());
 });
+
+test('an entry with a name that reaches every object, or a clock that is not one, is skipped', () => {
+  const good = { v: 1, hlc: '2026-12-21T10:00:00.000Z/0000/ana-pc', by: 'ana', ops: [{ op: 'set', kind: 'card', id: 'T-1', field: 'title', value: 'x', born: 'b' }] };
+  const [op] = good.ops;
+  const bad = [
+    { ...good, hlc: 'shell' }, { ...good, hlc: [good.hlc] }, { ...good, by: '__proto__' },
+    ...['__proto__', 'constructor', 'prototype'].flatMap((name) => [{ ...good, ops: [{ ...op, field: name }] }, { ...good, ops: [{ ...op, id: name }] }, { ...good, ops: [op, { ...op, kind: `ext:${name}` }] }]),
+    { ...good, ops: [null] }, { ...good, ops: 'x' }, null,
+  ];
+  const read = J.parseLines(Buffer.from([...bad, good].map((x) => `${JSON.stringify(x)}\n`).join('')));
+  assert.deepEqual([read.entries, read.broken], [[good], bad.length]);
+  J.replay(read.entries);
+  assert.deepEqual(Object.keys(Object.prototype), []);
+});

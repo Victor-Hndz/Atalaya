@@ -20,8 +20,9 @@
 <pre><code>gh attestation verify Atalaya-{{version}}-win-x64.zip --repo Victor-Hndz/Atalaya</code></pre>
 <h2 id="docker">Con Docker</h2>
 <p>Descarga <a href="{{repo}}/blob/main/compose.yaml">compose.yaml</a> y, en su carpeta:</p>
-<pre><code>docker compose up -d</code></pre>
-<p>Se abre en <code>http://127.0.0.1:6431</code>, solo en tu equipo. Los tableros quedan en un volumen y siguen ahí aunque borres el contenedor. Atalaya no pide contraseña: no la publiques en la red.</p>
+<pre><code>docker compose up -d
+docker exec atalaya node app/key.js</code></pre>
+<p>La segunda escribe la dirección que la abre, solo en tu equipo: lleva la llave para tu navegador, y después basta con <code>http://127.0.0.1:6431</code>. Los tableros quedan en un volumen y siguen ahí aunque borres el contenedor. No la publiques en la red.</p>
 <p>Dentro de Docker no están <code>gh</code> ni <code>az</code>, tu IA se conecta copiando un texto y no hay acceso directo. Si ya usas la otra y solo quieres una Atalaya aparte para hacer pruebas, la crea la extensión <a href="extensions.html#docker">Entornos en Docker</a>.</p>
 <h2 id="macos">En macOS</h2>
 <p>Abre la aplicación <strong>Terminal</strong>, pega la orden de tu Mac y pulsa Intro. Descarga la carpeta <code>Atalaya</code> donde estés: al abrir Terminal, en tu carpeta personal.</p>

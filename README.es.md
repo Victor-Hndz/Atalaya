@@ -33,7 +33,7 @@
 Abre Terminal desde el menú Inicio (en Windows 10, PowerShell), pega esta orden y pulsa Intro. Descarga la carpeta `Atalaya` en tu carpeta de usuario y la abre en tu navegador:
 
 ```
-cmd /c "curl -fLo Atalaya.zip https://github.com/Victor-Hndz/Atalaya/releases/download/v2.2.0/Atalaya-2.2.0-win-x64.zip && tar -xf Atalaya.zip && del Atalaya.zip && Atalaya\Atalaya.cmd"
+cmd /c "curl -fLo Atalaya.zip https://github.com/Victor-Hndz/Atalaya/releases/download/v2.2.1/Atalaya-2.2.1-win-x64.zip && tar -xf Atalaya.zip && del Atalaya.zip && Atalaya\Atalaya.cmd"
 ```
 
 La bienvenida te ayuda con lo demás: tu nombre, un acceso directo en el escritorio, las extensiones, tu IA y un tour guiado.
@@ -57,9 +57,10 @@ Descarga [`compose.yaml`](compose.yaml) y, en su carpeta:
 
 ```
 docker compose up -d
+docker exec atalaya node app/key.js
 ```
 
-Se abre en http://127.0.0.1:6431, solo en tu equipo. Los tableros quedan en un volumen. Para actualizar: `docker compose pull` y lo mismo otra vez.
+La segunda escribe la dirección que la abre, solo en tu equipo: lleva la llave para tu navegador, y después basta con http://127.0.0.1:6431. Los tableros quedan en un volumen. Para actualizar: `docker compose pull` y lo mismo otra vez.
 
 Si ya usas Atalaya y quieres otra para hacer pruebas, o para separar tableros, activa la extensión «Entornos en Docker»: las crea, las vacía y copia tableros de una a otra sin tocar la tuya.
 

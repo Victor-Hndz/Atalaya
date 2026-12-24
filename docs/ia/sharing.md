@@ -70,7 +70,7 @@ What is inside each box of a journal:
 - `refs` (card `parent`, `dependsOn` and `epic`): `{id: born}` of the cards or epics the value points to, as the author knew them. If one of them later gets another id (two created the same `T-n`), the link follows the one its author meant.
 - `resolve: true` (on a `set`): the author chose this value to resolve the field's conflict mark.
 
-Reading tolerates a half-written last line in someone else's journal (OneDrive may sync a file mid-write): the line is read again when it is complete. Broken lines in the middle are skipped. OneDrive conflict copies (`journal-x-PC.jsonl`) are read too; repeated entries count once (same `hlc`).
+Reading tolerates a half-written last line in someone else's journal (OneDrive may sync a file mid-write): the line is read again when it is complete. Broken lines in the middle are skipped, and so is an entry whose `hlc` is not a clock or that names `__proto__`, `constructor` or `prototype` (`parseLines`): other people write it. OneDrive conflict copies (`journal-x-PC.jsonl`) are read too; repeated entries count once (same `hlc`).
 
 ## Rebuilding the board
 

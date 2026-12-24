@@ -77,7 +77,13 @@ function createReview({ root, notesFile, lang: firstLang = 'es' }) {
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1');
-    if (!/^\/review(\/|$)/.test(url.pathname)) return app?.emit('request', req, res);
+    if (!/^\/review(\/|$)/.test(url.pathname)) {
+      // Los pasos de cada pantalla se ejecutan dentro de la página con eval, que ella no permite: aquí sí.
+      const writeHead = res.writeHead.bind(res);
+      const policy = 'content-security-policy';
+      if (url.pathname === '/') res.writeHead = (/** @type {number} */ status, /** @type {any} */ headers) => writeHead(status, { ...headers, ...(headers[policy] && { [policy]: headers[policy].replace("script-src 'self'", "script-src 'self' 'unsafe-eval'") }) });
+      return app?.emit('request', req, res);
+    }
     const reply = (/** @type {number} */ status, /** @type {unknown} */ body) => res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(JSON.stringify(body));
     try {
       if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host ?? '')) throw fail('host not allowed', 403);

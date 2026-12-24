@@ -17,6 +17,8 @@ const { runJourney, runScreens, runWeb, until, wait, line } = require('./browser
 
 // Cada safaridriver, en un puerto nuevo: al cerrarlo, un proceso suyo puede quedarse con el anterior.
 let port = 4799;
+// La primera vez que se usa el simulador, un Mac de GitHub puede tardar más de dos minutos en contestar.
+const BOOT_MS = 5 * 60000;
 const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf';
 /** @param {string} program @param {string[]} args @param {number} [ms] */
 const sh = (program, args, ms = 120000) => execFileSync(program, args, { encoding: 'utf8', timeout: ms, maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -271,12 +273,12 @@ const MODELS = { iPhone: /^iPhone \d+$/, iPad: /^iPad \(/ };
 /** @param {keyof typeof MODELS} kind */
 function startDevice(kind) {
   /** @type {Record<string, { name: string, udid: string }[]>} */
-  const all = JSON.parse(sh('xcrun', ['simctl', 'list', 'devices', 'available', '-j'])).devices;
+  const all = JSON.parse(sh('xcrun', ['simctl', 'list', 'devices', 'available', '-j'], BOOT_MS)).devices;
   const numbers = (/** @type {string} */ id) => (/iOS-(\d+)-(\d+)/.exec(id) ?? []).slice(1).map(Number);
   const [system] = Object.keys(all).filter((id) => numbers(id).length && all[id].some((d) => MODELS[kind].test(d.name))).sort((a, b) => numbers(b)[0] - numbers(a)[0] || numbers(b)[1] - numbers(a)[1]);
   if (!system) throw new Error(`este Mac no trae ningún simulador de ${kind}`);
   const { name, udid } = /** @type {{ name: string, udid: string }} */ (all[system].find((d) => MODELS[kind].test(d.name)));
-  sh('xcrun', ['simctl', 'boot', udid]);
+  sh('xcrun', ['simctl', 'boot', udid], BOOT_MS);
   sh('xcrun', ['simctl', 'bootstatus', udid, '-b'], 10 * 60000);
   return { name: `${name}, iOS ${numbers(system).join('.')}`, simctl: (/** @type {string} */ command, /** @type {string[]} */ ...args) => sh('xcrun', ['simctl', command, udid, ...args], 180000), udid };
 }

@@ -51,7 +51,8 @@ function unzip(file, dir) {
     const length = zip.readUInt16LE(at + 28);
     const name = zip.toString('utf8', at + 46, at + 46 + length).replaceAll('\\', '/');
     at += 46 + length + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32);
-    if (/^\/|:|\0|(^|\/)\.\.(\/|$)/.test(name)) throw fail('the .zip file has paths outside its folder');
+    // Windows quita los puntos y los espacios del final de un nombre: «.. » sería «..».
+    if (/^\/|:|\0|(^|\/)\.\.(\/|$)|[. ]\/|[^/][. ]$/.test(name)) throw fail('the .zip file has paths outside its folder');
     if (name.endsWith('/')) continue;
     if (flags & 1 || ![0, 8].includes(method)) throw fail('the .zip file has a password or a compression that Atalaya cannot open');
     const from = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);

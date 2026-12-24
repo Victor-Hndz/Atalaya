@@ -1,6 +1,7 @@
 # Atalaya en Docker / Atalaya in Docker
 #
-#   docker compose up -d        http://127.0.0.1:6431
+#   docker compose up -d
+#   docker exec atalaya node app/key.js     la dirección para abrirla la primera vez / the address to open it the first time
 #   docker compose pull         (y otra vez up -d) para actualizar / (and up -d again) to update
 #
 # Los tableros quedan en el volumen «atalaya» y siguen ahí al borrar el contenedor.
@@ -20,8 +21,7 @@ services:
       atalaya.env: "${ATALAYA_ENV:-}"
       atalaya.port: "${ATALAYA_PORT:-6431}"
       atalaya.test: "${ATALAYA_TEST:-}"
-    # Solo en este equipo: Atalaya no pide contraseña, así que nunca se publica en la red.
-    # Only on this computer: Atalaya has no password, so never publish it on the network.
+    # Solo en este equipo: nunca se publica en la red. / Only on this computer: never publish it on the network.
     ports: ["127.0.0.1:${ATALAYA_PORT:-6431}:6431"]
     # Con los dos, cada persona y cada equipo se distinguen en un tablero compartido.
     # Both tell apart each person and computer on a shared board.
@@ -30,6 +30,7 @@ services:
       # Para que la página diga en qué entorno estás / So that the page says which environment you are in
       ATALAYA_CONTAINER: atalaya${ATALAYA_ENV:+-${ATALAYA_ENV}}
       ATALAYA_ENV: ${ATALAYA_ENV:-}
+      ATALAYA_PORT: ${ATALAYA_PORT:-6431}
       ATALAYA_TEST: ${ATALAYA_TEST:-}
       ATALAYA_USER: ${USERNAME:-${USER:-atalaya}}
       # En qué idioma empieza / The language it starts in

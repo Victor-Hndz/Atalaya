@@ -24,8 +24,10 @@ runs:
           tar -xzf dist/*.tar.gz -C "$dir"
           "$dir/Atalaya/$(ls "$dir/Atalaya" | grep -E '\.(command|sh)$')" --no-open --port 6455 --data "$RUNNER_TEMP/datos"
         fi
-        curl -fsS http://127.0.0.1:6455/api/app/setup | grep '"kind":"portable"'
-        curl -fsS -X POST -H 'content-type: application/json' -d '{}' http://127.0.0.1:6455/api/app/stop
+        test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:6455/api/app/setup)" = 401
+        key="x-atalaya-key: $(cat "$RUNNER_TEMP/datos/key")"
+        curl -fsS -H "$key" http://127.0.0.1:6455/api/app/setup | grep '"kind":"portable"'
+        curl -fsS -X POST -H "$key" -H 'content-type: application/json' -d '{}' http://127.0.0.1:6455/api/app/stop
     - if: runner.os == 'Windows'
       run: node dev/build-store.js
       shell: bash

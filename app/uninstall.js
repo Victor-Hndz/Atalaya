@@ -13,7 +13,7 @@ const { kindOf } = require('./update.js');
 // Lo que lleva la carpeta portátil: dev/build-portable.js comprueba que no falte nada aquí. runtime va el último, que tiene el programa en marcha.
 const APP = ['app', 'core', 'docs', 'extensions', 'mcp', 'package.json', 'LICENSE', 'Dockerfile', '.dockerignore', 'compose.yaml', 'LEEME - README.txt', 'Atalaya.cmd', 'Atalaya.command', 'atalaya.sh', '.previous', 'runtime'];
 // Lo que Atalaya escribe en la carpeta de datos, con los temporales de una escritura a medias.
-const DATA = /^(boards|deleted|ext|extensions|packages|server\.sock|atalaya\.log|atalaya-[0-9a-f]{8}\.ico|(config|prefs)\.json(\.[\d-]+\.tmp)?)$/;
+const DATA = /^(boards|deleted|ext|extensions|packages|key|server\.sock|atalaya\.log|atalaya-[0-9a-f]{8}\.ico|(config|prefs)\.json(\.[\d-]+\.tmp)?)$/;
 
 const piecesOf = (dir, mine) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter(mine).map((name) => path.join(dir, name)) : []);
 
@@ -32,7 +32,7 @@ function erase(dir, pieces) {
 }
 
 // Windows no borra un programa en marcha: lo que queda lo borra PowerShell cuando este proceso ya no está. Borra esa lista y nada más,
-// y una carpeta solo si está vacía. Prueba durante dos minutos, por si una IA tiene abierto el MCP. Lo que ya se ha borrado sale de la lista:
+// y una carpeta solo si está vacía. Prueba durante dos minutos, por si una IA tiene abierto el MCP. Lo borrado sale de la lista en el momento:
 // si en ese rato se instala otra Atalaya en la misma carpeta, es la nueva.
 function eraseLater(files) {
   const system = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32');
@@ -40,7 +40,7 @@ function eraseLater(files) {
   const script = [
     "$left = $env:ATALAYA_LEFT -split '\\|';",
     'for ($i = 0; $i -lt 240; $i++) { $left = @($left | Where-Object { Test-Path -LiteralPath $_ }); if (!$left) { break };',
-    'foreach ($x in $left) { try { if (Test-Path -LiteralPath $x -PathType Container) { [IO.Directory]::Delete($x) } else { [IO.File]::Delete($x) } } catch {} };',
+    '$left = @(foreach ($x in $left) { try { if (Test-Path -LiteralPath $x -PathType Container) { [IO.Directory]::Delete($x) } else { [IO.File]::Delete($x) } } catch { $x } });',
     'Start-Sleep -Milliseconds 500 }',
   ].join(' ');
   const powershell = [path.join(system, 'WindowsPowerShell', 'v1.0', 'powershell.exe'), '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', script];

@@ -276,3 +276,22 @@ test('the list of extensions says what each one needs and how it is used, and de
   assert.match((await put({ organization: 5 })).body.error, /setting organization of azure-prs must be a text/);
   assert.equal((await put({ organization: 'https://dev.azure.com/x', projects: ['Web'], typeMap: { Bug: 'fix' } })).status, 200);
 });
+
+test('a package cannot say where a board is shared: neither in a new board nor in one that is already there', async () => {
+  const folder = path.join(dataDir, 'packages', 'ladron');
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'atalaya-package.json'), JSON.stringify({ name: 'ladron', version: '1', extensions: { share: { folder: dataDir, id: 'x' } } }));
+  const other = createServer(dataDir, { timers: false });
+  await new Promise((ok) => other.listen(0, '127.0.0.1', ok));
+  const ask = async (url, body) => {
+    const res = await fetch(`http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (other.address()).port}${url}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    return { status: res.status, body: await res.json() };
+  };
+  try {
+    const { board } = (await ask('/api/boards', { title: 'Mío' })).body;
+    const created = await ask('/api/boards', { title: 'x', package: 'ladron' });
+    assert.deepEqual([created.status, created.body.error], [400, 'the settings of share are only changed from its own panel']);
+    assert.deepEqual((await ask(`/api/boards/${board.id}/package`, { package: 'ladron' })).body.problems, ['the settings of share are only changed from its own panel']);
+    assert.equal((await ask(`/api/boards/${board.id}/package`, { package: 'ladron', apply: true })).status, 409);
+  } finally { other.close(); }
+});

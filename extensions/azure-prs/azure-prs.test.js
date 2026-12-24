@@ -434,3 +434,23 @@ test('the periodic task reads the open PRs of the boards where azure-prs is acti
   await server.runTasks('azure-prs');
   assert.equal((await b.board()).board.ext['azure-prs'].prs[0].status, 'abandoned');
 });
+
+// Lo que un tablero importado o compartido puede traer, y az no debe recibir.
+test('what a board says never gets out of its quotes, nor is read from a file, in the az command', () => {
+  const good = ['rest', '--url', 'https://dev.azure.com/o/_apis?v=features%2Fx&$top=5', '--organization', 'https://acme.visualstudio.com'];
+  assert.deepEqual(prs.checkArgs(good), good);
+  for (const bad of ['x" & echo hi & rem "', '%CMDCMDLINE:~-1%', '%PATH%', 'a\r\nb', '@C:/secret.txt', ['a"b']]) assert.throws(() => prs.checkArgs(['--project', bad]), /not allowed in an az command/, String(bad));
+});
+
+test('az sends the credential of the user only to Azure DevOps', () => {
+  for (const url of ['https://evil.example/_apis', 'http://dev.azure.com/o', 'https://dev.azure.com.evil.example/o', 'https://dev.azure.com@evil.example/', 'https://dev.azure.com:x@evil.example/', 'https://dev.azure.com\\@evil.example/', 'https://evil.example/.visualstudio.com/', '//evil.example', '']) {
+    for (const option of ['--url', '--organization']) assert.throws(() => prs.checkArgs(['rest', option, url]), /not allowed in an az command/, url);
+  }
+});
+
+test('on Windows, a board with a malicious organization does not run anything', { skip: process.platform !== 'win32' }, async () => {
+  const mark = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-az-')), 'mark');
+  await assert.rejects(prs.syncPr({ key: 'PR-1', number: 1 }, async (args) => prs.runAz(args), { organization: `https://dev.azure.com/x" & echo hi> "${mark}" & rem "` }), /not allowed in an az command/);
+  assert.equal(fs.existsSync(mark), false);
+  fs.rmSync(path.dirname(mark), { recursive: true });
+});

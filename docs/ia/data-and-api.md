@@ -7,12 +7,13 @@ Base URL: `http://127.0.0.1:6431` (`node core/server.js [--port 6431] [--data ~/
 ## Rules for clients
 
 - Send `content-type: application/json` on every non-GET request, even without body (415 otherwise). Use a local `Host` header (`127.0.0.1` or `localhost`).
+- Send the key in the header `x-atalaya-key` (401 without it). It is the text of the file `key` of the data folder, made on the first start; `GET /api/app` says which folder. Before sending it, check that the server has it too: `GET /api/app?nonce=<32 hex digits>` answers `proof`, the HMAC-SHA256 of `atalaya <nonce>` with the key, in hex. In Node, `keyOf(url)` of `app/key.js` does both. Never print it nor put it in an address or a command. The demo, the walkthrough and the tests ask for none.
 - Errors are `{error: "message"}` with status 400 (invalid data), 404 (not found), 409 (conflict), 413, 415. A 409 for an old version also has `card` or `epic`, the current one.
 - Columns and `catalogs` also have a `version`, a stamp of their content (8 characters) that the server computes on reading: it is not in the board file nor in the exports. An old one gets 409 with `column` or `catalogs`, the current one.
 - Every board write answers `change`, the id of its history entry: `POST /api/boards/:id/undo {change}` undoes that one; without it, the last own change. `POST …/redo` does again what was undone, the last one first or the one asked for (the same `change`), until there is another own change.
 - Send the `version` you read in every card, epic, column or catalogs write. Without it the server accepts the write, but you may overwrite someone else's change.
 - `rename` says what the cards get instead of something that is renamed or removed, in the same write: `{types: {"bug": "error"}, sizes: {…}, validations: {…}}` in the catalogs, `{groups: {…}}` in an epic. The new one must be in the list sent; `""` leaves the cards without one. The estimate of a card does not change with its size.
-- `GET /api/events` is a Server-Sent Events stream: one `data: {"board": "<id>"}` per write. Reload that board when it comes.
+- `GET /api/events` is a Server-Sent Events stream: one `data: {"board": "<id>"}` per write. Reload that board when it comes. An `EventSource` carries no headers, so here the key can go as `?key=`; without it the stream is empty.
 
 ## Data
 
@@ -20,6 +21,7 @@ Stored in `<data>/` (default `~/.atalaya/`). Only one server runs on a data fold
 
 
 - `config.json`: `{user: {id, name, color}, packages: ["/path/to/package", …]}`. The id defaults to the OS user. `packages` loads packages from their own folder ([extensions.md](extensions.md)). What the user installs on the page is in `extensions/<name>/` and `packages/<name>/`, each with its `.origin.json`.
+- `key`: the key of the API. Deleting it with Atalaya closed makes a new one, and each browser has to be opened from the shortcut again. On Linux and macOS nobody else can enter the folder; on Windows that is so inside the folder of the user, so with `--data` choose one that others cannot read.
 - `prefs.json`: the preferences of the page (theme, language, open board, view, filters, grouping, compact…), one key each. The server only keeps them; the page gives them their meaning and has a copy in the browser to paint the theme at once. A broken file is ignored.
 - `boards/<id>.json`: one board.
 - `boards/<id>.history.jsonl`: one line per write, `{id, at, by, changes: [{kind, id, before, after}], undoes?, redoes?, via?}`. `undoes` and `redoes` carry the id of the original change: the last of them says whether it is undone. `kind` is `card`, `epic`, `columns`, `catalogs`, `board`, `extensions` or `ext:<extension>` (that extension's board data). `via: <extension>` marks a write made by an extension on its own (periodic task), and `via: "auto-archive"` the core's own sweep: undo skips both.
@@ -68,6 +70,10 @@ Board:
 | `GET /api/prefs` | | `{prefs}` |
 | `PATCH /api/prefs` | `{prefs: {key: value, …}}` | `{prefs}`, merged by key |
 | `GET /api/app` | | `{name: 'atalaya', version, homepage, repository, bugs, dataDir, canStop, environment, update}`: how the launcher recognises a running Atalaya, and what the footer shows (`homepage`, `repository` and `bugs` come from `package.json`; `update` is the newer version found, or empty; `environment` is `{name, test}` in a Docker environment with a name, or `null`) |
+| `GET /api/app` without the key | | `{name, version, dataDir, canStop, locked: true, canOpen, container, proof}`. These two and the next two are the only ones that answer without it, besides the page and its scripts |
+| `POST /api/app/key` | `{ticket}` | `{key}` for the page. A ticket works once and for two minutes; 403 otherwise |
+| `POST /api/app/open` | `{}` | Opens the page with a ticket in the browser of who runs the server, and answers `{}`; 429 if it has just done it, not in a container |
+| `POST /api/app/ticket` | `{}` | `{ticket}`, with the key: for `<url>/#ticket=<ticket>`, the address the launcher and `node app/key.js` open or write |
 | `GET /api/app/setup` | | `{dataDir, folder, system, canWindow, shortcuts: {desktop, startup}, ai: {clients, chats, config}, update}`. `canWindow`: there is an Edge or a Chrome to open Atalaya in its own window (`prefs.ownWindow`). A shortcut is `here`, `old` (it opens this folder with the previous logo; only on Windows), `other` (it opens another folder) or `none`; `shortcuts` is `null` in Docker and has no `desktop` in the copy of Microsoft Store (`update.kind` is `store`). `system` is `process.platform`: on `linux`, `desktop` is the applications menu. A client is `{id, name, file, detected, state}` with state `connected`, `other` (another folder or port, given in `other: {folder, url}`, empty the one that matches), `none` or `unreadable` |
 | `GET /api/app/notes` | | `{version, notes: {es, en}}`: what is new in the running version (`docs/releases`) |
 | `GET /api/app/diagnosis` | | `{checks: [{level, id, args}], report}` (`app/diagnose.js`): what is fine and what is not in the data, the version, the extensions, their programs and the AI apps. `level` is `ok`, `warn` or `bad`; `id` is the text of the page. `report` is to be pasted in public: it never has titles, paths, names of people or anything of a private extension. It writes nothing and does not go out to the internet |

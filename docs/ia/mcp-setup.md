@@ -4,6 +4,7 @@
 
 - Tools: see [using-atalaya.md](using-atalaya.md). Resources: `atalaya://guide` and `atalaya://markdown-format`. The usage rules also come in the `instructions` of `initialize`.
 - Environment: `ATALAYA_URL` (default `http://127.0.0.1:6431`). Point it to another port to use a test server, for example the demo: `http://127.0.0.1:6439`.
+- The key of the API: the server reads it from the data folder that Atalaya says, so nothing has to be set. It has to run with the same user of the computer (or inside the container, with `docker exec`). An AI app that was open while Atalaya was updated from 2.2.0 or earlier has to be restarted.
 - Replace `/path/to/Atalaya` below with the folder of this repo. On Windows use forward slashes (`C:/Users/me/source/repos/Atalaya/...`) or escaped backslashes in JSON.
 
 ## From the page (the easy way)

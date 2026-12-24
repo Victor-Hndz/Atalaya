@@ -61,7 +61,8 @@ async function openPage(context, url, { beforeTap, still } = {}) {
   });
   // El aviso de cambios sin guardar al recargar.
   page.on('dialog', (d) => d.accept().catch(() => {}));
-  const go = async () => { await page.goto(url); await page.waitForFunction(READY); };
+  // Sin waitForFunction, que vuelve a mirar con eval, y la página no lo permite. Así su política se prueba de verdad: lo que no la cumpla sale como error.
+  const go = async () => { await page.goto(url); await until('la página está lista', () => page.evaluate(READY)); };
   return { page, errors, go };
 }
 

@@ -9,6 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { createServer } = require('../core/server.js');
+const { HEADER, readKey } = require('../app/key.js');
 const { createDesktop, formats } = require('../app/desktop.js');
 const { launch, showError } = require('../app/launch.js');
 const { openPage } = require('../app/browser.js');
@@ -197,6 +198,8 @@ test('a server started by hand in another program (tests, demo) cannot be stoppe
   assert.equal((await api('POST', '/stop', {})).status, 404);
 });
 
+const withKey = (dataDir) => ({ ...json, [HEADER]: readKey(dataDir) });
+
 test('the launcher starts Atalaya once, skips a port in use, opens the page and the page can close it', async () => {
   const other = http.createServer((req, res) => res.end('hello'));
   await new Promise((ok) => other.listen(0, '127.0.0.1', ok));
@@ -209,11 +212,13 @@ test('the launcher starts Atalaya once, skips a port in use, opens the page and 
     running = await launch({ port, dataDir, open });
     assert.ok(running.port > port && running.port < port + 5, 'the next free port');
     const again = await launch({ port, dataDir, open });
-    assert.deepEqual([again.port, opened], [running.port, [running.url, running.url]]);
+    assert.equal(again.port, running.port);
+    assert.ok(opened.length === 2 && opened.every((url) => url.startsWith(`${running.url}#ticket=`)) && opened[0] !== opened[1], 'each time with its own pass');
+    assert.ok(!opened.join().includes(readKey(dataDir)), 'the key is not in the address: other accounts see the programs that run');
     assert.match(await (await fetch(running.url)).text(), /<title>Atalaya<\/title>/);
   } finally {
     other.close();
-    if (running) assert.equal((await fetch(`${running.url}api/app/stop`, { method: 'POST', headers: json, body: '{}' })).status, 200);
+    if (running) assert.equal((await fetch(`${running.url}api/app/stop`, { method: 'POST', headers: withKey(dataDir), body: '{}' })).status, 200);
   }
   for (let i = 0; i < 50 && await fetch(running.url).then(() => true, () => false); i++) await new Promise((ok) => setTimeout(ok, 50));
   await assert.rejects(fetch(running.url), 'closed');
@@ -229,7 +234,7 @@ test('a new version takes the place of an older one that is running, with the sa
   let running = await older.launch(options);
   try {
     assert.equal(running.version, '0.9.0');
-    const boards = async () => (await (await fetch(`${running.url}api/boards`)).json()).boards.map((b) => b.id);
+    const boards = async () => (await (await fetch(`${running.url}api/boards`, { headers: withKey(options.dataDir) })).json()).boards.map((b) => b.id);
     const before = await boards();
     const { port } = running;
     running = await launch(options);
@@ -237,7 +242,7 @@ test('a new version takes the place of an older one that is running, with the sa
     running = await older.launch(options);
     assert.notEqual(running.version, '0.9.0', 'never goes back to the older one');
   } finally {
-    await fetch(`${running.url}api/app/stop`, { method: 'POST', headers: json, body: '{}' });
+    await fetch(`${running.url}api/app/stop`, { method: 'POST', headers: withKey(options.dataDir), body: '{}' });
     for (let i = 0; i < 50 && await fetch(running.url).then(() => true, () => false); i++) await new Promise((ok) => setTimeout(ok, 50));
   }
 });
@@ -378,7 +383,7 @@ test('on Windows, an Atalaya installed again in the same folder is not deleted',
   assert.equal(spawnSync(node, ['-e', script, path.join(__dirname, '..', 'app', 'uninstall.js'), dataDir, app], { cwd: app }).status, 0);
   for (let i = 0; i < 300 && fs.existsSync(path.dirname(node)); i++) await new Promise((ok) => setTimeout(ok, 100));
   assert.equal(fs.existsSync(path.dirname(node)), false);
-  await new Promise((ok) => setTimeout(ok, 1500));
+  // Enseguida, sin darle tiempo a otra vuelta: lo ya borrado no se vuelve a borrar.
   fs.mkdirSync(path.dirname(node));
   fs.writeFileSync(node, 'nueva');
   await new Promise((ok) => setTimeout(ok, 2000));

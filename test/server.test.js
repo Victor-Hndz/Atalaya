@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { createServer, isVersionable } = require('../core/server.js');
+const { HEADER, readKey } = require('../app/key.js');
 
 let dataDir;
 let server;
@@ -153,6 +154,20 @@ test('the instructions for AI agents are never served', async () => {
   }
 });
 
+test('another web page cannot show Atalaya inside a frame', async () => {
+  const res = await fetch(`${base}/`);
+  assert.match(res.headers.get('content-security-policy'), /frame-ancestors 'self'$/);
+});
+
+test('the page only runs its own code: neither a javascript: link nor a script written by a board', async () => {
+  const res = await fetch(`${base}/`);
+  const [, nonce] = /script-src 'self' 'nonce-([^']+)';/.exec(res.headers.get('content-security-policy'));
+  const page = await res.text();
+  assert.equal(page.split(`<script nonce="${nonce}">`).length, 2, 'the one of the page');
+  assert.ok(!page.includes('<script>'));
+  assert.ok(!(await fetch(`${base}/`)).headers.get('content-security-policy').includes(nonce), 'another one each time');
+});
+
 test('a request with a non-local Host is refused', async () => {
   const http = require('node:http');
   const status = await new Promise((ok) => {
@@ -218,7 +233,7 @@ test('a second server on the same data folder does not start, and a crash does n
     assert.equal(second.url, '', 'it does not listen');
     assert.equal(await second.exited, 1);
     assert.match(second.stderr, /ya está en marcha/);
-    assert.equal((await fetch(`${first.url}/api/boards`)).status, 200, 'the first one goes on');
+    assert.equal((await fetch(`${first.url}/api/boards`, { headers: { [HEADER]: readKey(data) } })).status, 200, 'the first one goes on');
     first.child.kill('SIGKILL');
     await first.exited;
     const third = await startMain(data);
@@ -236,8 +251,8 @@ test('Ctrl+C writes what was waiting for a held file before leaving', async () =
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-stop-'));
   const run = await startMain(data);
   try {
-    const { boards: [{ id }] } = await (await fetch(`${run.url}/api/boards`)).json();
-    const rename = (title) => fetch(`${run.url}/api/boards/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title }) });
+    const { boards: [{ id }] } = await (await fetch(`${run.url}/api/boards`, { headers: { [HEADER]: readKey(data) } })).json();
+    const rename = (title) => fetch(`${run.url}/api/boards/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json', [HEADER]: readKey(data) }, body: JSON.stringify({ title }) });
     await rename('Antes');
     const history = path.join(data, 'boards', `${id}.history.jsonl`);
     const held = process.platform === 'win32' ? await holdFile(history, 2000) : null;
