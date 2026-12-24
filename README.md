@@ -11,6 +11,7 @@
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![WCAG 2.2 AA, self-assessed](https://img.shields.io/badge/WCAG_2.2-AA_self--assessed-047857)](#accessibility)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18670/badge)](https://www.bestpractices.dev/projects/18670)
+[![OpenSSF Baseline, level 2](https://www.bestpractices.dev/projects/18670/baseline)](https://www.bestpractices.dev/projects/18670/baseline-2)
 
 **English** · [Try it in your browser](https://victor-hndz.github.io/Atalaya/en/demo/) · [Web and guide](https://victor-hndz.github.io/Atalaya/en/) · [Español](README.es.md)
 
