@@ -268,7 +268,7 @@ test('an entry with a name that reaches every object, or a clock that is not one
   const good = { v: 1, hlc: '2026-12-21T10:00:00.000Z/0000/ana-pc', by: 'ana', ops: [{ op: 'set', kind: 'card', id: 'T-1', field: 'title', value: 'x', born: 'b' }] };
   const [op] = good.ops;
   const bad = [
-    { ...good, hlc: 'shell' }, { ...good, hlc: `${good.hlc}/x` }, { ...good, by: '__proto__' },
+    { ...good, hlc: 'shell' }, { ...good, hlc: [good.hlc] }, { ...good, by: '__proto__' },
     ...['__proto__', 'constructor', 'prototype'].flatMap((name) => [{ ...good, ops: [{ ...op, field: name }] }, { ...good, ops: [{ ...op, id: name }] }, { ...good, ops: [op, { ...op, kind: `ext:${name}` }] }]),
     { ...good, ops: [null] }, { ...good, ops: 'x' }, null,
   ];

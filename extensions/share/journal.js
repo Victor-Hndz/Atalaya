@@ -347,11 +347,11 @@ function materialize(state) {
 
 // Una entrada con la forma de siempre. Los nombres los escribe otra persona y acaban siendo campos de objetos: el reloj tiene que ser un
 // reloj, y ninguno puede ser de los que cambian todos los objetos del programa.
-const HLC = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z\/\d{4,}\/[^/]+$/;
+const HLC = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z\/\d{4,}\/./;
 const UNSAFE = ['__proto__', 'constructor', 'prototype'];
 const isName = (x) => x === undefined || x === null || (typeof x === 'string' && !UNSAFE.includes(x));
 const isOp = (op) => op !== null && typeof op === 'object' && typeof op.kind === 'string' && [op.kind.replace(/^ext:/, ''), op.id, op.field].every(isName);
-const isEntry = (entry) => HLC.test(entry?.hlc) && isName(entry.by) && Array.isArray(entry.ops) && entry.ops.every(isOp);
+const isEntry = (entry) => typeof entry?.hlc === 'string' && HLC.test(entry.hlc) && isName(entry.by) && Array.isArray(entry.ops) && entry.ops.every(isOp);
 
 // Las líneas completas de un trozo de diario. La última sin \n se deja para la siguiente lectura (aún se está escribiendo) y
 // una línea rota en medio se salta. open descifra cada una.

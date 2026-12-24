@@ -21,7 +21,7 @@ Stored in `<data>/` (default `~/.atalaya/`). Only one server runs on a data fold
 
 
 - `config.json`: `{user: {id, name, color}, packages: ["/path/to/package", …]}`. The id defaults to the OS user. `packages` loads packages from their own folder ([extensions.md](extensions.md)). What the user installs on the page is in `extensions/<name>/` and `packages/<name>/`, each with its `.origin.json`.
-- `key`: the key of the API. Deleting it with Atalaya closed makes a new one, and each browser has to be opened from the shortcut again.
+- `key`: the key of the API. Deleting it with Atalaya closed makes a new one, and each browser has to be opened from the shortcut again. On Linux and macOS nobody else can enter the folder; on Windows that is so inside the folder of the user, so with `--data` choose one that others cannot read.
 - `prefs.json`: the preferences of the page (theme, language, open board, view, filters, grouping, compact…), one key each. The server only keeps them; the page gives them their meaning and has a copy in the browser to paint the theme at once. A broken file is ignored.
 - `boards/<id>.json`: one board.
 - `boards/<id>.history.jsonl`: one line per write, `{id, at, by, changes: [{kind, id, before, after}], undoes?, redoes?, via?}`. `undoes` and `redoes` carry the id of the original change: the last of them says whether it is undone. `kind` is `card`, `epic`, `columns`, `catalogs`, `board`, `extensions` or `ext:<extension>` (that extension's board data). `via: <extension>` marks a write made by an extension on its own (periodic task), and `via: "auto-archive"` the core's own sweep: undo skips both.
