@@ -43,6 +43,13 @@ const GUIDE_TEXTS = {
     dExt: 'Las extensiones funcionan. Disponibles: {0}.', dExtBroken: '«{0}» no funciona: {1}. Busca una versión nueva o desinstálala en «Extensiones».', dExtOld: '«{0}» está obsoleta: su ficha, en «Extensiones», dice qué usar.', dExtMissing: 'Un tablero usa «{0}», que no está en este equipo: instálala, o quítala en los ajustes del tablero.',
     dProgram: 'Falta «{0}», que necesita la extensión «{1}»: instálalo y vuelve a abrir Atalaya.', dPrograms: 'Están los programas que piden tus extensiones: {0}.', dAi: 'Conectada con: {0}.', dAiNone: 'No hay ninguna IA conectada. Es opcional: se hace en «Conectar una IA».', dAiOther: '{0} usa otra copia de Atalaya. Si no ves aquí lo que hace esa IA, es por eso: cámbiala a esta en «Conectar una IA».', dAiUnreadable: 'No se entiende el fichero de configuración de {0}: añade Atalaya a mano, desde «Conectar una IA».',
     dShortcut: 'Un acceso directo abre otra copia de Atalaya: puedes cambiarlo a esta en «En tu equipo».', dLookNews: 'Buscar extensiones nuevas', dNoNews: 'Ninguna tiene cambios.', dHasNews: '{0}: hay cambios (versión {1})', dNoAnswer: '{0}: no se ha podido mirar', gUpToDate: 'Tienes la última versión', gUpdatesGit: 'Esta copia es un clon del repositorio. Se actualiza en su carpeta con:', gUpdatesDocker: 'Se actualiza en la carpeta de compose.yaml con:', gUpdatesEnv: 'Este entorno se actualiza desde tu Atalaya de siempre, en «Entornos».', gUpdatesOther: 'Descárgala y cambia la carpeta de Atalaya por la nueva.', gUpdatesStore: 'Viene de Microsoft Store: Windows la actualiza solo.', gCopied: 'Copiado',
+    uninstall: 'Desinstalar Atalaya', uninstallHelp: 'Quita la aplicación, sus accesos directos, el arranque con el equipo y la conexión con tu IA. Tus tableros se quedan guardados, salvo que elijas borrarlos también.',
+    uninstallApp: 'Desinstalar', uninstallAll: 'Desinstalar y borrar mis datos', uninstallLinks: 'Se quitan los accesos directos, el arranque con el equipo y la conexión con tu IA.',
+    uninstallPortable: 'Se borra la carpeta {0}; si has guardado en ella algo tuyo, eso se queda.', uninstallStore: 'Después se abren los ajustes de Windows, para que termines allí.', uninstallOther: 'La carpeta {0} no se toca: bórrala tú si ya no la quieres.',
+    uninstallKeep: 'Tus tableros se quedan en {0}: si vuelves a instalarla, estarán como ahora.', uninstallData: 'También se borran para siempre todos tus tableros ({0}) con su historial, las extensiones que has instalado y tus preferencias. No se puede deshacer: si quieres guardar algo, expórtalo antes.',
+    uninstallShared: 'Lo que has compartido sigue en su carpeta para los demás.', uninstallWord: 'BORRAR', uninstallType: 'Para confirmarlo, escribe {0}.', uninstallNoWord: 'No se ha borrado nada: había que escribir {0}.',
+    uninstalledTitle: 'Atalaya está desinstalada', uninstalledKeep: 'Tus tableros siguen en {0}.', uninstalledData: 'Tus datos se han borrado.', uninstalledPortable: 'Ya puedes cerrar esta pestaña. Si dentro de dos minutos sigue ahí la carpeta {0}, cierra tu IA y bórrala a mano.',
+    uninstalledStore: 'Falta un paso: en los ajustes de Windows que se han abierto, busca «Atalaya Kanban» y desinstálala.', uninstalledOther: 'Su carpeta sigue en {0}: bórrala si ya no la quieres.', uninstalledFailed: 'No se ha podido desconectar {0}: quita a mano «atalaya» de su configuración.',
     closeApp: 'Cerrar Atalaya', closeAppHelp: 'Atalaya sigue en marcha aunque cierres el navegador. Con esto se apaga del todo.', closeAppText: 'Se apaga en este equipo. Tus datos están guardados. Para volver a abrirla, haz doble clic en su acceso directo.', closedTitle: 'Atalaya está cerrada', closedText: 'Tus datos están guardados. Ya puedes cerrar esta pestaña. Si vuelves a abrir Atalaya, esta página sigue donde estaba.',
     gAiLead: 'Conecta tu IA y podrás pedirle cosas como «¿qué tengo pendiente?» o «crea una tarjeta para revisar el informe». Verá y cambiará tus tableros, y todo lo que haga quedará en el historial.', gAiPrivacy: 'Qué llega a la IA',
     gAiHere: 'En este equipo', gConnect: 'Conectar', gPrepare: 'Dejar preparada', gDisconnect: 'Desconectar', gConnected: 'Conectada', gOtherAi: 'Conectada a otra Atalaya', gOtherAiHelp: 'Usa los tableros de {0}. No está rota: cámbiala solo si quieres que use los de esta.', gOtherFolder: 'Conectada desde otra carpeta', gOtherFolderHelp: 'Usa estos tableros, con el programa de {0}. Si esa carpeta ya no existe, cámbiala a esta.', gSwitch: 'Cambiar a esta', gNotSeen: 'No la veo en este equipo', gUnreadable: 'Su configuración hay que cambiarla a mano',
@@ -107,6 +114,13 @@ const GUIDE_TEXTS = {
     dExt: 'The extensions work. Available: {0}.', dExtBroken: '"{0}" does not work: {1}. Look for a newer version or uninstall it in "Extensions".', dExtOld: '"{0}" is obsolete: its page, in "Extensions", says what to use.', dExtMissing: 'A board uses "{0}", which is not on this computer: install it, or remove it in the board settings.',
     dProgram: '"{0}" is missing, and the extension "{1}" needs it: install it and open Atalaya again.', dPrograms: 'The programs your extensions ask for are here: {0}.', dAi: 'Connected with: {0}.', dAiNone: 'No AI is connected. It is optional: do it in "Connect an AI".', dAiOther: '{0} uses another copy of Atalaya. If you do not see here what that AI does, that is why: switch it to this one in "Connect an AI".', dAiUnreadable: 'The settings file of {0} cannot be understood: add Atalaya by hand, from "Connect an AI".',
     dShortcut: 'A shortcut opens another copy of Atalaya: you can switch it to this one in "On your computer".', dLookNews: 'Look for newer extensions', dNoNews: 'None has changes.', dHasNews: '{0}: there are changes (version {1})', dNoAnswer: '{0}: it could not be checked', gUpToDate: 'You have the latest version', gUpdatesGit: 'This copy is a clone of the repository. Update it in its folder with:', gUpdatesDocker: 'Update it in the folder of compose.yaml with:', gUpdatesEnv: 'This environment is updated from your usual Atalaya, in "Environments".', gUpdatesOther: 'Download it and replace the Atalaya folder with the new one.', gUpdatesStore: 'It comes from Microsoft Store: Windows updates it on its own.', gCopied: 'Copied',
+    uninstall: 'Uninstall Atalaya', uninstallHelp: 'Removes the application, its shortcuts, the start with the computer and the connection with your AI. Your boards stay saved, unless you choose to delete them too.',
+    uninstallApp: 'Uninstall', uninstallAll: 'Uninstall and delete my data', uninstallLinks: 'The shortcuts, the start with the computer and the connection with your AI are removed.',
+    uninstallPortable: 'The folder {0} is deleted; if you saved something of yours in it, that stays.', uninstallStore: 'Then the Windows settings open, for you to finish there.', uninstallOther: 'The folder {0} is not touched: delete it yourself if you no longer want it.',
+    uninstallKeep: 'Your boards stay in {0}: if you install it again, they will be as they are now.', uninstallData: 'All your boards ({0}) with their history, the extensions you installed and your preferences are also deleted for ever. It cannot be undone: if you want to keep something, export it first.',
+    uninstallShared: 'What you shared is still in its folder for the others.', uninstallWord: 'DELETE', uninstallType: 'To confirm it, type {0}.', uninstallNoWord: 'Nothing was deleted: you had to type {0}.',
+    uninstalledTitle: 'Atalaya is uninstalled', uninstalledKeep: 'Your boards are still in {0}.', uninstalledData: 'Your data was deleted.', uninstalledPortable: 'You can close this tab now. If the folder {0} is still there in two minutes, close your AI and delete it by hand.',
+    uninstalledStore: 'One step left: in the Windows settings that opened, look for "Atalaya Kanban" and uninstall it.', uninstalledOther: 'Its folder is still in {0}: delete it if you no longer want it.', uninstalledFailed: '{0} could not be disconnected: remove "atalaya" from its settings by hand.',
     closeApp: 'Close Atalaya', closeAppHelp: 'Atalaya keeps running even if you close the browser. This turns it off completely.', closeAppText: 'It is turned off on this computer. Your data is saved. To open it again, double-click its shortcut.', closedTitle: 'Atalaya is closed', closedText: 'Your data is saved. You can close this tab now. If you open Atalaya again, this page goes on where it was.',
     gAiLead: 'Connect your AI and ask it things like "what do I have pending?" or "create a card to review the report". It will see and change your boards, and everything it does is kept in the history.', gAiPrivacy: 'What reaches the AI',
     gAiHere: 'On this computer', gConnect: 'Connect', gPrepare: 'Get it ready', gDisconnect: 'Disconnect', gConnected: 'Connected', gOtherAi: 'Connected to another Atalaya', gOtherAiHelp: 'It uses the boards of {0}. It is not broken: switch it only if you want it to use the ones here.', gOtherFolder: 'Connected from another folder', gOtherFolderHelp: 'It uses these boards, with the program in {0}. If that folder no longer exists, switch it to this one.', gSwitch: 'Switch to this one', gNotSeen: 'Not found on this computer', gUnreadable: 'Its settings have to be changed by hand',
@@ -606,7 +620,8 @@ function guideComputer() {
     guidePanel(t('gData'), t('gDataHelp', guideSetup.dataDir), button(t('gCopyPath'), () => copy(guideSetup.dataDir, t('gCopied')))),
   );
   grid.append(guidePanel(t('dTitle'), t('dHelp'), button(t('dRun'), () => run(openDiagnosis()))));
-  if (!$('closeBtn').hidden) grid.append(guidePanel(t('closeApp'), t('closeAppHelp'), button(t('closeApp'), () => run(closeApp()))));
+  if (!$('closeBtn').hidden) grid.append(guidePanel(t('closeApp'), t('closeAppHelp'), button(t('closeApp'), () => run(closeApp()))),
+    guidePanel(t('uninstall'), t('uninstallHelp'), button(t('uninstallApp'), () => run(uninstall(false))), button(t('uninstallAll'), () => run(uninstall(true)), 'danger')));
   return [paragraph(t('gComputerLead')), grid, ...(guideSetup.shortcuts && !store ? [paragraph(t('gMove'), 'muted')] : [])];
 }
 
@@ -746,6 +761,29 @@ async function closeApp() {
   await savingPrefs;
   await api('POST', '/api/app/stop', {});
   if ($('guideDialog').open) $('guideDialog').close();
+  showClosed(true);
+}
+
+// ---------- Desinstalar ----------
+// Antes de nada se dice qué se borra y qué se queda. Los datos no vuelven: para borrarlos hay que escribir una palabra.
+async function uninstall(data) {
+  const setup = guideSetup ?? await api('GET', '/api/app/setup');
+  const how = { portable: 'Portable', store: 'Store' }[setup.update.kind] ?? 'Other';
+  const shared = boards.some((b) => b.mode === 'shared');
+  const text = [t('uninstallLinks'), t(`uninstall${how}`, setup.folder), ...(data ? [t('uninstallData', boards.length), ...(shared ? [t('uninstallShared')] : []), t('uninstallType', t('uninstallWord'))] : [t('uninstallKeep', setup.dataDir)])];
+  const answer = await ask({ title: t(data ? 'uninstallAll' : 'uninstall'), text: text.join('\n\n'), input: data, ok: t(data ? 'uninstallAll' : 'uninstallApp'), danger: true });
+  if (!answer) return;
+  if (data && answer.toUpperCase() !== t('uninstallWord')) return toast(t('uninstallNoWord', t('uninstallWord')));
+  await savingPrefs;
+  const { failed } = await api('POST', '/api/app/uninstall', { data });
+  if ($('guideDialog').open) $('guideDialog').close();
+  showUninstalled({ data, how, failed, ...setup });
+}
+
+function showUninstalled({ data, how, failed, folder, dataDir }) {
+  const [title, text] = $('closedNote').querySelectorAll('h2, p');
+  title.textContent = t('uninstalledTitle');
+  text.textContent = [data ? t('uninstalledData') : t('uninstalledKeep', dataDir), t(`uninstalled${how}`, folder), ...(failed.length ? [t('uninstalledFailed', failed.join(', '))] : [])].join(' ');
   showClosed(true);
 }
 

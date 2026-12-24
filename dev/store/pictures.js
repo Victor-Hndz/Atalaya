@@ -23,7 +23,7 @@ const { CHOICES, LISTINGS, SHOTS, SUBMISSION, sampleBoard } = require('./listing
 const root = path.join(__dirname, '..', '..');
 const wait = (/** @type {number} */ ms) => new Promise((done) => setTimeout(done, ms));
 const LOGO = fs.readFileSync(path.join(root, 'app', 'atalaya.svg'), 'utf8').match(/ d="([^"]+)"/)?.[1];
-const INDIGO = '#4338ca';
+const FIRE = '#b43a07', FIRE_NIGHT = '#ffab45';
 
 /** @param {(tab: () => Promise<any>) => Promise<void>} work */
 async function withBrowser(work) {
@@ -58,9 +58,9 @@ async function draw(page, svg, { width, height, file }) {
   await shoot(page, file);
 }
 
-// La torre sola, para ponerla sobre el fondo de Windows, o blanca sobre una placa índigo, que se ve igual sobre cualquier fondo.
+// La torre sola, para ponerla sobre el fondo de Windows, o blanca sobre una placa naranja, que se ve igual sobre cualquier fondo.
 const tower = (/** @type {number} */ size, /** @type {string} */ color) => `<svg xmlns="http://www.w3.org/2000/svg" style="display:block" width="${size}" height="${size}" viewBox="2 2 28 28"><path fill="${color}" fill-rule="evenodd" d="${LOGO}"/></svg>`;
-const plate = (/** @type {number} */ size, /** @type {number} */ corner = 0) => `<svg xmlns="http://www.w3.org/2000/svg" style="display:block" width="${size}" height="${size}" viewBox="0 0 32 32"><rect width="32" height="32" rx="${corner}" fill="${INDIGO}"/><path transform="translate(16 16) scale(.62) translate(-16 -16)" fill="#fff" fill-rule="evenodd" d="${LOGO}"/></svg>`;
+const plate = (/** @type {number} */ size, /** @type {number} */ corner = 0) => `<svg xmlns="http://www.w3.org/2000/svg" style="display:block" width="${size}" height="${size}" viewBox="0 0 32 32"><rect width="32" height="32" rx="${corner}" fill="${FIRE}"/><path transform="translate(16 16) scale(.62) translate(-16 -16)" fill="#fff" fill-rule="evenodd" d="${LOGO}"/></svg>`;
 
 // Con estos nombres elige Windows el tamaño y el tema. «unplated» es el de la barra de tareas oscura, y «lightunplated», el de la clara.
 async function icons() {
@@ -75,8 +75,8 @@ async function icons() {
   }
   for (const size of [16, 24, 32, 48, 256]) {
     list[`44.targetsize-${size} ${size}`] = (px) => plate(px, 6);
-    list[`44.targetsize-${size}_altform-unplated ${size}`] = (px) => tower(px, '#a5b4fc');
-    list[`44.targetsize-${size}_altform-lightunplated ${size}`] = (px) => tower(px, INDIGO);
+    list[`44.targetsize-${size}_altform-unplated ${size}`] = (px) => tower(px, FIRE_NIGHT);
+    list[`44.targetsize-${size}_altform-lightunplated ${size}`] = (px) => tower(px, FIRE);
   }
   await withBrowser(async (tab) => {
     const page = await tab();
@@ -115,7 +115,7 @@ ${watchtower(1240, base - 24, scale * .42, { near: true })}
 ${hill('front', base - 20, 'M0 70C300 64 480 40 700 12S960 0 1100 18S1400 70 1600 64')}
 ${olives(base + 95, tall)}
 ${watchtower(800, base, scale, { near: true, smoke })}
-${title ? `<path transform="translate(${800 - title * 1.05} ${title * .9}) scale(${title * .066})" fill="${INDIGO}" fill-rule="evenodd" d="${LOGO}"/><text x="800" y="${title * 4}" text-anchor="middle" font-family="Rokkitt" font-weight="750" font-size="${title}" fill="#1d2a20">${identity.title}</text>` : ''}
+${title ? `<path transform="translate(${800 - title * 1.05} ${title * .9}) scale(${title * .066})" fill="${FIRE}" fill-rule="evenodd" d="${LOGO}"/><text x="800" y="${title * 4}" text-anchor="middle" font-family="Rokkitt" font-weight="750" font-size="${title}" fill="#1d2a20">${identity.title}</text>` : ''}
 </svg>`;
 }
 

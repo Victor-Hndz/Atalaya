@@ -84,6 +84,7 @@ function createConnector({ home, container = '', store = fromStore() } = {}) {
     if (!file) throw fail(`AI client not found: ${id}`, 404);
     return { client, file };
   };
+  const isMine = (script) => (store ? script === load(SCRIPT) : samePath(script, SERVER));
   // connected: apunta a esta carpeta y a este puerto; other: hay una entrada, pero de otra carpeta o de otro puerto, y dice cuál.
   const stateOf = (file, url) => {
     let entry;
@@ -95,7 +96,7 @@ function createConnector({ home, container = '', store = fromStore() } = {}) {
     if (!entry) return { state: 'none' };
     const script = String(entry.args?.at?.(-1) ?? '');
     const address = entry.env?.ATALAYA_URL ?? DEFAULT_URL;
-    const same = store ? script === load(SCRIPT) : samePath(script, SERVER);
+    const same = isMine(script);
     if (same && address === url) return { state: 'connected' };
     const folder = !store && script === load(SCRIPT) ? 'Microsoft Store' : path.basename(script) === path.basename(SERVER) && !same ? path.resolve(script, '..', '..') : '';
     return { state: 'other', other: { folder, url: address === url ? '' : address } };
@@ -110,6 +111,22 @@ function createConnector({ home, container = '', store = fromStore() } = {}) {
         return [{ id: client.id, name: client.name, file, detected, ...stateOf(file, url) }];
       });
       return { clients, chats, config: { mcpServers: { [NAME]: entryFor(url) } } };
+    },
+    // Al desinstalar: quita de cada IA la entrada que abre esta copia, sea cual sea su puerto. Devuelve los nombres de las que no ha podido.
+    forget() {
+      const failed = [];
+      for (const client of container ? [] : CLIENTS) {
+        const file = configFile(client, home);
+        if (!file || !fs.existsSync(file)) continue;
+        try {
+          const script = String((isToml(file) ? toml.read(textOf(file)) : readConfig(file).mcpServers?.[NAME])?.args?.at?.(-1) ?? '');
+          if (script && isMine(script)) this.set(client.id, false);
+        } catch {
+          // Uno que Atalaya no sabe leer solo importa si habla de ella.
+          if (textOf(file).includes(path.basename(SCRIPT))) failed.push(client.name);
+        }
+      }
+      return failed;
     },
     // Solo toca la entrada de Atalaya; antes del primer cambio deja una copia al lado (<fichero>.before-atalaya).
     // ponytail: se lee y se escribe seguido, sin bloqueo; si la IA guarda su fichero en ese mismo instante gana el último.

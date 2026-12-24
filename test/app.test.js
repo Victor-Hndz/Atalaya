@@ -13,6 +13,7 @@ const { createDesktop, formats } = require('../app/desktop.js');
 const { launch, showError } = require('../app/launch.js');
 const { openPage } = require('../app/browser.js');
 const { createConnector } = require('../app/connect.js');
+const { createUninstaller } = require('../app/uninstall.js');
 const { ALIAS, commandOf, load } = require('../app/store.js');
 const { manifestOf } = require('../dev/build-store.js');
 
@@ -317,4 +318,83 @@ test('the manifest of the Store takes only the versions it admits, and escapes w
   const text = manifestOf(identity, '2.1.0', 'x64');
   assert.ok(text.includes('Version="2.1.0.0"') && text.includes('Publisher="CN=&quot;Ana &amp; Cia&quot;"') && text.includes('Ana &amp; &lt;Cia&gt;') && text.includes('<DisplayName>A &amp; B</DisplayName>') && text.includes('DisplayName="A &amp; B"'));
   for (const bad of ['0.9.0', '2.1', '2.1.0-beta.1']) assert.throws(() => manifestOf(identity, bad, 'x64'), /no admite/);
+});
+
+// Una carpeta portátil de mentira, con algo de la persona dentro, y otra de datos.
+function portable(name) {
+  const dir = path.join(root, name);
+  const [app, dataDir] = [path.join(dir, 'Atalaya'), path.join(dir, 'datos')];
+  const node = path.join(app, 'runtime', path.basename(process.execPath));
+  for (const file of [node, path.join(app, 'app', 'launch.js'), path.join(app, 'package.json'), path.join(app, 'docs', 'ia', 'x.md'), path.join(dataDir, 'boards', 'a.json'), path.join(dataDir, 'prefs.json'), path.join(dataDir, 'atalaya-0123abcd.ico'), path.join(dataDir, 'config.json.12-1.tmp')]) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, '{}');
+  }
+  return { dir, app, dataDir, node };
+}
+const none = { desktop: { list: async () => null }, connector: { forget: () => [] } };
+const erase = (options, data) => {
+  const cwd = process.cwd();
+  try { return createUninstaller({ ...none, later: () => {}, ...options }).erase(data); } finally { process.chdir(cwd); }
+};
+
+test('uninstalling deletes the portable folder and, only if asked, the data; what is not of Atalaya stays', () => {
+  const one = portable('quitar');
+  assert.deepEqual(erase({ dataDir: one.dataDir, root: one.app, execPath: one.node }, false), []);
+  assert.deepEqual([fs.existsSync(one.app), fs.readdirSync(one.dataDir).length], [false, 4]);
+
+  const two = portable('quitar todo');
+  for (const dir of [two.app, two.dataDir]) fs.writeFileSync(path.join(dir, 'mis notas.txt'), 'mío');
+  // Un enlace a otra carpeta: se va el enlace, no lo que hay al otro lado.
+  const other = path.join(two.dir, 'otra');
+  fs.mkdirSync(other);
+  fs.writeFileSync(path.join(other, 'foto.txt'), 'mío');
+  fs.symlinkSync(other, path.join(two.dataDir, 'packages'), 'junction');
+  assert.deepEqual(erase({ dataDir: two.dataDir, root: two.app, execPath: two.node }, true), [two.dataDir, two.app]);
+  assert.deepEqual([two.app, two.dataDir, other].map((dir) => fs.readdirSync(dir)), [['mis notas.txt'], ['mis notas.txt'], ['foto.txt']]);
+});
+
+test('uninstalling never deletes a clone nor another folder that is not the portable one', () => {
+  const { app, dataDir } = portable('clon');
+  assert.deepEqual(erase({ dataDir, root: app, execPath: process.execPath }, false), []);
+  assert.equal(fs.existsSync(path.join(app, 'app', 'launch.js')), true);
+});
+
+test('on Windows, what is in use is deleted when the program ends', { skip: process.platform !== 'win32' }, async () => {
+  const { app, dataDir, node } = portable('en uso ñ $x');
+  fs.copyFileSync(process.execPath, node);
+  const script = `require(process.argv[1]).createUninstaller({ dataDir: process.argv[2], root: process.argv[3] }).erase(true)`;
+  const ran = spawnSync(node, ['-e', script, path.join(__dirname, '..', 'app', 'uninstall.js'), dataDir, app], { cwd: app, encoding: 'utf8' });
+  assert.equal(ran.status, 0, ran.stderr);
+  for (let i = 0; i < 300 && fs.existsSync(app); i++) await new Promise((ok) => setTimeout(ok, 100));
+  assert.deepEqual([fs.existsSync(app), fs.existsSync(dataDir)], [false, false]);
+});
+
+test('the page uninstalls: first it disconnects this copy, with the server still running, and it deletes when it has ended', async () => {
+  const place = path.join(root, 'desinstalar');
+  const [own, dataDir] = [path.join(place, 'home'), path.join(place, 'data')];
+  fs.mkdirSync(own, { recursive: true });
+  const mine = { command: 'node', args: [MCP], env: { ATALAYA_URL: 'http://127.0.0.1:1' } };
+  fs.writeFileSync(path.join(own, '.claude.json'), JSON.stringify({ theme: 'dark', mcpServers: { atalaya: mine, other: { command: 'x' } } }));
+  fs.mkdirSync(path.join(own, '.cursor'));
+  const theirs = { mcpServers: { atalaya: { command: 'node', args: ['/otra/mcp/atalaya-mcp.js'] } } };
+  fs.writeFileSync(path.join(own, '.cursor', 'mcp.json'), JSON.stringify(theirs));
+  let last;
+  const cwd = process.cwd();
+  const it = createServer(dataDir, { home: own, folders, timers: false, onStop: (then) => { last = then; } });
+  await new Promise((ok) => it.listen(0, '127.0.0.1', ok));
+  const post = (body) => fetch(`http://127.0.0.1:${it.address().port}/api/app/uninstall`, { method: 'POST', headers: json, body: JSON.stringify(body) });
+  try {
+    assert.equal((await post({})).status, 400);
+    assert.equal(last, undefined);
+    const res = await post({ data: true });
+    assert.deepEqual([res.status, (await res.json()).failed], [200, []]);
+    assert.deepEqual(read(path.join(own, '.claude.json')), { theme: 'dark', mcpServers: { other: { command: 'x' } } });
+    assert.deepEqual(read(path.join(own, '.cursor', 'mcp.json')), theirs);
+    assert.equal(fs.existsSync(path.join(dataDir, 'boards')), true, 'nothing is deleted while it runs');
+    it.close();
+    last();
+    assert.equal(fs.existsSync(dataDir), false);
+    assert.equal(fs.existsSync(MCP), true, 'the repo is not touched');
+  } finally { it.close(); process.chdir(cwd); }
+  assert.equal((await api('POST', '/uninstall', { data: true })).status, 404, 'a server that cannot be closed cannot be uninstalled');
 });

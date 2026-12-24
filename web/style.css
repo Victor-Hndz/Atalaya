@@ -178,7 +178,7 @@ main:has(#use-team:checked) .ext:not([data-use~="team"]), main:has(#use-time:che
 @media (max-width: 820px) {
   :root { --side: 20px; }
   body > header { flex-wrap: nowrap; gap: 4px; padding: 12px var(--side); }
-  .brand { margin-right: auto; }
+  .brand { margin-right: auto; font-size: min(31px, 5.8vw); }
   .open-menu { display: inline-flex; }
   #theme, .open-menu { margin-block: 0; }
   .menu { display: none; }
