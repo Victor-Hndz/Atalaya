@@ -98,10 +98,10 @@ What reaches the user has two parts: the code of this repository and Node.js. Th
 
 ## The OpenSSF badge
 
-`.bestpractices.json` holds the answers for the "passing", "baseline-1" and "baseline-2" levels of [bestpractices.dev](https://www.bestpractices.dev): the site reads it and fills in the form as proposals, and the owner checks and signs them. "Passing" was granted on 2026-12-24: [project 18670](https://www.bestpractices.dev/en/projects/18670), with its badge in the READMEs.
+`.bestpractices.json` holds the answers for the "passing", "baseline-1" and "baseline-2" levels of [bestpractices.dev](https://www.bestpractices.dev): the site reads it and fills in the form as proposals, and the owner checks and signs them. "Passing" was granted on 2026-12-24: [project 18670](https://www.bestpractices.dev/en/projects/18670), with its two badges in the READMEs, "passing" and the level of baseline.
 
 - Two answers are not in the file on purpose, `know_secure_design` and `know_common_errors`: they are about what the owner knows, so the owner gave them on the site.
-- "Baseline-1" was granted that same day. In it (the keys `osps_…`), `osps_ac_01_01` is not in the file either: whether the account of the owner uses two factors, only the owner can say.
+- "Baseline-1" and "baseline-2" were granted that same day. In the first one (the keys `osps_…`), `osps_ac_01_01` is not in the file either: whether the account of the owner uses two factors, only the owner can say.
 - Two that are only suggested say "Unmet", both about dynamic analysis. They do not stop the badge.
 - When something changes that an answer mentions (coverage, algorithms, first bug report), change it here and press "Save (and continue) 🤖" on the site.
 

@@ -6,7 +6,7 @@
 
 Only the latest version gets security fixes.
 
-**What happens with a report.** We agree with you on when to make it public: once there is a version that fixes it. Then it is published in the [security advisories](https://github.com/Victor-Hndz/Atalaya/security/advisories) of the repository, with the versions affected, how to know if yours is one and what to do, and in the notes of that version. It names you, if you want. The ones found by the project itself are published there too.
+**What happens with a report.** We agree with you on when to make it public: once there is a version that fixes it. Then it is published in the notes of that version, in [Releases](https://github.com/Victor-Hndz/Atalaya/releases), with the versions affected and what to do. They name you, if you want. The ones found by the project itself are published there too.
 
 What Atalaya promises, so breaking any of it is a security problem:
 
@@ -28,7 +28,7 @@ Who takes part in Atalaya, what each one can do and which attacks have been thou
 
 Solo la última versión recibe arreglos de seguridad.
 
-**Qué pasa con un aviso.** Acordamos contigo cuándo hacerlo público: cuando haya una versión que lo arregle. Entonces se publica en los [avisos de seguridad](https://github.com/Victor-Hndz/Atalaya/security/advisories) del repositorio, con las versiones afectadas, cómo saber si la tuya lo está y qué hacer, y en las novedades de esa versión. Lleva tu nombre, si quieres. Los que encuentra el propio proyecto se publican también ahí.
+**Qué pasa con un aviso.** Acordamos contigo cuándo hacerlo público: cuando haya una versión que lo arregle. Entonces se publica en las novedades de esa versión, en [Releases](https://github.com/Victor-Hndz/Atalaya/releases), con las versiones afectadas y qué hacer. Llevan tu nombre, si quieres. Los que encuentra el propio proyecto se publican también ahí.
 
 Lo que Atalaya promete, así que romperlo es un problema de seguridad:
 

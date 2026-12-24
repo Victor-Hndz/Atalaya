@@ -212,5 +212,5 @@
   "osps_vm_03_01_status": "Met",
   "osps_vm_03_01_justification": "The private form of GitHub, which only reaches the maintainer: https://github.com/Victor-Hndz/Atalaya/blob/main/SECURITY.md",
   "osps_vm_04_01_status": "Met",
-  "osps_vm_04_01_justification": "In the security advisories of the repository (https://github.com/Victor-Hndz/Atalaya/security/advisories) and in the notes of each version, as SECURITY.md says: https://github.com/Victor-Hndz/Atalaya/blob/main/SECURITY.md"
+  "osps_vm_04_01_justification": "In the notes of each version, with the versions affected and what to do, as SECURITY.md says: https://github.com/Victor-Hndz/Atalaya/blob/main/SECURITY.md. An example: https://github.com/Victor-Hndz/Atalaya/blob/main/docs/releases/2.2.1.en.md"
 }
