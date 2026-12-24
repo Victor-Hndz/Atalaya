@@ -79,12 +79,29 @@ It exits with an error if something fails, not if something is missing: read the
 - **A browser chat is tried by hand too**: in the demo, "Copy the board", paste it in the chat with a request that changes one card and adds two, and paste the answer in Import. The plan must show only that. Chats ask to verify that a person is there: no script does it.
 - `linux` cannot use the distribution's desktop: it checks that the menu entry is written, not how it looks.
 
+## Dependencies
+
+What reaches the user has two parts: the code of this repository and Node.js. There are no packages from npm in it, and adding one is not accepted ([philosophy.md](philosophy.md)).
+
+| What | For | Where it comes from | Pinned by |
+|---|---|---|---|
+| Node.js, in the portable folders | Running Atalaya | The official builds, through `actions/setup-node` | The latest of its major version on the day of the release. The `.cdx.json` of each file says which one it was |
+| `node:24-alpine` | The Docker image | Docker Hub | Digest, in `Dockerfile` |
+| TypeScript and `@types/node` | Checking the types, in development | npm, with `npm ci` | `dev/types/package-lock.json` |
+| Playwright and its browsers | Trying the page before a release | npm, with `npm ci`, and Playwright | `dev/prerelease/package-lock.json` |
+| The actions of the workflows | CI and releases | GitHub, only its own | Commit |
+| Scorecard | Reviewing the repository | ghcr.io | Digest, in `.github/scorecard/Dockerfile` |
+
+- **Choosing one.** First, whether Node, the browser or the code already does it. If not, only for development, in its own folder of `dev/`, from a known project that is maintained and has an open source license, and pinned. `npm ci` runs with `--ignore-scripts`: installing runs nothing of theirs.
+- **Keeping them up to date.** Dependabot opens a pull request each week with what is new (`.github/dependabot.yml`) and warns about known vulnerabilities. It is merged when the tests pass.
+- **A vulnerability of Node** that affects Atalaya is only fixed with a new version of Atalaya: the portable folder brings its own Node and does not take it from the system.
+
 ## The OpenSSF badge
 
-`.bestpractices.json` holds the answers for the "passing" and "baseline-1" levels of [bestpractices.dev](https://www.bestpractices.dev): the site reads it and fills in the form as proposals, and the owner checks and signs them. "Passing" was granted on 2026-12-24: [project 18670](https://www.bestpractices.dev/en/projects/18670), with its badge in the READMEs.
+`.bestpractices.json` holds the answers for the "passing", "baseline-1" and "baseline-2" levels of [bestpractices.dev](https://www.bestpractices.dev): the site reads it and fills in the form as proposals, and the owner checks and signs them. "Passing" was granted on 2026-12-24: [project 18670](https://www.bestpractices.dev/en/projects/18670), with its badge in the READMEs.
 
 - Two answers are not in the file on purpose, `know_secure_design` and `know_common_errors`: they are about what the owner knows, so the owner gave them on the site.
-- In "baseline-1" (the keys `osps_…`), `osps_ac_01_01` is not in the file either: whether the account of the owner uses two factors, only the owner can say.
+- "Baseline-1" was granted that same day. In it (the keys `osps_…`), `osps_ac_01_01` is not in the file either: whether the account of the owner uses two factors, only the owner can say.
 - Two that are only suggested say "Unmet", both about dynamic analysis. They do not stop the badge.
 - When something changes that an answer mentions (coverage, algorithms, first bug report), change it here and press "Save (and continue) 🤖" on the site.
 

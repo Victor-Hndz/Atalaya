@@ -6,6 +6,8 @@
 
 Only the latest version gets security fixes.
 
+**What happens with a report.** We agree with you on when to make it public: once there is a version that fixes it. Then it is published in the [security advisories](https://github.com/Victor-Hndz/Atalaya/security/advisories) of the repository, with the versions affected, how to know if yours is one and what to do, and in the notes of that version. It names you, if you want. The ones found by the project itself are published there too.
+
 What Atalaya promises, so breaking any of it is a security problem:
 
 - It listens only on `127.0.0.1` and refuses requests with another `Host`. Without the key of the data folder it only says that it is there: another account of the computer or a container cannot read or change your boards.
@@ -18,11 +20,15 @@ What Atalaya promises, so breaking any of it is a security problem:
 
 Out of scope: whoever can already run programs as your user on your computer or manages it; an account of the same computer that takes the port of Atalaya before it starts and waits for you to open that address by hand in the browser; and whoever has both the invitation to a shared board and access to its folder: they can read it whole and change it, also as another person.
 
+Who takes part in Atalaya, what each one can do and which attacks have been thought of: [security.md](docs/ia/security.md).
+
 ## Español
 
 **No abras una incidencia pública para un problema de seguridad.** Avisa en privado con [Report a vulnerability](https://github.com/Victor-Hndz/Atalaya/security/advisories/new), en español o en inglés. Cuenta qué hiciste, qué pasó y qué versión usas (sale al pie de la página). Tendrás respuesta en 14 días como máximo.
 
 Solo la última versión recibe arreglos de seguridad.
+
+**Qué pasa con un aviso.** Acordamos contigo cuándo hacerlo público: cuando haya una versión que lo arregle. Entonces se publica en los [avisos de seguridad](https://github.com/Victor-Hndz/Atalaya/security/advisories) del repositorio, con las versiones afectadas, cómo saber si la tuya lo está y qué hacer, y en las novedades de esa versión. Lleva tu nombre, si quieres. Los que encuentra el propio proyecto se publican también ahí.
 
 Lo que Atalaya promete, así que romperlo es un problema de seguridad:
 
@@ -35,3 +41,5 @@ Lo que Atalaya promete, así que romperlo es un problema de seguridad:
 - Un tablero compartido va cifrado en la carpeta: quien la vea sin la invitación no puede leerlo ni escribir nada que los demás acepten. Los compartidos con versiones anteriores no van cifrados, y la página lo dice.
 
 Queda fuera quien ya puede ejecutar programas con tu usuario en tu equipo o lo administra; una cuenta del mismo equipo que ocupe el puerto de Atalaya antes de que arranque y espere a que abras esa dirección a mano en el navegador; y quien tiene a la vez la invitación a un tablero compartido y acceso a su carpeta: puede leerlo entero y cambiarlo, también como si fuera otra persona.
+
+Quién interviene en Atalaya, qué puede hacer cada uno y qué ataques se han pensado: [security.md](docs/ia/security.md), en inglés.
