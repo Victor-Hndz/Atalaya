@@ -434,3 +434,15 @@ test('the periodic task reads the open PRs of the boards where azure-prs is acti
   await server.runTasks('azure-prs');
   assert.equal((await b.board()).board.ext['azure-prs'].prs[0].status, 'abandoned');
 });
+
+test('what a shared or imported board says never gets out of its quotes in the az command', async () => {
+  assert.equal(prs.commandLine(['rest', '--url', 'https://dev.azure.com/o/_apis?v=features%2Fx&$top=5']), 'az "rest" "--url" "https://dev.azure.com/o/_apis?v=features%2Fx&$top=5"');
+  for (const bad of ['x" & echo hi & rem "', '%CMDCMDLINE:~-1%', '%PATH%', 'a\r\nb']) assert.throws(() => prs.commandLine(['--organization', bad]), /not allowed in an az command/, bad);
+});
+
+test('on Windows, a board with a malicious organization does not run anything', { skip: process.platform !== 'win32' }, async () => {
+  const mark = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-az-')), 'mark');
+  await assert.rejects(prs.syncPr({ key: 'PR-1', number: 1 }, prs.runAz, { organization: `x" & echo hi> "${mark}" & rem "` }), /not allowed in an az command/);
+  assert.equal(fs.existsSync(mark), false);
+  fs.rmSync(path.dirname(mark), { recursive: true });
+});

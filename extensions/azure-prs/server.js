@@ -47,6 +47,14 @@ function parseAzOutput(bytes) {
   return text ? JSON.parse(text) : null;
 }
 
+// En Windows az es un .cmd y solo arranca con shell: cada argumento va entre comillas, y el que podría salirse de ellas no se manda. La
+// organización y las direcciones pueden venir de un tablero importado o compartido. De «%» solo vale el de una dirección (%2F).
+function commandLine(args) {
+  const unsafe = args.find((a) => /["\r\n\0]|%(?![0-9a-f]{2})/i.test(a));
+  if (unsafe !== undefined) throw new Error(`not allowed in an az command: ${unsafe}`);
+  return `az ${args.map((a) => `"${a}"`).join(' ')}`;
+}
+
 function runAz(args) {
   const options = { maxBuffer: 64 * 1024 * 1024, windowsHide: true, encoding: 'buffer' };
   return new Promise((ok, ko) => {
@@ -55,8 +63,7 @@ function runAz(args) {
       if (decode(err).includes('Unable to encode')) return ko(new Error('az dropped characters while writing: the query returns something that does not fit in cp1252'));
       try { ok(parseAzOutput(out)); } catch { ko(new Error('az did not return JSON')); }
     };
-    // En Windows az es un .cmd y solo arranca con shell: cada argumento va entre comillas (no llevan comillas ni %).
-    if (process.platform === 'win32') exec(`az ${args.map((a) => `"${a}"`).join(' ')}`, options, done);
+    if (process.platform === 'win32') exec(commandLine(args), options, done);
     else execFile('az', args, options, done);
   });
 }
@@ -524,5 +531,5 @@ module.exports = {
     },
   ],
   tasks: [{ minutes: EVERY_MINUTES, atStart: true, run: (ctx) => sync(ctx, false) }],
-  api: { ADO, decode, parseAzOutput, runAz, piecesOf, summarize, deployedIn, syncPr, problemOf, pushed },
+  api: { ADO, decode, parseAzOutput, commandLine, runAz, piecesOf, summarize, deployedIn, syncPr, problemOf, pushed },
 };
