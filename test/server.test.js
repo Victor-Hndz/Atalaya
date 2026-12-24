@@ -153,6 +153,11 @@ test('the instructions for AI agents are never served', async () => {
   }
 });
 
+test('another web page cannot show Atalaya inside a frame', async () => {
+  const res = await fetch(`${base}/`);
+  assert.equal(res.headers.get('content-security-policy'), "frame-ancestors 'self'");
+});
+
 test('a request with a non-local Host is refused', async () => {
   const http = require('node:http');
   const status = await new Promise((ok) => {

@@ -632,7 +632,8 @@ function createServer(dataDir, options = {}) {
       if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host ?? '')) throw httpError('host not allowed', 403);
       const url = new URL(req.url ?? '/', 'http://127.0.0.1');
       if (req.method === 'GET' && url.pathname === '/') {
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+        // Otra web no puede enseñarla dentro de un marco, para que alguien pulse aquí creyendo que pulsa allí.
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "frame-ancestors 'self'" });
         return res.end(fs.readFileSync(PAGE));
       }
       if (req.method === 'GET' && SCRIPTS.includes(url.pathname)) {

@@ -7,7 +7,7 @@ Atalaya is a local Kanban board and task manager: a small Node server with no de
 - **No dependencies, no build.** Only Node's standard library and plain browser JS. TypeScript only checks the JSDoc types, in `dev/types/`, and Playwright only tries the page in other browsers, in `dev/prerelease/`: nothing that runs depends on them.
 - **One writer.** While the server runs, it is the only process that writes the board files, and only one server runs per data folder. Change boards through the HTTP API or the MCP, never by editing the JSON.
 - **Every write is logged and versioned.** Board writes go through `touch` (`core/rules.js`) + `commit` (`core/boards.js`). A card or epic write with an old `version` gets 409. The only write the core makes on its own is the auto-archive sweep of loose done cards (`via: "auto-archive"`, every 10 minutes).
-- **Local only.** `127.0.0.1`, local `Host` header only, no CORS headers, writes only with `content-type: application/json`.
+- **Local only.** `127.0.0.1`, local `Host` header only, no CORS headers, not inside a frame of another page, writes only with `content-type: application/json`.
 - **Private data** in `~/.atalaya/`, never inside a git repo that does not ignore it.
 - **Shared boards replay the same everywhere.** `extensions/share/journal.js` must give the same board and the same conflict marks for the same journal entries in any order; every merge rule has its test. Conflicts are resolved only when the user asks.
 - **Generic core.** No company names, URLs, workflows or team fields in `core/` or `mcp/`. The AI apps Atalaya can connect to are data, in `app/ai-clients.json`.
