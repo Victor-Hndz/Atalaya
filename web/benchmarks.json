@@ -1,0 +1,42 @@
+{
+  "version": "2.2.1",
+  "date": "2026-12-24",
+  "node": "24.22.0",
+  "cpu": "AMD Ryzen 5 5600X 6-Core Processor",
+  "system": "Windows 11 Pro",
+  "start": 172,
+  "memory": 67.4,
+  "sizes": [
+    {
+      "cards": 100,
+      "open": 83.1,
+      "live": 48,
+      "save": 3.6
+    },
+    {
+      "cards": 500,
+      "open": 115.7,
+      "live": 111,
+      "save": 4.7
+    },
+    {
+      "cards": 1000,
+      "open": 179,
+      "live": 195,
+      "save": 6.5
+    },
+    {
+      "cards": 3000,
+      "open": 472.3,
+      "live": 585,
+      "save": 10.4
+    }
+  ],
+  "ai": {
+    "board": 1585,
+    "search": 17798,
+    "full": 36519
+  },
+  "undo": 67,
+  "replay": 102.6
+}

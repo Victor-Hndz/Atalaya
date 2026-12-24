@@ -14,6 +14,6 @@
     "useUnknownInCatchVariables": false
   },
   "include": ["../../app/*.js", "../../core/**/*.js", "../../dev/*.js", "../../extensions/*.d.ts", "../../extensions/*/*.js", "../../mcp/*.js", "../../web/*.js"],
-  // guide.js usa las variables de index.html, que no es un fichero de JS: se prueba en el navegador. Los otros dos son para medir, y no se reparten.
-  "exclude": ["../../**/*.test.js", "../../core/page/guide.js", "../../dev/a11y.js", "../../dev/onedrive-latency.js"]
+  // guide.js usa las variables de index.html, que no es un fichero de JS: se prueba en el navegador. Los otros tres son para medir, y no se reparten.
+  "exclude": ["../../**/*.test.js", "../../core/page/guide.js", "../../dev/a11y.js", "../../dev/bench.js", "../../dev/onedrive-latency.js"]
 }

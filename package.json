@@ -16,6 +16,7 @@
     "a11y": "node dev/a11y.js",
     "demo": "node dev/demo.js",
     "review": "node dev/review.js",
+    "bench": "node dev/bench.js",
     "prerelease": "node dev/prerelease.js",
     "portable": "node dev/build-portable.js",
     "web": "node web/build.js",

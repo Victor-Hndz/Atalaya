@@ -37,6 +37,7 @@ const SWEEP_MINUTES = 10;
 const UPDATE_MINUTES = 10;
 // Lo mínimo entre dos ventanas abiertas desde la página sin clave: cualquiera del equipo puede pedirlas.
 const OPEN_MS = 5000;
+const PROGRAMS_MS = 60000;
 // Un .zip de 20 MB (el límite de app/install.js) en base64.
 const UPLOAD_BYTES = 28e6;
 
@@ -411,13 +412,25 @@ function createServer(dataDir, options = {}) {
   });
   const { boards, context, rollback, getBoard, fillDefaults, activeOf, nameInLogs } = core;
 
+  // Buscar un programa mira todas las carpetas del PATH, decenas de ms, y la página y las IA piden las extensiones a cada paso: se
+  // recuerda un minuto.
+  const programs = new Map();
+  /** @param {string} name */
+  const programIsHere = (name) => {
+    const known = programs.get(name);
+    if (known && Date.now() - known.at < PROGRAMS_MS) return known.found;
+    const found = hasProgram(name);
+    programs.set(name, { found, at: Date.now() });
+    return found;
+  };
+
   // Lo instalado en este equipo, para la sección Extensiones.
   const installed = (what) => {
     if (what === 'extensions') {
       const card = ({ name, package: pkg = '', manifest, origin = null, private: hidden }) => ({
         name, package: pkg, private: hidden, version: manifest.version ?? '', description: manifest.description ?? '', about: manifest.about ?? {},
         author: manifest.author ?? '', license: manifest.license ?? '', atalaya: manifest.atalaya ?? '', deprecated: manifest.deprecated ?? '',
-        roles: manifest.roles ?? [], requires: manifest.requires ?? [], programs: (manifest.programs ?? []).map((program) => ({ name: program, found: hasProgram(program) })),
+        roles: manifest.roles ?? [], requires: manifest.requires ?? [], programs: (manifest.programs ?? []).map((program) => ({ name: program, found: programIsHere(program) })),
         settings: manifest.settings ?? {}, origin, boards: [...boards.values()].filter((b) => name in b.extensions).length,
         compatible: isCompatible(manifest.atalaya),
       });

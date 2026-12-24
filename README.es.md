@@ -27,6 +27,7 @@
 - **Hecho también para la IA.** Un servidor MCP da a Claude, Gemini, GitHub Copilot, Codex, Cursor y otras el mismo tablero que ves tú, y todo lo que hacen queda en el historial.
 - **Deshacer sin miedo.** Cada cambio se guarda con su autor; `Ctrl+Z` deshace los tuyos y `Ctrl+Y` los rehace.
 - **Compartido sin servidor.** Varias personas en el mismo tablero por una carpeta que todas tengáis, como una de OneDrive. El tablero va cifrado en ella: solo lo abre quien tenga tu invitación, que Atalaya redacta por ti.
+- **Ligera.** Sin dependencias, y cada cambio se guarda en milésimas de segundo: [las cifras, sus límites y cómo repetirlas](https://victor-hndz.github.io/Atalaya/es/performance.html).
 - **En español e inglés**, con modo claro y oscuro.
 
 ## Empezar en Windows
@@ -78,6 +79,7 @@ Hace falta Node 22 o posterior, en Windows, macOS o Linux. No hay `npm install` 
 | `npm test` | Todos los tests |
 | `npm run types` | Comprueba los tipos. Descarga TypeScript en `dev/types/`: Atalaya no lo necesita |
 | `npm run a11y` | La comprobación de accesibilidad, con el Edge o Chrome que tengas |
+| `npm run bench` | Mide cuánto tarda y cuánto ocupa, con el Edge o Chrome que tengas y tableros inventados. Alrededor de un minuto |
 | `npm run prerelease` | Todo lo que hay que probar antes de publicar: la página en tres navegadores, en el Chrome de un Android (con el SDK de Android) y en Safari en Mac, iPhone y iPad (en los Mac de GitHub), la carpeta portátil en Ubuntu y Fedora (con Docker), los tests y la accesibilidad, con un solo informe. Descarga Playwright en `dev/prerelease/`: Atalaya no lo necesita |
 
 Para pasar opciones, llama a Node directamente: `node core/server.js --port 7000`, `node dev/demo.js --lang en`.
