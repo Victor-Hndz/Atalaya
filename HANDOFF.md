@@ -49,7 +49,7 @@ Everything planned is built and tested:
 
 ## Version
 
-It stays at 2.1.0 while it settles, whatever is added. Once the owner says that 2.1.0 is stable, tag `v2.1.0` (the first release; the workflow has not published anything for real yet) and from then on each change raises the version by semver. What is new goes in `docs/releases/`: read again the one of 2.1.0 before tagging.
+2.1.0 was the first release (2026-12-23). Since then each change raises the version by semver, with what is new in `docs/releases/`, and is published by tagging `v<version>`. The first one for the Microsoft Store is 2.2.0: it has the new icon.
 
 ## Known gaps and decisions worth revisiting
 

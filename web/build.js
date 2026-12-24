@@ -130,7 +130,7 @@ ${Object.keys(LANGS).map((l) => `<link rel="alternate" hreflang="${l}" href="${h
 <body class="${page}" id="top">
 <a class="skip" href="#content">${t.skip}</a>
 <header>
-<a class="brand" href="./"><img src="../img/logo.svg" alt="" width="30" height="30">Atalaya</a>
+<a class="brand" href="./"><img src="../img/logo.svg" alt="" width="30" height="30">Atalaya Kanban</a>
 <div class="menu" id="menu" popover>
 <nav aria-label="${t.menu}">
 ${links(NAV)}
@@ -147,7 +147,7 @@ ${body}
 <div class="to-top"><a href="#top" aria-label="${t.up}" title="${t.up}">${icon('up')}</a></div>
 </main>
 <footer>
-<span>Atalaya ${version}</span>
+<span>Atalaya Kanban ${version}</span>
 ${links(FOOT)}
 <a href="${repository.url}">${t.code}</a>
 <a href="${repository.url}/issues/new/choose">${t.bug}</a>
@@ -176,7 +176,7 @@ function demo(out) {
     fs.mkdirSync(path.join(out, lang, 'demo'), { recursive: true });
     fs.writeFileSync(path.join(out, lang, 'demo', 'index.html'), page
       .replace('<html lang="es">', `<html lang="${lang}">`)
-      .replace('<title>Atalaya</title>', `<title>Atalaya · demo</title>\n<meta name="robots" content="noindex">`)
+      .replace('<title>Atalaya</title>', `<title>Atalaya Kanban · demo</title>\n<meta name="robots" content="noindex">`)
       .replace(first, () => [...before, `<script src="../../demo/demo.js" ${data}></script>`, first].join('\n'))
       .replace(/<script src="\/(\w+\.js)">/g, '<script src="../../demo/$1">'));
   }

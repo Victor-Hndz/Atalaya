@@ -21,6 +21,7 @@ const { createUpdater, relaunch, clean } = require('../app/update.js');
 const { createInstaller, readOrigin, isPrivate } = require('../app/install.js');
 const { notesOf } = require('../app/releases.js');
 const { diagnose, dataOf } = require('../app/diagnose.js');
+const { createUninstaller } = require('../app/uninstall.js');
 const { CARD_DEFAULTS, FIELD_TYPES, EPIC_DEFAULTS, META, SETTING_TYPES, SYSTEM_LANG, httpError, newBoard } = require('./rules.js');
 const { createBoards } = require('./boards.js');
 
@@ -390,6 +391,7 @@ function createServer(dataDir, options = {}) {
   const connector = createConnector({ home: options.home, container: options.container });
   const desktop = createDesktop({ folders: options.folders, home: options.home, dataDir, container: options.container });
   const updater = createUpdater({ repository: REPOSITORY?.url, container: options.container, ...options.update });
+  const uninstaller = createUninstaller({ dataDir, desktop, connector, container: options.container, ...options.uninstall });
   const reply = (res, status, body) => {
     res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
     res.end(JSON.stringify(body));
@@ -576,7 +578,7 @@ function createServer(dataDir, options = {}) {
   /** @param {http.IncomingMessage} req @param {http.ServerResponse} res @param {string[]} parts */
   const appRoute = async (req, res, [what, id]) => {
     const url = `http://127.0.0.1:${portOf()}`;
-    const setup = async () => ({ dataDir, system: process.platform, canWindow: Boolean(findBrowser()), shortcuts: await desktop.list().catch(() => null), ai: connector.list(url), update: updater.state() });
+    const setup = async () => ({ dataDir, folder: path.join(__dirname, '..'), system: process.platform, canWindow: Boolean(findBrowser()), shortcuts: await desktop.list().catch(() => null), ai: connector.list(url), update: updater.state() });
     const route = `${req.method} ${[what, id && ':'].filter(Boolean).join('/')}`;
     if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, homepage: HOMEPAGE, repository: REPOSITORY?.url, bugs: BUGS?.url, dataDir, canStop: Boolean(options.onStop), environment: options.environment ?? null, update: updater.state().latest?.version ?? '' });
     if (route === 'GET setup') return reply(res, 200, await setup());
@@ -611,8 +613,15 @@ function createServer(dataDir, options = {}) {
       return reply(res, 200, await setup());
     }
     if (route === 'POST stop' && options.onStop) {
-      res.on('finish', options.onStop);
+      res.on('finish', () => options.onStop());
       return reply(res, 200, { stopped: true });
+    }
+    // Primero lo que puede fallar, con todo todavía en su sitio; se borra al final, con el servidor cerrado y la respuesta entregada.
+    if (route === 'POST uninstall' && options.onStop) {
+      if (typeof body.data !== 'boolean') throw httpError('data must be true or false: whether the boards are deleted too');
+      const done = await uninstaller.disconnect();
+      res.on('finish', () => options.onStop(() => uninstaller.erase(body.data)));
+      return reply(res, 200, done);
     }
     throw httpError('route not found', 404);
   };
@@ -687,8 +696,9 @@ if (require.main === module) {
       console.error(`Atalaya no arranca: ya está en marcha con los datos de ${dataDir}. Usa la que está abierta o ciérrala antes.`);
       process.exit(1);
     }
-    const stop = () => {
+    const stop = (/** @type {() => void} */ last = () => {}) => {
       server.close();
+      last();
       process.exit(0);
     };
     // Lo que dejó la última actualización.
@@ -703,6 +713,6 @@ if (require.main === module) {
     });
     server.listen(port, container ? '0.0.0.0' : '127.0.0.1', () => console.log(`Atalaya: http://127.0.0.1:${/** @type {net.AddressInfo} */ (server.address()).port}/ - ${dataDir}`));
     // Al cerrar se escribe lo que esperaba a que otro programa soltara un fichero.
-    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, stop);
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, () => stop());
   });
 }

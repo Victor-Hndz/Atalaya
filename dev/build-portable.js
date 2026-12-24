@@ -10,6 +10,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { APP } = require('../app/uninstall.js');
 const { fileOf } = require('../app/update.js');
 const { version } = require('../package.json');
 
@@ -87,14 +88,14 @@ ${OPEN.es}
 
 Para actualizar: en «Guía y ayuda», «En tu equipo», elige si quieres que Atalaya busque versiones nuevas. A mano: cierra Atalaya con «Cerrar Atalaya» y cambia esta carpeta por la nueva, con el mismo nombre y en el mismo sitio.
 Tus datos no están aquí, sino en la carpeta .atalaya de tu usuario.
-Para quitarla: en «Guía y ayuda» quita el acceso directo y el arranque con el equipo, ciérrala y borra esta carpeta.
+Para quitarla: en «Guía y ayuda», «En tu equipo», pulsa «Desinstalar». Tus tableros se quedan, salvo que elijas borrarlos también.
 
 ENGLISH
 ${OPEN.en}
 
 To update: in "Guide and help", "On your computer", choose whether Atalaya looks for new versions. By hand: close Atalaya with "Close Atalaya" and replace this folder with the new one, same name and same place.
 Your data is not here but in the .atalaya folder of your user.
-To remove it: in "Guide and help" remove the shortcut and the start with the computer, close it and delete this folder.
+To remove it: in "Guide and help", "On your computer", press "Uninstall". Your boards stay, unless you choose to delete them too.
 `;
 
 // Lo que lleva la carpeta, en formato CycloneDX: Atalaya no tiene dependencias, así que es ella, Node y las bibliotecas de Node.
@@ -135,6 +136,9 @@ const lines = (text) => (windows ? text.replace(/\n/g, '\r\n') : text);
 fs.writeFileSync(path.join(folder, OPENER), lines(START));
 fs.writeFileSync(path.join(folder, 'LEEME - README.txt'), `${windows ? '\uFEFF' : ''}${lines(README)}`);
 for (const name of [OPENER, path.join('runtime', NODE)]) fs.chmodSync(path.join(folder, name), 0o755);
+// Lo que no esté en su lista se quedaría en el equipo al desinstalar.
+const unknown = fs.readdirSync(folder).filter((name) => !APP.includes(name));
+if (unknown.length) throw new Error(`Falta en APP, de app/uninstall.js: ${unknown.join(', ')}`);
 // El tar de Windows también hace zip; el de Git no. En macOS, COPYFILE_DISABLE evita los ficheros «._» con atributos del equipo.
 execFileSync(windows ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar', [windows ? '-acf' : '-czf', file, '-C', out, 'Atalaya'], { env: { ...process.env, COPYFILE_DISABLE: '1' } });
 fs.writeFileSync(list, `${JSON.stringify(bom(), null, 2)}\n`);

@@ -119,6 +119,8 @@ function audit({ reflow, web }) {
   if (!web && document.documentElement.scrollHeight > innerHeight) problems.add('la página entera se mueve: algo se sale del alto de la ventana');
   // En un teléfono, 100vh cuenta también lo que tapa la barra de direcciones.
   if (!web) for (const n of document.querySelectorAll('dialog[open], .app')) if (n.getBoundingClientRect().bottom > innerHeight + 1) problems.add(`acaba ${Math.round(n.getBoundingClientRect().bottom - innerHeight)} px por debajo de la pantalla: ${name(n)}`);
+  // El aviso de un tablero sin tarjetas se lee entero sin mover las columnas.
+  for (const n of document.querySelectorAll('.board .empty *')) { const b = n.getBoundingClientRect(); if (b.width && (b.left < 0 || b.right > innerWidth + 1)) problems.add(`1.4.10 el aviso del tablero vacío se sale (${Math.round(b.left)} a ${Math.round(b.right)} de ${innerWidth}): ${name(n)}`); }
   if (!document.documentElement.lang) problems.add('3.1.1 falta el idioma');
   const levels = [...(top ?? document).querySelectorAll('h1, h2, h3, h4, h5, h6')].filter((h) => shown(h) && (top || !h.closest('dialog'))).map((h) => [Number(h.tagName[1]), h]);
   if (!menu) levels.forEach(([level, h], i) => { if (level > (levels[i - 1]?.[0] ?? (top ? 1 : level)) + 1) problems.add(`1.3.1 título que salta de nivel: ${name(h)}`); });

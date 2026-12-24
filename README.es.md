@@ -2,9 +2,9 @@
 
 <img src="docs/img/logo.svg" alt="" width="84" height="84">
 
-# Atalaya
+# Atalaya Kanban
 
-**Un tablero Kanban que vive en tu equipo y que tu IA también puede usar.**
+**Un tablero Kanban local y sin cuenta, que tu IA también puede usar.**
 
 [![CI](https://github.com/Victor-Hndz/Atalaya/actions/workflows/ci.yml/badge.svg)](https://github.com/Victor-Hndz/Atalaya/actions/workflows/ci.yml)
 [![Versión](https://img.shields.io/github/v/release/Victor-Hndz/Atalaya?label=versi%C3%B3n)](https://github.com/Victor-Hndz/Atalaya/releases/latest)
@@ -32,7 +32,7 @@
 Abre Terminal desde el menú Inicio (en Windows 10, PowerShell), pega esta orden y pulsa Intro. Descarga la carpeta `Atalaya` en tu carpeta de usuario y la abre en tu navegador:
 
 ```
-cmd /c "curl -fLo Atalaya.zip https://github.com/Victor-Hndz/Atalaya/releases/download/v2.1.0/Atalaya-2.1.0-win-x64.zip && tar -xf Atalaya.zip && del Atalaya.zip && Atalaya\Atalaya.cmd"
+cmd /c "curl -fLo Atalaya.zip https://github.com/Victor-Hndz/Atalaya/releases/download/v2.2.0/Atalaya-2.2.0-win-x64.zip && tar -xf Atalaya.zip && del Atalaya.zip && Atalaya\Atalaya.cmd"
 ```
 
 La bienvenida te ayuda con lo demás: tu nombre, un acceso directo en el escritorio, las extensiones, tu IA y un tour guiado.

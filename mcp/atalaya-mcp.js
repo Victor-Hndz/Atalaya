@@ -447,7 +447,7 @@ async function handle(method, params) {
     case 'initialize': return {
       protocolVersion: PROTOCOLS.includes(params?.protocolVersion) ? params.protocolVersion : PROTOCOLS[0],
       capabilities: { tools: { listChanged: true }, resources: {} },
-      serverInfo: { name: 'atalaya', title: 'Atalaya', version: VERSION },
+      serverInfo: { name: 'atalaya', title: 'Atalaya Kanban', version: VERSION },
       instructions: INSTRUCTIONS,
     };
     case 'ping': return {};
