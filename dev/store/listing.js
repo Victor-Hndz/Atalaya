@@ -3,7 +3,7 @@
 // copiarlo a Partner Center, y test/listing.test.js comprueba los límites. Sin direcciones en la descripción: van en su campo.
 
 const WEB = 'https://victor-hndz.github.io/Atalaya/';
-const LIMITS = { short: 270, description: 10000, feature: 200, features: 20, terms: 7, term: 40, caption: 200, shots: 10 };
+const LIMITS = { short: 270, description: 10000, feature: 200, features: 20, terms: 7, term: 40, caption: 200, shots: 10, trust: 500 };
 
 /** @typedef {{ lang: string, name: string, short: string, description: string, features: string[], terms: string[] }} Listing */
 /** @type {Record<string, Listing>} */
@@ -103,15 +103,7 @@ const SUBMISSION = {
   support: 'https://github.com/Victor-Hndz/Atalaya/issues',
   license: 'https://github.com/Victor-Hndz/Atalaya/blob/main/LICENSE',
   copyright: '© 2026 Víctor Hernández',
-  runFullTrust: `Atalaya is a packaged desktop app (Win32) built on Node.js, not a UWP app. It needs runFullTrust to run node.exe, which starts a small web server that only listens on this computer (127.0.0.1) and opens its page in the user's browser.
-
-Full trust is also used to:
-- read and write the user's boards in the .atalaya folder of their user profile;
-- read and write the folder the user chooses to share a board, such as one in OneDrive;
-- add or remove Atalaya's entry in the settings of the AI app the user chooses, and create or remove the start with the computer, only when the user asks for it on the page;
-- run, only if the user enables the extension that needs them, tools that the user already has: git, gh, az or docker.
-
-It never asks for administrator rights, and installs no drivers or services.`,
+  runFullTrust: "Atalaya is a packaged Win32 desktop app built on Node.js. It needs runFullTrust to run node.exe, which starts a web server that only listens on 127.0.0.1 and opens its page in the browser. It reads and writes the user's boards, in .atalaya in their profile or in a folder they choose. Only if the user asks, it adds its entry to an AI app's settings, starts with the computer, or runs git, gh, az or docker if installed. It never asks for administrator rights and installs no drivers or services.",
   notes: `Thank you for reviewing Atalaya. No account, login or special hardware is needed.
 
 HOW TO TEST
@@ -163,6 +155,7 @@ const CHOICES = {
   Paquetes: [
     ['Fichero', 'El .msix del artefacto «store» de la publicación. No el que se crea en este equipo.'],
     ['Familias de dispositivos', 'Solo Windows de escritorio.'],
+    ['Idiomas de la ficha', 'Al subir el paquete salen «Spanish» y «English», sin país. Son los que hay que rellenar.'],
   ],
   'Opciones de envío': [
     ['Publicación', '«No publicar hasta que seleccione Publicar ahora». Así la web y el anuncio salen a la vez que la Store.'],

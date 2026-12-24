@@ -21,6 +21,7 @@ test('the listing fits in Partner Center and says the same in both languages', (
     assert.ok(l.terms.length <= LIMITS.terms && l.terms.every((x) => x.length <= LIMITS.term));
     assert.doesNotMatch(l.description, /https?:|<\w/, 'no addresses or HTML in the description');
   }
+  assert.ok(SUBMISSION.runFullTrust.length <= LIMITS.trust);
   assert.ok(SHOTS.length <= LIMITS.shots && SHOTS.every((s) => [s.es, s.en].every((x) => x && x.length <= LIMITS.caption)));
 });
 

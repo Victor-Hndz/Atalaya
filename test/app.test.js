@@ -369,6 +369,24 @@ test('on Windows, what is in use is deleted when the program ends', { skip: proc
   assert.deepEqual([fs.existsSync(app), fs.existsSync(dataDir)], [false, false]);
 });
 
+test('on Windows, an Atalaya installed again in the same folder is not deleted', { skip: process.platform !== 'win32' }, async () => {
+  const { app, dataDir, node } = portable('otra vez');
+  fs.copyFileSync(process.execPath, node);
+  // Con algo de la persona dentro, la carpeta se queda y el borrado sigue probando.
+  fs.writeFileSync(path.join(app, 'mis notas.txt'), 'mío');
+  const script = `require(process.argv[1]).createUninstaller({ dataDir: process.argv[2], root: process.argv[3] }).erase(true)`;
+  assert.equal(spawnSync(node, ['-e', script, path.join(__dirname, '..', 'app', 'uninstall.js'), dataDir, app], { cwd: app }).status, 0);
+  for (let i = 0; i < 300 && fs.existsSync(path.dirname(node)); i++) await new Promise((ok) => setTimeout(ok, 100));
+  assert.equal(fs.existsSync(path.dirname(node)), false);
+  await new Promise((ok) => setTimeout(ok, 1500));
+  fs.mkdirSync(path.dirname(node));
+  fs.writeFileSync(node, 'nueva');
+  await new Promise((ok) => setTimeout(ok, 2000));
+  assert.equal(fs.existsSync(node), true);
+  // Sin nada suyo, el borrado termina.
+  fs.rmSync(app, { recursive: true });
+});
+
 test('the page uninstalls: first it disconnects this copy, with the server still running, and it deletes when it has ended', async () => {
   const place = path.join(root, 'desinstalar');
   const [own, dataDir] = [path.join(place, 'home'), path.join(place, 'data')];

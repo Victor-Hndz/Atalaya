@@ -147,6 +147,7 @@ What is different in that copy (`app/store.js`, `kindOf` gives `store`):
 
 **The listing.** `node dev/store/pictures.js` makes `dist/listing/index.html`: every screen of Partner Center in its order, with what to choose, each text with a button to copy it, and the pictures of each language. Everything comes from `dev/store/listing.js` (texts, answers, screenshots and the sample board they show), and `test/listing.test.js` checks the limits of the Store. Make it again when the page changes, so the screenshots are those of the version that is sent. What to keep:
 
+- Upload the package first: only then does Partner Center show the languages to fill in ("Spanish" and "English", with no country) and the question about `runFullTrust`, which takes 500 characters.
 - No addresses, HTML or code in the description, and no names of other products in the search terms.
 - No text in the 16:9 image, and nothing important in the bottom third of any of them: the Store writes there.
 - Do not tick "generative AI" (Atalaya has none and calls none). "Accessibility tested" is ticked because it was tried by hand with the aids of Windows ([accessibility.md](accessibility.md)): repeat it when the page changes a lot.
