@@ -40,6 +40,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+          check-latest: true
       - name: Las novedades de esta versión están escritas
         run: node app/releases.js > /dev/null
       - id: version
@@ -84,6 +85,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+          check-latest: true
       - run: node dev/prerelease.js --only safari --no-open
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -92,7 +94,8 @@ jobs:
           path: dist/prerelease
           retention-days: 30
 
-  # Cada carpeta lleva el Node del equipo que la crea. En Windows sale también el paquete de Microsoft Store.
+  # Cada carpeta lleva el Node del equipo que la crea: con check-latest es el último, y no el que GitHub tenga guardado, que en los Mac con
+  # Intel llevaba meses de retraso. En Windows sale también el paquete de Microsoft Store.
   build:
     needs: check
     strategy:
@@ -107,6 +110,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+          check-latest: true
       - uses: ./.github/test
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -217,13 +221,15 @@ jobs:
           path: dist
           pattern: portable-*
           merge-multiple: true
-      - name: Hay un fichero por sistema, con el nombre que busca Atalaya, y la lista de lo que lleva
+      - name: Hay un fichero por sistema, con el nombre que busca Atalaya y el mismo Node, y la lista de lo que lleva
         run: |
           node -e "
             const { fileOf } = require('./app/update.js');
             const files = [['win32', 'x64'], ['darwin', 'arm64'], ['darwin', 'x64'], ['linux', 'x64']].map(([system, arch]) => fileOf(process.env.VERSION, system, arch));
             const expected = files.flatMap((f) => [f, f.replace(/[.](zip|tar[.]gz)$/, '.cdx.json')]).sort();
             require('node:assert').deepEqual(require('node:fs').readdirSync('dist').sort(), expected);
+            const nodes = expected.filter((f) => f.endsWith('.json')).map((f) => require('./dist/' + f).components.find((c) => c.name === 'node').version);
+            require('node:assert').equal(new Set(nodes).size, 1, 'todas llevan el mismo Node: ' + nodes);
           "
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
@@ -262,6 +268,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+          check-latest: true
       - name: Una Atalaya antigua se actualiza a esta versión y arranca
         run: node dev/check-release.js
 
