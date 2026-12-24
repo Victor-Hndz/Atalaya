@@ -35,7 +35,9 @@ const dataOf = (dir) => {
 
 // Lo que recibe es lo que ya enseña la página: GET /api/extensions, /api/packages y /api/app/setup, más boards y data (dataOf).
 // Cada comprobación: level (ok, warn o bad), id del texto de la página (guide.js) y sus datos.
-function diagnose({ version, updates, boards, data, setup, extensions, broken, packages, lang }) {
+// unreadable: los tableros que no se han podido leer (title, file y copy, su última copia); lost: las líneas ilegibles de cada historial.
+/** @param {Record<string, any>} found */
+function diagnose({ version, updates, boards, data, setup, extensions, broken, packages, lang, unreadable = [], lost = [] }) {
   const checks = [];
   const add = (level, id, ...args) => checks.push({ level, id, args });
   const cards = boards.reduce((n, b) => n + b.cards.length, 0);
@@ -43,7 +45,9 @@ function diagnose({ version, updates, boards, data, setup, extensions, broken, p
 
   if (!data.writable) add('bad', 'dDataLocked');
   else if (data.free !== null && data.free < LOW_SPACE) add('warn', 'dDataSpace', mb(data.free));
-  else add('ok', 'dData', boards.length, cards);
+  else if (!unreadable.length) add('ok', 'dData', boards.length, cards);
+  for (const x of unreadable) add('bad', x.copy ? 'dBoard' : 'dBoardAlone', x.title, x.file, x.copy);
+  for (const x of lost) add('warn', 'dHistory', x.title, x.lines);
 
   const { update } = setup;
   if (update.kind === 'store') add('ok', 'dVersionStore', version);
@@ -77,6 +81,7 @@ function diagnose({ version, updates, boards, data, setup, extensions, broken, p
     `Atalaya ${version} (${update.kind})`,
     `System: ${process.platform} ${os.release()} ${process.arch}, Node ${process.version}, language ${lang}`,
     `Data: ${boards.length} boards, ${cards} cards, ${mb(data.size)} MB, ${data.writable ? 'writable' : 'NOT writable'}${data.free === null ? '' : `, ${mb(data.free)} MB free`}`,
+    ...(unreadable.length || lost.length ? [`Not readable: ${unreadable.length} boards, ${lost.reduce((n, x) => n + x.lines, 0)} lines of history`] : []),
     `Updates: ${updates}, latest ${update.latest?.version ?? (update.checked ? version : 'not checked')}`,
     `Extensions on: ${shown(extensions.filter((x) => x.active), (x) => `${x.name} ${x.version}`)}`,
     `Extensions installed: ${shown(extensions.filter((x) => x.origin), (x) => `${x.name} ${x.version}`)}`,

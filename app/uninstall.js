@@ -13,7 +13,7 @@ const { kindOf } = require('./update.js');
 // Lo que lleva la carpeta portátil: dev/build-portable.js comprueba que no falte nada aquí. runtime va el último, que tiene el programa en marcha.
 const APP = ['app', 'core', 'docs', 'extensions', 'mcp', 'package.json', 'LICENSE', 'Dockerfile', '.dockerignore', 'compose.yaml', 'LEEME - README.txt', 'Atalaya.cmd', 'Atalaya.command', 'atalaya.sh', '.previous', 'runtime'];
 // Lo que Atalaya escribe en la carpeta de datos, con los temporales de una escritura a medias.
-const DATA = /^(boards|deleted|ext|extensions|packages|key|server\.sock|atalaya\.log|atalaya-[0-9a-f]{8}\.ico|(config|prefs)\.json(\.[\d-]+\.tmp)?)$/;
+const DATA = /^(boards|backups|deleted|ext|extensions|packages|key|server\.sock|atalaya\.log|atalaya-[0-9a-f]{8}\.ico|(config|prefs)\.json(\.[\d-]+\.tmp)?)$/;
 
 const piecesOf = (dir, mine) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter(mine).map((name) => path.join(dir, name)) : []);
 

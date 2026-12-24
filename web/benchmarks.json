@@ -4,39 +4,56 @@
   "node": "24.22.0",
   "cpu": "AMD Ryzen 5 5600X 6-Core Processor",
   "system": "Windows 11 Pro",
-  "start": 172,
-  "memory": 67.4,
+  "start": 158.1,
+  "memory": 67.9,
   "sizes": [
     {
       "cards": 100,
-      "open": 83.1,
-      "live": 48,
-      "save": 3.6
+      "open": 93.7,
+      "live": 56,
+      "save": 5.3
     },
     {
       "cards": 500,
-      "open": 115.7,
-      "live": 111,
-      "save": 4.7
+      "open": 137.6,
+      "live": 109,
+      "save": 5.2
     },
     {
       "cards": 1000,
-      "open": 179,
-      "live": 195,
-      "save": 6.5
+      "open": 198.4,
+      "live": 199,
+      "save": 5.7
     },
     {
       "cards": 3000,
-      "open": 472.3,
-      "live": 585,
-      "save": 10.4
+      "open": 477.4,
+      "live": 613,
+      "save": 10.2
+    }
+  ],
+  "archived": [
+    {
+      "cards": 200,
+      "open": 95.9,
+      "live": 66,
+      "save": 4.7,
+      "archived": 0
+    },
+    {
+      "cards": 200,
+      "open": 115,
+      "live": 96,
+      "save": 10.6,
+      "archived": 3000
     }
   ],
   "ai": {
+    "connect": 17883,
     "board": 1585,
     "search": 17798,
     "full": 36519
   },
-  "undo": 67,
-  "replay": 102.6
+  "undo": 69.4,
+  "replay": 111.2
 }

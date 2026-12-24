@@ -98,8 +98,8 @@ const releases = (lang) => versions().map((v) => `<h2 id="v${v}">${T[lang].versi
 
 // Lo que midió dev/bench.js. Cada gráfico es una tabla con una barra bajo cada número: se lee igual sin verla, y sin JavaScript.
 const BARS = {
-  es: { cards: 'Tarjetas', open: 'Abrir', live: 'Ver un cambio', save: 'Guardar', speed: 'Tiempo según las tarjetas del tablero, en ms', what: 'Qué pide', size: 'Caracteres', reading: 'Texto que recibe una IA', ai: { board: 'El tablero: columnas, épicas y cuánto llevan', search: 'La lista de sus tarjetas', full: 'Todo, con cada campo de cada tarjeta' } },
-  en: { cards: 'Cards', open: 'Open', live: 'See a change', save: 'Save', speed: 'Time by the cards on the board, in ms', what: 'What it asks for', size: 'Characters', reading: 'Text that an AI receives', ai: { board: 'The board: columns, epics and their progress', search: 'The list of its cards', full: 'Everything, with each field of each card' } },
+  es: { cards: 'Tarjetas', open: 'Abrir', live: 'Ver un cambio', save: 'Guardar', speed: 'Tiempo según las tarjetas del tablero, en ms', archived: 'Tiempo con 200 tarjetas a la vista, en ms', kept: 'Archivo', what: 'Qué recibe', size: 'Caracteres', reading: 'Texto que recibe una IA', ai: { connect: 'Al conectarse: qué puede hacer y las reglas', board: 'El tablero: columnas, épicas y cuánto llevan', search: 'La lista de sus tarjetas', full: 'Todo, con cada campo de cada tarjeta' } },
+  en: { cards: 'Cards', open: 'Open', live: 'See a change', save: 'Save', speed: 'Time by the cards on the board, in ms', archived: 'Time with 200 cards in view, in ms', kept: 'Archive', what: 'What it receives', size: 'Characters', reading: 'Text that an AI receives', ai: { connect: 'On connecting: what it can do and the rules', board: 'The board: columns, epics and their progress', search: 'The list of its cards', full: 'Everything, with each field of each card' } },
 };
 /** @param {string} lang */
 function figures(lang) {
@@ -109,7 +109,9 @@ function figures(lang) {
   const cell = (value, most) => `<td>${n(value)}<span class="bar" style="width:${(value / most * 100).toFixed(1)}%"></span></td>`;
   const table = (caption, heads, rows) => `<table class="bars">\n<caption>${caption}</caption>\n<thead><tr>${heads.map((x) => `<th scope="col">${x}</th>`).join('')}</tr></thead>\n<tbody>\n${rows.map(([name, values, most]) => `<tr><th scope="row">${name}</th>${values.map((v) => cell(v, most)).join('')}</tr>`).join('\n')}\n</tbody>\n</table>`;
   const slowest = Math.max(...bench.sizes.flatMap(({ open, live, save }) => [open, live, save]));
+  const slowArchived = Math.max(...bench.archived.flatMap(({ open, live, save }) => [open, live, save]));
   return {
+    archived: table(t.archived, [t.kept, t.open, t.live, t.save], bench.archived.map(({ archived, open, live, save }) => [n(archived), [open, live, save], slowArchived])),
     speed: table(t.speed, [t.cards, t.open, t.live, t.save], bench.sizes.map(({ cards, open, live, save }) => [n(cards), [open, live, save], slowest])),
     reading: table(t.reading, [t.what, t.size], Object.entries(t.ai).map(([key, name]) => [name, [bench.ai[key]], bench.ai.full])),
     ...Object.fromEntries(['memory', 'start', 'undo', 'replay'].map((key) => [key, n(bench[key])])),

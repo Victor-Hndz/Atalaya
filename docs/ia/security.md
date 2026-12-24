@@ -50,7 +50,7 @@ What is worth protecting: the boards, the sessions of the person (`az`, `gh`), a
 | A release or an update is not the real one | Low | High | GitHub builds it from a tag of `main`, with attestations, and the update checks the fingerprint. **Whoever took the GitHub account of the owner could publish to everyone who has updates on** |
 | A text in a board gives orders to the AI that reads it | Medium | Medium | What the tools of Atalaya can do is limited, logged and can be undone. **What the AI can do with other tools does not depend on Atalaya** |
 | Something floods or breaks the server | Low | Low | Limits to the size of what it receives. It can be started again, and each write is saved whole |
-| The data folder is read or lost | Medium | Medium | It is outside any git repository. **It is not encrypted**: that is up to the disk. Backups are up to the person |
+| The data folder is read or lost | Medium | Medium | It is outside any git repository. **It is not encrypted**: that is up to the disk. The copies of each day (`backups/`) are on the same disk: a backup elsewhere is up to the person |
 
 In bold, what is known and accepted. What is out of scope is in [SECURITY.md](../../SECURITY.md).
 

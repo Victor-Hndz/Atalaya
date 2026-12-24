@@ -66,20 +66,6 @@ function readRange(file, start, end) {
   return buffer;
 }
 
-function endsWithNewline(file) {
-  try {
-    const { size } = fs.statSync(file);
-    return size === 0 || readRange(file, size - 1, size)[0] === 0x0a;
-  } catch {
-    return true;
-  }
-}
-
-// Si el fichero quedó con una línea a medias (una caída a mitad de escritura), las nuevas empiezan en otra línea.
-function appendLines(ctx, file, lines) {
-  ctx.appendLine(file, `${endsWithNewline(file) ? '' : '\n'}${lines.join('')}`);
-}
-
 // Lo nuevo de un diario desde lo ya leído. Si el diario propio desaparece o encoge, se vuelve a copiar entero.
 function readJournal(rt, file, own) {
   let size;
@@ -128,7 +114,7 @@ function mirror(ctx, rt) {
   if (!rt.online) return;
   const missing = [...rt.entries.values()].filter((e) => e.hlc.endsWith(`/${rt.node}`) && !rt.mirrored.has(e.hlc)).sort((a, b) => (a.hlc < b.hlc ? -1 : 1));
   if (!missing.length) return;
-  appendLines(ctx, path.join(shareDir(rt), journalName(rt.node)), missing.map((e) => `${JSON.stringify(rt.box.seal('journal', e))}\n`));
+  ctx.appendLine(path.join(shareDir(rt), journalName(rt.node)), missing.map((e) => `${JSON.stringify(rt.box.seal('journal', e))}\n`).join(''));
   for (const entry of missing) rt.mirrored.add(entry.hlc);
 }
 
@@ -214,7 +200,7 @@ function opsOf(rt, change, hlc, unshared) {
 
 function record(ctx, rt, hlc, ops, extra = {}) {
   const entry = { v: J.FORMAT, hlc, by: ctx.user.id, person: { name: ctx.user.name, color: ctx.user.color }, next: { ...ctx.board.next }, ops, ...extra };
-  appendLines(ctx, rt.master, [`${JSON.stringify(entry)}\n`]);
+  ctx.appendLine(rt.master, `${JSON.stringify(entry)}\n`);
   rt.entries.set(hlc, entry);
   J.applyEntry(rt.state, entry);
   mirror(ctx, rt);

@@ -73,6 +73,10 @@ test('each thing that can go wrong has its check', () => {
   assert.deepEqual(ids(), ['dDataLocked', 'dVersionOld', 'dUpdateError', 'dExtOld', 'dExtMissing', 'dPrograms', 'dAiOther', 'dAiUnreadable', 'dAi', 'dShortcut']);
   assert.equal(ids({ data: { writable: true, size: 0, free: 1 } })[0], 'dDataSpace');
   assert.equal(ids({ data: { writable: true, size: 0, free: null } })[0], 'dData');
+  const wrong = diagnose({ ...base, data: { writable: true, size: 0, free: null }, unreadable: [{ title: 'Secreto', file: 'a', copy: 'b' }, { title: 'Otro', file: 'c', copy: '' }], lost: [{ title: 'Secreto', lines: 2 }] });
+  assert.deepEqual(wrong.checks.slice(0, 3).map((c) => c.id), ['dBoard', 'dBoardAlone', 'dHistory']);
+  assert.match(wrong.report, /Not readable: 2 boards, 2 lines of history/);
+  assert.doesNotMatch(wrong.report, /Secreto|Otro/);
 });
 
 test('the answers for the OpenSSF badge have a value it admits and point to files that exist', () => {

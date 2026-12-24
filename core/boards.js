@@ -16,13 +16,13 @@
    * @typedef {{ save(board: Board): void, log(boardId: string, entry: Entry): void, history(boardId: string): Entry[], remove(boardId: string): void, saveUser(user: User): void, savePrefs(prefs: object): void }} Store
    */
 
-  // list: los tableros guardados. registry y packages: las extensiones y los paquetes que hay, por nombre. notify(id): ese tablero ha
+  // list: los tableros guardados; unreadable: los que no se han podido leer, para decirlo. registry y packages: las extensiones y los paquetes que hay, por nombre. notify(id): ese tablero ha
   // cambiado. forExtension(ext): lo que el equipo pone en el contexto de cada extensión (su carpeta, cómo escribir en ella).
   /**
-   * @param {{ list?: Board[], user: User, prefs?: Record<string, any>, store: Store, registry?: Map<string, Extension>, packages?: Map<string, { manifest: Record<string, any> }>,
+   * @param {{ list?: Board[], unreadable?: { id: string, title: string }[], user: User, prefs?: Record<string, any>, store: Store, registry?: Map<string, Extension>, packages?: Map<string, { manifest: Record<string, any> }>,
    *   now?: () => Date, services?: Record<string, any>, notify?: (boardId: string) => void, forExtension?: (ext: Extension) => object }} options
    */
-  function createBoards({ list = [], user, prefs = {}, store, registry = new Map(), packages = new Map(), now = () => new Date(), services = {}, notify = () => {}, forExtension = () => ({}) }) {
+  function createBoards({ list = [], unreadable = [], user, prefs = {}, store, registry = new Map(), packages = new Map(), now = () => new Date(), services = {}, notify = () => {}, forExtension = () => ({}) }) {
     const nameInLogs = (ext) => (ext.private ? 'a private extension' : ext.name);
     /** @param {Board} board @returns {Extension[]} */
     const activeOf = (board) => Object.keys(board.extensions).map((n) => registry.get(n)).filter((e) => e !== undefined);
@@ -293,7 +293,7 @@
       switch (route) {
         case 'me': return { user };
         case 'prefs': return { prefs };
-        case 'boards': return { boards: [...boards.values()].map(({ id, title, mode }) => ({ id, title, mode })) };
+        case 'boards': return { boards: [...boards.values()].map(({ id, title, mode }) => ({ id, title, mode })), ...(unreadable.length ? { unreadable: unreadable.map(({ id, title }) => ({ id, title })) } : {}) };
         case 'boards/:': {
           const board = getBoard(ids[0]);
           const views = Object.fromEntries(activeOf(board).filter((e) => e.server.view).map((e) => [e.name, e.server.view?.(context(board, e, []))]));

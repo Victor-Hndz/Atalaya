@@ -10,7 +10,8 @@
 //
 // Cada tiempo es la mediana de varias veces. open: desde que se pide la página hasta que están pintadas las tarjetas. live: desde que otro
 // (una IA, otra pestaña) manda un cambio hasta que se ve en una página abierta. save: desde que se manda un cambio hasta que el
-// servidor contesta, ya en el disco. start: desde que se lanza el servidor hasta que da la página. ai: caracteres que recibe una IA.
+// servidor contesta, ya en el disco. start: desde que se lanza el servidor hasta que da la página. ai: caracteres que recibe una IA; connect,
+// solo por conectarse. archived: lo mismo que sizes, sin y con miles de tarjetas archivadas.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -26,9 +27,11 @@ const ROOT = path.join(__dirname, '..');
 const SAVED = path.join(ROOT, 'web', 'benchmarks.json');
 const SIZES = [100, 500, 1000, 3000];
 const CHANGES = 10000;
+// Las tarjetas a la vista y las archivadas detrás.
+const ARCHIVED = [[200, 0], [200, 3000]];
 
 /** @typedef {{ cards: number, open: number, live: number, save: number }} Size */
-/** @typedef {{ version: string, date: string, node: string, cpu: string, system: string, start: number, memory: number, sizes: Size[], ai: { board: number, search: number, full: number }, undo: number, replay: number }} Bench */
+/** @typedef {{ version: string, date: string, node: string, cpu: string, system: string, start: number, memory: number, sizes: Size[], archived: (Size & { archived: number })[], ai: { connect: number, board: number, search: number, full: number }, undo: number, replay: number }} Bench */
 
 const wait = (/** @type {number} */ ms) => new Promise((done) => setTimeout(done, ms));
 const median = (/** @type {number[]} */ list) => [...list].sort((a, b) => a - b)[list.length >> 1];
@@ -40,19 +43,19 @@ async function repeat(times, measure) {
 }
 
 // Las tarjetas de la demo, repetidas y repartidas por las columnas. Todas en una épica: las sueltas terminadas se archivan solas.
-/** @param {number} count */
-function boardOf(count) {
+/** @param {number} count @param {number} archived */
+function boardOf(count, archived) {
   const board = structuredClone(readExamples('es')[0]);
   const base = board.cards.filter((/** @type {any} */ c) => !c.parent);
-  board.cards = Array.from({ length: count }, (_, i) => ({ ...structuredClone(base[i % base.length]), id: `T-${i + 1}`, dependsOn: [], epic: base[i % base.length].epic || board.epics[0].id, column: board.columns[i % board.columns.length].id, order: i + 1 }));
-  board.next.T = count + 1;
+  board.cards = Array.from({ length: count + archived }, (_, i) => ({ ...structuredClone(base[i % base.length]), id: `T-${i + 1}`, dependsOn: [], epic: base[i % base.length].epic || board.epics[0].id, column: board.columns[i % board.columns.length].id, order: i + 1, archived: i >= count }));
+  board.next.T = count + archived + 1;
   return board;
 }
 
 /** @param {string} root @param {number} count */
-function prepare(root, count) {
-  const dataDir = path.join(root, `datos-${count}`);
-  const board = boardOf(count);
+function prepare(root, count, archived = 0) {
+  const dataDir = path.join(root, `datos-${count}-${archived}`);
+  const board = boardOf(count, archived);
   fillData(dataDir, { user: demoUser('es'), boards: [board], prefs: { lang: 'es', theme: 'light', board: board.id } });
   return { dataDir, board: board.id };
 }
@@ -86,8 +89,8 @@ const memoryOf = (pid) => (process.platform === 'win32'
 const timed = async (/** @type {() => Promise<unknown>} */ work) => { const from = performance.now(); await work(); return performance.now() - from; };
 
 /** @param {string} root @param {any} page @param {number} cards @returns {Promise<Size>} */
-async function measureSize(root, page, cards) {
-  const server = await serve(root, prepare(root, cards));
+async function measureSize(root, page, cards, archived = 0) {
+  const server = await serve(root, prepare(root, cards, archived));
   try {
     let { version: at } = (await server.call('GET', '')).board.cards[0];
     const rename = async (/** @type {string} */ title) => { at = (await server.call('PATCH', '/cards/T-1', { title, version: at })).card.version; };
@@ -122,18 +125,21 @@ async function measureSize(root, page, cards) {
 async function measureAi(url, dataDir, board) {
   const child = spawn(process.execPath, [path.join(ROOT, 'mcp', 'atalaya-mcp.js')], { env: { ...process.env, ATALAYA_URL: url }, stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true });
   const lines = require('node:readline').createInterface({ input: child.stdout })[Symbol.asyncIterator]();
-  /** @param {string} name @param {object} more */
-  const ask = async (name, more = {}) => {
-    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: { board, ...more } } })}\n`);
+  /** @param {string} method @param {object} params */
+  const rpc = async (method, params) => {
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })}\n`);
     for (;;) {
       const { value = '{}', done } = await lines.next();
       const { id, result } = JSON.parse(value);
-      if (done || (id === 1 && (!result || result.isError))) throw new Error(`${name}: ${value}`);
-      if (id === 1) return result.content.map((/** @type {any} */ c) => c.text).join('').length;
+      if (done || (id === 1 && (!result || result.isError))) throw new Error(`${method}: ${value}`);
+      if (id === 1) return result;
     }
   };
+  /** @param {string} name @param {object} more */
+  const ask = async (name, more = {}) => (await rpc('tools/call', { name, arguments: { board, ...more } })).content.map((/** @type {any} */ c) => c.text).join('').length;
   try {
-    return { board: await ask('get_board'), search: await ask('search_cards'), full: await ask('get_board', { full: true }) };
+    const connect = (await rpc('initialize', {})).instructions.length + JSON.stringify((await rpc('tools/list', {})).tools).length;
+    return { connect, board: await ask('get_board'), search: await ask('search_cards'), full: await ask('get_board', { full: true }) };
   } finally { child.kill(); }
 }
 
@@ -184,6 +190,8 @@ async function measure() {
     const ai = await measureAi(server.url, data.dataDir, data.board).finally(server.close);
     /** @type {Size[]} */
     const sizes = [];
+    /** @type {Bench['archived']} */
+    const archived = [];
     await withBrowser(async (tab) => {
       const page = await tab();
       await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -193,18 +201,20 @@ async function measure() {
         requestAnimationFrame(() => setTimeout(() => ok(performance.now())));
       }).observe(document, { childList: true, subtree: true }))` });
       for (const cards of SIZES) sizes.push(await measureSize(root, page, cards));
+      for (const [cards, hidden] of ARCHIVED) archived.push({ ...await measureSize(root, page, cards, hidden), archived: hidden });
     });
     const [undo, replay] = [await measureUndo(root), await measureReplay()];
-    return { version, date: new Date().toISOString().slice(0, 10), node: process.versions.node, cpu: os.cpus()[0].model.trim(), system: process.platform === 'win32' ? os.version() : `${os.type()} ${os.release()}`, start, memory, sizes, ai, undo, replay };
+    return { version, date: new Date().toISOString().slice(0, 10), node: process.versions.node, cpu: os.cpus()[0].model.trim(), system: process.platform === 'win32' ? os.version() : `${os.type()} ${os.release()}`, start, memory, sizes, archived, ai, undo, replay };
   } finally { fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 }); }
 }
 
 // Cada cifra con su nombre, para enseñarlas y compararlas.
 /** @param {Bench} bench @returns {Record<string, number>} */
-const flat = ({ start, memory, sizes, ai, undo, replay }) => ({
+const flat = ({ start, memory, sizes, archived = [], ai, undo, replay }) => ({
   'arrancar (ms)': start, 'memoria (MB)': memory, 'deshacer con 10.000 cambios (ms)': undo, 'juntar 10.000 cambios compartidos (ms)': replay,
   ...Object.fromEntries(sizes.flatMap(({ cards, open, live, save }) => [[`abrir, ${cards} tarjetas (ms)`, open], [`ver un cambio, ${cards} tarjetas (ms)`, live], [`guardar, ${cards} tarjetas (ms)`, save]])),
-  'IA: el tablero (caracteres)': ai.board, 'IA: sus tarjetas (caracteres)': ai.search, 'IA: todo (caracteres)': ai.full,
+  ...Object.fromEntries(archived.map((x) => [`ver un cambio, ${x.cards} y ${x.archived} archivadas (ms)`, x.live])),
+  'IA: al conectarse (caracteres)': ai.connect, 'IA: el tablero (caracteres)': ai.board, 'IA: sus tarjetas (caracteres)': ai.search, 'IA: todo (caracteres)': ai.full,
 });
 
 // Lo que ha empeorado mucho: más de la mitad, y más de 20, que en lo que tarda poco es ruido. null si no se puede comparar.

@@ -30,7 +30,7 @@ const GUIDE_TEXTS = {
     gWindow: 'En su propia ventana', gWindowHelp: 'Atalaya se abre como un programa más, sin pestañas ni barra de direcciones. Usa Edge o Chrome, que ya tienes, y se nota la próxima vez que la abras.', gWindowOn: 'Abrir Atalaya en su propia ventana',
     gStartup: 'Abrir al encender el equipo', gMenu: 'En el menú de aplicaciones', gMenuHelp: 'Un icono de Atalaya entre tus programas. Al abrirlo se pone en marcha, si no lo estaba, y se abre en el navegador.', gStartupHelp: 'Atalaya arranca sola cuando entras en tu usuario, sin abrir ninguna ventana. Así tu IA la encuentra siempre en marcha.', gActivate: 'Activar', gActivated: 'Activado',
     gRemove: 'Quitar', gOldIcon: 'Tiene el logo anterior', gNewIcon: 'Poner el nuevo', gOther: 'Abre la Atalaya de otra carpeta', gUseThis: 'Que abra esta', gMove: 'Si mueves la carpeta de Atalaya a otro sitio, ábrela desde allí, vuelve aquí y pulsa «Que abra esta».',
-    gData: 'Tus datos', gDataHelp: 'Están en {0}, aparte de la carpeta de Atalaya: puedes cambiarla por una versión nueva sin perder nada.', gCopyPath: 'Copiar la ruta',
+    gData: 'Tus datos', gDataHelp: 'Están en {0}, aparte de la carpeta de Atalaya: puedes cambiarla por una versión nueva sin perder nada.', gCopyPath: 'Copiar la ruta', gCopies: 'Guardar una copia al día de los tableros que cambien: las 7 últimas, en «backups»',
     gInstall: 'Instalar otra', gInstallHelp: 'Sirve para extensiones y para paquetes. Verás qué es y de quién antes de que se instale nada.', gInstallFile: 'Elegir un fichero .zip', gInstallDrop: 'O suéltalo aquí', gInstallOr: 'O desde GitHub o una carpeta', gInstallNotZip: 'Elige un fichero .zip', gInstallBig: 'El fichero pasa de 20 MB', gInstallPath: 'Para copiar una ruta en Windows: clic derecho en la carpeta o el .zip y «Copiar como ruta de acceso».', gInstallPrivate: 'Un repositorio privado se lee con tu sesión de «gh», si la tienes. Atalaya no guarda ninguna clave.', gInstallList: 'Ver las publicadas', gInstallUrl: 'Dirección en GitHub o ruta', gInstallLook: 'Ver qué es', gInstallTitle: '¿Instalar «{0}»?', gInstallAgain: '¿Actualizar «{0}»?',
     gInstallText: 'De {0}, versión {1}, {2}.', gCommit: 'commit {0}', gPrint: 'huella {0}', gInstallBrings: 'Trae estas extensiones: {0}.', gInstallTrust: 'Una extensión es un programa: puede leer y cambiar tus tableros y los ficheros de tu usuario. Sigue solo si te fías de quien la publica.', gInstallOther: 'Sustituye a la que tienes, que es de {0}.', gSigned: 'Firmada con la clave {0}.', gSignedSame: 'Firmada con la misma clave que la que tienes.', gPublisher: 'Cuidado: la que tienes la publicó otra persona. Puede haber cambiado de manos o que alguien se haga pasar por ella. Pregunta a quien te la dio antes de seguir.', xKey: 'Firma {0}',
     gInstallOk: 'Instalar', gInstalled: '«{0}» está instalada: actívala aquí cuando quieras.', pInstalled: '«{0}» está instalado: crea un tablero con él o añádelo a este.', gUpToDateExt: 'Ya tienes lo último de «{0}».', gFrom: 'De {0} · {1}', gFromFolder: 'Puesta a mano en la carpeta de extensiones', gExtUpdate: 'Buscar cambios', gExtRemove: 'Desinstalar', gExtRemoveTitle: '¿Desinstalar «{0}»?', gExtRemoveText: 'Lo que haya guardado en tus tableros se conserva, por si la instalas otra vez.',
@@ -38,6 +38,7 @@ const GUIDE_TEXTS = {
     gUpdatesCheck: 'Buscar ahora', gUpdatesNow: 'Actualizar ahora', gUpdatesWait: 'Actualizando: la página se recargará sola…', gUpdatesNews: 'Verla en GitHub', gNews: 'Novedades de esta versión', gNewsTitle: 'Novedades de la {0}', gNewsAll: 'Las de todas las versiones',
     dTitle: 'Diagnóstico', dHelp: 'Revisa tus datos, la versión, las extensiones, los programas que necesitan y la conexión con las IA, y te dice qué hacer. No cambia nada.', dRun: 'Revisar ahora', dOk: 'Bien', dWarn: 'Atención', dBad: 'Falla', dNone: 'Todo está bien.', dSome: 'Cosas por mirar: {0}.',
     dReport: 'Informe para avisar de un fallo', dReportHelp: 'Cópialo al avisar de un fallo. No lleva títulos de tarjetas ni de tableros, ni rutas, ni tu nombre, ni las extensiones privadas.', dCopy: 'Copiar el informe',
+    dBoard: 'No se puede leer el tablero «{0}». Para recuperarlo, cierra Atalaya y copia {2}, que es su última copia, en el lugar de {1}. No borres nada antes.', dBoardAlone: 'No se puede leer el tablero «{0}» y no tiene ninguna copia aquí. Si guardaste tú una, cierra Atalaya y ponla en el lugar de {1}. No lo borres: quizá se pueda arreglar.', dHistory: 'En el historial de «{0}» no se pueden leer estas líneas: {1}, seguramente por un corte de luz. Se saltan: el tablero está bien y no tienes que hacer nada.',
     dData: 'Tus datos se leen y se escriben bien. Tableros: {0}; tarjetas: {1}.', dDataLocked: 'No se puede escribir en la carpeta de tus datos: mira sus permisos, o si otro programa la tiene bloqueada. Hasta entonces no se guarda nada.', dDataSpace: 'Quedan {0} MB libres en el disco de tus datos: libera espacio.',
     dVersionStore: 'Tienes la versión {0}. Microsoft Store la actualiza.', dVersion: 'Tienes la última versión, la {0}.', dVersionUnknown: 'Tienes la versión {0}. No se ha mirado si hay otra: puedes hacerlo en «Actualizaciones».', dVersionOld: 'Tienes la {0} y ya está la {1}: actualiza en «Actualizaciones».', dUpdateError: 'La última vez no se pudo actualizar: {0}.',
     dExt: 'Las extensiones funcionan. Disponibles: {0}.', dExtBroken: '«{0}» no funciona: {1}. Busca una versión nueva o desinstálala en «Extensiones».', dExtOld: '«{0}» está obsoleta: su ficha, en «Extensiones», dice qué usar.', dExtMissing: 'Un tablero usa «{0}», que no está en este equipo: instálala, o quítala en los ajustes del tablero.',
@@ -102,7 +103,7 @@ const GUIDE_TEXTS = {
     gWindow: 'In its own window', gWindowHelp: 'Atalaya opens like any other program, without tabs or an address bar. It uses Edge or Chrome, which you already have, and you will see it the next time you open Atalaya.', gWindowOn: 'Open Atalaya in its own window',
     gStartup: 'Open when the computer starts', gMenu: 'In the applications menu', gMenuHelp: 'An Atalaya icon among your programs. Opening it starts Atalaya, if it was not running, and opens it in the browser.', gStartupHelp: 'Atalaya starts when you sign in to your user, with no window. That way your AI always finds it running.', gActivate: 'Enable', gActivated: 'Enabled',
     gRemove: 'Remove', gOldIcon: 'It has the old logo', gNewIcon: 'Use the new one', gOther: 'Opens the Atalaya of another folder', gUseThis: 'Make it open this one', gMove: 'If you move the Atalaya folder somewhere else, open it from there, come back here and press "Make it open this one".',
-    gData: 'Your data', gDataHelp: 'It is in {0}, apart from the Atalaya folder: you can replace that folder with a new version and lose nothing.', gCopyPath: 'Copy the path',
+    gData: 'Your data', gDataHelp: 'It is in {0}, apart from the Atalaya folder: you can replace that folder with a new version and lose nothing.', gCopyPath: 'Copy the path', gCopies: 'Keep one copy a day of the boards that change: the last 7, in "backups"',
     gInstall: 'Install another', gInstallHelp: 'It works for extensions and for packages. You will see what it is and whose before anything is installed.', gInstallFile: 'Choose a .zip file', gInstallDrop: 'Or drop it here', gInstallOr: 'Or from GitHub or a folder', gInstallNotZip: 'Choose a .zip file', gInstallBig: 'The file is larger than 20 MB', gInstallPath: 'To copy a path in Windows: right click on the folder or the .zip and "Copy as path".', gInstallPrivate: 'A private repository is read with your session of "gh", if you have one. Atalaya keeps no key.', gInstallList: 'See the published ones', gInstallUrl: 'Address on GitHub or path', gInstallLook: 'See what it is', gInstallTitle: 'Install "{0}"?', gInstallAgain: 'Update "{0}"?',
     gInstallText: 'From {0}, version {1}, {2}.', gCommit: 'commit {0}', gPrint: 'fingerprint {0}', gInstallBrings: 'It brings these extensions: {0}.', gInstallTrust: 'An extension is a program: it can read and change your boards and the files of your user. Go on only if you trust whoever publishes it.', gInstallOther: 'It replaces the one you have, which is from {0}.', gSigned: 'Signed with the key {0}.', gSignedSame: 'Signed with the same key as the one you have.', gPublisher: 'Careful: the one you have was published by someone else. It may have changed hands, or someone may be posing as them. Ask whoever gave it to you before going on.', xKey: 'Signature {0}',
     gInstallOk: 'Install', gInstalled: '"{0}" is installed: turn it on here when you want.', pInstalled: '"{0}" is installed: make a board with it or add it to this one.', gUpToDateExt: 'You already have the latest of "{0}".', gFrom: 'From {0} · {1}', gFromFolder: 'Put by hand in the extensions folder', gExtUpdate: 'Look for changes', gExtRemove: 'Uninstall', gExtRemoveTitle: 'Uninstall "{0}"?', gExtRemoveText: 'What it has saved in your boards is kept, in case you install it again.',
@@ -110,6 +111,7 @@ const GUIDE_TEXTS = {
     gUpdatesCheck: 'Look now', gUpdatesNow: 'Update now', gUpdatesWait: 'Updating: the page will reload on its own…', gUpdatesNews: 'See it on GitHub', gNews: 'What is new in this version', gNewsTitle: 'What is new in {0}', gNewsAll: 'All the versions',
     dTitle: 'Check-up', dHelp: 'It looks at your data, the version, the extensions, the programs they need and the connection with AI apps, and tells you what to do. It changes nothing.', dRun: 'Check now', dOk: 'Fine', dWarn: 'Attention', dBad: 'Fails', dNone: 'Everything is fine.', dSome: 'Things to look at: {0}.',
     dReport: 'Report for telling us about a problem', dReportHelp: 'Copy it when you report a problem. It has no titles of cards or boards, no paths, no name of yours and no private extensions.', dCopy: 'Copy the report',
+    dBoard: 'The board "{0}" cannot be read. To get it back, close Atalaya and copy {2}, its last copy, in the place of {1}. Do not delete anything before.', dBoardAlone: 'The board "{0}" cannot be read and has no copy here. If you kept one, close Atalaya and put it in the place of {1}. Do not delete that file: perhaps it can be mended.', dHistory: 'In the history of "{0}" these lines cannot be read: {1}, probably because of a power cut. They are skipped: the board is fine and you do not have to do anything.',
     dData: 'Your data is read and written well. Boards: {0}; cards: {1}.', dDataLocked: 'The folder of your data cannot be written: look at its permissions, or whether another program has it locked. Until then nothing is saved.', dDataSpace: '{0} MB are left on the disk of your data: free some space.',
     dVersionStore: 'You have version {0}. Microsoft Store updates it.', dVersion: 'You have the latest version, {0}.', dVersionUnknown: 'You have version {0}. Nobody has looked for a newer one: you can, in "Updates".', dVersionOld: 'You have {0} and {1} is out: update in "Updates".', dUpdateError: 'The last update could not be done: {0}.',
     dExt: 'The extensions work. Available: {0}.', dExtBroken: '"{0}" does not work: {1}. Look for a newer version or uninstall it in "Extensions".', dExtOld: '"{0}" is obsolete: its page, in "Extensions", says what to use.', dExtMissing: 'A board uses "{0}", which is not on this computer: install it, or remove it in the board settings.',
@@ -586,11 +588,11 @@ async function removeExtension(x) {
   $('extList').querySelector('[aria-current=true]')?.focus();
 }
 
-function windowChoice() {
-  const box = Object.assign(el('input'), { type: 'checkbox', checked: Boolean(prefs.ownWindow) });
-  box.addEventListener('change', () => { prefs.ownWindow = box.checked; savePrefs(); });
+function prefChoice(name, text, checked) {
+  const box = Object.assign(el('input'), { type: 'checkbox', checked });
+  box.addEventListener('change', () => { prefs[name] = box.checked; savePrefs(); });
   const label = el('label', 'check');
-  label.append(box, el('span', '', t('gWindowOn')));
+  label.append(box, el('span', '', text));
   return label;
 }
 
@@ -615,11 +617,11 @@ function guideComputer() {
       ...(store ? [] : [guidePanel(t(place), t(`${place}Help`), ...actions('desktop', 'gCreate', 'gCreated'))]),
       guidePanel(t('gStartup'), t('gStartupHelp'), ...actions('startup', 'gActivate', 'gActivated')),
     );
-    if (guideSetup.canWindow) grid.append(guidePanel(t('gWindow'), t('gWindowHelp'), windowChoice()));
+    if (guideSetup.canWindow) grid.append(guidePanel(t('gWindow'), t('gWindowHelp'), prefChoice('ownWindow', t('gWindowOn'), Boolean(prefs.ownWindow))));
   }
   grid.append(
     updatesPanel(guideSetup.update),
-    guidePanel(t('gData'), t('gDataHelp', guideSetup.dataDir), button(t('gCopyPath'), () => copy(guideSetup.dataDir, t('gCopied')))),
+    guidePanel(t('gData'), t('gDataHelp', guideSetup.dataDir), prefChoice('copies', t('gCopies'), prefs.copies !== false), button(t('gCopyPath'), () => copy(guideSetup.dataDir, t('gCopied')))),
   );
   grid.append(guidePanel(t('dTitle'), t('dHelp'), button(t('dRun'), () => run(openDiagnosis()))));
   if (!$('closeBtn').hidden) grid.append(guidePanel(t('closeApp'), t('closeAppHelp'), button(t('closeApp'), () => run(closeApp()))),
@@ -654,7 +656,7 @@ async function openDiagnosis() {
     const item = el('li');
     // Un dato puede ser el nombre de una extensión, que se dice por su título, o un mensaje del servidor.
     const say = (x) => (catalog[x] ? aboutExtension(catalog[x]).title : fromServer(String(x)));
-    item.append(el('span', `chip tone-${tone}`, `${mark} ${t(word)}`), el('span', '', t(id, ...args.map(say))));
+    item.append(el('span', `chip tone-${tone}`, `${mark} ${t(word)}`), el('span', 'wrap', t(id, ...args.map(say))));
     return item;
   };
   const order = Object.keys(tones).reverse();

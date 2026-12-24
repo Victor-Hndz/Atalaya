@@ -80,6 +80,8 @@ test('tools/list has every tool with a JSON input schema', async () => {
     assert.ok(t.description, t.name);
   }
   assert.deepEqual(tools.find((t) => t.name === 'update_card').inputSchema.required, ['board', 'card', 'version']);
+  // La IA lo lee entero en cada conversación. Si pasa de aquí, que sea por algo que lo valga.
+  assert.ok(JSON.stringify(tools).length < 17000, `${JSON.stringify(tools).length} characters`);
 });
 
 test('a card is created, found, moved to a position and edited with its version', async () => {
