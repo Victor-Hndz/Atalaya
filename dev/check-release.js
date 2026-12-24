@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { HEADER, readKey } = require('../app/key.js');
 const { createUpdater } = require('../app/update.js');
 const { version, repository } = require('../package.json');
 
@@ -39,7 +40,7 @@ async function checkRelease({ expected = version, request = withToken, tries = 1
     execFileSync(node, [path.join(root, 'app', 'launch.js'), '--no-open', '--port', String(PORT), '--data', path.join(temp, 'datos')], { stdio: 'inherit' });
     const url = `http://127.0.0.1:${PORT}/api/app`;
     const app = await (await fetch(url)).json();
-    await fetch(`${url}/stop`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    await fetch(`${url}/stop`, { method: 'POST', headers: { 'content-type': 'application/json', [HEADER]: readKey(path.join(temp, 'datos')) }, body: '{}' });
     assert.equal(app.version, expected);
     for (let i = 0; i < 50 && await fetch(url).then(() => true, () => false); i++) await wait(100);
     return found.latest.url;

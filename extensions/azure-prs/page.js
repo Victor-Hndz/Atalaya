@@ -34,7 +34,7 @@
     if (pr.merge === 'conflicts') head.append(ctx.el('span', 'chip tone-bad', tx(ctx, 'conflicts')));
     if (pr.draft) head.append(ctx.el('span', 'chip', tx(ctx, 'draft')));
     head.append(ctx.el('span', 'spacer'));
-    if (pr.url) head.append(Object.assign(ctx.el('a', '', tx(ctx, 'open')), { href: pr.url, target: '_blank', rel: 'noopener noreferrer' }));
+    if (/^https:/.test(pr.url)) head.append(Object.assign(ctx.el('a', '', tx(ctx, 'open')), { href: pr.url, target: '_blank', rel: 'noopener noreferrer' }));
     node.append(head, ctx.el('h3', '', pr.title || '—'));
     if (pr.repo || pr.source) node.append(ctx.el('div', 'subline', [pr.project, pr.repo].filter(Boolean).join(' / ') + (pr.source ? ` · ${pr.source} → ${pr.target}` : '')));
     if (pr.policies?.length || pr.votes?.total) {
@@ -150,7 +150,7 @@
     title.append(ctx.el('span', '', item.title || '—'), ...marks, ...itemCards(ctx, item));
     const buttons = ctx.el('span', 'row');
     buttons.append(...actions);
-    if (item.url) buttons.append(Object.assign(ctx.el('a', '', tx(ctx, 'open')), { href: item.url, target: '_blank', rel: 'noopener noreferrer' }));
+    if (/^https:/.test(item.url)) buttons.append(Object.assign(ctx.el('a', '', tx(ctx, 'open')), { href: item.url, target: '_blank', rel: 'noopener noreferrer' }));
     row.append(ctx.el('b', '', item.key), title, buttons, ctx.el('span', 'sub', sub));
     return row;
   }
@@ -233,7 +233,7 @@
       for (const item of items) {
         const row = ctx.el('li', 'row');
         row.append(ctx.el('b', '', item.key), ctx.el('span', '', [item.type, item.title, item.state].filter(Boolean).join(' · ')), ctx.el('span', 'spacer'));
-        if (item.url) row.append(Object.assign(ctx.el('a', '', tx(ctx, 'open')), { href: item.url, target: '_blank', rel: 'noopener noreferrer' }));
+        if (/^https:/.test(item.url)) row.append(Object.assign(ctx.el('a', '', tx(ctx, 'open')), { href: item.url, target: '_blank', rel: 'noopener noreferrer' }));
         list.append(row);
       }
       node.append(ctx.el('small', 'muted', tx(ctx, 'workItems')), list);

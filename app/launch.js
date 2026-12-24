@@ -13,6 +13,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { openInBrowser, openPage } = require('./browser.js');
+const { HEADER, keyOf, linkTo } = require('./key.js');
 const { newer } = require('./update.js');
 const { version } = require('../package.json');
 
@@ -49,13 +50,15 @@ async function start(port, dataDir) {
   throw new Error(fs.readFileSync(logFile, 'utf8').trim() || 'El servidor no ha contestado a tiempo. / The server did not answer in time.');
 }
 
-/** @param {{ port?: number, dataDir?: string, open?: (url: string) => void }} [options] */
+// open: false no abre nada; una función recibe la dirección con el pase que da la clave a la página (key.js).
+/** @param {{ port?: number, dataDir?: string, open?: false | ((url: string) => void) }} [options] */
 async function launch({ port = 6431, dataDir = path.join(os.homedir(), '.atalaya'), open } = {}) {
   const data = path.resolve(dataDir);
   let ports = await Promise.all(Array.from({ length: PORTS }, (_, i) => probe(port + i)));
   let running = ports.find((p) => p.name && path.relative(p.dataDir, data) === '');
   if (running?.canStop && newer(version, running.version)) {
-    await fetch(`${running.url}api/app/stop`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    const key = await keyOf(running.url);
+    await fetch(`${running.url}api/app/stop`, { method: 'POST', headers: { 'content-type': 'application/json', ...(key && { [HEADER]: key }) }, body: '{}' });
     for (let i = 0; i < 100 && !(await probe(running.port)).free; i++) await wait(100);
     ports = [await probe(running.port), ...ports];
     running = null;
@@ -65,8 +68,10 @@ async function launch({ port = 6431, dataDir = path.join(os.homedir(), '.atalaya
     if (!free) throw new Error(`Los puertos ${port} a ${port + PORTS - 1} están ocupados. / Ports ${port} to ${port + PORTS - 1} are in use.`);
     running = await start(free.port, data);
   }
-  if (open) open(running.url);
-  else openPage(running.url, data);
+  if (open === false) return running;
+  const link = await linkTo(running.url);
+  if (open) open(link);
+  else openPage(link, data);
   return running;
 }
 
@@ -86,11 +91,11 @@ module.exports = { launch, showError };
 if (require.main === module || !require.main) {
   const args = process.argv.slice(1);
   const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-  const open = args.includes('--no-open') ? () => {} : undefined;
+  const open = args.includes('--no-open') ? false : undefined;
   // Sin nombre, o con otra opción detrás, es el de compose.yaml a secas.
   const environment = async (name = '') => {
     const env = await require('./docker.js').openEnvironment(name.startsWith('--') ? '' : name);
-    (open ?? openInBrowser)(env.url);
+    if (open !== false) openInBrowser(env.link);
     return env;
   };
   (args.includes('--docker') ? environment(option('--docker')) : launch({ port: Number(option('--port') ?? 6431), dataDir: option('--data'), open }))

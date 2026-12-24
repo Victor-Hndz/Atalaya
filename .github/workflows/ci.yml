@@ -64,20 +64,28 @@ jobs:
           docker compose up -d --build --wait
           curl -fsS http://127.0.0.1:6431/api/app | grep '"name":"atalaya"'
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: example.com' http://127.0.0.1:6431/api/app)" = 403
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:6431/api/boards)" = 401
           test "$(docker port atalaya)" = "6431/tcp -> 127.0.0.1:6431"
+          docker exec atalaya node app/key.js | grep '^http://127.0.0.1:6431/#ticket='
       - name: Los tableros siguen al cambiar de contenedor y el MCP contesta
         run: |
-          curl -fsS -X POST -H 'content-type: application/json' -d '{"title":"Persiste"}' http://127.0.0.1:6431/api/boards
+          key="x-atalaya-key: $(docker exec atalaya cat /home/node/.atalaya/key)"
+          curl -fsS -X POST -H "$key" -H 'content-type: application/json' -d '{"title":"Persiste"}' http://127.0.0.1:6431/api/boards
           docker compose down
           docker compose up -d --wait
-          curl -fsS http://127.0.0.1:6431/api/boards | grep Persiste
+          curl -fsS -H "$key" http://127.0.0.1:6431/api/boards | grep Persiste
           echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | docker exec -i atalaya node /app/mcp/atalaya-mcp.js | grep list_boards
       - name: Otro entorno convive con el primero y es otro
         run: |
           node app/launch.js --docker pruebas --no-open
-          curl -fsS http://127.0.0.1:6441/api/app | grep '"environment":{"name":"pruebas","test":false}'
-          curl -fsS http://127.0.0.1:6431/api/app | grep '"environment":null'
-          ! curl -fsS http://127.0.0.1:6441/api/boards | grep Persiste
+          key="x-atalaya-key: $(docker exec atalaya cat /home/node/.atalaya/key)"
+          other="x-atalaya-key: $(docker exec atalaya-pruebas cat /home/node/.atalaya/key)"
+          test "$key" != "$other"
+          docker exec atalaya-pruebas node app/key.js | grep '^http://127.0.0.1:6441/#ticket='
+          curl -fsS -H "$other" http://127.0.0.1:6441/api/app | grep '"environment":{"name":"pruebas","test":false}'
+          curl -fsS -H "$key" http://127.0.0.1:6431/api/app | grep '"environment":null'
+          curl -fsS -H "$other" http://127.0.0.1:6441/api/boards > otros.json
+          ! grep Persiste otros.json
       - if: failure()
         run: docker compose logs
 

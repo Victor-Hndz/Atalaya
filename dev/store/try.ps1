@@ -16,7 +16,9 @@ function Wait-Page($address) {
   for ($i = 0; $i -lt 60; $i++) { try { return Invoke-RestMethod "$address/api/app" } catch { Start-Sleep -Milliseconds 500 } }
   throw "Atalaya no contesta en $address"
 }
-function Stop-Page($address) { Invoke-RestMethod "$address/api/app/stop" -Method Post -Body '{}' @json | Out-Null; Start-Sleep 1 }
+# La clave de la API esta en la carpeta de datos (app/key.js).
+function Get-Key($address) { @{ 'x-atalaya-key' = (Get-Content (Join-Path (Invoke-RestMethod "$address/api/app").dataDir 'key') -Raw).Trim() } }
+function Stop-Page($address) { Invoke-RestMethod "$address/api/app/stop" -Method Post -Body '{}' -Headers (Get-Key $address) @json | Out-Null; Start-Sleep 1 }
 
 if (Get-AppxPackage $identity.name) { throw "$($identity.name) ya esta instalada: quitala antes" }
 try {
@@ -40,16 +42,17 @@ try {
   & $alias -e "require(process.execPath+'/../../app/launch.js')" -- --no-open --port 6457 --data $data
   $app = Wait-Page $url
   Assert "contesta la $($app.version) con sus datos" ($app.dataDir -eq $data -and "$($app.version).0" -eq $package.Version)
-  $setup = Invoke-RestMethod "$url/api/app/setup"
+  $key = Get-Key $url
+  $setup = Invoke-RestMethod "$url/api/app/setup" -Headers $key
   Assert 'sabe que la actualiza la Store' ($setup.update.kind -eq 'store')
-  Invoke-RestMethod "$url/api/boards" -Method Post -Body '{"title":"Tienda"}' @json | Out-Null
+  Invoke-RestMethod "$url/api/boards" -Method Post -Body '{"title":"Tienda"}' -Headers $key @json | Out-Null
   $entry = $setup.ai.config.mcpServers.atalaya
   $env:ATALAYA_URL = $entry.env.ATALAYA_URL
   $answer = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_boards","arguments":{}}}' | & $entry.command $entry.args
   Assert 'una IA ve los tableros con la entrada que se le da' ("$answer" -match 'Tienda')
 
   if ($env:CI) {
-    $state = Invoke-RestMethod "$url/api/app/shortcuts/startup" -Method Put -Body '{"on":true}' @json
+    $state = Invoke-RestMethod "$url/api/app/shortcuts/startup" -Method Put -Body '{"on":true}' -Headers $key @json
     Assert 'crea el arranque con el equipo' ($state.shortcuts.startup -eq 'here')
     Stop-Page $url
     Start-Process (Join-Path ([Environment]::GetFolderPath('Startup')) 'Atalaya.lnk')

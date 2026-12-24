@@ -2,7 +2,7 @@
 'use strict';
 // Servidor de Atalaya: sirve la página y guarda cada tablero en <datos>/boards/<id>.json, del que es el único escritor.
 // Cada escritura queda en <datos>/boards/<id>.history.jsonl con quién, cuándo y el estado antes y después.
-// Solo escucha en 127.0.0.1 y rechaza cualquier Host que no sea local.
+// Solo escucha en 127.0.0.1, rechaza cualquier Host que no sea local y pide la clave de la carpeta de datos (app/key.js).
 //
 //   node core/server.js [--port 6431] [--data ~/.atalaya]
 
@@ -14,9 +14,10 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { version: VERSION, homepage: HOMEPAGE, repository: REPOSITORY, bugs: BUGS } = require('../package.json');
-const { findBrowser } = require('../app/browser.js');
+const { findBrowser, openPage } = require('../app/browser.js');
 const { createConnector } = require('../app/connect.js');
 const { createDesktop } = require('../app/desktop.js');
+const { HEADER, ensureKey, sameKey, proofOf, createTickets } = require('../app/key.js');
 const { createUpdater, relaunch, clean } = require('../app/update.js');
 const { createInstaller, readOrigin, isPrivate } = require('../app/install.js');
 const { notesOf } = require('../app/releases.js');
@@ -34,6 +35,8 @@ const EXTENSIONS = path.join(__dirname, '..', 'extensions');
 // Cada cuánto se miran las sueltas que ya han cumplido el plazo.
 const SWEEP_MINUTES = 10;
 const UPDATE_MINUTES = 10;
+// Lo mínimo entre dos ventanas abiertas desde la página sin clave: cualquiera del equipo puede pedirlas.
+const OPEN_MS = 5000;
 // Un .zip de 20 MB (el límite de app/install.js) en base64.
 const UPLOAD_BYTES = 28e6;
 
@@ -379,7 +382,7 @@ async function readJson(req, limit = 4e6) {
 }
 
 // options: timers (false en los tests: las tareas periódicas solo corren con runTasks), now (reloj) y services (p. ej. az falso),
-// que llegan a las extensiones en su contexto.
+// que llegan a las extensiones en su contexto. key es la clave de la API: sin ella no se pide ninguna (tests, demo y recorrido).
 /** @param {string} dataDir @param {Record<string, any>} [options] */
 function createServer(dataDir, options = {}) {
   const clients = new Set();
@@ -392,6 +395,9 @@ function createServer(dataDir, options = {}) {
   const desktop = createDesktop({ folders: options.folders, home: options.home, dataDir, container: options.container });
   const updater = createUpdater({ repository: REPOSITORY?.url, container: options.container, ...options.update });
   const uninstaller = createUninstaller({ dataDir, desktop, connector, container: options.container, ...options.uninstall });
+  const { key = '' } = options;
+  const tickets = createTickets();
+  let openedAt = 0;
   const reply = (res, status, body) => {
     res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
     res.end(JSON.stringify(body));
@@ -576,10 +582,27 @@ function createServer(dataDir, options = {}) {
 
   // La aplicación en este equipo: quién contesta (para el lanzador), accesos directos, conexión con las IA y cierre.
   /** @param {http.IncomingMessage} req @param {http.ServerResponse} res @param {string[]} parts */
-  const appRoute = async (req, res, [what, id]) => {
+  const appRoute = async (req, res, [what, id], unlocked = true, nonce = /** @type {string | null} */ (null)) => {
     const url = `http://127.0.0.1:${portOf()}`;
     const setup = async () => ({ dataDir, folder: path.join(__dirname, '..'), system: process.platform, canWindow: Boolean(findBrowser()), shortcuts: await desktop.list().catch(() => null), ai: connector.list(url), update: updater.state() });
     const route = `${req.method} ${[what, id && ':'].filter(Boolean).join('/')}`;
+    // Sin clave: que está, para el lanzador, el MCP y la página que aún no la tiene, y cómo conseguirla. dataDir: dónde leerla.
+    if (!unlocked) {
+      if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, dataDir, canStop: Boolean(options.onStop), locked: true, canOpen: Boolean(options.onStop), container: options.container ?? '', proof: proofOf(key, nonce) });
+      if (route === 'POST key') {
+        if (!tickets.take((await readJson(req)).ticket)) throw httpError('that link has already been used or is too old', 403);
+        return reply(res, 200, { key });
+      }
+      // La abre el servidor en el navegador de su dueño, con un pase: quien lo pida desde otra cuenta o un contenedor no recibe nada.
+      if (route === 'POST open' && options.onStop) {
+        await readJson(req);
+        if (Date.now() - openedAt < OPEN_MS) throw httpError('it has just been opened', 429);
+        openedAt = Date.now();
+        (options.openPage ?? openPage)(`${url}/#ticket=${tickets.give()}`, dataDir);
+        return reply(res, 200, {});
+      }
+      throw locked();
+    }
     if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, homepage: HOMEPAGE, repository: REPOSITORY?.url, bugs: BUGS?.url, dataDir, canStop: Boolean(options.onStop), environment: options.environment ?? null, update: updater.state().latest?.version ?? '' });
     if (route === 'GET setup') return reply(res, 200, await setup());
     if (route === 'GET notes') return reply(res, 200, { version: VERSION, notes: notesOf(VERSION) });
@@ -599,6 +622,9 @@ function createServer(dataDir, options = {}) {
       connector.set(id, body.on === true, url);
       return reply(res, 200, await setup());
     }
+    if (route === 'POST ticket') return reply(res, 200, { ticket: tickets.give() });
+    // Con la clave de antes todavía en el navegador, el enlace del lanzador también vale.
+    if (route === 'POST key' && tickets.take(body.ticket)) return reply(res, 200, { key });
     if (route === 'POST extensions') return reply(res, 200, await installExtension(body));
     if (route === 'DELETE extensions/:' || route === 'DELETE packages/:') {
       uninstall(what === 'packages' ? 'package' : 'extension', id);
@@ -626,34 +652,45 @@ function createServer(dataDir, options = {}) {
     throw httpError('route not found', 404);
   };
 
+  const locked = () => httpError(`the key is missing or wrong: it is in the file "key" of the data folder, and goes in the header ${HEADER}. An AI app that was open while Atalaya was updated has to be restarted`, 401);
   const server = http.createServer(async (req, res) => {
     try {
       // Sin cabeceras CORS, solo con Host local y escrituras en JSON: otra web no puede leer ni escribir los tableros.
       if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host ?? '')) throw httpError('host not allowed', 403);
       const url = new URL(req.url ?? '/', 'http://127.0.0.1');
       if (req.method === 'GET' && url.pathname === '/') {
-        // Otra web no puede enseñarla dentro de un marco, para que alguien pulse aquí creyendo que pulsa allí.
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "frame-ancestors 'self'" });
-        return res.end(fs.readFileSync(PAGE));
+        // La página no ejecuta más código que el suyo y el de las extensiones, ni pide nada fuera del equipo. Otra web no puede enseñarla
+        // dentro de un marco, para que alguien pulse aquí creyendo que pulsa allí.
+        const nonce = crypto.randomBytes(16).toString('base64');
+        const policy = `default-src 'self'; script-src 'self' 'nonce-${nonce}'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'`;
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': policy });
+        return res.end(fs.readFileSync(PAGE, 'utf8').replace('<script>', `<script nonce="${nonce}">`));
       }
       if (req.method === 'GET' && SCRIPTS.includes(url.pathname)) {
         res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' });
         return res.end(fs.readFileSync(path.join(__dirname, 'page', url.pathname)));
       }
+      // Un script y un EventSource no llevan cabeceras: ahí la clave va en la dirección.
+      const unlocked = !key || sameKey(req.headers[HEADER] ?? (req.method === 'GET' && /^\/(api\/events$|ext\/)/.test(url.pathname) ? url.searchParams.get('key') : ''), key);
       if (req.method === 'GET' && url.pathname === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
         res.write('retry: 2000\n\n');
+        // Sin clave no se cuenta nada, pero se contesta: una página abierta con la versión anterior ve así que tiene que recargarse.
+        if (!unlocked) return;
         clients.add(res);
         return req.on('close', () => clients.delete(res));
       }
       // De una extensión, la página solo recibe su page.js.
       const page = /^\/ext\/([\w-]+)\/page\.js$/.exec(url.pathname);
+      if (!unlocked && page) throw locked();
       if (req.method === 'GET' && page && registry.get(page[1])?.pageFile) {
         res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' });
         return res.end(fs.readFileSync(registry.get(page[1]).pageFile));
       }
       const [api, ...parts] = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
       if (api !== 'api') throw httpError('route not found', 404);
+      if (parts[0] === 'app' && !unlocked) return await appRoute(req, res, parts.slice(1), false, url.searchParams.get('nonce'));
+      if (!unlocked) throw locked();
       if (parts[0] === 'boards' && parts[2] === 'ext') {
         const [status, result] = await extensionRoute(req, url, [parts[1], ...parts.slice(3)]);
         return reply(res, status, result);
@@ -662,7 +699,7 @@ function createServer(dataDir, options = {}) {
       if (req.method === 'GET' && ['extensions', 'packages'].includes(parts.join('/'))) return reply(res, 200, installed(parts[0]));
       return reply(res, ...core.handle(req.method ?? '', parts, url.searchParams, req.method === 'GET' ? {} : await readJson(req)));
     } catch (e) {
-      if (!e.status) console.error('Atalaya: %s %s:', req.method, req.url, e);
+      if (!e.status) console.error('Atalaya: %s %s:', req.method, req.url?.split('?')[0], e);
       return reply(res, e.status ?? 500, { error: e.message, ...e.extra });
     }
   });
@@ -707,7 +744,9 @@ if (require.main === module) {
     // En un contenedor (Dockerfile) no vale 127.0.0.1: nadie llegaría desde fuera. Quien lo limita a este equipo es compose.yaml.
     const container = args.includes('--container') ? process.env.ATALAYA_CONTAINER || 'atalaya' : '';
     const environment = process.env.ATALAYA_ENV ? { name: process.env.ATALAYA_ENV, test: Boolean(process.env.ATALAYA_TEST) } : null;
-    const server = createServer(dataDir, { onStop: container ? undefined : stop, container, environment });
+    // En Windows, un programa (gh, az, git) se busca antes en la carpeta actual que en el PATH: aquí no.
+    process.env.NoDefaultCurrentDirectoryInExePath = '1';
+    const server = createServer(dataDir, { key: ensureKey(dataDir), onStop: container ? undefined : stop, container, environment });
     server.once('error', (/** @type {NodeJS.ErrnoException} */ e) => {
       console.error(`Atalaya no arranca: ${e.code === 'EADDRINUSE' ? `el puerto ${port} está ocupado; elige otro con --port` : e.message}`);
       process.exit(1);

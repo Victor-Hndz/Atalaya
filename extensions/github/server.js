@@ -17,7 +17,7 @@ const PRS = 50;
 const PR_FIELDS = 'number,title,state,isDraft,isCrossRepository,url,headRefName,baseRefName,mergeable,reviewDecision,statusCheckRollup,createdAt,mergedAt,updatedAt,author';
 const RUN_FIELDS = 'databaseId,workflowName,displayTitle,status,conclusion,url,createdAt';
 const BAD = ['FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE', 'ACTION_REQUIRED', 'ERROR'];
-const REPO = /^(?:https?:\/\/github\.com\/|git@github\.com:)?([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/;
+const REPO = /^(?:https?:\/\/github\.com\/|git@github\.com:)?(\w[\w.-]*\/[\w.-]+?)(?:\.git)?\/?$/;
 const TEXTS = {
   es: { failing: 'falla la CI: {0}', conflicts: 'tiene conflictos con {0}', closed: 'cerrada sin fusionar' },
   en: { failing: 'CI fails: {0}', conflicts: 'has conflicts with {0}', closed: 'closed without merging' },
@@ -112,7 +112,8 @@ function apply(ctx, prs) {
 // Lo último leído de cada tablero, y la lectura en curso: dos a la vez son la misma.
 const memory = new Map();
 const running = new Map();
-const configured = (ctx) => ctx.board.extensions.github?.repo ?? '';
+// Puede venir de un tablero importado o compartido: solo un repositorio, nunca una opción de gh.
+const configured = (ctx) => REPO.exec(String(ctx.board.extensions.github?.repo ?? ''))?.[1] ?? '';
 
 function sync(ctx) {
   const id = ctx.board.id;

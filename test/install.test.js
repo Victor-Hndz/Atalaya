@@ -221,8 +221,10 @@ test('from a folder or a .zip: the same files are what gets installed, and it is
   assert.equal((await listed('casa')).version, '2');
   assert.equal((await api('DELETE', '/api/app/extensions/casa', {})).status, 200);
 
-  fs.writeFileSync(zip, zipOf({ '../fuera.txt': 'x', 'extension.json': { name: 'casa' } }));
-  assert.match((await look(zip)).body.error, /outside/);
+  for (const name of ['../fuera.txt', 'a/.. /.. /fuera.txt', 'a/.../fuera.txt', '/fuera.txt', 'C:/fuera.txt', 'fuera.txt:oculto', 'fuera.txt.']) {
+    fs.writeFileSync(zip, zipOf({ [name]: 'x', 'extension.json': { name: 'casa' } }));
+    assert.match((await look(zip)).body.error, /outside/, name);
+  }
   assert.equal(fs.existsSync(path.join(root, 'data', 'extensions', 'fuera.txt')), false);
   fs.writeFileSync(zip, 'no soy un zip, aunque lo parezca por el nombre');
   assert.match((await look(zip)).body.error, /damaged/);

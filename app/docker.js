@@ -9,6 +9,7 @@ const fs = require('node:fs');
 const net = require('node:net');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
+const { HEADER, KEY, keyOf, linkTo } = require('./key.js');
 const { version: VERSION } = require('../package.json');
 
 const ROOT = path.join(__dirname, '..');
@@ -44,9 +45,21 @@ const isFree = (port) => new Promise((ok) => {
 
 // lang: en qué idioma empieza un entorno nuevo. run, request y free se cambian en los tests, que nunca llaman a Docker.
 function createEnvironments({ lang: locale = Intl.DateTimeFormat().resolvedOptions().locale, run = runDocker, request = fetch, free = isFree } = {}) {
+  // La clave de un entorno está en su volumen: la lee Docker. Cambia si se vacía, y entonces la de antes no demuestra nada.
+  const keys = new Map();
+  const readFrom = (env) => async () => {
+    if (!keys.has(env.id)) keys.set(env.id, (await run(['exec', env.id, 'cat', '/home/node/.atalaya/key']).catch(() => '')).trim());
+    return KEY.test(keys.get(env.id)) ? keys.get(env.id) : '';
+  };
+  const withKey = async (env, work) => work().catch((e) => {
+    if (!keys.delete(env.id)) throw e;
+    return work();
+  });
+  const noAnswer = (env) => () => { throw fail(`${env.id} does not answer`); };
   const ask = async (env, route, body) => {
-    const options = body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
-    const res = await request(`${env.url}api/${route}`, { ...options, signal: AbortSignal.timeout(15000) }).catch(() => { throw fail(`${env.id} does not answer`); });
+    const key = await withKey(env, () => keyOf(env.url, { request, readFrom: readFrom(env) })).catch(noAnswer(env));
+    const headers = { 'content-type': 'application/json', ...(key && { [HEADER]: key }) };
+    const res = await request(`${env.url}api/${route}`, { headers, ...(body && { method: 'POST', body: JSON.stringify(body) }), signal: AbortSignal.timeout(15000) }).catch(noAnswer(env));
     const data = await res.json();
     if (!res.ok) throw fail(data.error ?? `${env.id} answered ${res.status}`, res.status);
     return data;
@@ -72,6 +85,11 @@ function createEnvironments({ lang: locale = Intl.DateTimeFormat().resolvedOptio
 
   return {
     find,
+    // La dirección que abre su página con la clave: vale una vez.
+    link: async (id) => {
+      const env = await find(id);
+      return withKey(env, () => linkTo(env.url, { request, readFrom: readFrom(env) })).catch(noAnswer(env));
+    },
     // Con la versión y los tableros de los que están en marcha.
     list: async () => Promise.all((await containers()).map(async (env) => {
       if (!env.running) return { ...env, version: '', boards: [] };
@@ -131,9 +149,9 @@ function createEnvironments({ lang: locale = Intl.DateTimeFormat().resolvedOptio
 
 // Para el lanzador: el que ya esté, o uno nuevo con ese nombre.
 async function openEnvironment(name, environments = createEnvironments()) {
-  const env = await environments.find(idOf(name)).catch((e) => { if (e.status !== 404) throw e; });
-  if (!env) return environments.create({ name });
-  return env.running ? env : environments.start(env.id);
+  const found = await environments.find(idOf(name)).catch((e) => { if (e.status !== 404) throw e; });
+  const env = !found ? await environments.create({ name }) : found.running ? found : await environments.start(found.id);
+  return { ...env, link: await environments.link(env.id) };
 }
 
 module.exports = { createEnvironments, openEnvironment, VERSION };

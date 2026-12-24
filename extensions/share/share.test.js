@@ -488,6 +488,12 @@ test('a board shared before private extensions existed keeps sending everything 
   const { share } = (await api('ana', 'POST', `/api/boards/${id}/ext/share/start`, { folder: place })).body;
   // Así quedaba la configuración entonces: sin la lista private.
   const { private: _, ...old } = share;
+  await new Promise((ok) => people.ana.server.close(ok));
+  const file = path.join(people.ana.dir, 'boards', `${id}.json`);
+  const board = JSON.parse(fs.readFileSync(file, 'utf8'));
+  board.extensions.share = old;
+  fs.writeFileSync(file, JSON.stringify(board));
+  await start('ana', 'Ana', 'pc1');
   await api('ana', 'PUT', `/api/boards/${id}/extensions`, { share: old, secreta: { planta: 'P-2' } });
   assert.match(JSON.stringify(entriesOf('ana', share.id, place)), /P-2/);
 });
@@ -570,4 +576,14 @@ test('a board shared by an earlier version, not encrypted, still works and can b
   assert.equal((await ask('forget')).status, 200);
   assert.deepEqual(fs.readdirSync(place), [done.id]);
   assert.equal((await read('luis', luis)).views.share.old, false);
+});
+
+test('where a board is shared is only changed from its panel: not by a package, an AI nor a call to the extensions', async () => {
+  const id = await newBoard('ana', 'Mío');
+  const place = path.join(root, 'de-otro');
+  fs.mkdirSync(place);
+  const res = await api('ana', 'PUT', `/api/boards/${id}/extensions`, { share: { folder: place, id: 'x' } });
+  assert.deepEqual([res.status, res.body.error], [400, 'the settings of share are only changed from its own panel']);
+  await sync('ana');
+  assert.deepEqual(fs.readdirSync(place), []);
 });

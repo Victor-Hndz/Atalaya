@@ -47,15 +47,18 @@ function parseAzOutput(bytes) {
   return text ? JSON.parse(text) : null;
 }
 
-// En Windows az es un .cmd y solo arranca con shell: cada argumento va entre comillas, y el que podría salirse de ellas no se manda. La
-// organización y las direcciones pueden venir de un tablero importado o compartido. De «%» solo vale el de una dirección (%2F).
-function commandLine(args) {
-  const unsafe = args.find((a) => /["\r\n\0]|%(?![0-9a-f]{2})/i.test(a));
-  if (unsafe !== undefined) throw new Error(`not allowed in an az command: ${unsafe}`);
-  return `az ${args.map((a) => `"${a}"`).join(' ')}`;
+// La organización, los proyectos y las direcciones pueden venir de un tablero importado o compartido, y az manda la credencial del
+// usuario a la dirección que se le dé: solo a Azure DevOps. No vale lo que se saldría de sus comillas en Windows, ni lo que az leería de
+// un fichero (@ruta). De «%» solo vale el de una dirección (%2F).
+const AZURE = /^https:\/\/(dev\.azure\.com|[a-z0-9][a-z0-9-]*\.visualstudio\.com)(\/|$)/i;
+function checkArgs(args) {
+  const bad = args.find((a, i) => /["\r\n\0]|^@|%(?![0-9a-f]{2})/i.test(a) || (['--url', '--organization'].includes(args[i - 1]) && !AZURE.test(a)));
+  if (bad !== undefined) throw new Error(`not allowed in an az command: ${bad}`);
+  return args.map(String);
 }
 
-function runAz(args) {
+function runAz(input) {
+  const args = checkArgs(input);
   const options = { maxBuffer: 64 * 1024 * 1024, windowsHide: true, encoding: 'buffer' };
   return new Promise((ok, ko) => {
     const done = (e, out, err) => {
@@ -63,7 +66,8 @@ function runAz(args) {
       if (decode(err).includes('Unable to encode')) return ko(new Error('az dropped characters while writing: the query returns something that does not fit in cp1252'));
       try { ok(parseAzOutput(out)); } catch { ko(new Error('az did not return JSON')); }
     };
-    if (process.platform === 'win32') exec(commandLine(args), options, done);
+    // En Windows az es un .cmd y solo arranca con shell: cada argumento va entre comillas.
+    if (process.platform === 'win32') exec(`az ${args.map((a) => `"${a}"`).join(' ')}`, options, done);
     else execFile('az', args, options, done);
   });
 }
@@ -299,7 +303,7 @@ const linked = (ctx, key) => (ctx.data().prs ?? []).some((p) => p.key === key);
 const orgArgs = (config) => (config.organization ? ['--organization', config.organization] : []);
 const webUrl = (config, project, rest) => (config.organization ? `${String(config.organization).replace(/\/+$/, '')}/${encodeURIComponent(project)}/${rest}` : '');
 // Van entre comillas dobles en la línea de az y entre simples en el WIQL.
-const plain = (value) => typeof value === 'string' && value.trim() !== '' && !/["'%]/.test(value);
+const plain = (value) => typeof value === 'string' && value.trim() !== '' && !/["'%]|^\s*[-@]/.test(value);
 
 // El mismo número (o id) desde otro proyecto o repo es otra cosa: se rechaza en vez de mezclarlas.
 function checkSame(ctx, old, input, fields) {
@@ -531,5 +535,5 @@ module.exports = {
     },
   ],
   tasks: [{ minutes: EVERY_MINUTES, atStart: true, run: (ctx) => sync(ctx, false) }],
-  api: { ADO, decode, parseAzOutput, commandLine, runAz, piecesOf, summarize, deployedIn, syncPr, problemOf, pushed },
+  api: { ADO, decode, parseAzOutput, checkArgs, runAz, piecesOf, summarize, deployedIn, syncPr, problemOf, pushed },
 };

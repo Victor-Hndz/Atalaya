@@ -11,9 +11,10 @@ const { execFileSync, spawnSync } = require('node:child_process');
 const folder = path.join(process.execPath, '..', '..');
 const PORT = 6455;
 const base = `http://127.0.0.1:${PORT}/api/`;
+const { HEADER, readKey } = require(path.join(folder, 'app', 'key.js'));
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const call = async (method, route, body) => {
-  const res = await fetch(base + route, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+  const res = await fetch(base + route, { method, headers: { 'content-type': 'application/json', [HEADER]: readKey(path.join(os.homedir(), '.atalaya')) }, body: body && JSON.stringify(body) });
   const data = await res.json();
   assert.ok(res.ok, `${method} ${route}: ${res.status} ${data.error}`);
   return data;
@@ -40,6 +41,10 @@ const STEPS = {
     board = (await call('POST', 'boards', { title: 'De prueba' })).board.id;
     await call('POST', `boards/${board}/cards`, { title: 'Persiste' });
     assert.ok(fs.existsSync(path.join(os.homedir(), '.atalaya')));
+  },
+  'nadie más entra en esa carpeta, y sin su clave no se lee nada': async () => {
+    assert.deepEqual(['', 'key'].map((name) => fs.statSync(path.join(os.homedir(), '.atalaya', name)).mode & 0o777), [0o700, 0o600]);
+    assert.equal((await fetch(`${base}boards`)).status, 401);
   },
   'el servidor MCP contesta': () => {
     const { stdout } = spawnSync(process.execPath, [path.join(folder, 'mcp', 'atalaya-mcp.js')], { input: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n', encoding: 'utf8', timeout: 10000, env: { ...process.env, ATALAYA_URL: `http://127.0.0.1:${PORT}` } });

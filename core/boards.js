@@ -51,6 +51,8 @@
         for (const [key, spec] of Object.entries(ext.manifest.settings ?? {})) {
           if (settings[key] !== undefined && !SETTING_TYPES[spec.type](settings[key])) throw httpError(`setting ${key} of ${name} must be a ${spec.type === 'list' ? 'list of texts' : spec.type}`);
         }
+        // Los de una exclusiva (share: en qué carpeta se comparte) solo los pone ella: ni la API, ni una IA, ni un paquete.
+        if (ext.manifest.exclusive && Object.keys(settings).length && JSON.stringify(settings) !== JSON.stringify(board.extensions[name])) throw httpError(`the settings of ${name} are only changed from its own panel`);
         const missing = (ext.manifest.roles ?? []).filter((role) => !board.columns.some((c) => c.role === role));
         if (missing.length) throw httpError(`extension ${name} needs columns with roles: ${missing.join(', ')}`);
         const required = (ext.manifest.requires ?? []).filter((other) => !map[other]);
@@ -110,7 +112,7 @@
         if (!Object.keys(board.ext[name] ?? {}).length) { next.push([`ext:${name}`, structuredClone(data)]); add.push({ kind: 'data', name }); }
         else if (!equal(board.ext[name], data)) keep.push({ kind: 'data', name });
       }
-      try { checkExtensions({ ...board, ...after }, after.extensions); } catch (e) { problems.push(e.message); }
+      try { checkExtensions({ ...board, ...after, extensions: board.extensions }, after.extensions); } catch (e) { problems.push(e.message); }
       return { add, keep, problems, next };
     };
 

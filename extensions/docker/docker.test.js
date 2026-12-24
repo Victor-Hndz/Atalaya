@@ -125,9 +125,29 @@ test('the launcher opens the one there is, starts a stopped one and creates a mi
   assert.equal((await openEnvironment('trabajo', environments)).running, true);
   await environments.stop('atalaya-trabajo');
   assert.equal((await openEnvironment('trabajo', environments)).running, true);
-  assert.equal(calls.at(-2), 'start atalaya-trabajo');
+  assert.ok(calls.includes('start atalaya-trabajo'));
   calls = [];
   await openEnvironment('trabajo', environments);
-  assert.equal(calls.length, 1, 'already running: nothing to do');
+  assert.ok(calls.every((c) => c.startsWith('ps ')), 'already running: nothing to do');
   assert.deepEqual([(await openEnvironment('', environments)).id, boxes.get('atalaya').port], ['atalaya', '6431']);
+});
+
+test('the key of an environment is read through Docker, and its page opens with a pass', async () => {
+  const dir = path.join(root, 'con-llave');
+  const { ensureKey, HEADER } = require('../../app/key.js');
+  const before = other;
+  other = await serve('con-llave', { container: 'atalaya-cerrado', key: ensureKey(dir) });
+  let key = 'x'.repeat(43);
+  const locked = createEnvironments({ ...services.docker, run: async (args, env) => (args[0] === 'exec' ? (calls.push(args.join(' ')), `${key}\n`) : run(args, env)) });
+  try {
+    await locked.create({ name: 'cerrado' });
+    assert.deepEqual((await locked.list())[0].boards, [], 'a key that is not the one of that environment is never sent');
+    key = ensureKey(dir);
+    assert.equal((await locked.list())[0].boards.length, 1, 'read again');
+    const [, ticket] = /#ticket=([\w-]+)$/.exec(await locked.link('atalaya-cerrado'));
+    const take = () => fetch(`http://127.0.0.1:${other}/api/app/key`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ticket }) });
+    assert.equal((await (await take()).json()).key, key);
+    assert.equal((await take()).status, 403, 'only once');
+    assert.equal((await fetch(`http://127.0.0.1:${other}/api/boards`, { headers: { [HEADER]: key } })).status, 200);
+  } finally { other = before; }
 });
