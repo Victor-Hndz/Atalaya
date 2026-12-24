@@ -33,7 +33,7 @@
 Open Terminal from the Start menu (on Windows 10, PowerShell), paste this command and press Enter. It downloads the `Atalaya` folder to your user folder and opens it in your browser:
 
 ```
-cmd /c "curl -fLo Atalaya.zip https://github.com/Victor-Hndz/Atalaya/releases/download/v2.2.0/Atalaya-2.2.0-win-x64.zip && tar -xf Atalaya.zip && del Atalaya.zip && Atalaya\Atalaya.cmd"
+cmd /c "curl -fLo Atalaya.zip https://github.com/Victor-Hndz/Atalaya/releases/download/v2.2.1/Atalaya-2.2.1-win-x64.zip && tar -xf Atalaya.zip && del Atalaya.zip && Atalaya\Atalaya.cmd"
 ```
 
 The welcome helps you with the rest: your name, a desktop shortcut, the extensions, your AI and a guided tour.
@@ -57,9 +57,10 @@ Download [`compose.yaml`](compose.yaml) and, in its folder:
 
 ```
 docker compose up -d
+docker exec atalaya node app/key.js
 ```
 
-It opens at http://127.0.0.1:6431, only on your computer. The boards stay in a volume. To update: `docker compose pull` and the same again.
+The second one writes the address that opens it, only on your computer: it carries the key for your browser, and later http://127.0.0.1:6431 is enough. The boards stay in a volume. To update: `docker compose pull` and the same again.
 
 If you already use Atalaya and want another one for tests, or to keep boards apart, turn on the "Docker environments" extension: it creates them, empties them and copies boards between them without touching yours.
 

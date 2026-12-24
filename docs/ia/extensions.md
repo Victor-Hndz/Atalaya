@@ -48,7 +48,7 @@ Anything else in the folder (tests, docs, `server.js`, `extension.json`) is neve
 - `settings`: its settings on a board, painted as a form in its page. Types `text`, `number`, `boolean`, `list` (of texts); options `label` and `help` per language, `placeholder`, `advanced: true` to put it under "Advanced", and `private: true` when its value belongs to this computer or this person: it is never written to a shared board ([sharing.md](sharing.md)). The server refuses a declared setting of another type. Settings it does not declare (objects, for instance) go in the JSON of "Advanced". An empty field is removed: the extension uses its default.
 - `roles`: column roles the board must have to enable it. Extensions find columns **by role, never by name or id** (`ctx.column('doing')`).
 - `requires`: other extensions that must be enabled on the same board.
-- `exclusive`: `true` if its settings can only be on one board (`share`: two boards with the same share would write to the same journal). A new board from a JSON copy starts without the extension and `private`.
+- `exclusive`: `true` if its settings can only be on one board (`share`: two boards with the same share would write to the same journal). Only the extension itself changes them, from its routes: neither `PUT …/extensions` nor a package. A new board from a JSON copy starts without the extension and `private`.
 - `fields`: card and epic fields it adds, stored flat on the card or epic. A field name may not clash with the core or another extension (the server refuses to start). Types and defaults: `text` `''`, `list` `[]`, `number` `0`, `object` `{}`, `json` `null`. Options:
   - `default`: another default value.
   - `inherit`: a new subtask takes it from its parent when not given.
@@ -114,7 +114,7 @@ Rules:
 
 ### page.js
 
-Plain script, loaded only for the extensions active on the current board:
+Plain script, loaded only for the extensions active on the current board. It asks for its data with `ctx.api`, which sends the key of the API (a `fetch` of its own answers 401), and it loads nothing from outside the computer, neither scripts nor images: `content-security-policy` stops it. What comes from the internet goes through `server.js`:
 
 ```js
 Atalaya.register('git', {
