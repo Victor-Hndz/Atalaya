@@ -383,7 +383,7 @@ test('on Windows, an Atalaya installed again in the same folder is not deleted',
   assert.equal(spawnSync(node, ['-e', script, path.join(__dirname, '..', 'app', 'uninstall.js'), dataDir, app], { cwd: app }).status, 0);
   for (let i = 0; i < 300 && fs.existsSync(path.dirname(node)); i++) await new Promise((ok) => setTimeout(ok, 100));
   assert.equal(fs.existsSync(path.dirname(node)), false);
-  await new Promise((ok) => setTimeout(ok, 1500));
+  // Enseguida, sin darle tiempo a otra vuelta: lo ya borrado no se vuelve a borrar.
   fs.mkdirSync(path.dirname(node));
   fs.writeFileSync(node, 'nueva');
   await new Promise((ok) => setTimeout(ok, 2000));

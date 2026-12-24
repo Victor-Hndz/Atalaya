@@ -164,7 +164,7 @@ test('the page only runs its own code: neither a javascript: link nor a script w
   const [, nonce] = /script-src 'self' 'nonce-([^']+)';/.exec(res.headers.get('content-security-policy'));
   const page = await res.text();
   assert.equal(page.split(`<script nonce="${nonce}">`).length, 2, 'the one of the page');
-  assert.doesNotMatch(page, /<script>/);
+  assert.ok(!page.includes('<script>'));
   assert.ok(!(await fetch(`${base}/`)).headers.get('content-security-policy').includes(nonce), 'another one each time');
 });
 
