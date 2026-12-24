@@ -18,6 +18,8 @@ const path = require('node:path');
 const HEADER = 'x-atalaya-key';
 const KEY = /^[\w-]{43}$/;
 const TICKET_MS = 2 * 60000;
+// Un equipo muy cargado puede quedarse parado varios segundos.
+const ANSWER_MS = 15000;
 
 const keyFile = (dataDir) => path.join(dataDir, 'key');
 function readKey(dataDir) {
@@ -69,7 +71,7 @@ function createTickets(now = Date.now) {
 async function keyOf(url, { request = fetch, readFrom = (info) => readKey(info.dataDir) } = {}) {
   const base = url.replace(/\/+$/, '');
   const nonce = crypto.randomBytes(16).toString('hex');
-  const info = await (await request(`${base}/api/app?nonce=${nonce}`, { signal: AbortSignal.timeout(5000) })).json();
+  const info = await (await request(`${base}/api/app?nonce=${nonce}`, { signal: AbortSignal.timeout(ANSWER_MS) })).json();
   if (!info.locked) return '';
   const key = await readFrom(info);
   if (!key) throw new Error(`the key of Atalaya cannot be read (${keyFile(String(info.dataDir))}): it is open with another account of this computer, or inside a container`);
@@ -83,7 +85,7 @@ async function linkTo(url, { request = fetch, readFrom, show = url } = {}) {
   const base = url.replace(/\/+$/, '');
   const key = await keyOf(url, { request, readFrom });
   if (!key) return `${show.replace(/\/+$/, '')}/`;
-  const { ticket } = await (await request(`${base}/api/app/ticket`, { method: 'POST', headers: { 'content-type': 'application/json', [HEADER]: key }, body: '{}', signal: AbortSignal.timeout(5000) })).json();
+  const { ticket } = await (await request(`${base}/api/app/ticket`, { method: 'POST', headers: { 'content-type': 'application/json', [HEADER]: key }, body: '{}', signal: AbortSignal.timeout(ANSWER_MS) })).json();
   return `${show.replace(/\/+$/, '')}/#ticket=${ticket}`;
 }
 
