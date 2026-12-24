@@ -10,6 +10,7 @@
 [![Release](https://img.shields.io/github/v/release/Victor-Hndz/Atalaya)](https://github.com/Victor-Hndz/Atalaya/releases/latest)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![WCAG 2.2 AA, self-assessed](https://img.shields.io/badge/WCAG_2.2-AA_self--assessed-047857)](#accessibility)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18670/badge)](https://www.bestpractices.dev/projects/18670)
 
 **English** · [Try it in your browser](https://victor-hndz.github.io/Atalaya/en/demo/) · [Web and guide](https://victor-hndz.github.io/Atalaya/en/) · [Español](README.es.md)
 
