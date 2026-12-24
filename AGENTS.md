@@ -40,6 +40,7 @@ Before a release, and only then, `node dev/prerelease.js` ([distribution.md](doc
 | Change the code | [docs/ia/making-changes.md](docs/ia/making-changes.md) |
 | Accessibility: what is checked and what to keep | [docs/ia/accessibility.md](docs/ia/accessibility.md) |
 | Extensions and packages | [docs/ia/extensions.md](docs/ia/extensions.md) |
+| Security: who does what, what could go wrong, and when to review it again | [docs/ia/security.md](docs/ia/security.md) |
 | Releases, the portable folder of each system, the Windows and macOS warnings, Microsoft Store, Docker, the web and updates | [docs/ia/distribution.md](docs/ia/distribution.md) |
 | Share a board through a folder (journal format, merge rules, conflicts, presence) | [docs/ia/sharing.md](docs/ia/sharing.md) |
 
