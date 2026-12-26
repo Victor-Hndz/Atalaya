@@ -183,9 +183,13 @@
           settings: Object.fromEntries(active.map((e) => [e.name, Object.entries(e.manifest.settings ?? {}).filter(([, s]) => s.private).map(([key]) => key)])),
         };
       },
-      // Las que hacen algo más que cambiar el tablero: usan un programa con la sesión de la persona, o las ha instalado ella. Otro
-      // miembro de un tablero compartido no puede encenderlas ni cambiar sus ajustes sin que lo acepte.
-      needsConsent: (name) => { const e = registry.get(name); return Boolean(e && (e.manifest.programs?.length || e.origin || e.package)); },
+      // Si otro miembro de un tablero compartido puede encenderla o cambiar sus ajustes sin más ('free'): solo las que no hacen más que
+      // cambiar el tablero. Las que usan un programa con la sesión de la persona, o ha instalado ella, hay que aceptarlas ('ask'). Una que
+      // aquí no está ('missing') tampoco se apunta: al instalarla se encendería sola, con los ajustes de otro.
+      consentOf: (name) => {
+        const e = registry.get(name);
+        return !e ? 'missing' : e.manifest.programs?.length || e.origin || e.package || e.private ? 'ask' : 'free';
+      },
       // Los demás tableros, solo para mirar sus ajustes.
       others: () => [...boards.values()].filter((b) => b !== board).map(({ id, title, extensions }) => ({ id, title, config: structuredClone(extensions[ext.name] ?? {}) })),
       ...forExtension(ext),

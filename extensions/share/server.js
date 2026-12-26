@@ -195,14 +195,17 @@ const sharedPart = (extensions, { names, settings }) => extensions
   && Object.fromEntries(Object.entries(omit(extensions, ['share', ...names])).map(([name, value]) => [name, omit(value, settings[name])]));
 
 // Las extensiones que otro miembro ha encendido o configurado y que aquí esperan a que la persona lo acepte: usan un programa con su
-// sesión (leerían GitHub o Azure por orden de otro), las ha instalado ella o son privadas. Devuelve [{name, settings, on}].
+// sesión (leerían GitHub o Azure por orden de otro), las ha instalado ella, son privadas o no están en este equipo. Devuelve
+// [{name, settings, on, missing}].
 function pendingOf(ctx, rt) {
   const unshared = unsharedOf(ctx);
   const part = (extensions) => sharedPart(extensions, { names: [], settings: unshared.settings });
   const mine = part(ctx.board.extensions);
+  // Sin materialize, que copia el tablero entero: esto se pide en cada vista. Los ajustes que no son un objeto no cuentan (journal.js).
   return Object.entries(part(rt.state.objects.get(J.objectKey('extensions', null))?.value ?? {}))
-    .filter(([name, settings]) => typeof settings === 'object' && settings !== null && !Array.isArray(settings) && (unshared.names.includes(name) || (ctx.needsConsent(name) && !same(settings, mine[name]))))
-    .map(([name, settings]) => ({ name, settings, on: name in mine }));
+    .filter(([, settings]) => typeof settings === 'object' && settings !== null && !Array.isArray(settings))
+    .filter(([name, settings]) => unshared.names.includes(name) || (ctx.consentOf(name) !== 'free' && !same(settings, mine[name])))
+    .map(([name, settings]) => ({ name, settings, on: name in mine, missing: ctx.consentOf(name) === 'missing' }));
 }
 
 // Lo que de un cambio local va al diario: el modo y la configuración de share son de cada equipo, y en una épica compartida
@@ -662,6 +665,7 @@ module.exports = {
       const rt = sharedRuntime(ctx);
       const found = rt.locked ? undefined : pendingOf(ctx, rt).find((x) => x.name === ctx.body.name);
       if (!found) throw ctx.error(`extension not found: ${ctx.body.name}`, 404);
+      if (found.missing) throw ctx.error(`extension not installed: ${found.name}`, 409);
       if (!same(found.settings, ctx.body.settings)) throw ctx.error('its settings have changed since you looked at them: look at them again', 409);
       const { share, ...extensions } = ctx.board.extensions;
       const own = Object.fromEntries((unsharedOf(ctx).settings[found.name] ?? []).flatMap((key) => (extensions[found.name]?.[key] === undefined ? [] : [[key, extensions[found.name][key]]])));

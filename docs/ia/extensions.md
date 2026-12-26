@@ -97,7 +97,7 @@ module.exports = {
 | `column(role)`, `rank(columnId)`, `move(card, columnId)` | Columns by role, their position, move a card to the end of a column |
 | `createCard(fields)` | Create a card with the core checks (call `commit` after) |
 | `use(name)` | `api` of another extension |
-| `needsConsent(name)` | Whether that extension does more than change the board: it declares `programs` or the person installed it. On a shared board another member cannot turn it on without the person accepting it ([sharing.md](sharing.md)) |
+| `consentOf(name)` | Whether another member of a shared board can turn that extension on: `free`, it only changes the board; `ask`, it declares `programs` or the person installed it, and they have to accept it; `missing`, it is not installed ([sharing.md](sharing.md)) |
 | `others()` | The other boards, `[{id, title, config}]`, with their settings of this extension |
 | `error(message, status = 400)` | Error to throw |
 | `lang` | Language of the page, for a text the extension leaves on the board |

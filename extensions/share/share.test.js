@@ -472,7 +472,7 @@ test('a private extension stays on this computer: its name, settings, data and f
   await sync('ana', 'luis');
   // Luis la tenía por su cuenta: no cambia ni empieza a salir hasta que lo acepta.
   const waiting = await read('luis', luis);
-  assert.deepEqual([waiting.board.extensions.secreta.planta, waiting.views.share.pending], ['L-1', [{ name: 'secreta', settings: { planta: 'P-77' }, on: true }]]);
+  assert.deepEqual([waiting.board.extensions.secreta.planta, waiting.views.share.pending], ['L-1', [{ name: 'secreta', settings: { planta: 'P-77' }, on: true, missing: false }]]);
   assert.equal((await api('luis', 'POST', `/api/boards/${luis}/ext/share/accept`, { name: 'secreta', settings: { planta: 'P-77' } })).status, 200);
   assert.deepEqual((await read('luis', luis)).views.share.pending, []);
   const after = (await read('luis', luis)).board;
@@ -622,10 +622,12 @@ const quiet = async (work) => {
 
 test('another member cannot turn on an extension that uses the session of the person, nor choose what it reads, until they accept', async () => {
   const a = await attack('consentimiento');
-  a.write([a.set('extensions', null, 'github', { repo: 'ana/privado' }), a.set('extensions', null, 'hours', {})]);
+  a.write([a.set('extensions', null, 'github', { repo: 'ana/privado' }), a.set('extensions', null, 'hours', {}), a.set('extensions', null, 'futura', { ruta: 'x' }), a.set('extensions', null, 'rota', null)]);
   const { board, views } = await a.get();
   assert.deepEqual(Object.keys(board.extensions).sort(), ['hours', 'share'], 'one that only changes the board goes on as always');
-  assert.deepEqual(views.share.pending, [{ name: 'github', settings: { repo: 'ana/privado' }, on: false }]);
+  // Una que no está instalada no se apunta en el tablero: al instalarla se encendería sola, con los ajustes de otro.
+  assert.deepEqual(views.share.pending, [{ name: 'github', settings: { repo: 'ana/privado' }, on: false, missing: false }, { name: 'futura', settings: { ruta: 'x' }, on: false, missing: true }]);
+  assert.equal((await api('ana', 'POST', `${a.url}/ext/share/accept`, { name: 'futura', settings: { ruta: 'x' } })).status, 409);
   // Se acepta lo que se ha visto, no lo que haya puesto otro mientras tanto.
   const accept = (repo) => api('ana', 'POST', `${a.url}/ext/share/accept`, { name: 'github', settings: { repo } });
   assert.equal((await accept('otra/cosa')).status, 409);
@@ -647,7 +649,7 @@ test('naming a private extension of another person does not bring out what it ke
   a.write([a.set('extensions', null, 'secreta', { planta: 'X' }), a.set('ext:secreta', null, 'dato', 'ajeno'), a.set('card', 'T-1', 'expediente', 'AJENO')]);
   await api('ana', 'PATCH', `${a.url}/cards/T-1`, { expediente: 'EXP-7' });
   const { board, views } = await a.get();
-  assert.deepEqual([board.extensions.secreta.planta, board.ext.secreta, board.cards.find((c) => c.id === 'T-1').expediente, views.share.pending[0].name], ['P-1', undefined, 'EXP-7', 'secreta']);
+  assert.deepEqual([board.extensions.secreta.planta, board.ext.secreta, board.cards.find((c) => c.id === 'T-1').expediente, views.share.pending[0]?.name], ['P-1', undefined, 'EXP-7', 'secreta']);
   assert.doesNotMatch(a.sent(), /EXP-7|P-1"/);
 });
 
