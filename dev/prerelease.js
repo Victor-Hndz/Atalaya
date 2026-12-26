@@ -43,7 +43,7 @@ const LANES = {
   // Sin nadie más: con otros a la vez, los tiempos no valen.
   bench: { title: 'Rendimiento, comparado con el que enseña la web', alone: true, run: commands({ 'nada ha empeorado mucho': ['dev/bench.js'] }) },
   // Con más tiempo, porque antes arranca un teléfono, y sin nadie más: con otros a la vez no da abasto y falla por tiempo.
-  android: { title: 'Chrome en un Android', ms: 8 * 60000, alone: true, run: (lang) => require('./prerelease/android.js').run({ out, lang }) },
+  android: { title: 'Chrome en un Android', ms: 11 * 60000, alone: true, run: (lang) => require('./prerelease/android.js').run({ out, lang }) },
   // Se prueba en los Mac de GitHub: aquí solo se espera, sin quitarle sitio a los demás.
   safari: { title: 'Safari en Mac, iPhone y iPad', ms: 2 * 60 * 60000, away: true, run: () => require('./prerelease/safari-github.js').run({ out }) },
   // Encargos a una IA de verdad, por MCP.

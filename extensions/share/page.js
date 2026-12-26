@@ -19,7 +19,7 @@
       outTitle: 'Quitar a una persona', out: 'Quítale el acceso a la carpeta. Si además puede haber guardado una copia de la invitación y volver a ver la carpeta, comparte el tablero de nuevo: tendrá otra clave.',
       extGo: 'Con el tablero van las extensiones que tiene activas, con sus ajustes: {0}.', extPrivate: 'Extensiones privadas', extPrivateHelp: 'Si no la marcas, su nombre, sus ajustes y sus datos se quedan en este equipo.',
       waiting: '{0} por aceptar', extWaiting: 'Esperan a que las aceptes', extWaitingHelp: 'Otra persona del tablero las ha encendido o ha cambiado sus ajustes. No es solo del tablero: funcionan en tu equipo, con tus programas y tus sesiones (por ejemplo, la de GitHub), y lo que leen lo ven todos los que comparten el tablero. Acéptalas solo si esperabas estos ajustes.',
-      extNoSettings: 'Sin ajustes.', extMissing: 'No está en este equipo: si la quieres, instálala en «Extensiones» y vuelve aquí.', extAccept: 'Aceptar', extAccepted: '«{0}» ya está activa con esos ajustes', late: 'Cambios que esperan por venir de un equipo con el reloj adelantado: {0}. Entrarán cuando llegue su hora.',
+      extNoSettings: 'Sin ajustes.', extMissing: 'No está en este equipo: si la quieres, instálala en «Extensiones» y vuelve aquí.', extAccept: 'Aceptar', extAcceptConfirm: 'Funcionará en tu equipo con tus programas y tus sesiones, y lo que lea lo verán los demás del tablero. Ajustes: {0}', extAccepted: '«{0}» ya está activa con esos ajustes', late: 'Cambios que esperan por venir de un equipo con el reloj adelantado: {0}. Entrarán cuando llegue su hora.',
       extKept: 'Se quedan en este equipo', extSend: 'Compartir también', extSendConfirm: 'Su nombre, sus ajustes y sus datos en las tarjetas irán a la carpeta. No se puede quitar después: los demás ya lo tendrán.', extSent: '«{0}» ya se comparte',
       scope: 'Qué se comparte', whole: 'El tablero entero', epic: 'Solo la épica {0}', start: 'Compartir', started: 'Tablero compartido',
       join: 'Unirse a un tablero compartido', openIt: 'Abrirlo', elsewhere: 'No tengo invitación: buscar en una carpeta',
@@ -58,7 +58,7 @@
       outTitle: 'Remove a person', out: 'Take away their access to the folder. If they may also have kept a copy of the invitation and see the folder again, share the board once more: it will have another key.',
       extGo: 'The extensions turned on in the board go with it, with their settings: {0}.', extPrivate: 'Private extensions', extPrivateHelp: 'If you do not tick it, its name, settings and data stay on this computer.',
       waiting: '{0} to accept', extWaiting: 'Waiting for you to accept them', extWaitingHelp: 'Somebody else on the board has turned them on or changed their settings. It is not only about the board: they work on your computer, with your programs and your sessions (GitHub, for example), and everyone who shares the board sees what they read. Accept them only if you expected these settings.',
-      extNoSettings: 'No settings.', extMissing: 'It is not on this computer: if you want it, install it in "Extensions" and come back here.', extAccept: 'Accept', extAccepted: '"{0}" is now on with those settings', late: 'Changes on hold because they come from a computer whose clock is ahead: {0}. They will come in when their time arrives.',
+      extNoSettings: 'No settings.', extMissing: 'It is not on this computer: if you want it, install it in "Extensions" and come back here.', extAccept: 'Accept', extAcceptConfirm: 'It will work on your computer with your programs and your sessions, and the others on the board will see what it reads. Settings: {0}', extAccepted: '"{0}" is now on with those settings', late: 'Changes on hold because they come from a computer whose clock is ahead: {0}. They will come in when their time arrives.',
       extKept: 'They stay on this computer', extSend: 'Share it too', extSendConfirm: 'Its name, its settings and its data in the cards will go to the folder. It cannot be taken back later: the others will already have it.', extSent: '"{0}" is now shared',
       scope: 'What is shared', whole: 'The whole board', epic: 'Only the epic {0}', start: 'Share', started: 'Board shared',
       join: 'Join a shared board', openIt: 'Open it', elsewhere: 'I have no invitation: look in a folder',
@@ -308,17 +308,22 @@
       const title = ctx.extTitle(name);
       const text = ctx.el('span', '', title);
       text.style.overflowWrap = 'anywhere';
-      text.append(ctx.el('span', 'sub', Object.entries(settings).map(([key, value]) => `${key}: ${typeof value === 'string' ? value : JSON.stringify(value)}`).join(' · ') || tx(ctx, 'extNoSettings')));
+      const chosen = Object.entries(settings).map(([key, value]) => `${key}: ${typeof value === 'string' ? value : JSON.stringify(value)}`).join(' · ') || tx(ctx, 'extNoSettings');
+      text.append(ctx.el('span', 'sub', chosen));
       if (missing) {
-        text.append(ctx.el('span', 'sub', ` · ${tx(ctx, 'extMissing')}`));
+        text.append(ctx.el('span', 'sub', tx(ctx, 'extMissing')));
         item.append(ctx.el('span'), text);
         return item;
       }
-      const accept = ctx.button(tx(ctx, 'extAccept'), () => ctx.run(ctx.api('POST', ctx.url('accept'), { name, settings }).then(async () => {
-        ctx.toast(tx(ctx, 'extAccepted', title));
-        await ctx.refresh();
-        openStatus(latest);
-      })));
+      // El panel se abre con el foco en el primer botón: sin preguntar, un Intro daría el permiso.
+      const accept = ctx.button(tx(ctx, 'extAccept'), async () => {
+        if (!(await ctx.ask({ title: `${tx(ctx, 'extAccept')}: ${title}`, text: tx(ctx, 'extAcceptConfirm', chosen), ok: tx(ctx, 'extAccept'), danger: true }))) return;
+        await ctx.run(ctx.api('POST', ctx.url('accept'), { name, settings }).then(async () => {
+          ctx.toast(tx(ctx, 'extAccepted', title));
+          await ctx.refresh();
+          openStatus(latest);
+        }));
+      });
       accept.setAttribute('aria-label', `${accept.textContent}: ${title}`);
       // El texto, en la columna que se estrecha: los ajustes pueden ser largos.
       item.append(ctx.el('span'), text, accept);
