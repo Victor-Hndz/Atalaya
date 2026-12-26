@@ -35,7 +35,7 @@
 Abre Terminal desde el menú Inicio (en Windows 10, PowerShell), pega esta orden y pulsa Intro. Descarga la carpeta `Atalaya` en tu carpeta de usuario y la abre en tu navegador:
 
 ```
-cmd /c "curl -fLo Atalaya.zip https://github.com/Victor-Hndz/Atalaya/releases/download/v2.2.1/Atalaya-2.2.1-win-x64.zip && tar -xf Atalaya.zip && del Atalaya.zip && Atalaya\Atalaya.cmd"
+cmd /c "curl -fLo Atalaya.zip https://github.com/Victor-Hndz/Atalaya/releases/download/v2.3.0/Atalaya-2.3.0-win-x64.zip && tar -xf Atalaya.zip && del Atalaya.zip && Atalaya\Atalaya.cmd"
 ```
 
 La bienvenida te ayuda con lo demás: tu nombre, un acceso directo en el escritorio, las extensiones, tu IA y un tour guiado.

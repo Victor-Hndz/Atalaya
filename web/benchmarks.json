@@ -1,50 +1,50 @@
 {
-  "version": "2.2.1",
-  "date": "2026-12-24",
+  "version": "2.3.0",
+  "date": "2026-12-26",
   "node": "24.22.0",
   "cpu": "AMD Ryzen 5 5600X 6-Core Processor",
   "system": "Windows 11 Pro",
-  "start": 158.1,
-  "memory": 67.9,
+  "start": 180.6,
+  "memory": 65.6,
   "sizes": [
     {
       "cards": 100,
-      "open": 93.7,
+      "open": 109,
       "live": 56,
-      "save": 5.3
+      "save": 6
     },
     {
       "cards": 500,
-      "open": 137.6,
-      "live": 109,
-      "save": 5.2
+      "open": 151.3,
+      "live": 135,
+      "save": 6.1
     },
     {
       "cards": 1000,
-      "open": 198.4,
-      "live": 199,
-      "save": 5.7
+      "open": 234,
+      "live": 254,
+      "save": 7.1
     },
     {
       "cards": 3000,
-      "open": 477.4,
-      "live": 613,
-      "save": 10.2
+      "open": 501.8,
+      "live": 692,
+      "save": 12.5
     }
   ],
   "archived": [
     {
       "cards": 200,
-      "open": 95.9,
-      "live": 66,
-      "save": 4.7,
+      "open": 133.8,
+      "live": 88,
+      "save": 5.9,
       "archived": 0
     },
     {
       "cards": 200,
-      "open": 115,
-      "live": 96,
-      "save": 10.6,
+      "open": 136.1,
+      "live": 95,
+      "save": 12.3,
       "archived": 3000
     }
   ],
@@ -54,6 +54,6 @@
     "search": 17798,
     "full": 36519
   },
-  "undo": 69.4,
-  "replay": 111.2
+  "undo": 72.1,
+  "replay": 118.3
 }
