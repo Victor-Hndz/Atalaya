@@ -186,6 +186,8 @@ export interface ServerContext {
   /** `api` of another extension. */
   use(name: string): any;
   unshared(): { extensions: { name: string; card: string[]; epic: string[] }[]; settings: Record<string, string[]> };
+  /** Whether that extension does more than change the board: it declares `programs` or the person installed it. */
+  needsConsent(name: string): boolean;
   /** The other boards, with their settings of this extension. */
   others(): { id: string; title: string; config: Settings }[];
   /** Its own folder; it may not exist yet. */

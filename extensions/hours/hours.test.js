@@ -34,6 +34,16 @@ test('a special workday shortens the end to start + hours', () => {
   assert.equal(hours.spentHours(card([['doing', local(7, 8)]]), local(7, 20), workday, DOING), 7);
 });
 
+test('a workday or steps that come broken from another computer neither stop the board nor keep it busy for centuries', () => {
+  const started = Date.now();
+  const board = { columns: [{ id: 'd', role: 'doing' }], cards: [{ id: 'T-1', column: 'd', steps: [{}, null, { column: 'd', at: '-200000-01-01T00:00:00Z' }, { column: 'd', at: 'x' }] }] };
+  for (const workday of [{ days: null }, { days: { mon: { start: 5 } } }, 'x', { vacations: 3 }]) {
+    const ctx = { board, config: {}, name: 'hours', user: { id: 'a' }, data: () => ({ workday }), now: () => new Date('2026-12-21T10:00:00Z') };
+    assert.ok(require('./server.js').view(ctx));
+  }
+  assert.ok(Date.now() - started < 2000);
+});
+
 test('default workday: Monday to Friday 8:00 to 17:00 with one hour of break, no weekend', () => {
   const base = hours.defaultWorkday();
   assert.deepEqual(base.days.monday, { start: '08:00', end: '17:00', breakMin: 60, hours: 8 });

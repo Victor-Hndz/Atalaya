@@ -26,6 +26,9 @@ const { createUninstaller } = require('../app/uninstall.js');
 const { CARD_DEFAULTS, FIELD_TYPES, EPIC_DEFAULTS, META, SETTING_TYPES, SYSTEM_LANG, httpError, newBoard } = require('./rules.js');
 const { createBoards } = require('./boards.js');
 
+// Windows busca un programa (git, gh, az) antes en la carpeta de trabajo que en el PATH: ahí puede haberlo dejado otra persona.
+process.env.NoDefaultCurrentDirectoryInExePath = '1';
+
 const DEFAULT_PORT = 6431;
 const DEFAULT_DATA = path.join(os.homedir(), '.atalaya');
 const PAGE = path.join(__dirname, 'page', 'index.html');
@@ -416,10 +419,21 @@ function matchRoute(routes, method, parts) {
   return null;
 }
 
-// Los datos son privados: dentro de un repo git solo se aceptan en una ruta ignorada.
+// La carpeta con el repositorio (.git) en el que está dir, o ''.
+/** @param {string} dir @returns {string} */
+function repoOf(dir) {
+  if (fs.existsSync(path.join(dir, '.git'))) return dir;
+  const up = path.dirname(dir);
+  return up === dir ? '' : repoOf(up);
+}
+
+// Los datos son privados: dentro de un repo git solo se aceptan en una ruta ignorada. Git ejecuta lo que diga la configuración del
+// repositorio, así que solo se le pregunta si hay uno, desde él, y sin fsmonitor. En una carpeta que escriben otros no se le pregunta
+// nunca (checkFolder, en extensions/share/server.js).
 function isVersionable(dir) {
   fs.mkdirSync(dir, { recursive: true });
-  return spawnSync('git', ['check-ignore', '-q', dir], { cwd: dir }).status === 1;
+  const repo = repoOf(fs.realpathSync(dir));
+  return repo !== '' && spawnSync('git', ['-c', 'core.fsmonitor=false', '-C', repo, 'check-ignore', '-q', fs.realpathSync(dir)], { cwd: __dirname }).status === 1;
 }
 
 // Un solo servidor por carpeta de datos: dos se pisarían los tableros. El cerrojo es una tubería con nombre (en Linux y macOS, un
@@ -823,7 +837,7 @@ function createServer(dataDir, options = {}) {
 }
 
 // Antes de arrancar: las extensiones que se cargan al crear el servidor piden estas funciones al núcleo.
-module.exports = { createServer, newBoard, saveBoard, loadBoards, isVersionable, httpError };
+module.exports = { createServer, newBoard, saveBoard, loadBoards, isVersionable, repoOf, httpError };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

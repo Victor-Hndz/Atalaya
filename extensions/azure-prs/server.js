@@ -49,10 +49,10 @@ function parseAzOutput(bytes) {
 
 // La organización, los proyectos y las direcciones pueden venir de un tablero importado o compartido, y az manda la credencial del
 // usuario a la dirección que se le dé: solo a Azure DevOps. No vale lo que se saldría de sus comillas en Windows, ni lo que az leería de
-// un fichero (@ruta). De «%» solo vale el de una dirección (%2F).
+// un fichero (@ruta) o como otra opción (--organization=…). De «%» solo vale el de una dirección (%2F).
 const AZURE = /^https:\/\/(dev\.azure\.com|[a-z0-9][a-z0-9-]*\.visualstudio\.com)(\/|$)/i;
 function checkArgs(args) {
-  const bad = args.find((a, i) => /["\r\n\0]|^@|%(?![0-9a-f]{2})/i.test(a) || (['--url', '--organization'].includes(args[i - 1]) && !AZURE.test(a)));
+  const bad = args.find((a, i) => /["\r\n\0]|^@|^-[^ ]*=|%(?![0-9a-f]{2})/i.test(a) || (['--url', '--organization'].includes(args[i - 1]) && !AZURE.test(a)));
   if (bad !== undefined) throw new Error(`not allowed in an az command: ${bad}`);
   return args.map(String);
 }
@@ -112,6 +112,8 @@ async function syncPr(pr, az = runAz, config = {}) {
   const id = String(pr.number);
   const org = config.organization ? ['--organization', config.organization] : [];
   const show = await az(['repos', 'pr', 'show', '--id', id, '--detect', 'false', ...org, '--query', PR_FIELDS, '-o', 'json']);
+  const project = String(show.repository.project?.name ?? '').toLowerCase();
+  if (config.only?.length && !config.only.some((p) => String(p).toLowerCase() === project)) throw new Error('its project is not one of those in the settings of the board');
   const policies = await az(['repos', 'pr', 'policy', 'list', '--id', id, '--detect', 'false', ...org, '--query', POLICY_FIELDS, '-o', 'json']);
   const info = summarize(show, policies);
   const api = `${String(show.repository.url).split('/_apis/')[0]}/_apis`;
@@ -277,7 +279,9 @@ function sync(ctx, all) {
       if (!previous) continue;
       let fresh;
       try {
-        fresh = await syncPr(previous, az, ctx.config);
+        // En un tablero compartido la ha podido enlazar otro, y se lee con la sesión de esta persona y lo ven todos: solo de los proyectos que
+        // ella ha aceptado en los ajustes, si dicen alguno.
+        fresh = await syncPr(previous, az, { ...ctx.config, only: ctx.board.mode === 'shared' ? ctx.config.projects : [] });
       } catch (e) {
         fresh = { ...previous, error: e.message };
       }
@@ -440,15 +444,17 @@ function cardFromWorkItem(ctx) {
 /** @type {import('../atalaya').ExtensionServer} */
 module.exports = {
   validateCard(card, input, ctx) {
-    const missing = (card.prs ?? []).find((key) => !linked(ctx, key));
+    // Lo que ya llevaba no se vuelve a mirar: en una épica compartida llegan las claves, no los datos, que cada uno lee con su sesión.
+    const fresh = (field) => (card[field] ?? []).filter((key) => !ctx.before?.[field]?.includes(key));
+    const missing = fresh('prs').find((key) => !linked(ctx, key));
     if (missing) throw ctx.error(`PR not linked: ${missing}`);
     const items = ctx.data().workItems ?? [];
-    const loose = (card.workItems ?? []).find((key) => !items.some((w) => w.key === key));
+    const loose = fresh('workItems').find((key) => !items.some((w) => w.key === key));
     if (loose) throw ctx.error(`work item not linked: ${loose}`);
   },
   // La PR de una épica es aquella a la que se suben sus cambios: tiene que estar enlazada.
   validateEpic(epic, input, ctx) {
-    if (epic.pr && !linked(ctx, epic.pr)) throw ctx.error(`${epic.pr} is not linked: link it first`, 409);
+    if (epic.pr && epic.pr !== ctx.before?.pr && !linked(ctx, epic.pr)) throw ctx.error(`${epic.pr} is not linked: link it first`, 409);
   },
   view(ctx) {
     const data = ctx.data();

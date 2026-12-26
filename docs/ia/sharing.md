@@ -22,6 +22,8 @@ On the board, `board.extensions.share` holds the local settings `{folder, id, ep
 
 **What stays on this computer:** the settings marked `private: true` in an `extension.json`, and the private extensions (not from a public repository: [extensions.md](extensions.md)) that are not in `private`, the list of those the user chose to share. For those nothing goes to the journal: not their name, their settings, their board data nor their card fields. Without `private` (a board shared before it existed) everything goes, as always: taking it out later would look like a deletion to the others.
 
+**What others turn on waits here.** Each computer decides about its own programs and sessions. If another member turns on an extension that declares `programs` (`gh`, `az`, `docker`) or that the person installed, or changes its settings, nothing changes on this computer: it stays as it was and comes in `views.share.pending`, `[{name, settings, on}]`. The panel shows it with its settings, and `POST …/ext/share/accept {name, settings}` applies it (409 if the settings are no longer those). So does a private one that another member names: until then neither its data goes out nor what arrives is written over it. The others (`git`, `hours`) only change the board and are applied right away, and turning one off needs no permission.
+
 ## Security
 
 `extensions/share/seal.js`. AES-256-GCM with a random 256-bit key per board. The key travels only in the invitation: `atalaya:<shareId>:<key>`, with the steps to join. What kind of piece it is (`journal`, `presence`, `share`) and the id of the board are bound to each box.
@@ -38,6 +40,10 @@ On the board, `board.extensions.share` holds the local settings `{folder, id, ep
 - **Taking someone out:** take away their access to the folder. If they may see it again and kept the invitation, share the board once more: a new share has a new key.
 - **Losing the key:** any member can copy the invitation again. If no computer has it, the folder cannot be read, but every member still has their own copy of the board.
 - **A computer without its key** (a partial copy of the data): `views.share.locked`. Nothing is read or written, above all nothing in plain text. Pasting the invitation (`unlock`) puts the key back.
+- **What others write is never trusted.** They may have the invitation and not use Atalaya to write. `parseLines` skips an entry with a clock that is not a date, an id that is not `T-n` or `E-n` (they end up in addresses), or a value more than 32 levels deep. `applyEntry` skips each operation on a core field that does not have its type, so the value before it stays. `materialize` only takes the kinds listed below, and cleans columns, catalogs and people. `mend` (`core/boards.js`) gives its default to a field of an extension with another type.
+- **Clocks far ahead** (more than a day): the entry waits until its time comes, on every computer (`views.share.late`). Otherwise it would win over every change of the others for ever.
+- **Files of the folder:** only plain files are read, never a link, and `share.json` and presence only up to 1 MB. If the own journal is a link, it is removed and written again.
+- **The folder cannot be inside a git repository**, unless it is the one that holds the home folder and ignores it: `git` runs what the settings of a repository say, and those may have been written by someone else.
 - On each computer, `~/.atalaya` is not encrypted: neither the boards nor the own journal nor the key.
 - **If it changes:** the algorithm goes with `v`. Never write plain text to a board that has a key, nor accept a line without a box.
 
@@ -63,7 +69,7 @@ What is inside each box of a journal:
 | `delete` | `kind, id` | Tombstone |
 | `resolve` | `kind, id, field` | Clears a conflict mark without a value (used for `deleted`) |
 
-`kind` is `card`, `epic`, `columns`, `catalogs`, `extensions` or `ext:<name>`. Local fields (`id`, `version`, `updatedAt`, `updatedBy`, `conflicts`) and the settings `mode` and `share` never go to the journal.
+`kind` is `card`, `epic`, `columns`, `catalogs`, `board` (title and archiving time), `extensions` or `ext:<name>`: anything else is ignored. Local fields (`id`, `version`, `updatedAt`, `updatedBy`, `conflicts`) and the settings `mode` and `share` never go to the journal.
 
 - `born` (cards and epics): `"<hlc of the entry that created it> <id at birth>"`. It names the object even if its id changes.
 - `base` (`set` and `reorder`): the clock of the value the author was looking at. A `set` whose `base` is not the field's current clock was made without seeing the current value: it is concurrent (see the merge rules below). An op without `base` on a field that has a value counts as concurrent.
@@ -81,7 +87,7 @@ Reading tolerates a half-written last line in someone else's journal (OneDrive m
 
    | Field | Rule |
    |---|---|
-   | Text (`title`, `description`, `multiline` fields of extensions… any string) | Three-way merge by lines against the value at `base`. Changes to different lines merge; lines both add at the same place are all kept (the earlier first). Both changing the same lines is a **conflict**. A one-line text changed to two different values is therefore a conflict too (`column`, `priority`, `type`, `size`…) |
+   | Text (`title`, `description`, `multiline` fields of extensions… any string) | Three-way merge by lines against the value at `base`. Changes to different lines merge; lines both add at the same place are all kept (the earlier first). Both changing the same lines is a **conflict**. A one-line text changed to two different values is therefore a conflict too (`column`, `priority`, `type`, `size`…), and so are texts too long to compare (more than 4 million pairs of lines, such as 2,000 against 2,000) |
    | Number, boolean (`estimateH`, `archived`…) | Same value: nothing. Different: **conflict** |
    | Lists (`tags`, `dependsOn`, `owners`, `validations`) | `add`/`remove` of single items, applied in order: two different adds never clash. `reorder` (e.g. the main owner) and lists sent whole: last wins |
    | `order` | Last wins, never a conflict. Two cards left at the same position in a column are sorted by the user id of who placed them, then by card id (nudged by 1e-9 so every server draws them alike) |
@@ -108,7 +114,7 @@ The server reads the shared folder every 2 seconds and appends each local write 
 
 ## Whole board or one epic
 
-- **Private → shared** (`POST …/ext/share/start {folder, epic?, private?}`; `private`, the names of the private extensions that go too): the folder must be absolute, exist and not be inside a versioned folder. Makes the key, and writes `share.json` and a snapshot entry with the current state. With `epic`, only that epic, its cards, the columns and catalogs are shared; a card that leaves the epic leaves the shared board (and one that enters it is added). If a local card or epic clashes with a shared id, the local one moves to the next free id.
+- **Private → shared** (`POST …/ext/share/start {folder, epic?, private?}`; `private`, the names of the private extensions that go too): the folder must be absolute, exist and not be inside a git repository. Makes the key, and writes `share.json` and a snapshot entry with the current state. With `epic`, only that epic, its cards, the columns, the catalogs and the extensions with their settings are shared. The data of the extensions (`ext:<name>`: the workday, the linked pull requests) is of the whole board: it neither goes nor comes. What another member writes outside the epic does not come in, they cannot turn off an extension here, and if they remove a column, the cards they do not see move to the first one; a card that leaves the epic leaves the shared board (and one that enters it is added). If a local card or epic clashes with a shared id, the local one moves to the next free id.
 - **Where** (`GET …/ext/share/places`): the folders this computer already syncs (`places.js`: on Windows what OneDrive has in the registry, which includes the SharePoint libraries; `~/Library/CloudStorage` on macOS; Dropbox, iCloud, Nextcloud in the home folder), the shared boards in them or in their direct subfolders, and the name of the folder that `start` would create. `ready: false` is a OneDrive folder without a signed-in account: nothing there reaches anyone. It only reads, and only when someone opens the dialog. `start` with `create: true` makes `<folder>/Atalaya - <title>/`, a folder only for that board, which is what the user gives access to. `POST …/show` opens it in the file explorer. Atalaya never gives access to anyone: that is done in OneDrive.
 - **Invite** (`GET …/ext/share/invite`): `{code}`, for the page to write the invitation; empty on a board that is not encrypted. No MCP tool gives it.
 - **Join** (`POST …/ext/share/join {invite, folder?}`; `invite` is the code or the whole message, and without `folder` it is looked for in the synced folders and in their direct subfolders. For one without encryption, `GET …/ext/share/folder?path=` lists and `{folder, id}` joins): only from an empty board (no cards, no epics), and only once per Atalaya (409 if another of its boards is already in it: two boards would write the same journal). The page joins from a new board when the current one is not empty.
@@ -123,7 +129,7 @@ The server reads the shared folder every 2 seconds and appends each local write 
 
 `presence-<node>.json`: `{node, by, name, color, card, field, at, until}`. The page sends `POST …/ext/share/presence {card, field}` when a card dialog opens and on focus changes, and every 20 s while it stays open. The file is written at most every 3 s and renewed every 20 s; it expires 60 s after the last renewal. Expired files and the node itself are left out.
 
-`views.share`: `{shared, id, folder, epic, node, encrypted, locked, online, entries, presence, recent, private, old}`. `private` are the active private extensions that are not being shared. `recent` lists cards changed by others in the last 120 s (`{by, seconds}`); what arrives when joining or starting is not marked. The page shows connected people in the header, `✎ Name` on cards being edited, a warning in a card dialog someone else edits, and a frame in the author's colour on cards changed by others.
+`views.share`: `{shared, id, folder, epic, node, encrypted, locked, online, entries, late, presence, recent, private, pending, old}`. `private` are the active private extensions that are not being shared. `recent` lists cards changed by others in the last 120 s (`{by, seconds}`); what arrives when joining or starting is not marked. The page shows connected people in the header, `✎ Name` on cards being edited, a warning in a card dialog someone else edits, and a frame in the author's colour on cards changed by others.
 
 ## Writes on Windows
 

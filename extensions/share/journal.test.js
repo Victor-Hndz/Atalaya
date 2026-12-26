@@ -264,6 +264,18 @@ test('the hybrid clock always moves forward, also when the computer clock goes b
   assert.equal(J.hlcTime(third), new Date(5000).toISOString());
 });
 
+test('two very long texts changed at the same time are a clash, not a table that fills the memory', () => {
+  const lines = (word) => Array.from({ length: 30000 }, (_, i) => word + i).join('\n');
+  assert.equal(J.merge3(lines('a'), lines('b'), lines('c')), undefined);
+});
+
+test('the counter of the clock never needs a fifth digit, which would break the order of the text', () => {
+  const clock = { t: 1000, c: 9998 };
+  const made = [1, 2, 3].map(() => J.tick(clock, 0, 'x'));
+  assert.deepEqual(made, [...made].sort());
+  assert.ok(made.every((hlc) => /\/\d{4}\/x$/.test(hlc)));
+});
+
 test('an entry with a name that reaches every object, or a clock that is not one, is skipped', () => {
   const good = { v: 1, hlc: '2026-12-21T10:00:00.000Z/0000/ana-pc', by: 'ana', ops: [{ op: 'set', kind: 'card', id: 'T-1', field: 'title', value: 'x', born: 'b' }] };
   const [op] = good.ops;

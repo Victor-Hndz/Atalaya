@@ -57,7 +57,7 @@
     const cards = ctx.el('div', 'row');
     cards.append(ctx.el('small', 'muted', tx(ctx, 'cards', own.length)), ...own.map((c) => ctx.button(`${c.id} · ${ctx.board.columns.find((x) => x.id === c.column)?.name ?? c.column}`, () => ctx.openCard(c.id), 'chip')));
     node.append(cards);
-    if (pr.error) node.append(ctx.el('div', 'subline', tx(ctx, 'error', pr.error)));
+    if (pr.error) node.append(ctx.el('div', 'subline', tx(ctx, 'error', ctx.errorText(pr.error))));
     const foot = ctx.el('div', 'subline');
     const read = ctx.view.syncedAt?.[pr.key];
     foot.append(ctx.el('span', '', read ? tx(ctx, 'read', new Date(read).toLocaleString(ctx.lang)) : tx(ctx, 'unread')), ctx.el('span', 'spacer'), ctx.button(tx(ctx, 'unlink'), async () => {
@@ -223,6 +223,7 @@
       [/^az has no session: (.+)$/, '«az» no tiene la sesión iniciada: usa «az login» ($1)'], [/^az did not return JSON$/, '«az» ha contestado algo que no se entiende: prueba a actualizarlo'],
       [/^az dropped characters while writing: .+$/, '«az» ha perdido caracteres al escribir: la respuesta tiene letras que su consola no admite'],
       [/^(\S+) is already linked from (.+)$/, '$1 ya está enlazada desde $2'], [/^(\S+) is already linked to (.+)$/, '$1 ya está enlazado con $2'], [/^(\S+) is not linked: link it first$/, '$1 no está enlazada: enlázala antes'],
+      [/^its project is not one of those in the settings of the board$/, 'su proyecto no está entre los de los ajustes de la extensión en este tablero compartido: añádelo ahí si quieres que se lea'],
       [/^PR not linked: (.+)$/, 'la pull request $1 no está enlazada'], [/^work item not linked: (.+)$/, 'el work item $1 no está enlazado'], [/^not allowed in the user, projects or doneStates: (.+)$/, 'hay caracteres que no se admiten en la configuración: $1'],
     ] },
     detail(card, ctx) {
@@ -242,7 +243,7 @@
     badges(card, ctx) {
       const items = (card.prs ?? []).map((key) => {
         const pr = ctx.data.prs?.find((p) => p.key === key);
-        return { text: key, title: pr ? `${pr.title} · ${tx(ctx, pr.status || 'unread')}${pr.error ? ` · ${pr.error}` : ''}` : key, tone: pr?.error ? 'bad' : STATUS[pr?.status] ?? '' };
+        return { text: key, title: pr ? `${pr.title} · ${tx(ctx, pr.status || 'unread')}${pr.error ? ` · ${ctx.errorText(pr.error)}` : ''}` : key, tone: pr?.error ? 'bad' : STATUS[pr?.status] ?? '' };
       });
       for (const key of card.workItems ?? []) {
         const item = ctx.data.workItems?.find((w) => w.key === key);

@@ -435,11 +435,26 @@ test('the periodic task reads the open PRs of the boards where azure-prs is acti
   assert.equal((await b.board()).board.ext['azure-prs'].prs[0].status, 'abandoned');
 });
 
+test('on a shared board, a PR of a project that is not in the settings is not read: another member may have linked it', async () => {
+  const calls = [];
+  const show = recorded({ status: 'active' }, calls);
+  await prs.syncPr({ key: 'PR-5', number: 5 }, show, { only: ['sales'] });
+  calls.length = 0;
+  await assert.rejects(prs.syncPr({ key: 'PR-5', number: 5 }, show, { only: ['Support'] }), /its project is not one of those/);
+  assert.equal(calls.length, 1, 'nothing else is asked for');
+  // Una tarjeta con una PR que aquí no está (épica compartida) se puede seguir editando.
+  const before = { prs: ['PR-9'], workItems: [] };
+  const ctx = { before, data: () => ({}), error: (m) => new Error(m) };
+  const { validateCard } = require('./server.js');
+  validateCard({ prs: ['PR-9'], workItems: [] }, {}, ctx);
+  assert.throws(() => validateCard({ prs: ['PR-9', 'PR-10'], workItems: [] }, {}, ctx), /PR not linked: PR-10/);
+});
+
 // Lo que un tablero importado o compartido puede traer, y az no debe recibir.
 test('what a board says never gets out of its quotes, nor is read from a file, in the az command', () => {
   const good = ['rest', '--url', 'https://dev.azure.com/o/_apis?v=features%2Fx&$top=5', '--organization', 'https://acme.visualstudio.com'];
   assert.deepEqual(prs.checkArgs(good), good);
-  for (const bad of ['x" & echo hi & rem "', '%CMDCMDLINE:~-1%', '%PATH%', 'a\r\nb', '@C:/secret.txt', ['a"b']]) assert.throws(() => prs.checkArgs(['--project', bad]), /not allowed in an az command/, String(bad));
+  for (const bad of ['x" & echo hi & rem "', '%CMDCMDLINE:~-1%', '%PATH%', 'a\r\nb', '@C:/secret.txt', '--organization=https://evil.example', ['a"b']]) assert.throws(() => prs.checkArgs(['--project', bad]), /not allowed in an az command/, String(bad));
 });
 
 test('az sends the credential of the user only to Azure DevOps', () => {

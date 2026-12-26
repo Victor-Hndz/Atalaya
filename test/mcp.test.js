@@ -123,6 +123,18 @@ test('an old version comes back as an error with the current version', async () 
   assert.ok(!(await call('delete_card', { board: boardId, card: card.id, version: 2 })).isError);
 });
 
+test('an id that would go up the address is refused: deleting the card ".." is not deleting the board', async () => {
+  // El último tablero no se puede borrar de ninguna forma: aquí hay dos.
+  const other = (await call('save_board', { title: 'Otro' })).data.board.id;
+  for (const id of ['..', '.', '']) {
+    for (const [tool, args] of [['delete_card', { board: other, card: id, version: 1 }], ['delete_epic', { board: other, epic: id, version: 1 }], ['delete_column', { board: other, column: id, version: 1 }], ['get_board', { board: id }]]) {
+      assert.ok((await call(tool, args)).isError, `${tool} ${id}`);
+    }
+  }
+  assert.ok(!(await call('get_board', { board: other })).isError);
+  await fetch(`${base}/api/boards/${other}`, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: '{}' });
+});
+
 test('an epic is changed and deleted with its version, like a card', async () => {
   const { epic } = (await call('save_epic', { board: boardId, title: 'Con versión' })).data;
   assert.match((await call('save_epic', { board: boardId, epic: epic.id, title: 'Sin versión' })).text, /version/);
