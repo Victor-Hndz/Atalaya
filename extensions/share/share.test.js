@@ -671,7 +671,8 @@ test('sharing one epic neither sends the data of the extensions nor lets others 
 
 test('what another member writes with the wrong type changes nothing, and the board still opens', async () => {
   const a = await attack('tipos', { extensions: { hours: {} } });
-  const deep = JSON.parse('['.repeat(3000) + ']'.repeat(3000));
+  // Por encima del límite (32). Con miles, en algunos equipos es el propio test el que agota la pila al escribirlo.
+  const deep = JSON.parse('['.repeat(100) + ']'.repeat(100));
   a.write([a.set('card', 'T-1', 'column', 5)]);
   a.write([a.set('card', 'T-1', 'tags', 'no'), a.set('card', 'T-1', 'steps', 7), a.set('card', 'T-2', 'title', { a: 1 }), a.set('card', 'T-2', 'order', 'x')]);
   a.write([a.set('ext:hours', null, 'workday', { days: null }), a.set('board', null, 'cards', 'nada'), a.set('board', null, 'title', 8), a.set('cards', null, 'x', 1), a.set('columns', null, 'columns', 'x'), a.set('catalogs', null, 'types', 3)]);
@@ -683,6 +684,7 @@ test('what another member writes with the wrong type changes nothing, and the bo
   });
   const { board } = await a.get();
   assert.deepEqual(board.cards.map((c) => [c.id, c.title, c.column, c.description]).sort(), [['T-1', 'Dentro', 'todo', ''], ['T-2', 'Fuera', 'todo', 'lo bueno llega']]);
+  assert.ok(board.cards.every((c) => !('x' in c)), 'a value too deep does not come in');
   assert.ok(board.cards.every((c) => Array.isArray(c.tags) && Array.isArray(c.steps) && Number.isFinite(c.order)));
   assert.deepEqual([board.title, board.columns.length], ['tipos', 3]);
   assert.equal((await api('ana', 'POST', `${a.url}/cards`, { title: 'Otra' })).body.card.id, 'T-3');
