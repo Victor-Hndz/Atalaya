@@ -117,6 +117,7 @@ async function start(dir) {
 
 test('a server killed while it writes loses no confirmed change', { timeout: 120000 }, async () => {
   const dir = path.join(root, 'killed');
+  // La última versión confirmada. Un corte entre el tablero y el historial deja en el tablero un cambio sin confirmar: ese no cuenta.
   let confirmed = 0;
   for (let round = 0; round < (LONG ? 40 : 3); round++) {
     const call = await start(dir);
@@ -129,7 +130,7 @@ test('a server killed while it writes loses no confirmed change', { timeout: 120
         if (!res) return;
         assert.equal(res.status, 200);
         card = res.body.card;
-        confirmed++;
+        confirmed = card.version;
       }
     })();
     await new Promise((ok) => setTimeout(ok, 100 + round * 7));
@@ -137,9 +138,9 @@ test('a server killed while it writes loses no confirmed change', { timeout: 120
     dead = true;
     await writing;
     const saved = JSON.parse(fs.readFileSync(boardFile(dir, id), 'utf8')).cards[0];
-    assert.ok(saved.version >= card.version, `version ${card.version} was confirmed and ${saved.version} is there`);
+    assert.ok(saved.version >= confirmed, `version ${confirmed} was confirmed and ${saved.version} is there`);
     const last = fs.readFileSync(historyOf(dir, id), 'utf8').split('\n').filter((line) => line.endsWith('}')).map((line) => JSON.parse(line)).at(-1);
-    assert.ok(last.changes[0].after.version >= card.version, 'and the history has it too');
+    assert.ok(last.changes[0].after.version >= confirmed, 'and the history has it too');
   }
   assert.ok(confirmed > 0);
 });
