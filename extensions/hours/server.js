@@ -5,6 +5,7 @@
 
 // Por getDay().
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+const FIRST_STEP = Date.parse('2000-01-01');
 const NO_DAY = { start: '', end: '', breakMin: 0, hours: 0 };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const round = (n) => Math.round(n * 100) / 100;
@@ -52,10 +53,13 @@ function dayWindow(workday, day) {
   return { start: new Date(...ymd, 0, from), end: new Date(...ymd, 0, to), hours };
 }
 
+// De otro equipo puede llegar cualquier cosa: un paso sin fecha no cuenta, y uno muy antiguo recorrería siglos día a día.
+const stepsOf = (card) => (card.steps ?? []).filter((s) => Date.parse(s?.at) > FIRST_STEP);
+
 // Horas de reloj en las columnas doing (el tramo abierto, hasta now). Con from, solo lo que cae desde esa fecha.
 /** @param {import('../atalaya').Card} card @param {Date} now @param {any} workday @param {Set<string>} doing @param {Date | null} [from] */
 function clockHours(card, now, workday, doing, from = null) {
-  const steps = card.steps ?? [];
+  const steps = stepsOf(card);
   const byDay = new Map();
   steps.forEach((step, i) => {
     if (!doing.has(step.column)) return;
@@ -142,7 +146,11 @@ function normalizeWorkday(input, current, error = (m) => Object.assign(new Error
   return workday;
 }
 
-const workdayOf = (ctx) => ctx.data().workday ?? defaultWorkday();
+// Puede venir de otro miembro de un tablero compartido, sin pasar por PUT workday: si no vale, la de siempre.
+const workdayOf = (ctx) => {
+  const { workday } = ctx.data();
+  try { return workday ? normalizeWorkday(workday, defaultWorkday()) : defaultWorkday(); } catch { return defaultWorkday(); }
+};
 const doingOf = (board) => new Set(board.columns.filter((c) => c.role === 'doing').map((c) => c.id));
 
 // Lo hecho entre dos días (ambos incluidos): horas de reloj de cada tarjeta en el periodo, sus pasos, las que llegaron a la
@@ -158,7 +166,7 @@ function summary(board, from, to, now, workday) {
   const cards = board.cards.map((c) => ({
     id: c.id, title: c.title, epic: c.epic, group: c.group, column: c.column,
     hours: round(clockHours(c, cut, workday, doing, start)),
-    steps: (c.steps ?? []).filter((s) => new Date(s.at) >= start && new Date(s.at) < end),
+    steps: stepsOf(c).filter((s) => new Date(s.at) >= start && new Date(s.at) < end),
   })).filter((c) => c.hours > 0 || c.steps.length).sort((a, b) => b.hours - a.hours);
   return {
     from, to,

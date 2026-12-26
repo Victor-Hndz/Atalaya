@@ -38,8 +38,12 @@ const LANES = {
   linux: { title: 'Ubuntu y Fedora, carpeta portátil', run: () => require('./prerelease/linux.js').run({ out }) },
   tests: { title: 'Tests y tipos, en este equipo', run: commands({ tests: ['--test', '**/*.test.js'], tipos: ['dev/types/node_modules/typescript/bin/tsc', '-p', 'dev/types'] }) },
   web: { title: 'Accesibilidad de la web', run: commands({ 'en español': ['dev/a11y.js', '--web', '--lang', 'es', '--port', '6472'], 'en inglés': ['dev/a11y.js', '--web', '--lang', 'en', '--port', '6473'] }) },
+  // Las de test/safety.test.js, largas: en cada cambio van cortas.
+  safety: { title: 'Cortes, muchos a la vez y tableros compartidos al azar', run: () => { process.env.ATALAYA_LONG = '1'; return commands({ aguanta: ['--test', 'test/safety.test.js'] })(); } },
+  // Sin nadie más: con otros a la vez, los tiempos no valen.
+  bench: { title: 'Rendimiento, comparado con el que enseña la web', alone: true, run: commands({ 'nada ha empeorado mucho': ['dev/bench.js'] }) },
   // Con más tiempo, porque antes arranca un teléfono, y sin nadie más: con otros a la vez no da abasto y falla por tiempo.
-  android: { title: 'Chrome en un Android', ms: 8 * 60000, alone: true, run: (lang) => require('./prerelease/android.js').run({ out, lang }) },
+  android: { title: 'Chrome en un Android', ms: 11 * 60000, alone: true, run: (lang) => require('./prerelease/android.js').run({ out, lang }) },
   // Se prueba en los Mac de GitHub: aquí solo se espera, sin quitarle sitio a los demás.
   safari: { title: 'Safari en Mac, iPhone y iPad', ms: 2 * 60 * 60000, away: true, run: () => require('./prerelease/safari-github.js').run({ out }) },
   // Encargos a una IA de verdad, por MCP.

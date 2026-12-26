@@ -97,6 +97,7 @@ module.exports = {
 | `column(role)`, `rank(columnId)`, `move(card, columnId)` | Columns by role, their position, move a card to the end of a column |
 | `createCard(fields)` | Create a card with the core checks (call `commit` after) |
 | `use(name)` | `api` of another extension |
+| `consentOf(name)` | Whether another member of a shared board can turn that extension on: `free`, it only changes the board; `ask`, it declares `programs` or the person installed it, and they have to accept it; `missing`, it is not installed ([sharing.md](sharing.md)) |
 | `others()` | The other boards, `[{id, title, config}]`, with their settings of this extension |
 | `error(message, status = 400)` | Error to throw |
 | `lang` | Language of the page, for a text the extension leaves on the board |
@@ -108,7 +109,8 @@ Rules:
 
 - **Routes** are mounted at `/api/boards/:id/ext/<name>/<path>` and only answer on boards that enable the extension. A handler returns the body, or `[status, body]`. Its writes are the user's: undoable.
 - **Tasks** run every `minutes` or `seconds` (and once at start with `atStart`) for each board that enables the extension. Their writes are marked `via: <name>` and undo skips them. Tests pass `timers: false` to `createServer` and call `server.runTasks(name)`.
-- If a route or a task throws, what it touched goes back to how it was.
+- If a route or a task throws, what it touched goes back to how it was. If `view` throws, the board opens with an empty view for that extension.
+- On a shared board, `data()` and the fields of the extension may come from another computer without passing through its routes: the core gives them the declared type, the rest is checked by the extension.
 - **Tools** become MCP tools, listed while some board has the extension on (the MCP sends `tools/list_changed` when that changes): the MCP adds the required `board` argument, fills `:params` of the route from the arguments, and sends the rest as the query (GET) or the body. A `GET` tool is marked as read only for the client.
 - No dependencies, no build. External systems are read only unless the user's own tool decides otherwise; never store credentials.
 

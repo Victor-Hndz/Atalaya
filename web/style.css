@@ -6,7 +6,7 @@
   color-scheme: light dark;
   --page: #f6f8f4; --text: #1d2a20; --soft: #44543f; --link: #22552f; --fire: #b43a07; --on-fire: #ffffff; --deep: #2c472b; --on-deep: #f2f5ea;
   --sky: #cfe4ee; --sky-low: #eef3ea; --far: #a9c0b8; --middle: #87a487; --close: #64865a; --front: #3f5f3a; --olives: #46683f;
-  --stone: #ecd9a6; --shade: #d2b878; --joint: #a38a50; --hole: #35382c; --key: #ffffff;
+  --stone: #ecd9a6; --shade: #d2b878; --joint: #a38a50; --hole: #35382c; --key: #ffffff; --bar: #3f5f3a;
   /* El peor fondo del cielo para el texto: el que mide dev/a11y.js, que no lee degradados. */
   --sky-worst: var(--sky);
   --side: max(28px, calc(50% - 640px));
@@ -15,7 +15,7 @@
   :root {
     --page: #111b30; --text: #e9edf6; --soft: #b9c3d8; --link: #ffc987; --fire: #ffab45; --on-fire: #1c1305; --deep: #0b1322; --on-deep: #e9edf6;
     --sky: #101c38; --sky-low: #2b3a5e; --far: #22304f; --middle: #1a2742; --close: #142036; --front: #0e1829; --olives: #0f1a2d;
-    --stone: #4a5470; --shade: #39425b; --joint: #2c3449; --hole: #ffb95a; --key: #263250;
+    --stone: #4a5470; --shade: #39425b; --joint: #2c3449; --hole: #ffb95a; --key: #263250; --bar: #8ea3d4;
     --sky-worst: var(--sky-low);
   }
 }
@@ -45,6 +45,13 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 table { border-collapse: collapse; }
 th, td { text-align: left; vertical-align: top; padding: 9px 18px 9px 0; border-bottom: 3px solid color-mix(in srgb, var(--shade) 60%, transparent); }
 th:last-child, td:last-child { padding-right: 0; }
+/* Un gráfico: una tabla con una barra bajo cada número, todas a la misma escala. */
+.bars { width: 100%; max-width: 760px; table-layout: fixed; margin-bottom: 1.4em; font-variant-numeric: tabular-nums; }
+.bars caption { text-align: left; font-weight: 700; padding-bottom: 6px; }
+.bars tbody th { font-weight: 400; }
+/* Las columnas miden lo mismo también la última: si no, su escala sería otra. */
+.bars :is(th, td) { padding-right: 18px; }
+.bar { display: block; height: 12px; min-width: 2px; margin-top: 4px; border-radius: 0 4px 4px 0; background: var(--bar); }
 summary { cursor: pointer; min-height: 32px; font-weight: 700; }
 img, svg { max-width: 100%; }
 img { height: auto; }
@@ -203,6 +210,8 @@ main:has(#use-team:checked) .ext:not([data-use~="team"]), main:has(#use-time:che
   .filter legend { float: none; width: 100%; }
   .ext { display: block; background: color-mix(in srgb, var(--far) 22%, var(--page)); border-top: 6px solid var(--stone); padding: 20px 18px 8px; }
   .facts span { display: inline-block; margin-right: 1em; }
+  .bars :is(th, td) { padding-right: 10px; }
+  .bars thead th { font-size: 14px; }
   .ext dl { display: block; }
   .ext dd { margin-bottom: 8px; }
   body > footer { padding: 22px var(--side) 30px; }
@@ -211,6 +220,7 @@ main:has(#use-team:checked) .ext:not([data-use~="team"]), main:has(#use-time:che
 body:not([class]) { padding: 40px var(--side); background: var(--sky); }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .to-top a { transition: none; } }
 @media (forced-colors: active) {
+  .bar { background: CanvasText; forced-color-adjust: none; }
   .stones div, .ext, .note { border: 1px solid; }
   .button, .to-top a { border: 2px solid; }
   nav a[aria-current] { outline: 2px solid; outline-offset: -2px; }

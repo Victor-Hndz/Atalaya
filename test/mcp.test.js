@@ -80,6 +80,8 @@ test('tools/list has every tool with a JSON input schema', async () => {
     assert.ok(t.description, t.name);
   }
   assert.deepEqual(tools.find((t) => t.name === 'update_card').inputSchema.required, ['board', 'card', 'version']);
+  // La IA lo lee entero en cada conversación. Si pasa de aquí, que sea por algo que lo valga.
+  assert.ok(JSON.stringify(tools).length < 17000, `${JSON.stringify(tools).length} characters`);
 });
 
 test('a card is created, found, moved to a position and edited with its version', async () => {
@@ -119,6 +121,18 @@ test('an old version comes back as an error with the current version', async () 
   assert.match(stale.text, /"version":2/);
   assert.ok((await call('delete_card', { board: boardId, card: card.id, version: card.version })).isError);
   assert.ok(!(await call('delete_card', { board: boardId, card: card.id, version: 2 })).isError);
+});
+
+test('an id that would go up the address is refused: deleting the card ".." is not deleting the board', async () => {
+  // El último tablero no se puede borrar de ninguna forma: aquí hay dos.
+  const other = (await call('save_board', { title: 'Otro' })).data.board.id;
+  for (const id of ['..', '.', '']) {
+    for (const [tool, args] of [['delete_card', { board: other, card: id, version: 1 }], ['delete_epic', { board: other, epic: id, version: 1 }], ['delete_column', { board: other, column: id, version: 1 }], ['get_board', { board: id }]]) {
+      assert.ok((await call(tool, args)).isError, `${tool} ${id}`);
+    }
+  }
+  assert.ok(!(await call('get_board', { board: other })).isError);
+  await fetch(`${base}/api/boards/${other}`, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: '{}' });
 });
 
 test('an epic is changed and deleted with its version, like a card', async () => {

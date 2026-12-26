@@ -18,6 +18,8 @@
       locked: 'Falta la clave de este tablero en este equipo, así que no se lee ni se envía nada. La lleva su invitación: pídesela a cualquiera que esté en el tablero.', unlock: 'Abrir el tablero', unlockHelp: 'El mensaje entero, o solo su código. Lo que hayas creado aquí mientras tanto se manda a los demás; en lo que hayas cambiado, se queda lo que tengan ellos.', unlocked: 'El tablero vuelve a estar al día',
       outTitle: 'Quitar a una persona', out: 'Quítale el acceso a la carpeta. Si además puede haber guardado una copia de la invitación y volver a ver la carpeta, comparte el tablero de nuevo: tendrá otra clave.',
       extGo: 'Con el tablero van las extensiones que tiene activas, con sus ajustes: {0}.', extPrivate: 'Extensiones privadas', extPrivateHelp: 'Si no la marcas, su nombre, sus ajustes y sus datos se quedan en este equipo.',
+      waiting: '{0} por aceptar', extWaiting: 'Esperan a que las aceptes', extWaitingHelp: 'Otra persona del tablero las ha encendido o ha cambiado sus ajustes. No es solo del tablero: funcionan en tu equipo, con tus programas y tus sesiones (por ejemplo, la de GitHub), y lo que leen lo ven todos los que comparten el tablero. Acéptalas solo si esperabas estos ajustes.',
+      extNoSettings: 'Sin ajustes.', extMissing: 'No está en este equipo: si la quieres, instálala en «Extensiones» y vuelve aquí.', extAccept: 'Aceptar', extAcceptConfirm: 'Funcionará en tu equipo con tus programas y tus sesiones, y lo que lea lo verán los demás del tablero. Ajustes: {0}', extAccepted: '«{0}» ya está activa con esos ajustes', late: 'Cambios que esperan por venir de un equipo con el reloj adelantado: {0}. Entrarán cuando llegue su hora.',
       extKept: 'Se quedan en este equipo', extSend: 'Compartir también', extSendConfirm: 'Su nombre, sus ajustes y sus datos en las tarjetas irán a la carpeta. No se puede quitar después: los demás ya lo tendrán.', extSent: '«{0}» ya se comparte',
       scope: 'Qué se comparte', whole: 'El tablero entero', epic: 'Solo la épica {0}', start: 'Compartir', started: 'Tablero compartido',
       join: 'Unirse a un tablero compartido', openIt: 'Abrirlo', elsewhere: 'No tengo invitación: buscar en una carpeta',
@@ -55,6 +57,8 @@
       locked: 'The key of this board is missing on this computer, so nothing is read or sent. Its invitation carries it: ask anyone on the board for it.', unlock: 'Open the board', unlockHelp: 'The whole message, or only its code. What you created here in the meantime is sent to the others; where you changed something, theirs stays.', unlocked: 'The board is up to date again',
       outTitle: 'Remove a person', out: 'Take away their access to the folder. If they may also have kept a copy of the invitation and see the folder again, share the board once more: it will have another key.',
       extGo: 'The extensions turned on in the board go with it, with their settings: {0}.', extPrivate: 'Private extensions', extPrivateHelp: 'If you do not tick it, its name, settings and data stay on this computer.',
+      waiting: '{0} to accept', extWaiting: 'Waiting for you to accept them', extWaitingHelp: 'Somebody else on the board has turned them on or changed their settings. It is not only about the board: they work on your computer, with your programs and your sessions (GitHub, for example), and everyone who shares the board sees what they read. Accept them only if you expected these settings.',
+      extNoSettings: 'No settings.', extMissing: 'It is not on this computer: if you want it, install it in "Extensions" and come back here.', extAccept: 'Accept', extAcceptConfirm: 'It will work on your computer with your programs and your sessions, and the others on the board will see what it reads. Settings: {0}', extAccepted: '"{0}" is now on with those settings', late: 'Changes on hold because they come from a computer whose clock is ahead: {0}. They will come in when their time arrives.',
       extKept: 'They stay on this computer', extSend: 'Share it too', extSendConfirm: 'Its name, its settings and its data in the cards will go to the folder. It cannot be taken back later: the others will already have it.', extSent: '"{0}" is now shared',
       scope: 'What is shared', whole: 'The whole board', epic: 'Only the epic {0}', start: 'Share', started: 'Board shared',
       join: 'Join a shared board', openIt: 'Open it', elsewhere: 'I have no invitation: look in a folder',
@@ -296,6 +300,38 @@
     return list;
   }
 
+  // Las que ha encendido o cambiado otra persona, con los ajustes que tendrían aquí: se acepta lo que se ve.
+  function pendingList(ctx, items) {
+    const list = ctx.el('ul', 'list');
+    list.append(...items.map(({ name, settings, missing }) => {
+      const item = ctx.el('li', 'row');
+      const title = ctx.extTitle(name);
+      const text = ctx.el('span', '', title);
+      text.style.overflowWrap = 'anywhere';
+      const chosen = Object.entries(settings).map(([key, value]) => `${key}: ${typeof value === 'string' ? value : JSON.stringify(value)}`).join(' · ') || tx(ctx, 'extNoSettings');
+      text.append(ctx.el('span', 'sub', chosen));
+      if (missing) {
+        text.append(ctx.el('span', 'sub', tx(ctx, 'extMissing')));
+        item.append(ctx.el('span'), text);
+        return item;
+      }
+      // El panel se abre con el foco en el primer botón: sin preguntar, un Intro daría el permiso.
+      const accept = ctx.button(tx(ctx, 'extAccept'), async () => {
+        if (!(await ctx.ask({ title: `${tx(ctx, 'extAccept')}: ${title}`, text: tx(ctx, 'extAcceptConfirm', chosen), ok: tx(ctx, 'extAccept'), danger: true }))) return;
+        await ctx.run(ctx.api('POST', ctx.url('accept'), { name, settings }).then(async () => {
+          ctx.toast(tx(ctx, 'extAccepted', title));
+          await ctx.refresh();
+          openStatus(latest);
+        }));
+      });
+      accept.setAttribute('aria-label', `${accept.textContent}: ${title}`);
+      // El texto, en la columna que se estrecha: los ajustes pueden ser largos.
+      item.append(ctx.el('span'), text, accept);
+      return item;
+    }));
+    return list;
+  }
+
   async function changeShare(ctx, route, body, done) {
     await ctx.api('POST', ctx.url(route), body);
     ctx.toast(tx(ctx, done));
@@ -329,6 +365,8 @@
       ctx.el('div', 'subline', tx(ctx, 'count', v.entries)),
       ctx.el('p', v.locked ? 'note tone-bad' : v.encrypted ? 'muted' : 'note tone-warn', tx(ctx, v.locked ? 'locked' : v.encrypted ? 'sealed' : 'plain')),
       ...(v.locked ? unlockBox(ctx) : v.encrypted ? [] : [act('encrypt', 'encrypt', 'encrypted', 'primary')]),
+      ...(v.pending?.length ? [ctx.el('h3', '', tx(ctx, 'extWaiting')), ctx.el('p', 'note tone-warn', tx(ctx, 'extWaitingHelp')), pendingList(ctx, v.pending)] : []),
+      ...(v.late ? [ctx.el('p', 'note tone-warn', tx(ctx, 'late', v.late))] : []),
       ...(v.old ? [ctx.el('p', 'note tone-warn', tx(ctx, 'old')), act('forget', 'forget', 'forgotten', 'danger')] : []),
       ...(v.online ? [inviteBox(ctx)] : []),
       ...(v.private?.length ? [ctx.el('h3', '', tx(ctx, 'extKept')), privateList(ctx, v.private)] : []),
@@ -455,7 +493,9 @@
   Atalaya.register('share', {
     errors: { es: [
       [/^folder must be an absolute path$/, 'escribe la ruta entera de la carpeta, como C:\\Users\\…'], [/^folder not found: (.+)$/, 'no existe la carpeta $1'],
-      [/^the folder is inside a git repository .+$/, 'la carpeta está dentro de un repositorio de git que no la ignora: elige otra'],
+      [/^the folder is inside a git repository .+$/, 'la carpeta está dentro de un repositorio de git: elige otra'],
+      [/^extension not installed: (.+)$/, 'la extensión «$1» no está en este equipo'],
+      [/^its settings have changed since .+$/, 'sus ajustes han cambiado desde que los miraste: míralos otra vez'],
       [/^that is not an invitation: .+$/, 'eso no es una invitación: pega el mensaje entero, con su código'], [/^that shared board is not in the folders .+$/, 'ese tablero no está todavía en las carpetas de este equipo: espera a que se sincronice o escribe la ruta de su carpeta'],
       [/^the invitation does not open that board: .+$/, 'esa invitación no abre el tablero: pide otra a quien te invitó'], [/^this board is encrypted: .+$/, 'ese tablero va cifrado: hace falta su invitación'],
       [/^already joined in the board (.+)$/, 'ya estás en ese tablero compartido, en «$1»'], [/^this board is already shared$/, 'este tablero ya está compartido'], [/^this board is not shared$/, 'este tablero no está compartido'], [/^this board is already encrypted$/, 'este tablero ya va cifrado'], [/^that invitation is for another board$/, 'esa invitación es de otro tablero'],
@@ -471,7 +511,8 @@
         share.title = tx(ctx, 'shareHint');
         return [share];
       }
-      const status = ctx.button(`${tx(ctx, 'shared')}${ctx.view.online ? '' : ` · ${tx(ctx, 'offline')}`}`, () => openStatus(ctx), 'ghost');
+      const waiting = ctx.view.pending?.filter((x) => !x.missing).length;
+      const status = ctx.button([tx(ctx, 'shared'), !ctx.view.online && tx(ctx, 'offline'), waiting && tx(ctx, 'waiting', waiting)].filter(Boolean).join(' · '), () => openStatus(ctx), 'ghost');
       status.title = tx(ctx, 'sharedHint');
       return [status, ...ctx.view.presence.map((p) => Object.assign(personChip(ctx, p, p.name || p.by), { title: p.card ? tx(ctx, 'editing', p.card) : tx(ctx, 'online') }))];
     },

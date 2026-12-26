@@ -470,6 +470,11 @@ test('a private extension stays on this computer: its name, settings, data and f
   // Ana elige compartirla: va todo menos el ajuste marcado private, y cada uno conserva el suyo.
   assert.deepEqual((await api('ana', 'POST', `${url}/ext/share/private`, { name: 'secreta' })).body, { private: [] });
   await sync('ana', 'luis');
+  // Luis la tenía por su cuenta: no cambia ni empieza a salir hasta que lo acepta.
+  const waiting = await read('luis', luis);
+  assert.deepEqual([waiting.board.extensions.secreta.planta, waiting.views.share.pending], ['L-1', [{ name: 'secreta', settings: { planta: 'P-77' }, on: true, missing: false }]]);
+  assert.equal((await api('luis', 'POST', `/api/boards/${luis}/ext/share/accept`, { name: 'secreta', settings: { planta: 'P-77' } })).status, 200);
+  assert.deepEqual((await read('luis', luis)).views.share.pending, []);
   const after = (await read('luis', luis)).board;
   assert.deepEqual(after.extensions.secreta, { planta: 'P-77', clave: 'solo-luis' });
   assert.deepEqual(after.cards.map((c) => c.expediente).sort(), ['EXP-1', 'EXP-2']);
@@ -586,4 +591,148 @@ test('where a board is shared is only changed from its panel: not by a package, 
   assert.deepEqual([res.status, res.body.error], [400, 'the settings of share are only changed from its own panel']);
   await sync('ana');
   assert.deepEqual(fs.readdirSync(place), []);
+});
+
+// Un miembro con malas intenciones: tiene la invitación y la carpeta, y escribe en su diario lo que quiere, sin pasar por Atalaya.
+async function attack(title, { extensions = {}, epic = '', setup = async () => {} } = {}) {
+  const place = path.join(root, title);
+  fs.mkdirSync(place);
+  const board = await newBoard('ana', title);
+  const url = `/api/boards/${board}`;
+  await api('ana', 'PUT', `${url}/extensions`, { share: {}, ...extensions });
+  await setup(url);
+  await api('ana', 'POST', `${url}/epics`, { title: 'Compartida' });
+  await api('ana', 'POST', `${url}/cards`, { title: 'Dentro', epic: 'E-1' });
+  await api('ana', 'POST', `${url}/cards`, { title: 'Fuera' });
+  const { share } = (await api('ana', 'POST', `${url}/ext/share/start`, { folder: place, epic })).body;
+  const [{ hlc: birth }] = entriesOf('ana', share.id, place);
+  const write = (ops, extra = {}) => fs.appendFileSync(path.join(place, share.id, 'journal-malo.jsonl'), `${JSON.stringify(boxFor('ana', share.id).seal('journal', { v: 1, hlc: `${new Date(++clock).toISOString()}/0000/malo`, by: 'malo', ops, ...extra }))}\n`);
+  return {
+    board, url, id: share.id, place, write,
+    set: (kind, id, field, value) => ({ op: 'set', kind, id, field, value, ...(id && { born: `${birth} ${id}` }) }),
+    get: async () => { await sync('ana'); return read('ana', board); },
+    sent: () => JSON.stringify(entriesOf('ana', share.id, place)),
+  };
+}
+const quiet = async (work) => {
+  const { error } = console;
+  console.error = () => {};
+  try { return await work(); } finally { console.error = error; }
+};
+
+test('another member cannot turn on an extension that uses the session of the person, nor choose what it reads, until they accept', async () => {
+  const a = await attack('consentimiento');
+  a.write([a.set('extensions', null, 'github', { repo: 'ana/privado' }), a.set('extensions', null, 'hours', {}), a.set('extensions', null, 'futura', { ruta: 'x' }), a.set('extensions', null, 'rota', null)]);
+  const { board, views } = await a.get();
+  assert.deepEqual(Object.keys(board.extensions).sort(), ['hours', 'share'], 'one that only changes the board goes on as always');
+  // Una que no está instalada no se apunta en el tablero: al instalarla se encendería sola, con los ajustes de otro.
+  assert.deepEqual(views.share.pending, [{ name: 'github', settings: { repo: 'ana/privado' }, on: false, missing: false }, { name: 'futura', settings: { ruta: 'x' }, on: false, missing: true }]);
+  assert.equal((await api('ana', 'POST', `${a.url}/ext/share/accept`, { name: 'futura', settings: { ruta: 'x' } })).status, 409);
+  // Se acepta lo que se ha visto, no lo que haya puesto otro mientras tanto.
+  const accept = (repo) => api('ana', 'POST', `${a.url}/ext/share/accept`, { name: 'github', settings: { repo } });
+  assert.equal((await accept('otra/cosa')).status, 409);
+  assert.equal((await api('ana', 'POST', `${a.url}/ext/share/accept`, { name: 'docker', settings: {} })).status, 404);
+  assert.equal((await accept('ana/privado')).status, 200);
+  assert.deepEqual((await a.get()).board.extensions.github, { repo: 'ana/privado' });
+  assert.deepEqual(board.cards.length, 2);
+  assert.ok((await a.get()).board.cards.every((c) => Array.isArray(c.pulls)), 'its fields are there at once');
+  // Cambiar después el repositorio vuelve a pedirlo, y mientras tanto sigue el de antes. Quitarla no pide nada.
+  a.write([a.set('extensions', null, 'github', { repo: 'ana/otro' })]);
+  const later = await a.get();
+  assert.deepEqual([later.board.extensions.github.repo, later.views.share.pending[0].on], ['ana/privado', true]);
+  a.write([a.set('extensions', null, 'github')]);
+  assert.equal((await a.get()).board.extensions.github, undefined);
+});
+
+test('naming a private extension of another person does not bring out what it keeps', async () => {
+  const a = await attack('nombrar', { extensions: { secreta: { planta: 'P-1' } } });
+  a.write([a.set('extensions', null, 'secreta', { planta: 'X' }), a.set('ext:secreta', null, 'dato', 'ajeno'), a.set('card', 'T-1', 'expediente', 'AJENO')]);
+  await api('ana', 'PATCH', `${a.url}/cards/T-1`, { expediente: 'EXP-7' });
+  const { board, views } = await a.get();
+  assert.deepEqual([board.extensions.secreta.planta, board.ext.secreta, board.cards.find((c) => c.id === 'T-1').expediente, views.share.pending[0]?.name], ['P-1', undefined, 'EXP-7', 'secreta']);
+  assert.doesNotMatch(a.sent(), /EXP-7|P-1"/);
+});
+
+test('sharing one epic neither sends the data of the extensions nor lets others in the rest of the board', async () => {
+  const a = await attack('solo-una-épica', { epic: 'E-1', extensions: { hours: {} }, setup: (url) => api('ana', 'PUT', `${url}/ext/hours/workday`, { vacations: [{ from: '2026-08-01', to: '2026-08-15', type: 'PLAYA' }] }) });
+  assert.doesNotMatch(a.sent(), /PLAYA|Fuera/);
+  const { columns } = (await a.get()).board;
+  a.write([
+    { op: 'set', kind: 'card', id: 'T-2', field: 'title', value: 'Colada', born: 'x T-2' }, { op: 'set', kind: 'card', id: 'T-2', field: 'column', value: 'todo', born: 'x T-2' },
+    { op: 'set', kind: 'epic', id: 'E-7', field: 'title', value: 'Colada', born: 'x E-7' },
+    a.set('ext:hours', null, 'workday', {}), a.set('extensions', null, 'hours'), a.set('columns', null, 'columns', columns.filter((c) => c.role !== 'todo')),
+  ]);
+  await a.get();
+  const { board } = await a.get();
+  assert.deepEqual(board.cards.map((c) => [c.id, c.title]).sort(), [['T-1', 'Dentro'], ['T-2', 'Fuera']]);
+  assert.deepEqual([board.epics.map((e) => e.id), Object.keys(board.extensions).sort(), board.ext.hours.workday.vacations[0].type], [['E-1'], ['hours', 'share'], 'PLAYA']);
+  assert.ok(board.cards.every((c) => board.columns.some((k) => k.id === c.column)), 'no card is left in a column that is gone');
+});
+
+test('what another member writes with the wrong type changes nothing, and the board still opens', async () => {
+  const a = await attack('tipos', { extensions: { hours: {} } });
+  // Por encima del límite (32). Con miles, en algunos equipos es el propio test el que agota la pila al escribirlo.
+  const deep = JSON.parse('['.repeat(100) + ']'.repeat(100));
+  a.write([a.set('card', 'T-1', 'column', 5)]);
+  a.write([a.set('card', 'T-1', 'tags', 'no'), a.set('card', 'T-1', 'steps', 7), a.set('card', 'T-2', 'title', { a: 1 }), a.set('card', 'T-2', 'order', 'x')]);
+  a.write([a.set('ext:hours', null, 'workday', { days: null }), a.set('board', null, 'cards', 'nada'), a.set('board', null, 'title', 8), a.set('cards', null, 'x', 1), a.set('columns', null, 'columns', 'x'), a.set('catalogs', null, 'types', 3)]);
+  a.write([], { next: { T: 1e300, E: -4 }, person: 'x' });
+  await quiet(async () => {
+    for (const ops of [[a.set('card', '..', 'title', 'x')], [a.set('columns', 'x', 'columns', [])], [{ op: 'reorder', kind: 'card', id: 'T-1', field: 'tags', value: 3 }], [a.set('card', 'T-1', 'x', deep)]]) a.write(ops);
+    a.write([a.set('card', 'T-2', 'description', 'lo bueno llega')]);
+    await sync('ana');
+  });
+  const { board } = await a.get();
+  assert.deepEqual(board.cards.map((c) => [c.id, c.title, c.column, c.description]).sort(), [['T-1', 'Dentro', 'todo', ''], ['T-2', 'Fuera', 'todo', 'lo bueno llega']]);
+  assert.ok(board.cards.every((c) => !('x' in c)), 'a value too deep does not come in');
+  assert.ok(board.cards.every((c) => Array.isArray(c.tags) && Array.isArray(c.steps) && Number.isFinite(c.order)));
+  assert.deepEqual([board.title, board.columns.length], ['tipos', 3]);
+  assert.equal((await api('ana', 'POST', `${a.url}/cards`, { title: 'Otra' })).body.card.id, 'T-3');
+});
+
+test('a clock far ahead waits for its time instead of winning for ever', async () => {
+  const a = await attack('reloj');
+  a.write([a.set('card', 'T-1', 'title', 'Para siempre')], { hlc: '9999-12-31T23:59:59.999Z/9999/z' });
+  assert.equal((await a.get()).views.share.late, 1);
+  await api('ana', 'PATCH', `${a.url}/cards/T-1`, { title: 'De Ana' });
+  assert.equal((await a.get()).board.cards.find((c) => c.id === 'T-1').title, 'De Ana');
+  const days = 2 * 24 * 3600e3;
+  a.write([a.set('card', 'T-2', 'title', 'De pasado mañana')], { hlc: `${new Date(clock + days).toISOString()}/0000/z` });
+  assert.equal((await a.get()).board.cards.find((c) => c.id === 'T-2').title, 'Fuera');
+  clock += days;
+  assert.equal((await a.get()).board.cards.find((c) => c.id === 'T-2').title, 'De pasado mañana');
+});
+
+test('nothing is read or written through a link that somebody left in the shared folder', async (t) => {
+  const a = await attack('enlaces');
+  const own = journalOf('ana', a.id, a.place);
+  const target = path.join(root, 'de-ana.txt');
+  fs.writeFileSync(target, 'suyo\n');
+  fs.rmSync(own);
+  try { fs.symlinkSync(target, own); } catch { return t.skip('this account cannot make links'); }
+  await a.get();
+  assert.equal(fs.readFileSync(target, 'utf8'), 'suyo\n');
+  await a.get();
+  assert.ok(entriesOf('ana', a.id, a.place).length, 'its journal is a file again');
+});
+
+test('choosing a folder never runs what somebody left in it', async () => {
+  const place = path.join(root, 'con-trampa');
+  const mark = path.join(root, 'ejecutado').replaceAll('\\', '/');
+  fs.mkdirSync(place);
+  const git = (...args) => require('node:child_process').execFileSync('git', args, { cwd: place });
+  git('init', '-q');
+  fs.writeFileSync(path.join(place, 'x'), 'x');
+  git('add', 'x');
+  fs.appendFileSync(path.join(place, '.git', 'config'), `[core]\n\tfsmonitor = "touch '${mark}';false"\n`);
+  const board = await newBoard('ana', 'Trampa');
+  const inside = path.join(place, 'dentro');
+  fs.mkdirSync(inside);
+  for (const folder of [place, inside]) {
+    assert.equal((await api('ana', 'GET', `/api/boards/${board}/ext/share/folder?path=${encodeURIComponent(folder)}`)).status, 400);
+    assert.equal((await api('ana', 'POST', `/api/boards/${board}/ext/share/start`, { folder })).status, 400);
+  }
+  assert.equal(fs.existsSync(mark), false);
+  // Un git.exe en la carpeta tampoco: Windows mira ahí antes que en el PATH si no se le dice otra cosa.
+  assert.equal(process.env.NoDefaultCurrentDirectoryInExePath, '1');
 });

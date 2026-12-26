@@ -186,6 +186,8 @@ export interface ServerContext {
   /** `api` of another extension. */
   use(name: string): any;
   unshared(): { extensions: { name: string; card: string[]; epic: string[] }[]; settings: Record<string, string[]> };
+  /** Whether another member of a shared board can turn that extension on ('free'), the person has to accept it ('ask': it declares `programs` or was installed by them) or it is not installed ('missing'). */
+  consentOf(name: string): 'free' | 'ask' | 'missing';
   /** The other boards, with their settings of this extension. */
   others(): { id: string; title: string; config: Settings }[];
   /** Its own folder; it may not exist yet. */

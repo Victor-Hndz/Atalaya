@@ -5,8 +5,8 @@
 //
 //   node web/build.js [--out dist/web]
 //
-// En una página: la primera línea es <!-- título | descripción -->; {{version}}, {{repo}}, {{filter}}, {{catalog}}, {{community}}, {{releases}}, {{land}} y {{door}}
-// se rellenan. La portada compone sus partes; en las demás, el título y la entradilla van sobre el horizonte.
+// En una página: la primera línea es <!-- título | descripción -->; {{version}}, {{repo}}, {{filter}}, {{catalog}}, {{community}}, {{releases}}, {{land}}, {{door}} y lo
+// medido (figures) se rellenan. La portada compone sus partes; en las demás, el título y la entradilla van sobre el horizonte.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -19,7 +19,7 @@ const ROOT = path.join(__dirname, '..');
 const LANGS = { es: 'Español', en: 'English' };
 const NAV = { index: ['Inicio', 'Home'], start: ['Empezar', 'Get started'], guide: ['Guía', 'Guide'], extensions: ['Extensiones', 'Extensions'] };
 // Estas van en el pie, no en el menú.
-const FOOT = { releases: ['Novedades', 'What is new'], accessibility: ['Accesibilidad', 'Accessibility'], privacy: ['Privacidad', 'Privacy'] };
+const FOOT = { releases: ['Novedades', 'What is new'], performance: ['Rendimiento', 'Performance'], accessibility: ['Accesibilidad', 'Accessibility'], privacy: ['Privacidad', 'Privacy'] };
 const PAGES = { ...NAV, ...FOOT };
 const T = {
   es: { skip: 'Ir al contenido', menu: 'Páginas', lang: 'Idioma', open: 'Menú', dark: 'Pasar a modo oscuro', light: 'Pasar a modo claro', up: 'Volver arriba', code: 'Código fuente', bug: 'Avisar de un fallo', license: 'Licencia MIT', needs: 'Necesita', ai: 'Tu IA puede usar', for: 'Para quién', program: 'el programa {0}', role: 'una columna con el rol «{0}»', ext: 'la extensión {0}', source: 'Ver su código', by: 'De {0}', how: 'Cómo se usa', version: 'Versión {0}', works: 'Atalaya {0}', since: 'Atalaya {0} o posterior', pkg: 'Paquete', print: 'Firma', reviewed: 'Revisada en el commit {0}', install: 'Instalar en Atalaya', installHelp: 'Con Atalaya abierta en este equipo, deja escrita su dirección; tú decides si se instala. Si no se abre, copia la dirección y pégala en <strong>Extensiones</strong>, <strong>Instalar otra</strong>:', show: 'Enséñame', all: 'Todas', uses: { team: 'Para trabajar en equipo', time: 'Para medir el tiempo', code: 'Para programar' }, none: 'Todavía no hay ninguna publicada. La primera puede ser la tuya.' },
@@ -95,6 +95,30 @@ function community(lang, list = JSON.parse(read('community.json'))) {
 
 // Lo que cuenta cada versión: docs/releases (app/releases.js).
 const releases = (lang) => versions().map((v) => `<h2 id="v${v}">${T[lang].version.replace('{0}', v)}</h2>\n${how(notesOf(v)[lang], 'h3')}`).join('\n');
+
+// Lo que midió dev/bench.js. Cada gráfico es una tabla con una barra bajo cada número: se lee igual sin verla, y sin JavaScript.
+const BARS = {
+  es: { cards: 'Tarjetas', open: 'Abrir', live: 'Ver un cambio', save: 'Guardar', speed: 'Tiempo según las tarjetas del tablero, en ms', archived: 'Tiempo con 200 tarjetas a la vista, en ms', kept: 'Archivo', what: 'Qué recibe', size: 'Caracteres', reading: 'Texto que recibe una IA', ai: { connect: 'Al conectarse: qué puede hacer y las reglas', board: 'El tablero: columnas, épicas y cuánto llevan', search: 'La lista de sus tarjetas', full: 'Todo, con cada campo de cada tarjeta' } },
+  en: { cards: 'Cards', open: 'Open', live: 'See a change', save: 'Save', speed: 'Time by the cards on the board, in ms', archived: 'Time with 200 cards in view, in ms', kept: 'Archive', what: 'What it receives', size: 'Characters', reading: 'Text that an AI receives', ai: { connect: 'On connecting: what it can do and the rules', board: 'The board: columns, epics and their progress', search: 'The list of its cards', full: 'Everything, with each field of each card' } },
+};
+/** @param {string} lang */
+function figures(lang) {
+  const t = BARS[lang];
+  const bench = JSON.parse(read('benchmarks.json'));
+  const n = (/** @type {number} */ value) => Math.round(value).toLocaleString(lang);
+  const cell = (value, most) => `<td>${n(value)}<span class="bar" style="width:${(value / most * 100).toFixed(1)}%"></span></td>`;
+  const table = (caption, heads, rows) => `<table class="bars">\n<caption>${caption}</caption>\n<thead><tr>${heads.map((x) => `<th scope="col">${x}</th>`).join('')}</tr></thead>\n<tbody>\n${rows.map(([name, values, most]) => `<tr><th scope="row">${name}</th>${values.map((v) => cell(v, most)).join('')}</tr>`).join('\n')}\n</tbody>\n</table>`;
+  const slowest = Math.max(...bench.sizes.flatMap(({ open, live, save }) => [open, live, save]));
+  const slowArchived = Math.max(...bench.archived.flatMap(({ open, live, save }) => [open, live, save]));
+  return {
+    archived: table(t.archived, [t.kept, t.open, t.live, t.save], bench.archived.map(({ archived, open, live, save }) => [n(archived), [open, live, save], slowArchived])),
+    speed: table(t.speed, [t.cards, t.open, t.live, t.save], bench.sizes.map(({ cards, open, live, save }) => [n(cards), [open, live, save], slowest])),
+    reading: table(t.reading, [t.what, t.size], Object.entries(t.ai).map(([key, name]) => [name, [bench.ai[key]], bench.ai.full])),
+    ...Object.fromEntries(['memory', 'start', 'undo', 'replay'].map((key) => [key, n(bench[key])])),
+    slowest: n(bench.sizes.at(-1).live), measured: bench.version, node: bench.node, system: escape(bench.system), cpu: escape(bench.cpu.replace(/ \d+-Core Processor$/, '')),
+    date: new Date(bench.date).toLocaleDateString(lang, { dateStyle: 'long', timeZone: 'UTC' }),
+  };
+}
 
 // El título y la entradilla, y debajo el horizonte.
 const inner = (body) => `${body.replace(/^<h1>.*<\/h1>\n<p class="lead">.*<\/p>/, (top) => `<div class="top">\n<div>\n${top}\n</div>\n${ridge()}\n</div>\n<div class="page">`)}\n</div>`;
@@ -189,7 +213,7 @@ function build(out) {
     for (const page of Object.keys(PAGES)) {
       const text = read('pages', lang, `${page}.html`);
       const [, title, description] = /^<!-- (.+?) \| (.+?) -->/.exec(text) ?? [];
-      const fill = { version, repo: repository.url, filter: () => filter(lang), catalog: () => catalog(lang), community: () => community(lang), releases: () => releases(lang), land, door };
+      const fill = { version, repo: repository.url, filter: () => filter(lang), catalog: () => catalog(lang), community: () => community(lang), releases: () => releases(lang), land, door, ...figures(lang) };
       const body = text.slice(text.indexOf('-->') + 3).trim().replace(/\{\{(\w+)\}\}/g, (_, key) => (typeof fill[key] === 'function' ? fill[key]() : fill[key]));
       // Las teclas que se pulsan a la vez van juntas, con un + detrás de la primera.
       const named = body.replace(/(<kbd>[^<]+<\/kbd>) ((?:<kbd>[^<]+<\/kbd> ?)+)(?<! )/g, '<span class="combo">$1<span class="plus">+</span>$2</span>');

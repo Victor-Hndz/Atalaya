@@ -1,0 +1,49 @@
+<!-- Performance of Atalaya Kanban | How long Atalaya takes to open, save and show a change, how much memory it uses, and how to repeat the measurements. -->
+<h1>Performance</h1>
+<p class="lead">How long Atalaya takes, how much room it needs and what it withstands, measured with a program you can run on your computer.</p>
+<h2 id="speed">As the board grows</h2>
+<p>How long each thing takes with more and more cards in view, in thousandths of a second (ms). Below about 100, it usually feels immediate.</p>
+{{speed}}
+<ul>
+<li><strong>Open</strong>: from asking for the page until the cards are seen.</li>
+<li><strong>See a change</strong>: from when your AI, or another tab, makes it until it appears in yours, without reloading.</li>
+<li><strong>Save</strong>: from sending a change until it is on the disk and in the history.</li>
+</ul>
+<h3 id="archived">What is archived weighs little</h3>
+<p>Archived cards are not drawn. With thousands of them everything takes a little longer, because the board is bigger, but far less than if they were in view.</p>
+{{archived}}
+<h2 id="ai">What your AI reads</h2>
+<p>The more text an AI receives, the more of your plan it spends. Atalaya gives it a summary first, and the whole cards only if it asks for them. This is what it receives, in characters, with a board of 100 cards. What comes on connecting is read once in each conversation, and grows a little with each extension you use.</p>
+{{reading}}
+<h2 id="safe">What it withstands</h2>
+<p>Before a version is published, a program tries to make it lose something. With {{measured}}:</p>
+<ul>
+<li><strong>Stopped dead</strong>: 40 times, the program is cut off while it saves non-stop. No change it had confirmed was lost.</li>
+<li><strong>Everyone at once</strong>: 8 programs make 800 changes to the same card. None overwrote another: whoever arrives late is told and does it again.</li>
+<li><strong>Shared boards</strong>: 3,000 random histories of three people who change and delete the same things. With the changes in any order, the board is always the same.</li>
+</ul>
+<p>Atalaya also keeps <a href="guide.html#data">one copy a day</a> of each board that changes, and if the file of one is damaged, the others go on working.</p>
+<h2 id="size">The room it needs</h2>
+<ul>
+<li><strong>Memory</strong>: {{memory}} MB at rest, not counting the browser.</li>
+<li><strong>Start</strong>: {{start}} ms until it answers.</li>
+<li><strong>Download</strong>: 35.5 MB for 2.2.0 on Windows, with everything it needs inside.</li>
+<li><strong>Dependencies</strong>: none. It only carries Node.js, the program that runs it.</li>
+</ul>
+<h2 id="history">With a long history</h2>
+<ul>
+<li><strong>Undo</strong> on a board with 10,000 changes written down: {{undo}} ms.</li>
+<li><strong>Merge</strong> 10,000 changes by two people on a shared board: {{replay}} ms, not counting how long the folder takes to sync.</li>
+</ul>
+<h2 id="limits">Limits</h2>
+<ul>
+<li>With thousands of cards in view, each change is noticeable: {{slowest}} ms with 3,000. Archived ones count far less.</li>
+<li>Cutting off the program is not the same as cutting the power: we have not tried that. And the daily copies are on the same disk, so they do not save you if it breaks.</li>
+<li>These are measurements of a single computer, a fast desktop one. A modest one will take longer, and we have not measured it yet. Nor macOS or Linux.</li>
+<li>We have not measured how long a change takes to get from one computer to another through a shared folder: it depends above all on OneDrive, or the one you use.</li>
+</ul>
+<h2 id="how">How it was measured</h2>
+<p>With Atalaya {{measured}}, on {{date}}, on an {{cpu}} with {{system}} and Node {{node}}. The server and the page are the real ones, with made-up cards and a browser without a window. Each time is the median of several tries.</p>
+<p>To repeat it, with Node 22 or later and Edge or Chrome, <a href="{{repo}}">download the code</a> and, in its folder, run this. It takes about a minute and does not touch your boards:</p>
+<pre><code>node dev/bench.js</code></pre>
+<p>What each measurement does is explained in <a href="{{repo}}/blob/main/dev/bench.js">the program itself</a>, in Spanish, and the tests of what it withstands are in <a href="{{repo}}/blob/main/test/safety.test.js">safety.test.js</a>.</p>

@@ -23,6 +23,7 @@ node app/launch.js [--no-open] [--port 6431] [--data <folder>]   # real use: sta
 node core/server.js [--port 6431] [--data <folder>]   # the same server in this console
 node dev/review.js [--lang es|en]               # every screen by hand, with next and back, on http://127.0.0.1:6438/review
 node dev/a11y.js [--lang es|en]                 # accessibility check in a real browser, about 30 s
+node dev/bench.js [--save]                      # how long it takes and what it needs, about a minute, with nothing else running
 node dev/prerelease.js [--only webkit,linux]    # everything to try before a release, with one report in dist/prerelease/
 node dev/prerelease.js --only claude,copilot,antigravity,codex   # the same report, with tasks for real AIs (they spend your plan)
 npm run types                                   # checks the JSDoc types with TypeScript, also in CI
@@ -56,7 +57,9 @@ Everything planned is built and tested:
 - Tried by hand with the accessibility aids of Windows, Narrator among them, not with other screen readers.
 - Its own window (`app/browser.js`): the command has been tried with a headless Edge on Windows, which opens the page. The owner has used the real one on Windows; nobody has on macOS or Linux.
 - The portable folder has been used on Windows only. Linux was tried in a container and macOS only in the CI: nobody has double-clicked it on a Mac. It is not signed: Windows and macOS may warn when it comes from the browser. Why, and the way out through the Microsoft Store, in [docs/ia/distribution.md](docs/ia/distribution.md).
-- Microsoft Store: the package is made and tried in the CI, with the real identity and the name reserved there, "Atalaya Kanban" ("Atalaya" was taken). 2.2.0 was sent to certification on 2026-12-24, with manual publication, and 2.2.1 has to take its place there; once approved, the owner presses "Publish now", and then the Store goes in the web and the READMEs. Sending the next ones from the CI is a decision: see the same document. Not tried: a real update by Windows.
+- Microsoft Store: the package is made and tried in the CI, with the real identity and the name reserved there, "Atalaya Kanban" ("Atalaya" was taken). 2.2.1 was sent to certification on 2026-12-24, with manual publication, in the place of 2.2.0; once approved, the owner presses "Publish now", and then the Store goes in the web and the READMEs. Sending the next ones from the CI is a decision: see the same document. Not tried: a real update by Windows.
+- Undo and opening a board read its whole history: fine up to tens of thousands of changes, but 100,000 (120 MB) take more than half a second and 1 GB of memory. A damaged `config.json` still stops the start, unlike a damaged board. A power cut has not been tried, only killing the process.
+- Performance is measured on one fast Windows desktop only (`web/benchmarks.json`), not on a modest laptop, macOS or Linux. A change repaints the whole board: with 3,000 cards in view it takes more than half a second to show.
 - The check-up (`app/diagnose.js`) does not look at each shared board: its own view says whether the folder answers.
 - Updates are tested with a made-up release, and by hand with real ones only on Windows. The Docker image is built and checked only in the CI.
 - The entries for Claude Desktop and VS Code (GitHub Copilot) have been tried by hand inside the app, connecting and reading the boards. Those for Gemini CLI and Cursor follow their documentation and the MCP server starts from them, but nobody has tried them inside the app. When an app changes the place of its settings, change `app/ai-clients.json`.

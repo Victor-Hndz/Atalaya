@@ -26,6 +26,9 @@ const { createUninstaller } = require('../app/uninstall.js');
 const { CARD_DEFAULTS, FIELD_TYPES, EPIC_DEFAULTS, META, SETTING_TYPES, SYSTEM_LANG, httpError, newBoard } = require('./rules.js');
 const { createBoards } = require('./boards.js');
 
+// Windows busca un programa (git, gh, az) antes en la carpeta de trabajo que en el PATH: ahí puede haberlo dejado otra persona.
+process.env.NoDefaultCurrentDirectoryInExePath = '1';
+
 const DEFAULT_PORT = 6431;
 const DEFAULT_DATA = path.join(os.homedir(), '.atalaya');
 const PAGE = path.join(__dirname, 'page', 'index.html');
@@ -37,6 +40,10 @@ const SWEEP_MINUTES = 10;
 const UPDATE_MINUTES = 10;
 // Lo mínimo entre dos ventanas abiertas desde la página sin clave: cualquiera del equipo puede pedirlas.
 const OPEN_MS = 5000;
+const PROGRAMS_MS = 60000;
+// Cada cuánto se mira si toca la copia del día, y cuántas se guardan de cada tablero.
+const COPY_MINUTES = 60;
+const COPIES = 7;
 // Un .zip de 20 MB (el límite de app/install.js) en base64.
 const UPLOAD_BYTES = 28e6;
 
@@ -86,9 +93,24 @@ function flushSave(file, budget) {
   return false;
 }
 
+function endsInNewline(file) {
+  const size = fs.statSync(file, { throwIfNoEntry: false })?.size;
+  if (!size) return true;
+  const last = Buffer.alloc(1);
+  const fd = fs.openSync(file, 'r');
+  try { fs.readSync(fd, last, 0, 1, size - 1); } finally { fs.closeSync(fd); }
+  return last[0] === 0x0a;
+}
+
 function flushLines(file, budget) {
   const lines = waitingLines.get(file);
-  if (whileLocked(() => fs.appendFileSync(file, lines.join('')), budget)) return waitingLines.delete(file);
+  try {
+    // Tras un corte puede haber quedado una línea a medias: la nueva empieza en otra, para no perderse con ella.
+    if (whileLocked(() => fs.appendFileSync(file, `${endsInNewline(file) ? '' : '\n'}${lines.join('')}`), budget)) return waitingLines.delete(file);
+  } catch (e) {
+    waitingLines.delete(file);
+    throw e;
+  }
   scheduleRetry();
   return false;
 }
@@ -107,11 +129,18 @@ function retryWaiting(budget = 0) {
   return !waitingSaves.size && !waitingLines.size;
 }
 
+const textOf = (value) => `${JSON.stringify(value, null, 2)}\n`;
+
 function writeJson(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}-${++tmpCount}.tmp`;
   // flush: el contenido está en el disco antes de sustituir al fichero, para que un corte de luz no lo deje vacío.
-  fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, { flush: true });
+  try {
+    fs.writeFileSync(tmp, textOf(value), { flush: true });
+  } catch (e) {
+    fs.rmSync(tmp, { force: true });
+    throw e;
+  }
   const older = waitingSaves.get(file);
   waitingSaves.set(file, tmp);
   if (older) fs.rm(older, { force: true }, () => {});
@@ -132,7 +161,8 @@ function readLines(file) {
   return `${text}${(waitingLines.get(file) ?? []).join('')}`.split('\n').filter(Boolean);
 }
 
-// Si quedó un temporal más nuevo que el fichero (el servidor paró mientras esperaba), pasa a ser el fichero; los demás se borran.
+// Si quedó un temporal más nuevo que el fichero (el servidor paró mientras esperaba), pasa a ser el fichero; los demás se borran, salvo
+// si el fichero no se puede leer: entonces quizá sirvan.
 function recoverJson(file) {
   const dir = path.dirname(file);
   const prefix = `${path.basename(file)}.`;
@@ -148,8 +178,9 @@ function recoverJson(file) {
   });
   const newest = valid.sort((a, b) => mtime(b) - mtime(a))[0];
   if (newest && (!fs.existsSync(file) || mtime(newest) > mtime(file))) whileLocked(() => fs.renameSync(newest, file), 2000);
+  const value = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
   for (const f of tmps) fs.rmSync(f, { force: true });
-  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+  return value;
 }
 
 function boardsDir(dataDir) {
@@ -164,15 +195,72 @@ function saveBoard(dataDir, board) {
   writeJson(path.join(boardsDir(dataDir), `${board.id}.json`), board);
 }
 
-function loadBoards(dataDir) {
+// Uno que no se puede leer se aparta en unreadable y se arranca con los demás. Su fichero se queda como está.
+/** @param {string} dataDir @param {{ id: string, title: string, problem: string }[]} [unreadable] */
+function loadBoards(dataDir, unreadable = []) {
   const dir = boardsDir(dataDir);
   if (!fs.existsSync(dir)) return [];
   const ids = new Set(fs.readdirSync(dir).filter((f) => /\.json(\.[\d-]+\.tmp)?$/.test(f)).map((f) => f.slice(0, f.indexOf('.json'))));
-  return [...ids].map((id) => recoverJson(path.join(dir, `${id}.json`))).filter(Boolean);
+  return [...ids].flatMap((id) => {
+    const file = path.join(dir, `${id}.json`);
+    try {
+      const board = recoverJson(file);
+      if (board && !['columns', 'cards'].every((key) => Array.isArray(board[key]))) throw new Error('it is not a board');
+      return board ?? [];
+    } catch (e) {
+      console.error(`Atalaya: ${file} could not be read, starting without that board: ${e.message}`);
+      unreadable.push({ id, title: titleIn(file) || id, problem: e.message });
+      return [];
+    }
+  });
 }
 
+// El título de un tablero que ya no es JSON válido, si está entero al principio.
+function titleIn(file) {
+  try {
+    return JSON.parse(/"title": ("(?:[^"\\]|\\.)*")/.exec(fs.readFileSync(file, 'utf8').slice(0, 5000))?.[1] ?? '""');
+  } catch { return ''; }
+}
+
+// Una línea que no se puede leer (un corte a mitad de escritura) se salta: los demás cambios siguen ahí.
+const damaged = new Set();
 function readHistory(dataDir, id) {
-  return readLines(historyFile(dataDir, id)).map((line) => JSON.parse(line));
+  const file = historyFile(dataDir, id);
+  return readLines(file).flatMap((line) => {
+    try {
+      const entry = JSON.parse(line);
+      if (Array.isArray(entry?.changes)) return entry;
+    } catch { /* a medias */ }
+    if (!damaged.has(file)) console.error(`Atalaya: ${file} has lines that cannot be read: they are skipped`);
+    damaged.add(file);
+    return [];
+  });
+}
+
+// La copia del día: <datos>/backups/<tablero>/<AAAA-MM-DD>.json, solo si el tablero ha cambiado desde la anterior. Sirve ante un tablero
+// roto o un cambio del que arrepentirse, no ante un disco perdido: está en el mismo.
+const copiesDir = (dataDir, id) => path.join(dataDir, 'backups', id);
+function copiesOf(dataDir, id) {
+  const dir = copiesDir(dataDir, id);
+  return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).sort() : [];
+}
+
+/** @param {string} dataDir @param {Iterable<Record<string, any>>} boards @param {Date} now */
+function copyBoards(dataDir, boards, now) {
+  // En sueco, la fecha local es AAAA-MM-DD.
+  const today = `${now.toLocaleDateString('sv')}.json`;
+  for (const board of boards) {
+    try {
+      const dir = copiesDir(dataDir, board.id);
+      const copies = copiesOf(dataDir, board.id);
+      const last = copies.at(-1);
+      if (copies.includes(today) || (last && fs.readFileSync(path.join(dir, last), 'utf8') === textOf(board))) continue;
+      writeJson(path.join(dir, today), board);
+      for (const old of [...copies, today].sort().slice(0, -COPIES)) fs.rmSync(path.join(dir, old), { force: true });
+    } catch (e) {
+      console.error(`Atalaya: the daily copy of ${board.title} failed: ${e.message}`);
+    }
+  }
 }
 
 // Lo que createBoards necesita para guardar, en la carpeta de datos.
@@ -331,10 +419,21 @@ function matchRoute(routes, method, parts) {
   return null;
 }
 
-// Los datos son privados: dentro de un repo git solo se aceptan en una ruta ignorada.
+// La carpeta con el repositorio (.git) en el que está dir, o ''.
+/** @param {string} dir @returns {string} */
+function repoOf(dir) {
+  if (fs.existsSync(path.join(dir, '.git'))) return dir;
+  const up = path.dirname(dir);
+  return up === dir ? '' : repoOf(up);
+}
+
+// Los datos son privados: dentro de un repo git solo se aceptan en una ruta ignorada. Git ejecuta lo que diga la configuración del
+// repositorio, así que solo se le pregunta si hay uno, desde él, y sin fsmonitor. En una carpeta que escriben otros no se le pregunta
+// nunca (checkFolder, en extensions/share/server.js).
 function isVersionable(dir) {
   fs.mkdirSync(dir, { recursive: true });
-  return spawnSync('git', ['check-ignore', '-q', dir], { cwd: dir }).status === 1;
+  const repo = repoOf(fs.realpathSync(dir));
+  return repo !== '' && spawnSync('git', ['-c', 'core.fsmonitor=false', '-C', repo, 'check-ignore', '-q', fs.realpathSync(dir)], { cwd: __dirname }).status === 1;
 }
 
 // Un solo servidor por carpeta de datos: dos se pisarían los tableros. El cerrojo es una tubería con nombre (en Linux y macOS, un
@@ -405,11 +504,25 @@ function createServer(dataDir, options = {}) {
   const broadcast = (boardId) => {
     for (const c of clients) c.write(`data: ${JSON.stringify({ board: boardId })}\n\n`);
   };
+  /** @type {{ id: string, title: string, problem: string }[]} */
+  const unreadable = [];
   const core = createBoards({
-    list: loadBoards(dataDir), user: loadUser(dataDir), prefs: loadPrefs(dataDir), store: diskStore(dataDir), registry, packages, now, services: options.services, notify: broadcast,
+    list: loadBoards(dataDir, unreadable), unreadable, user: loadUser(dataDir), prefs: loadPrefs(dataDir), store: diskStore(dataDir), registry, packages, now, services: options.services, notify: broadcast,
     forExtension: (ext) => ({ dir: path.join(dataDir, 'ext', ext.name), writeJson, appendLine }),
   });
   const { boards, context, rollback, getBoard, fillDefaults, activeOf, nameInLogs } = core;
+
+  // Buscar un programa mira todas las carpetas del PATH, decenas de ms, y la página y las IA piden las extensiones a cada paso: se
+  // recuerda un minuto.
+  const programs = new Map();
+  /** @param {string} name */
+  const programIsHere = (name) => {
+    const known = programs.get(name);
+    if (known && Date.now() - known.at < PROGRAMS_MS) return known.found;
+    const found = hasProgram(name);
+    programs.set(name, { found, at: Date.now() });
+    return found;
+  };
 
   // Lo instalado en este equipo, para la sección Extensiones.
   const installed = (what) => {
@@ -417,7 +530,7 @@ function createServer(dataDir, options = {}) {
       const card = ({ name, package: pkg = '', manifest, origin = null, private: hidden }) => ({
         name, package: pkg, private: hidden, version: manifest.version ?? '', description: manifest.description ?? '', about: manifest.about ?? {},
         author: manifest.author ?? '', license: manifest.license ?? '', atalaya: manifest.atalaya ?? '', deprecated: manifest.deprecated ?? '',
-        roles: manifest.roles ?? [], requires: manifest.requires ?? [], programs: (manifest.programs ?? []).map((program) => ({ name: program, found: hasProgram(program) })),
+        roles: manifest.roles ?? [], requires: manifest.requires ?? [], programs: (manifest.programs ?? []).map((program) => ({ name: program, found: programIsHere(program) })),
         settings: manifest.settings ?? {}, origin, boards: [...boards.values()].filter((b) => name in b.extensions).length,
         compatible: isCompatible(manifest.atalaya),
       });
@@ -470,8 +583,11 @@ function createServer(dataDir, options = {}) {
       console.error(`Atalaya: task of ${nameInLogs(ext)} failed on ${board.title}: ${e.message}`);
     }
   };
-  // Sin nombre, también el barrido de las sueltas.
+  // De entrada sí; se quita en «En tu equipo».
+  const copyDay = () => { if (core.prefs().copies !== false) copyBoards(dataDir, boards.values(), now()); };
+  // Sin nombre, también la copia del día y el barrido de las sueltas.
   const runTasks = async (name) => {
+    if (!name) copyDay();
     if (!name) core.sweep();
     for (const board of [...boards.values()]) {
       for (const ext of activeOf(board).filter((e) => !name || e.name === name)) {
@@ -575,6 +691,7 @@ function createServer(dataDir, options = {}) {
   const openNew = () => (options.relaunch ?? relaunch)({ dataDir, port: portOf() });
   if (options.timers !== false) {
     for (const ext of registry.values()) startTasks(ext);
+    timers.push(setInterval(copyDay, COPY_MINUTES * 60000), setTimeout(copyDay, 2000));
     timers.push(setInterval(core.sweep, SWEEP_MINUTES * 60000), setTimeout(core.sweep, 3000));
     if (options.onStop || options.container) timers.push(setInterval(updateTask, UPDATE_MINUTES * 60000), setTimeout(updateTask, 60000));
     for (const t of timers) t.unref();
@@ -611,6 +728,8 @@ function createServer(dataDir, options = {}) {
       return reply(res, 200, diagnose({
         version: VERSION, lang: core.prefs().lang || SYSTEM_LANG, updates: core.prefs().updates ?? 'off', boards: [...boards.values()], data: dataOf(dataDir), setup: await setup(),
         extensions: ext.extensions, packages: pkg.packages, broken: [...ext.broken, ...pkg.broken],
+        unreadable: unreadable.map(({ id: board, title }) => ({ title, file: path.join(boardsDir(dataDir), `${board}.json`), copy: copiesOf(dataDir, board).slice(-1).map((name) => path.join(copiesDir(dataDir, board), name))[0] ?? '' })),
+        lost: [...boards.values()].map(({ id: board, title }) => ({ title, lines: readLines(historyFile(dataDir, board)).length - readHistory(dataDir, board).length })).filter((x) => x.lines),
       }));
     }
     const body = req.method === 'GET' ? {} : await readJson(req, route === 'POST extensions' ? UPLOAD_BYTES : undefined);
@@ -718,7 +837,7 @@ function createServer(dataDir, options = {}) {
 }
 
 // Antes de arrancar: las extensiones que se cargan al crear el servidor piden estas funciones al núcleo.
-module.exports = { createServer, newBoard, saveBoard, loadBoards, isVersionable, httpError };
+module.exports = { createServer, newBoard, saveBoard, loadBoards, isVersionable, repoOf, httpError };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

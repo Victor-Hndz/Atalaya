@@ -12,17 +12,17 @@
   } = typeof module === 'object' ? require('./rules.js') : globalThis.AtalayaRules;
 
   /**
-   * @typedef {{ name: string, private?: boolean, manifest: Manifest, server: ExtensionServer }} Extension
+   * @typedef {{ name: string, private?: boolean, origin?: object | null, package?: string, manifest: Manifest, server: ExtensionServer }} Extension
    * @typedef {{ save(board: Board): void, log(boardId: string, entry: Entry): void, history(boardId: string): Entry[], remove(boardId: string): void, saveUser(user: User): void, savePrefs(prefs: object): void }} Store
    */
 
-  // list: los tableros guardados. registry y packages: las extensiones y los paquetes que hay, por nombre. notify(id): ese tablero ha
+  // list: los tableros guardados; unreadable: los que no se han podido leer, para decirlo. registry y packages: las extensiones y los paquetes que hay, por nombre. notify(id): ese tablero ha
   // cambiado. forExtension(ext): lo que el equipo pone en el contexto de cada extensión (su carpeta, cómo escribir en ella).
   /**
-   * @param {{ list?: Board[], user: User, prefs?: Record<string, any>, store: Store, registry?: Map<string, Extension>, packages?: Map<string, { manifest: Record<string, any> }>,
+   * @param {{ list?: Board[], unreadable?: { id: string, title: string }[], user: User, prefs?: Record<string, any>, store: Store, registry?: Map<string, Extension>, packages?: Map<string, { manifest: Record<string, any> }>,
    *   now?: () => Date, services?: Record<string, any>, notify?: (boardId: string) => void, forExtension?: (ext: Extension) => object }} options
    */
-  function createBoards({ list = [], user, prefs = {}, store, registry = new Map(), packages = new Map(), now = () => new Date(), services = {}, notify = () => {}, forExtension = () => ({}) }) {
+  function createBoards({ list = [], unreadable = [], user, prefs = {}, store, registry = new Map(), packages = new Map(), now = () => new Date(), services = {}, notify = () => {}, forExtension = () => ({}) }) {
     const nameInLogs = (ext) => (ext.private ? 'a private extension' : ext.name);
     /** @param {Board} board @returns {Extension[]} */
     const activeOf = (board) => Object.keys(board.extensions).map((n) => registry.get(n)).filter((e) => e !== undefined);
@@ -36,6 +36,17 @@
       board.cards = board.cards.map((c) => ({ ...structuredClone(card), ...c }));
       board.epics = board.epics.map((e) => ({ ...structuredClone(epic), ...e }));
       return board;
+    };
+
+    // Lo que llega de otro equipo no pasa por cleanCard: un campo que falta, o que no es de su tipo, queda con su valor por defecto. Si no,
+    // una tarjeta rota no dejaría abrir el tablero.
+    const FITS = { text: (v) => typeof v === 'string', list: (v) => Array.isArray(v) && v.every((x) => typeof x === 'string'), number: (v) => Number.isFinite(v), object: (v) => typeof v === 'object' && v !== null && !Array.isArray(v), json: (v, usual) => Array.isArray(v) || !Array.isArray(usual) };
+    /** @param {Board} board @param {'card' | 'epic'} kind @param {Record<string, any>} item */
+    const mend = (board, kind, item) => {
+      const specs = specsOf(board, kind);
+      for (const [f, value] of Object.entries({ ...(kind === 'card' ? CARD_DEFAULTS : EPIC_DEFAULTS), ...fieldDefaults(specs) })) {
+        if (item[f] === undefined || (specs[f] && !FITS[specs[f].type](item[f], value))) item[f] = structuredClone(value);
+      }
     };
 
     // Extensiones de un tablero: todas existen y el tablero tiene las columnas con los roles que piden.
@@ -160,6 +171,7 @@
       set: (kind, id, value) => {
         touch(board, changes, kind, id);
         setState(board, kind, id, value);
+        if (kind === 'extensions') fillDefaults(board);
       },
       use: (name) => registry.get(name)?.server.api,
       // Lo que al compartir no sale de este equipo: las extensiones privadas del tablero, con sus campos, y los ajustes private.
@@ -170,6 +182,13 @@
           extensions: active.filter((e) => e.private).map((e) => ({ name: e.name, card: keys(e, 'card'), epic: keys(e, 'epic') })),
           settings: Object.fromEntries(active.map((e) => [e.name, Object.entries(e.manifest.settings ?? {}).filter(([, s]) => s.private).map(([key]) => key)])),
         };
+      },
+      // Si otro miembro de un tablero compartido puede encenderla o cambiar sus ajustes sin más ('free'): solo las que no hacen más que
+      // cambiar el tablero. Las que usan un programa con la sesión de la persona, o ha instalado ella, hay que aceptarlas ('ask'). Una que
+      // aquí no está ('missing') tampoco se apunta: al instalarla se encendería sola, con los ajustes de otro.
+      consentOf: (name) => {
+        const e = registry.get(name);
+        return !e ? 'missing' : e.manifest.programs?.length || e.origin || e.package || e.private ? 'ask' : 'free';
       },
       // Los demás tableros, solo para mirar sus ajustes.
       others: () => [...boards.values()].filter((b) => b !== board).map(({ id, title, extensions }) => ({ id, title, config: structuredClone(extensions[ext.name] ?? {}) })),
@@ -249,6 +268,12 @@
         throw e;
       }
       const at = now().toISOString();
+      if (extra.foreign) {
+        for (const { kind, id } of changes) {
+          const item = kind === 'card' || kind === 'epic' ? stateOf(board, kind, id) : null;
+          if (item) mend(board, /** @type {'card' | 'epic'} */ (kind), item);
+        }
+      }
       syncCards(board, changes, at, sweep);
       syncEpics(board, changes);
       const done = [];
@@ -293,10 +318,17 @@
       switch (route) {
         case 'me': return { user };
         case 'prefs': return { prefs };
-        case 'boards': return { boards: [...boards.values()].map(({ id, title, mode }) => ({ id, title, mode })) };
+        case 'boards': return { boards: [...boards.values()].map(({ id, title, mode }) => ({ id, title, mode })), ...(unreadable.length ? { unreadable: unreadable.map(({ id, title }) => ({ id, title })) } : {}) };
         case 'boards/:': {
           const board = getBoard(ids[0]);
-          const views = Object.fromEntries(activeOf(board).filter((e) => e.server.view).map((e) => [e.name, e.server.view?.(context(board, e, []))]));
+          // Una extensión que falla no deja sin abrir el tablero.
+          const viewOf = (e) => {
+            try { return e.server.view?.(context(board, e, [])); } catch (error) {
+              console.error('Atalaya: view of %s failed on %s: %s', nameInLogs(e), board.title, error.message);
+              return {};
+            }
+          };
+          const views = Object.fromEntries(activeOf(board).filter((e) => e.server.view).map((e) => [e.name, viewOf(e)]));
           return { board: { ...board, columns: board.columns.map(stamped), catalogs: stamped(board.catalogs) }, views, ...nextSteps(board) };
         }
         case 'boards/:/history': {

@@ -41,6 +41,8 @@
   const chip = (ctx, [tone, key]) => ctx.el('span', `chip${tone ? ` tone-${tone}` : ''}`, tx(ctx, key));
 
   function link(ctx, url, text = tx(ctx, 'open')) {
+    // La dirección puede venir de otro miembro de un tablero compartido.
+    if (!/^https:/.test(url)) return ctx.el('span', '', text);
     return Object.assign(ctx.el('a', '', text), { href: url, target: '_blank', rel: 'noopener noreferrer', title: tx(ctx, 'newTab') });
   }
 

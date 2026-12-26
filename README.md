@@ -27,6 +27,7 @@
 - **Made for AI too.** An MCP server gives Claude, Gemini, GitHub Copilot, Codex, Cursor and others the same board you see, and everything they do is in the history.
 - **Undo without fear.** Every change is kept with its author; `Ctrl+Z` undoes yours and `Ctrl+Y` redoes them.
 - **Shared without a server.** Several people on the same board through a folder you all have, such as OneDrive. The board is encrypted there: only whoever has your invitation, which Atalaya writes for you, can open it.
+- **Light.** No dependencies, and each change is saved in thousandths of a second: [the figures, their limits and how to repeat them](https://victor-hndz.github.io/Atalaya/en/performance.html).
 - **In English and Spanish**, with light and dark mode.
 
 ## Get started on Windows
@@ -34,7 +35,7 @@
 Open Terminal from the Start menu (on Windows 10, PowerShell), paste this command and press Enter. It downloads the `Atalaya` folder to your user folder and opens it in your browser:
 
 ```
-cmd /c "curl -fLo Atalaya.zip https://github.com/Victor-Hndz/Atalaya/releases/download/v2.2.1/Atalaya-2.2.1-win-x64.zip && tar -xf Atalaya.zip && del Atalaya.zip && Atalaya\Atalaya.cmd"
+cmd /c "curl -fLo Atalaya.zip https://github.com/Victor-Hndz/Atalaya/releases/download/v2.3.0/Atalaya-2.3.0-win-x64.zip && tar -xf Atalaya.zip && del Atalaya.zip && Atalaya\Atalaya.cmd"
 ```
 
 The welcome helps you with the rest: your name, a desktop shortcut, the extensions, your AI and a guided tour.
@@ -78,6 +79,7 @@ You need Node 22 or later, on Windows, macOS or Linux. There is no `npm install`
 | `npm test` | All the tests |
 | `npm run types` | Checks the types. It downloads TypeScript to `dev/types/`: Atalaya does not need it |
 | `npm run a11y` | The accessibility check, with the Edge or Chrome you have |
+| `npm run bench` | Measures how long it takes and how much room it needs, with the Edge or Chrome you have and made-up boards. About a minute |
 | `npm run prerelease` | Everything to try before a release: the page in three browsers, in Chrome on an Android (with the Android SDK) and in Safari on a Mac, iPhone and iPad (on GitHub's Macs), the portable folder on Ubuntu and Fedora (with Docker), the tests and accessibility, with one report. It downloads Playwright to `dev/prerelease/`: Atalaya does not need it |
 
 To pass options, call Node directly: `node core/server.js --port 7000`, `node dev/demo.js --lang es`.

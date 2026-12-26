@@ -62,7 +62,7 @@ a { color: var(--accent); }
 /* --field: borde de lo que se rellena, con contraste 3:1 sobre cualquier fondo de la página. */
 input, select, textarea { background-color: var(--surface); border: 1px solid var(--field); border-radius: 10px; padding: 7px 10px; min-width: 0; transition: border-color .15s, box-shadow .15s; }
 ::placeholder { color: var(--muted); opacity: 1; }
-input[type=checkbox], input[type=radio] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+input[type=checkbox], input[type=radio] { flex: none; accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
 /* Un interruptor: una casilla que se enciende y se apaga en el momento. */
 input.switch[type=checkbox] { appearance: none; position: relative; flex: none; width: 36px; height: 20px; padding: 0; border-radius: 99px; background: var(--surface-2); cursor: pointer; transition: background .2s, border-color .2s; }
 .switch::before { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--field); transition: translate .2s var(--curve), background .2s; }
@@ -123,6 +123,7 @@ button.chip:hover { filter: brightness(.95); }
 .board-name b { font-size: 14px; font-weight: 600; color: var(--text); padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board-name small { font-size: 12px; font-weight: 400; color: var(--muted); }
 .tile { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 9px; font-size: 14px; font-weight: 700; }
+.wrap { min-width: 0; overflow-wrap: anywhere; }
 #boardMenu { max-height: min(70vh, calc(100dvh - 16px)); overflow-y: auto; }
 #boardMenu button { border-radius: 10px; padding: 7px 8px; }
 #boardMenu button[aria-current=true] { background: var(--accent-soft); }
@@ -534,6 +535,7 @@ details.box[open] { display: grid; gap: 10px; }
 .list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: baseline; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
 .list li .sub { grid-column: 2 / -1; color: var(--muted); font-size: 12px; }
+.list li span > .sub { display: block; }
 details.advanced summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 details.advanced[open] { display: grid; gap: 6px; }
 
@@ -1105,7 +1107,7 @@ const TEXTS = {
     newEpic: 'Nueva épica', editEpic: 'Editar épica', groups_: 'Grupos', types_: 'Tipos de tarea', sizes_: 'Tallas y sus horas', validations_: 'Validaciones de una tarjeta nueva', code: 'Código', hours: 'Horas',
     inUse: 'Tarjetas con «{0}»: {1}. Cambiarlas a', choose: 'Elige…', leaveNone: 'Dejarlas sin ninguno', keepRow: 'No quitar', rowNeedsName: 'Escribe un nombre', rowRepeated: 'Ya hay otro con ese nombre',
     boardHistory: 'Historial del tablero', cardHistory: 'Historial de {0}', noHistory: 'Sin cambios todavía',
-    undoes: 'deshizo un cambio', redoes: 'rehízo un cambio', wasUndone: 'deshecho', columns: 'Columnas', catalogs_: 'los catálogos', board_: 'Tablero', people_: 'las personas',
+    undoes: 'deshizo un cambio', redoes: 'rehízo un cambio', wasUndone: 'deshecho', columns: 'Columnas', catalogs_: 'los catálogos', extensions_: 'las extensiones', board_: 'Tablero', people_: 'las personas',
     blocked: 'Depende de tarjetas sin terminar', subtasks: 'subtareas', moveHint: 'Arrastra para mover · Alt+flechas para moverla con el teclado · Intro para abrir',
     // Lo que dice el servidor y se puede ver en la página. Lo que no esté aquí sale como llega.
     server: [
@@ -1205,7 +1207,7 @@ const TEXTS = {
     newEpic: 'New epic', editEpic: 'Edit epic', groups_: 'Groups', types_: 'Task types', sizes_: 'Sizes and their hours', validations_: 'Validations of a new card', code: 'Code', hours: 'Hours',
     inUse: 'Cards with "{0}": {1}. Change them to', choose: 'Choose…', leaveNone: 'Leave them without one', keepRow: 'Keep it', rowNeedsName: 'Write a name', rowRepeated: 'There is another one with that name',
     boardHistory: 'Board history', cardHistory: 'History of {0}', noHistory: 'No changes yet',
-    undoes: 'undid a change', redoes: 'redid a change', wasUndone: 'undone', columns: 'Columns', catalogs_: 'the catalogs', board_: 'Board', people_: 'the people',
+    undoes: 'undid a change', redoes: 'redid a change', wasUndone: 'undone', columns: 'Columns', catalogs_: 'the catalogs', extensions_: 'the extensions', board_: 'Board', people_: 'the people',
     blocked: 'Depends on unfinished cards', subtasks: 'subtasks', moveHint: 'Drag to move · Alt+arrows to move it with the keyboard · Enter to open',
     envTest: 'Test environment "{0}": its data is separate and can be emptied.', envOwn: 'Environment "{0}": its data is separate.',
     envDemo: 'Demo: try everything without fear. Your changes stay in this tab and are lost when you reload.', envGet: 'Use Atalaya on your computer',
@@ -1881,9 +1883,13 @@ async function load() {
   if (!greeted) enter();
   if ($('cardDialog').open && editing) renderSubtasks(editing.id);
   if ($('extDialog').open) renderExtensions();
-  if (!prefs.welcomed && !greeted) run(openGuide());
+  // Un tablero que no se ha podido leer va antes que la bienvenida y las novedades: el diagnóstico dice cuál y cómo recuperarlo.
+  if (found.unreadable) { if (!greeted) run(openDiagnosis()); }
+  else {
+    if (!prefs.welcomed && !greeted) run(openGuide());
+    newsAfterUpdate(appVersion);
+  }
   greeted = true;
-  newsAfterUpdate(appVersion);
   // «Instalar en Atalaya», en el catálogo de la web: solo deja la dirección escrita. Mirar qué es y aceptarlo sigue siendo cosa del usuario.
   const wanted = new URLSearchParams(location.hash.slice(1)).get('install');
   if (/^https:\/\/github\.com\//.test(wanted ?? '')) {
