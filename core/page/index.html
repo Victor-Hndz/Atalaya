@@ -455,7 +455,9 @@ dialog.drawer form { height: 100%; grid-template-columns: minmax(0, 1fr); grid-t
 .timeline .who { font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .timeline .who b { color: var(--text); }
 .timeline .change { font-size: 13.5px; overflow-wrap: anywhere; }
-.timeline .entry > .link { justify-self: start; font-size: 13px; min-height: 24px; }
+.timeline .entry { grid-template-columns: minmax(0, 1fr); }
+.timeline .entry > .link { justify-self: start; font-size: 13px; min-height: 24px; white-space: normal; }
+.timeline .chip { white-space: normal; }
 #backLead { overflow-wrap: anywhere; }
 #backPlan { max-height: 46vh; overflow: auto; }
 #backNotes { margin: 0; padding-left: 18px; font-size: 13px; display: grid; gap: 4px; }
