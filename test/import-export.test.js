@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createServer } = require('../core/server.js');
+const { mergeImport, newBoard, parseImport } = require('../core/rules.js');
 
 let dataDir;
 let server;
@@ -223,6 +224,23 @@ test('a file from someone else: an id too long would repeat the next ones, what 
   assert.deepEqual(plan.create.filter((x) => x.kind === 'extension'), [{ kind: 'extension', id: 'hours', title: 'hours', settings: {} }, { kind: 'extension', id: 'github', title: 'github', settings: { repo: 'otro/repo' } }]);
   assert.deepEqual([plan.ignore.map((x) => x.reason), board.cards.map((c) => c.id)], [['steps must be a list'], ['T-2']]);
   assert.equal((await api('GET', '/%E0')).status, 400);
+});
+
+test('a file made on purpose to keep Atalaya busy is answered at once: subtasks in a loop, too many levels, thousands of cards or of spaces', () => {
+  const plan = (text) => {
+    const started = Date.now();
+    const { plan: found, next } = mergeImport(newBoard('x', 'es'), parseImport(`# x\n\n${text}`), 'ana');
+    assert.ok(Date.now() - started < 10000, text.slice(0, 80));
+    return { ignored: found.ignore.filter((x) => x.kind === 'card').map((x) => x.id), next };
+  };
+  const cards = (n, line) => `## Columns\n\n### A\n- id: a\n\n${Array.from({ length: n }, (_, i) => `- [ ] T-${i + 1} x${line(i + 1)}`).join('\n')}\n`;
+  const parents = ['T-2', 'T-3', 'T-2', ''];
+  assert.deepEqual(plan(cards(4, (n) => `\n  - parent: ${parents[n - 1]}`)).ignored, ['T-1', 'T-2', 'T-3']);
+  assert.deepEqual(plan(cards(150, (n) => (n > 1 ? `\n  - parent: T-${n - 1}` : ''))).ignored.length, 49, 'one hundred levels are enough for anyone');
+  assert.equal(plan(cards(5000, () => '')).ignored.length, 0);
+  assert.equal(plan(cards(5000, (n) => `\n  - dependsOn: T-${n + 1}`)).ignored.length, 5000, 'the last one depends on nothing, and it falls one by one');
+  const { people } = plan(`## People\n- a: Ana${' '.repeat(200000)}B #AABBCC\n- b: Luis Gil#112233\n- c: #445566\n- d: Eva\n`).next;
+  assert.deepEqual([people.a.color, people.b, people.c, people.d.name], ['#AABBCC', { name: 'Luis Gil', color: '#112233' }, { name: 'c', color: '#445566' }, 'Eva']);
 });
 
 test('a new board needs columns and a broken file is refused', async () => {

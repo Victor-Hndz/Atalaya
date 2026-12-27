@@ -234,6 +234,7 @@
     errors: { es: [
       [/^give pr or workItem$/, 'elige una pull request o un work item'], [/^set the organization and the projects of azure-prs .+$/, 'faltan la organización y los proyectos en los ajustes de la extensión Azure DevOps'],
       [/^az has no session: (.+)$/, '«az» no tiene la sesión iniciada: usa «az login» ($1)'], [/^az did not return JSON$/, '«az» ha contestado algo que no se entiende: prueba a actualizarlo'],
+      [/^the pattern takes too long: (.+)$/, 'un patrón de los ajustes de Azure DevOps tarda demasiado y se ha parado: cámbialo ($1)'],
       [/^az dropped characters while writing: .+$/, '«az» ha perdido caracteres al escribir: la respuesta tiene letras que su consola no admite'],
       [/^(\S+) is already linked from (.+)$/, '$1 ya está enlazada desde $2'], [/^(\S+) is already linked to (.+)$/, '$1 ya está enlazado con $2'], [/^(\S+) is not linked: link it first$/, '$1 no está enlazada: enlázala antes'],
       [/^this board is shared: choose the projects of azure-prs .+$/, 'este tablero se comparte: elige antes los proyectos en los ajustes de la extensión Azure DevOps'],

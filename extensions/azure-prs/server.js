@@ -21,6 +21,7 @@
 const { exec, execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const { matchAll } = require('../../app/patterns.js');
 
 const ADO = '499b84ac-1321-427f-aa17-267ca6975798';
 const DEFAULT_TAG = '^refs/tags/(?<env>[a-z]+)-(?<piece>.+)-(?<version>[^-]+)$';
@@ -117,14 +118,9 @@ const itemOf = (ctx, item) => ({ title: '', type: '', state: '', error: '', ...r
 const prsOf = (ctx) => (ctx.data().prs ?? []).map((pr) => prOf(ctx, pr));
 
 function piecesOf(paths, repo, exclude = '\\.Tests?$') {
-  const pieces = new Set();
-  const skip = new RegExp(exclude, 'i');
-  for (const p of paths) {
-    const folder = String(p).split('/').filter(Boolean)[0] ?? '';
-    if (!folder.startsWith(`${repo}.`) || skip.test(folder)) continue;
-    pieces.add(folder.slice(repo.length + 1));
-  }
-  return [...pieces].sort();
+  const folders = [...new Set(paths.map((p) => String(p).split('/').filter(Boolean)[0] ?? ''))].filter((folder) => folder.startsWith(`${repo}.`));
+  const skip = matchAll(exclude, folders, 'i');
+  return folders.filter((_, i) => !skip[i]).map((folder) => folder.slice(repo.length + 1)).sort();
 }
 
 function summarize(show, policies) {
@@ -175,7 +171,6 @@ async function syncPr(pr, az = runAz, config = {}) {
   const api = `${String(show.repository.url).split('/_apis/')[0]}/_apis`;
   const repo = show.repository.id;
   const rest = (route, fields) => az(['rest', '--resource', ADO, '--url', `${api}/${route}${route.includes('?') ? '&' : '?'}api-version=7.1`, '--query', fields]);
-  const tagPattern = new RegExp(config.tagPattern ?? DEFAULT_TAG);
   const contains = config.tagContains ?? '-{piece}-';
 
   // Solo cuenta para el despliegue una pieza con tags propios en el repo; una librería sale con la pieza que la usa y queda
@@ -205,8 +200,9 @@ async function syncPr(pr, az = runAz, config = {}) {
   const checked = new Set(pr.checkedBuilds ?? []);
   if (info.status === 'completed' && info.mergeCommit && pieces.length) {
     const builds = await rest(`build/builds?repositoryId=${repo}&repositoryType=TfsGit&minTime=${info.closed}&queryOrder=startTimeAscending&$top=500`, BUILD_FIELDS);
-    for (const b of builds.value) {
-      const tag = tagPattern.exec(b.sourceBranch ?? '')?.groups;
+    const tags = matchAll(config.tagPattern ?? DEFAULT_TAG, builds.value.map((b) => b.sourceBranch ?? ''));
+    for (const [i, b] of builds.value.entries()) {
+      const tag = tags[i];
       if (!tag || b.status !== 'completed' || !pieces.includes(tag.piece) || checked.has(b.id)) continue;
       const diff = await rest(`git/repositories/${repo}/diffs/commits?baseVersion=${info.mergeCommit}&baseVersionType=commit&targetVersion=${b.sourceVersion}&targetVersionType=commit&$top=1`, '{commonCommit:commonCommit}');
       checked.add(b.id);
@@ -669,5 +665,5 @@ module.exports = {
     },
   ],
   tasks: [{ minutes: EVERY_MINUTES, atStart: true, run: (ctx) => sync(ctx, false) }],
-  api: { ADO, decode, parseAzOutput, checkArgs, runAz, piecesOf, summarize, deployedIn, syncPr, problemOf, pushed, projectIn },
+  api: { ADO, decode, parseAzOutput, checkArgs, runAz, lineOf, PERCENT, piecesOf, summarize, deployedIn, syncPr, problemOf, pushed, projectIn },
 };

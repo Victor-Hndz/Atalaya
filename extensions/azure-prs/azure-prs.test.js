@@ -116,6 +116,18 @@ test('the tag pattern is configurable', async () => {
   assert.ok(calls.some((l) => l.includes('filterContains=%2FWeb.App%2F')));
 });
 
+test('a pattern made slow on purpose in the settings of a board is stopped, and not tried again', async () => {
+  const builds = [{ id: 9, sourceBranch: `refs/tags/${'a'.repeat(60)}!`, status: 'completed', result: 'succeeded', sourceVersion: 'c9', finishTime: '2026-12-03T10:00:00Z' }];
+  const long = [`/${REPO}.${'a'.repeat(60)}!/x`];
+  const started = Date.now();
+  await assert.rejects(prs.syncPr({ key: 'PR-1', number: 1 }, recorded({ builds }), { tagPattern: '^refs/tags/(a+)+$' }), /the pattern takes too long/);
+  assert.throws(() => prs.piecesOf(long, REPO, '(a+)+$'), /the pattern takes too long/);
+  const again = Date.now();
+  for (let i = 0; i < 20; i++) assert.throws(() => prs.piecesOf(long, REPO, '(a+)+$'), /the pattern takes too long/);
+  assert.ok(Date.now() - again < 1000 && Date.now() - started < 20000);
+  assert.throws(() => prs.piecesOf([`/${REPO}.A/x`], REPO, '('), /Invalid regular expression/);
+});
+
 test('deployedIn needs every piece in that environment', () => {
   const pr = { pieces: ['A', 'B'], deployments: [{ piece: 'A', env: 'prod', result: 'succeeded' }, { piece: 'B', env: 'test', result: 'succeeded' }] };
   assert.equal(prs.deployedIn(pr, 'prod'), false);
