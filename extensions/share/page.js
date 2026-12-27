@@ -17,6 +17,10 @@
       old: 'La copia de antes sigue en la carpeta. Cuando todos hayan entrado con la invitación nueva, bórrala.', forget: 'Borrar la copia de antes', forgetConfirm: 'Se borra de la carpeta para todos y no se puede deshacer. Quien no haya entrado con la invitación nueva se queda con su tablero, pero la próxima vez que abra Atalaya volverá a escribir lo suyo en la carpeta, como estaba.', forgotten: 'Copia de antes borrada',
       leaked: 'En la carpeta sigue lo que una versión anterior leyó de Azure DevOps (títulos, ramas, estados), y lo ve quien esté en el tablero. Ahora cada persona lo lee con su sesión. Para quitarlo, actualizad todos y comparte el tablero de nuevo.', again: 'Compartir de nuevo', againConfirm: 'Se comparte otra vez en la misma carpeta, con otra clave y sin lo que se leyó. Después envía la invitación nueva a los demás: hasta que entren con ella siguen en la copia de antes, y lo que cambien allí no te llega.', againDone: 'Compartido de nuevo. Envía la invitación nueva a los demás.',
       locked: 'Falta la clave de este tablero en este equipo, así que no se lee ni se envía nada. La lleva su invitación: pídesela a cualquiera que esté en el tablero.', unlock: 'Abrir el tablero', unlockHelp: 'El mensaje entero, o solo su código. Lo que hayas creado aquí mientras tanto se manda a los demás; en lo que hayas cambiado, se queda lo que tengan ellos.', unlocked: 'El tablero vuelve a estar al día',
+      signers: 'Quién escribe aquí', signersHelp: 'Cada equipo firma lo que escribe. Para saber que un nombre es de quien dice, pídele su código por teléfono o en persona y confírmalo si coincide. No cambia el tablero, solo lo que ves tú, y vale para todos los que compartáis.', myCode: 'Tu código es {0}. Lo ven los demás junto a tu nombre.',
+      me: 'tú', confirmed: 'confirmado', unconfirmed: 'sin confirmar', unsigned: 'sin firmar', invalid: 'firma no válida', wasName: 'Lo confirmaste con el nombre «{0}».', other: 'Otro equipo que dice ser {0}.', broken: 'Falta alguno de sus cambios, o está repetido.',
+      unsignedHelp: 'Sus cambios llegan sin firma, como los de una versión anterior a la 2.3.0: no se puede saber de quién son.', invalidKey: 'Firma con otra clave que la que confirmaste. Si ha reinstalado Atalaya, pídele el código nuevo. Si no, alguien se hace pasar por {0}.', invalidLines: 'Hay cambios con el nombre de {0} que no ha firmado su equipo.',
+      confirm: 'Confirmar', confirmText: 'Confírmalo solo si {0} te dice este mismo código: {1}', unconfirm: 'Retirar', unconfirmText: '{0} volverá a salir sin confirmar en todos los tableros.', confirmDone: '{0}, confirmado', unconfirmDone: '{0} ya no está confirmado',
       outTitle: 'Quitar a una persona', out: 'Quítale el acceso a la carpeta. Si además puede haber guardado una copia de la invitación y volver a ver la carpeta, comparte el tablero de nuevo: tendrá otra clave.',
       extGo: 'Con el tablero van las extensiones que tiene activas, con sus ajustes: {0}.', extPrivate: 'Extensiones privadas', extPrivateHelp: 'Si no la marcas, su nombre, sus ajustes y sus datos se quedan en este equipo.',
       waiting: '{0} por aceptar', extWaiting: 'Esperan a que las aceptes', extWaitingHelp: 'Otra persona del tablero las ha encendido o ha cambiado sus ajustes. No es solo del tablero: funcionan en tu equipo, con tus programas y tus sesiones (por ejemplo, la de GitHub), y lo que escriben en las tarjetas lo ven todos los que comparten el tablero. Acéptalas solo si esperabas estos ajustes.',
@@ -57,6 +61,10 @@
       old: 'The earlier copy is still in the folder. When everybody has joined with the new invitation, delete it.', forget: 'Delete the earlier copy', forgetConfirm: 'It is deleted from the folder for everybody and cannot be undone. Whoever has not joined with the new invitation keeps their board, but the next time they open Atalaya it will write their part to the folder again, as it was.', forgotten: 'Earlier copy deleted',
       leaked: 'What an earlier version read from Azure DevOps (titles, branches, states) is still in the folder, and whoever is on the board sees it. Now each person reads it with their own session. To take it out, everybody updates and you share the board again.', again: 'Share again', againConfirm: 'It is shared once more in the same folder, with another key and without what was read. Then send the new invitation to the others: until they join with it they stay on the earlier copy, and what they change there does not reach you.', againDone: 'Shared again. Send the new invitation to the others.',
       locked: 'The key of this board is missing on this computer, so nothing is read or sent. Its invitation carries it: ask anyone on the board for it.', unlock: 'Open the board', unlockHelp: 'The whole message, or only its code. What you created here in the meantime is sent to the others; where you changed something, theirs stays.', unlocked: 'The board is up to date again',
+      signers: 'Who writes here', signersHelp: 'Each computer signs what it writes. To know that a name is who it says, ask them for their code by phone or in person and confirm it if it matches. It does not change the board, only what you see, and it counts for all the boards you share with them.', myCode: 'Your code is {0}. The others see it next to your name.',
+      me: 'you', confirmed: 'confirmed', unconfirmed: 'not confirmed', unsigned: 'not signed', invalid: 'signature not valid', wasName: 'You confirmed them with the name "{0}".', other: 'Another computer that says it is {0}.', broken: 'One of their changes is missing, or repeated.',
+      unsignedHelp: 'Their changes come without a signature, like those of a version before 2.3.0: there is no way to know whose they are.', invalidKey: 'It signs with another key than the one you confirmed. If they have installed Atalaya again, ask them for the new code. If not, someone is posing as {0}.', invalidLines: 'There are changes with the name of {0} that their computer has not signed.',
+      confirm: 'Confirm', confirmText: 'Confirm it only if {0} tells you this same code: {1}', unconfirm: 'Withdraw', unconfirmText: '{0} will be shown as not confirmed again on all the boards.', confirmDone: '{0}, confirmed', unconfirmDone: '{0} is no longer confirmed',
       outTitle: 'Remove a person', out: 'Take away their access to the folder. If they may also have kept a copy of the invitation and see the folder again, share the board once more: it will have another key.',
       extGo: 'The extensions turned on in the board go with it, with their settings: {0}.', extPrivate: 'Private extensions', extPrivateHelp: 'If you do not tick it, its name, settings and data stay on this computer.',
       waiting: '{0} to accept', extWaiting: 'Waiting for you to accept them', extWaitingHelp: 'Somebody else on the board has turned them on or changed their settings. It is not only about the board: they work on your computer, with your programs and your sessions (GitHub, for example), and everyone who shares the board sees what they write in the cards. Accept them only if you expected these settings.',
@@ -335,9 +343,9 @@
     return list;
   }
 
-  async function changeShare(ctx, route, body, done) {
+  async function changeShare(ctx, route, body, done, ...args) {
     await ctx.api('POST', ctx.url(route), body);
-    ctx.toast(tx(ctx, done));
+    ctx.toast(tx(ctx, done, ...args));
     await ctx.refresh();
     openStatus(latest);
   }
@@ -348,6 +356,48 @@
     const row = ctx.el('div', 'row');
     row.append(ctx.button(tx(ctx, 'unlock'), () => ctx.run(changeShare(ctx, 'unlock', { invite: invite.value }, 'unlocked')), 'primary'));
     return [field(ctx, tx(ctx, 'paste'), invite, tx(ctx, 'unlockHelp')), row];
+  }
+
+  // El código de una clave, en grupos de cuatro para leerlo en voz alta.
+  const codeText = (print) => (print.match(/.{4}/g) ?? []).join('-');
+  // Del que menos se sabe al que más: en el historial manda el primero.
+  const STATES = { invalid: 'bad', unsigned: 'warn', unconfirmed: '', confirmed: 'ok', me: 'ok' };
+
+  function signerLine(ctx, s) {
+    const name = s.name || s.by;
+    const item = ctx.el('li');
+    // En una sola caja que se parte en líneas: el nombre, el código y el botón no caben juntos en una pantalla estrecha.
+    const what = ctx.el('span', 'row');
+    what.style.gridColumn = '1 / -1';
+    what.append(ctx.el('b', '', name), ctx.el('span', `chip${STATES[s.state] ? ` tone-${STATES[s.state]}` : ''}`, tx(ctx, s.state)));
+    if (s.print) what.append(ctx.el('code', '', codeText(s.print)));
+    item.append(what);
+    if (s.print && s.state !== 'me') {
+      const sure = s.state === 'confirmed';
+      const change = ctx.button(tx(ctx, sure ? 'unconfirm' : 'confirm'), async () => {
+        const text = sure ? tx(ctx, 'unconfirmText', name) : tx(ctx, 'confirmText', name, codeText(s.print));
+        if (await ctx.ask({ title: `${tx(ctx, sure ? 'unconfirm' : 'confirm')}: ${name}`, text, ok: tx(ctx, sure ? 'unconfirm' : 'confirm'), danger: sure })) ctx.run(changeShare(ctx, 'confirm', { print: s.print, ok: !sure }, sure ? 'unconfirmDone' : 'confirmDone', name));
+      }, 'ghost');
+      change.setAttribute('aria-label', `${change.textContent}: ${name}`);
+      what.append(ctx.el('span', 'spacer'), change);
+    }
+    const twin = s.state === 'unconfirmed' && ctx.view.signers.some((x) => x !== s && x.by === s.by && ['me', 'confirmed'].includes(x.state));
+    const notes = [
+      s.was && tx(ctx, 'wasName', s.was), twin && tx(ctx, 'other', name), s.state === 'unsigned' && tx(ctx, 'unsignedHelp'),
+      s.state === 'invalid' && tx(ctx, s.print ? 'invalidKey' : 'invalidLines', name), s.broken && tx(ctx, 'broken'),
+    ].filter(Boolean);
+    if (notes.length) item.append(Object.assign(ctx.el('span', 'sub', notes.join(' ')), { style: 'grid-column: 1 / -1' }));
+    return item;
+  }
+
+  // Lo que se sabe de quien firmó un cambio del historial.
+  function signedChip(ctx, signs) {
+    const known = signs.map((sign) => ctx.view.signers?.find((s) => s.print === sign) ?? { state: sign, name: '' }).filter((s) => Object.hasOwn(STATES, s.state));
+    const worst = Object.keys(STATES).find((state) => known.some((s) => s.state === state));
+    if (!worst) return null;
+    const chip = ctx.el('span', `chip${STATES[worst] ? ` tone-${STATES[worst]}` : ''}`, tx(ctx, worst));
+    chip.title = [...new Set(known.map((s) => [s.name, tx(ctx, s.state)].filter(Boolean).join(': ')))].join(' · ');
+    return [chip];
   }
 
   function openStatus(ctx) {
@@ -382,6 +432,11 @@
       list.append(...v.presence.map((p) => presenceLine(ctx, p)));
       panel.append(list);
     } else panel.append(ctx.el('p', 'muted', tx(ctx, 'nobody')));
+    if (v.signers?.length) {
+      const list = ctx.el('ul', 'list');
+      list.append(...v.signers.map((s) => signerLine(ctx, s)));
+      panel.append(ctx.el('h3', '', tx(ctx, 'signers')), ctx.el('p', 'muted', tx(ctx, 'signersHelp')), list, ctx.el('p', 'muted', tx(ctx, 'myCode', codeText(v.print))));
+    }
     if (v.encrypted && !v.locked) {
       const out = ctx.el('details', 'box');
       out.append(ctx.el('summary', '', tx(ctx, 'outTitle')), ctx.el('p', '', tx(ctx, 'out')));
@@ -496,6 +551,7 @@
   }
 
   Atalaya.register('share', {
+    history: (entry, ctx) => (entry.signs ? signedChip(ctx, entry.signs) : null),
     errors: { es: [
       [/^folder must be an absolute path$/, 'escribe la ruta entera de la carpeta, como C:\\Users\\…'], [/^folder not found: (.+)$/, 'no existe la carpeta $1'],
       [/^the folder is inside a git repository .+$/, 'la carpeta está dentro de un repositorio de git: elige otra'],
@@ -503,9 +559,10 @@
       [/^its settings have changed since .+$/, 'sus ajustes han cambiado desde que los miraste: míralos otra vez'],
       [/^that is not an invitation: .+$/, 'eso no es una invitación: pega el mensaje entero, con su código'], [/^that shared board is not in the folders .+$/, 'ese tablero no está todavía en las carpetas de este equipo: espera a que se sincronice o escribe la ruta de su carpeta'],
       [/^the invitation does not open that board: .+$/, 'esa invitación no abre el tablero: pide otra a quien te invitó'], [/^this board is encrypted: .+$/, 'ese tablero va cifrado: hace falta su invitación'],
+      [/^nobody signs with that code on this board$/, 'nadie firma con ese código en este tablero'], [/^that code is yours$/, 'ese código es el tuyo'],
       [/^delete the earlier copy first$/, 'borra antes de la carpeta la copia de la otra vez'],
       [/^already joined in the board (.+)$/, 'ya estás en ese tablero compartido, en «$1»'], [/^this board is already shared$/, 'este tablero ya está compartido'], [/^this board is not shared$/, 'este tablero no está compartido'], [/^this board is already encrypted$/, 'este tablero ya va cifrado'], [/^that invitation is for another board$/, 'esa invitación es de otro tablero'],
-      [/^there is no earlier copy to delete$/, 'ya no hay ninguna copia sin cifrar que borrar'], [/^this board is not missing its key$/, 'a este tablero no le falta la clave'],
+      [/^there is no earlier copy to delete$/, 'ya no hay ninguna copia de antes que borrar'], [/^this board is not missing its key$/, 'a este tablero no le falta la clave'],
       [/^join from an empty board: .+$/, 'únete desde un tablero vacío: este ya tiene tarjetas o épicas'], [/^shared board not found: .+$/, 'en esa carpeta no está ese tablero compartido'],
       [/^no conflict on (\S+) of (\S+)$/, 'ese conflicto de $2 ya está resuelto'], [/^value must be one of the values in conflict.*$/, 'elige uno de los valores en conflicto'],
     ] },

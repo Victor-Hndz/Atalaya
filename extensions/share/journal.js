@@ -248,9 +248,9 @@ function applyOp(state, entry, rawOp) {
   const op = translateRefs(state, rawOp);
   const id = objectId(state, op);
   const key = objectKey(op.kind, id);
-  const object = state.objects.get(key) ?? { kind: op.kind, id, born: op.born ?? op.id ?? null, value: {}, deleted: false, clocks: {}, authors: {}, history: {}, conflicts: {}, by: '', at: '' };
+  const object = state.objects.get(key) ?? { kind: op.kind, id, born: op.born ?? op.id ?? null, value: {}, deleted: false, clocks: {}, authors: {}, history: {}, conflicts: {}, by: '', at: '', hlc: '' };
   state.objects.set(key, object);
-  Object.assign(object, { by: entry.by, at: hlcTime(entry.hlc) });
+  Object.assign(object, { by: entry.by, at: hlcTime(entry.hlc), hlc: entry.hlc });
   if (op.op === 'delete') {
     Object.assign(object, { deleted: true, deletedBy: { by: entry.by, at: hlcTime(entry.hlc) } });
     return;
@@ -284,10 +284,17 @@ function applyEntry(state, entry) {
 }
 
 // Todas las entradas conocidas, sin repetidas, en orden de reloj: gana el último cambio de cada campo.
+// Dos entradas con el mismo reloj y distinto contenido: su autor no las hace, así que una la ha escrito otro. En todos los equipos gana la
+// misma, llegue antes la que llegue: si no, sus tableros se quedarían distintos para siempre.
+function prefer(a, b) {
+  return !a || JSON.stringify(b) < JSON.stringify(a) ? b : a;
+}
+
 function replay(entries) {
   const state = { objects: new Map(), born: new Map(), next: { T: 1, E: 1 }, people: {}, clock: newClock(), last: '' };
-  const unique = [...new Map(entries.map((e) => [e.hlc, e])).values()].sort((a, b) => (a.hlc < b.hlc ? -1 : 1));
-  for (const entry of unique) applyEntry(state, entry);
+  const unique = new Map();
+  for (const entry of entries) unique.set(entry.hlc, prefer(unique.get(entry.hlc), entry));
+  for (const entry of [...unique.values()].sort((a, b) => (a.hlc < b.hlc ? -1 : 1))) applyEntry(state, entry);
   return state;
 }
 
@@ -438,4 +445,4 @@ function parseLines(buffer, open = (value) => value) {
   return { entries, used, broken };
 }
 
-module.exports = { FORMAT, COLOR, formatHlc, hlcTime, newClock, tick, observe, diff, replay, applyEntry, materialize, repair, parseLines, objectKey, refsOf, merge3 };
+module.exports = { FORMAT, COLOR, formatHlc, hlcTime, newClock, tick, observe, diff, replay, applyEntry, prefer, materialize, repair, parseLines, objectKey, refsOf, merge3 };

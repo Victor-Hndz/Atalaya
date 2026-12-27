@@ -104,6 +104,8 @@ export interface Entry {
   back?: string;
   /** Brought from somewhere else, such as another computer. */
   foreign?: boolean;
+  /** What the extension that brought it knows of who signed it; its `history` says it on the page. */
+  signs?: string[];
 }
 
 // ---------- extension.json ----------
@@ -310,6 +312,8 @@ export interface ExtensionPage {
    * own. The board holds the reason without names or language: on a shared board, everyone reads it.
    */
   blocked?(text: string, ctx: PageContext): string;
+  /** What to add to an entry of the history, next to who wrote it. */
+  history?(entry: Entry, ctx: PageContext): Node[] | null | undefined;
   /** A warning for whoever is about to share the board, or '' if there is nothing to say. */
   sharing?(ctx: PageContext): string;
   guide?(ctx: PageContext): { title: string; nodes: Node[] } | null | undefined;

@@ -136,6 +136,7 @@ Atalaya.register('git', {
 ```
 
 - `blocked(text, ctx)` returns the reason of a block that the extension wrote, in the language of the page and with the detail this computer has, or `''`. On the board, write a reason without names or language: on a shared board everyone reads it, and two computers in different languages would rewrite it to each other. `ctx.blockedText(text)` gives it to other extensions.
+- `history(entry, ctx)` returns nodes to add to an entry of the history, next to who wrote it. `share` says there whether the change is signed (`entry.signs`).
 - `badges` returns strings, `{text, title, className, tone, quiet}` (`tone`: `info|ok|warn|accent|bad`; `quiet: true` shows it only in the card detail, not on the card face), `{bar, over, label, title}` (a progress bar under the card; `bar` from 0 to 1) or nodes.
 - `header` returns nodes for the top bar (buttons that open views).
 - `detail` adds a part to the card dialog; `read()` returns the fields to send when saving (only changed ones are sent).
