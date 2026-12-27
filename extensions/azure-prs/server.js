@@ -63,6 +63,12 @@ function checkArgs(args) {
   return args.map(String);
 }
 
+// En Windows az es un .cmd y solo arranca con shell: cada argumento va entre comillas. Una barra al final se dobla: si no, se come la comilla y
+// lo siguiente se lee como otras opciones, por ejemplo otra --organization a la que mandar la sesión. Y un «%» va por su variable: escrito tal
+// cual, entre dos cabe el nombre de una de este equipo, y az recibiría lo que guarda.
+const PERCENT = { ATALAYA_PERCENT: '%' };
+const lineOf = (args) => `az ${args.map((a) => `"${a.replace(/\\+$/, '$&$&').replaceAll('%', '%ATALAYA_PERCENT%')}"`).join(' ')}`;
+
 function runAz(input) {
   const args = checkArgs(input);
   const options = { maxBuffer: 64 * 1024 * 1024, windowsHide: true, encoding: 'buffer' };
@@ -72,8 +78,7 @@ function runAz(input) {
       if (decode(err).includes('Unable to encode')) return ko(new Error('az dropped characters while writing: the query returns something that does not fit in cp1252'));
       try { ok(parseAzOutput(out)); } catch { ko(new Error('az did not return JSON')); }
     };
-    // En Windows az es un .cmd y solo arranca con shell: cada argumento va entre comillas.
-    if (process.platform === 'win32') exec(`az ${args.map((a) => `"${a}"`).join(' ')}`, options, done);
+    if (process.platform === 'win32') exec(lineOf(args), { ...options, env: { ...process.env, ...PERCENT } }, done);
     else execFile('az', args, options, done);
   });
 }
@@ -414,7 +419,7 @@ function sync(ctx, all) {
 
 const linked = (ctx, key) => (ctx.data().prs ?? []).some((p) => p.key === key);
 const orgArgs = (config) => (config.organization ? ['--organization', config.organization] : []);
-const webUrl = (config, project, rest) => (config.organization ? `${String(config.organization).replace(/\/+$/, '')}/${encodeURIComponent(project)}/${rest}` : '');
+const webUrl = (config, project, rest) => (AZURE.test(config.organization) ? `${String(config.organization).replace(/\/+$/, '')}/${encodeURIComponent(project)}/${rest}` : '');
 // Van entre comillas dobles en la línea de az y entre simples en el WIQL.
 const plain = (value) => typeof value === 'string' && value.trim() !== '' && !/["'%]|^\s*[-@]/.test(value);
 

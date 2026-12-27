@@ -37,11 +37,13 @@ test('a special workday shortens the end to start + hours', () => {
 test('a workday or steps that come broken from another computer neither stop the board nor keep it busy for centuries', () => {
   const started = Date.now();
   const board = { columns: [{ id: 'd', role: 'doing' }], cards: [{ id: 'T-1', column: 'd', steps: [{}, null, { column: 'd', at: '-200000-01-01T00:00:00Z' }, { column: 'd', at: 'x' }] }] };
-  for (const workday of [{ days: null }, { days: { mon: { start: 5 } } }, 'x', { vacations: 3 }]) {
+  // De un lado a otro del calendario, miles de veces: cada ida son 26 años de días.
+  board.cards.push({ id: 'T-2', column: 'd', steps: Array.from({ length: 4000 }, (_, i) => ({ column: 'd', at: i % 2 ? '2026-12-21T08:00:00Z' : '2000-02-01T08:00:00Z' })) });
+  for (const workday of [{ days: null }, { days: { mon: { start: 5 } } }, 'x', { vacations: 3 }, { holidays: Array(200000).fill({ date: '2001-01-01' }) }]) {
     const ctx = { board, config: {}, name: 'hours', user: { id: 'a' }, data: () => ({ workday }), now: () => new Date('2026-12-21T10:00:00Z') };
     assert.ok(require('./server.js').view(ctx));
   }
-  assert.ok(Date.now() - started < 2000);
+  assert.ok(Date.now() - started < 10000);
 });
 
 test('default workday: Monday to Friday 8:00 to 17:00 with one hour of break, no weekend', () => {

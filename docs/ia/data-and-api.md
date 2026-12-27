@@ -116,7 +116,7 @@ Board:
 | `POST /api/boards/:id/import` | `{content, apply?}` | `{plan}`, or `{plan, entry}` with `apply: true` |
 | `GET /api/events` | | SSE stream |
 
-The import plan is `{create: [{kind, id, title}], change: [{kind, id, title, fields}], ignore: [{kind, id, title, reason}]}`. Formats: [markdown-format.md](markdown-format.md).
+The import plan is `{create: [{kind, id, title}], change: [{kind, id, title, fields}], ignore: [{kind, id, title, reason}]}`. A JSON export into a new board also lists in `create` the extensions it turns on (`kind: "extension"`), with their `settings`: show them to the user. Formats: [markdown-format.md](markdown-format.md).
 
 The JSON export is the exact board. Importing it into a new board (`POST /api/boards {content}`) gives the same board, with its package, active extensions, their board data (`ext`) and `readOnly` fields. Left out, and listed in `ignore`: the extensions not installed here and the `exclusive` ones ([extensions.md](extensions.md)); a copy of a shared board starts private. Importing it into an existing board also brings `readOnly` fields and the `ext` data of the extensions active there (plan `kind: "ext"`). A JSON import does not run the extensions' `onChange`: the file already has what they computed.
 

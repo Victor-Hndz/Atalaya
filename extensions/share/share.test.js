@@ -678,7 +678,7 @@ test('what another member writes with the wrong type changes nothing, and the bo
   a.write([a.set('ext:hours', null, 'workday', { days: null }), a.set('board', null, 'cards', 'nada'), a.set('board', null, 'title', 8), a.set('cards', null, 'x', 1), a.set('columns', null, 'columns', 'x'), a.set('catalogs', null, 'types', 3)]);
   a.write([], { next: { T: 1e300, E: -4 }, person: 'x' });
   await quiet(async () => {
-    for (const ops of [[a.set('card', '..', 'title', 'x')], [a.set('columns', 'x', 'columns', [])], [{ op: 'reorder', kind: 'card', id: 'T-1', field: 'tags', value: 3 }], [a.set('card', 'T-1', 'x', deep)]]) a.write(ops);
+    for (const ops of [[a.set('card', '..', 'title', 'x')], [a.set('columns', 'x', 'columns', [])], [{ op: 'reorder', kind: 'card', id: 'T-1', field: 'tags', value: 3 }], [a.set('card', 'T-1', 'x', deep)], [a.set('extensions', null, 'hasOwnProperty', { a: 1 })]]) a.write(ops);
     a.write([a.set('card', 'T-2', 'description', 'lo bueno llega')]);
     await sync('ana');
   });

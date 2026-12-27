@@ -66,6 +66,8 @@ function createEnvironments({ lang: locale = Intl.DateTimeFormat().resolvedOptio
   };
   const compose = (env, ...args) => run(['compose', '-p', env.id, '-f', path.join(ROOT, 'compose.yaml'), ...args], {
     ATALAYA_ENV: env.name, ATALAYA_PORT: String(env.port), ATALAYA_TEST: env.test ? '1' : '', ATALAYA_IMAGE: `atalaya:${VERSION}`, ATALAYA_LANG: locale.startsWith('es') ? 'es_ES.UTF-8' : 'en_US.UTF-8',
+    // Sin ella, los días y las horas serían los de compose.yaml, no los de este equipo.
+    TZ: process.env.TZ || Intl.DateTimeFormat().resolvedOptions().timeZone,
   });
   // --build: con el código de esta carpeta, para que el entorno sea de la misma versión que quien lo crea.
   const up = (env) => compose(env, 'up', '-d', '--build', '--wait');

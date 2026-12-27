@@ -281,7 +281,7 @@ test('an entry with a name that reaches every object, or a clock that is not one
   const [op] = good.ops;
   const bad = [
     { ...good, hlc: 'shell' }, { ...good, hlc: [good.hlc] }, { ...good, by: '__proto__' },
-    ...['__proto__', 'constructor', 'prototype'].flatMap((name) => [{ ...good, ops: [{ ...op, field: name }] }, { ...good, ops: [{ ...op, id: name }] }, { ...good, ops: [op, { ...op, kind: `ext:${name}` }] }]),
+    ...['__proto__', 'constructor', 'prototype', 'toString', 'hasOwnProperty'].flatMap((name) => [{ ...good, ops: [{ ...op, field: name }] }, { ...good, ops: [{ ...op, id: name }] }, { ...good, ops: [op, { ...op, kind: `ext:${name}` }] }]),
     { ...good, ops: [null] }, { ...good, ops: 'x' }, null,
   ];
   const read = J.parseLines(Buffer.from([...bad, good].map((x) => `${JSON.stringify(x)}\n`).join('')));

@@ -211,6 +211,20 @@ test('a card without owners is exported with an empty owners line, so it comes b
   assert.match((await exportOf('format=md')).content, /\n- \[x\] T-4 Hecha\n  - column: done\n  - owners:\n/);
 });
 
+test('a file from someone else: an id too long would repeat the next ones, what is broken is said, and the extensions it turns on are shown with their settings', async () => {
+  const bring = (board) => api('POST', '/api/boards', { content: JSON.stringify({ title: 'De otro', columns: [{ id: 'a', name: 'A', role: 'doing' }, { id: 'b', name: 'B', role: 'done' }], ...board }), apply: true });
+  const long = (await bring({ epics: [{ id: 'E-99999999999999999999', title: 'x' }], cards: [{ id: 'T-99999999999999999999', title: 'x', column: 'a' }, { id: 'T-7', title: 'y', column: 'a' }] })).body;
+  assert.deepEqual([long.plan.ignore.map((x) => x.id), long.board.next], [['E-99999999999999999999', 'T-99999999999999999999'], { T: 8, E: 1 }]);
+  const ids = [];
+  for (const title of ['una', 'dos']) ids.push((await api('POST', `/api/boards/${long.board.id}/cards`, { title })).body.card.id);
+  assert.deepEqual(ids, ['T-8', 'T-9']);
+  for (const bad of [{ cards: [null] }, { epics: [5] }, { columns: [null] }]) assert.equal((await bring(bad)).status, 400);
+  const { plan, board } = (await bring({ extensions: { hours: {}, github: { repo: 'otro/repo' } }, cards: [{ id: 'T-1', title: 'x', column: 'a', steps: 5 }, { id: 'T-2', title: 'y', column: 'a', steps: [] }] })).body;
+  assert.deepEqual(plan.create.filter((x) => x.kind === 'extension'), [{ kind: 'extension', id: 'hours', title: 'hours', settings: {} }, { kind: 'extension', id: 'github', title: 'github', settings: { repo: 'otro/repo' } }]);
+  assert.deepEqual([plan.ignore.map((x) => x.reason), board.cards.map((c) => c.id)], [['steps must be a list'], ['T-2']]);
+  assert.equal((await api('GET', '/%E0')).status, 400);
+});
+
 test('a new board needs columns and a broken file is refused', async () => {
   assert.equal((await api('POST', '/api/boards', { content: '- [ ] T-1 sin columna', apply: true })).status, 400);
   assert.equal((await api('POST', `/api/boards/${boardId}/import`, { content: '{"cards": 3' })).status, 400);

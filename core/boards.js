@@ -457,6 +457,8 @@
         board.package = packages.has(model.package) ? model.package : '';
         const specs = { card: specsOf(board, 'card'), epic: specsOf(board, 'epic') };
         const { next, plan } = mergeImport(board, model, user.id, specs);
+        // Lo que se enciende, con sus ajustes: los ha elegido quien hizo la copia, y puede leer con la sesión de esta persona.
+        plan.create.push(...Object.entries(board.extensions).map(([name, settings]) => ({ kind: 'extension', id: name, title: name, settings })));
         plan.ignore.push(...left.map((name) => ({ kind: 'extension', id: name, title: name, reason: exclusive(name) ? 'stays only on the original board' : 'extension not installed' })));
         if (!next.columns.length) throw httpError('the import has no columns');
         board.extensions = checkExtensions(next, board.extensions);

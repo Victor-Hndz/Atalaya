@@ -85,7 +85,7 @@ scope: board
 - **Extension fields:** the text, list and number fields of the board's active extensions that are not `readOnly` (for example `project`, `branch`, `prs`) are written and read like core fields. Fields of extensions the board does not have are ignored on import.
 - **Not in Markdown:** extension fields of type `object` or `json`, `readOnly` fields (for example the column steps of `hours`), each extension's board data (`ext`: workday, linked PRs…), the active extensions and the package. For an exact copy use the JSON export: it has all of that, and importing it gives the same board.
 - **Sizes:** `id hours` pairs, comma separated.
-- **Card line:** `- [ ] T-12 Title`. The id is optional: a card without id is new and gets the next free id. The checkbox is informative only (`[x]` when the column has the `done` role); the column is the `###` heading the card is under, or its `column` line under `## Loose`.
+- **Card line:** `- [ ] T-12 Title`. The id is `T-` and up to 8 digits, and it is optional: a card without id is new and gets the next free id. The checkbox is informative only (`[x]` when the column has the `done` role); the column is the `###` heading the card is under, or its `column` line under `## Loose`.
 - **Card order:** the order of the lines inside a column. Cards that keep their current relative order keep their position.
 - **Epic heading:** `### E-3 Title`; without id it matches an epic with the same title or creates a new one. `completed` is computed by the server and ignored on import; `archived` is `yes` or `no`. Each `group:` line is `CODE Title`.
 - **Column heading:** `### Name`, with `- id:` to match an existing column; without id it matches a column with the same name or creates one. `role` must be unique in the board.
