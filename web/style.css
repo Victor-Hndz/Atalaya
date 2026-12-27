@@ -210,6 +210,8 @@ main:has(#use-team:checked) .ext:not([data-use~="team"]), main:has(#use-time:che
   .filter legend { float: none; width: 100%; }
   .ext { display: block; background: color-mix(in srgb, var(--far) 22%, var(--page)); border-top: 6px solid var(--stone); padding: 20px 18px 8px; }
   .facts span { display: inline-block; margin-right: 1em; }
+  :is(th, td) { padding-right: 10px; hyphens: auto; }
+  .compare { font-size: 15px; }
   .bars :is(th, td) { padding-right: 10px; }
   .bars thead th { font-size: 14px; }
   .ext dl { display: block; }
