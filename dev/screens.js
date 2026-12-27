@@ -10,7 +10,8 @@ const PACKAGE = `packages = [{ name: 'obras', title: 'Obras', version: '1.2.0', 
 // Un Docker de mentira: no depende del de este equipo.
 const DOCKER = (environments, problem = '', inside = false) => `${EXTENSIONS} const real = api; api = async (method, url, body) => (url.endsWith('/docker/environments') ? { version: '2.1.0', inside: ${inside}, problem: '${problem}', environments: ${environments} } : real(method, url, body)); hooks.docker.header(extContext('docker'))[0].click(); while (!document.querySelector('#viewBody .stack > *')) await w(50);`;
 // Antes de instalar o de actualizar una extensión: lo que contesta el servidor al mirar qué hay en la dirección.
-const INSTALLING = (found) => `openExtensions(INSTALL); const real = api; api = async (method, url, body) => (url === '/api/app/extensions' ? { kind: 'extension', name: 'marcas', title: 'Marcas', description: 'Pone marcas en las tarjetas.', author: 'Ana', version: '1.1.0', repo: 'ana/marcas', source: 'https://github.com/ana/marcas', commit: 'a1b2c3d4', key: '', own: [], compatible: true, changed: false, ${found} } : real(method, url, body)); run(installExtension('https://github.com/ana/marcas')); while (!$('askDialog').open) await w(20);`;
+const TOUCHES = "{ server: true, page: true, programs: { what: ['git'], undeclared: [] }, sites: { what: ['marcas.example'], undeclared: [] }, folders: null, hidden: [] }";
+const INSTALLING = (found) => `openExtensions(INSTALL); const touches = ${TOUCHES}; const real = api; api = async (method, url, body) => (url === '/api/app/extensions' ? { kind: 'extension', name: 'marcas', title: 'Marcas', description: 'Pone marcas en las tarjetas.', author: 'Ana', version: '1.1.0', repo: 'ana/marcas', source: 'https://github.com/ana/marcas', commit: 'a1b2c3d4', key: '', own: [], compatible: true, changed: false, touches, touched: null, ${found} } : real(method, url, body)); run(installExtension('https://github.com/ana/marcas')); while (!$('askDialog').open) await w(20);`;
 // Azure con sus ajustes y dos pull requests ya leídas, solo en la página.
 const AZURE = `${EXTENSIONS} board.extensions['azure-prs'] = { organization: 'https://dev.azure.com/acme', projects: ['Web'] }; await loadScripts();
       board.ext = { ...board.ext, 'azure-prs': { prs: [{ key: 'PR-101', title: 'Alta de clientes', status: 'active', merge: 'conflicts', draft: false, project: 'Web', repo: 'Shop.Web', source: 'alta', target: 'main', url: 'https://example.com/', policies: [{ name: 'CI', status: 'approved' }, { name: 'Revisión', status: 'rejected' }], votes: { approved: 1, total: 2, rejected: 1 }, pieces: ['web'], deployments: [{ piece: 'web', env: 'pre', tag: 'pre-1.4', result: 'succeeded' }] }, { key: 'PR-99', title: 'Pie', status: 'completed', project: 'Web', repo: 'Shop.Web', source: 'pie', target: 'main', error: 'az has no session' }], workItems: [] } };
@@ -118,6 +119,7 @@ const GROUPS = {
     'extensiones: lista': 'openExtensions();',
     'extensiones: instalar otra': `catalog.git.origin = { source: 'https://github.com/ana/git', repo: 'ana/git', commit: 'a1b2c3d4' }; openExtensions(INSTALL);`,
     'extensiones: antes de instalar': INSTALLING(''),
+    'extensiones: antes de actualizar, toca algo nuevo': INSTALLING("installed: { repo: 'ana/marcas', commit: '99887766', key: '' }, touched: { ...touches, sites: null }, touches: { ...touches, programs: { what: ['git'], undeclared: ['powershell'] }, folders: { what: [], undeclared: [''] }, hidden: ['server.js'] }"),
     'extensiones: antes de actualizar, la publica otra persona': INSTALLING("changed: true, key: 'f0e1d2c3b4a59687', installed: { repo: 'luis/marcas', commit: '99887766', key: '' }"),
     'extensiones: una que no funciona y una obsoleta': `brokenExtensions = [{ name: 'vieja', version: '0.3.0', author: 'Ana', atalaya: '>=1.0.0 <2.0.0', boards: 1, programs: [], how: {}, origin: { source: 'https://github.com/ana/vieja', repo: 'ana/vieja', commit: 'a1b2c3d4' }, problem: 'extension vieja needs Atalaya >=1.0.0 <2.0.0' }];
       catalog.hours.deprecated = 'Usa otra'; openExtensions('vieja'); await w(100); $('extList').querySelector('button').focus();`,
@@ -249,7 +251,8 @@ const BRIEFS = {
   'diagnóstico: un tablero no se puede leer': 'Se abre solo al entrar cuando el fichero de un tablero está roto. Mira que quede claro qué copiar y dónde, y que las rutas largas no se salgan.',
   'extensiones: lista': 'A la izquierda, las que hay; a la derecha, la ficha de la elegida. Activa y desactiva alguna.',
   'extensiones: instalar otra': 'Instalar desde GitHub, una carpeta o un .zip, y buscar cambios en las ya instaladas.',
-  'extensiones: antes de instalar': 'Qué es, de quién y qué puede hacer, antes de aceptar. Tiene que quedar claro el riesgo.',
+  'extensiones: antes de instalar': 'Qué es, de quién y qué toca su código, antes de aceptar. Tiene que quedar claro el riesgo.',
+  'extensiones: antes de actualizar, toca algo nuevo': 'Lo que toca de más la versión nueva sale con «Nuevo», y lo que hace sin declararlo, con «Ojo». Tiene que entenderse sin saber programar.',
   'extensiones: antes de actualizar, la publica otra persona': 'La nueva versión viene de otro dueño: el aviso tiene que llamar la atención.',
   'extensiones: una que no funciona y una obsoleta': 'Una no arranca con esta versión y otra ya no se recomienda. Mira que diga por qué y qué hacer.',
   'extensiones: paquete': 'La ficha de un paquete: qué columnas, tipos y extensiones trae.',

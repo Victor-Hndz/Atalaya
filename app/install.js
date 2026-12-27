@@ -8,7 +8,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const { extract: untar, rename } = require('./update.js');
-const { filesIn, fingerprint, signerOf } = require('./sign.js');
+const { fingerprint, signerOf } = require('./sign.js');
+const { touchesOf } = require('./touches.js');
 
 const MAX_MB = 20;
 const NAME = /^[a-z][a-z0-9-]{1,40}$/;
@@ -165,7 +166,7 @@ function createInstaller({ dataDir, request = fetch, gh = runGh, extract = untar
     const key = signerOf(ready);
     if (key) origin.key = key;
     fs.writeFileSync(path.join(ready, '.origin.json'), `${JSON.stringify(origin, null, 2)}\n`);
-    return { kind, manifest, ready, origin, runs: filesIn(ready).some((name) => /(^|\/)server\.js$/.test(name)) };
+    return { kind, manifest, ready, origin, touches: touchesOf(ready) };
   }
 
   // Pone lo descargado en su sitio y lo carga; si no arranca, vuelve lo que había.

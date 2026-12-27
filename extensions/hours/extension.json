@@ -19,6 +19,7 @@
     }
   },
   "roles": ["doing"],
+  "touches": { "sites": ["festivos.io"] },
   "fields": {
     "card": {
       "adjustH": { "type": "number", "signed": true, "hidden": true },

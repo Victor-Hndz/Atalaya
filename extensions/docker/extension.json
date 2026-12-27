@@ -18,5 +18,6 @@
       "for": "For people who already use Docker and want to try things without touching their boards, or keep them apart."
     }
   },
-  "programs": ["docker"]
+  "programs": ["docker"],
+  "touches": { "folders": { "es": "las copias de seguridad que hagas de cada entorno", "en": "the backups you make of each environment" } }
 }

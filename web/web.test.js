@@ -162,9 +162,9 @@ test('an extension of someone else enters the catalog with its reviewed commit, 
   const request = async (url) => new Response(url.includes('/commits/') ? commit : url.startsWith('https://api.') ? '{"owner":{"id":1}}' : fs.readFileSync(path.join(root, 'repo.tar.gz')));
   fs.writeFileSync(list, '[]');
 
-  publish({ 'extension.json': { name: 'client', version: '1.0.0' }, 'page.js': `${'x;'.repeat(600)}` });
+  publish({ 'extension.json': { name: 'client', version: '1.0.0' }, 'page.js': `${'x;'.repeat(600)}`, 'server.js': "require('fs'); eval(x)" });
   const bad = (await run(['add', 'ana/client'], { request, list })).join('\n');
-  for (const reason of [/about\.en\.title/, /author/, /license/, /atalaya must say/, /too long to be reviewed/]) assert.match(bad, reason);
+  for (const reason of [/about\.en\.title/, /author/, /license/, /atalaya must say/, /too long to be reviewed/, /reads or writes files and extension\.json does not say so/, /server\.js: code that cannot be followed/]) assert.match(bad, reason);
   assert.equal(fs.readFileSync(list, 'utf8'), '[]');
 
   publish({ 'extension.json': good, 'page.js': '// nada' });

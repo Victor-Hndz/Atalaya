@@ -85,7 +85,7 @@ test('the address of a repository, or of a folder in it, and nothing else', () =
 
 test('it is shown before installing, installed at that commit, and works without a restart', async () => {
   const { body: found } = await api('POST', '/api/app/extensions', { source: 'https://github.com/ana/saludo' });
-  assert.deepEqual([found.name, found.version, found.repo, found.commit, found.runs, found.installed], ['saludo', '1', 'ana/saludo', A, true, null]);
+  assert.deepEqual([found.name, found.version, found.repo, found.commit, found.touches.server, found.touched, found.installed], ['saludo', '1', 'ana/saludo', A, true, null, null]);
   assert.equal(await listed(), undefined, 'looking installs nothing');
   assert.deepEqual(fs.readdirSync(path.join(root, 'data', 'extensions')), []);
 
@@ -99,6 +99,7 @@ test('it is shown before installing, installed at that commit, and works without
 
   const again = (await api('POST', '/api/app/extensions', { source: found.source })).body;
   assert.deepEqual([again.commit, again.installed.commit], [B, A]);
+  assert.deepEqual([again.touched.page, again.touches.page], [true, false], 'what the installed one touches, to compare');
   await api('POST', '/api/app/extensions', { source: again.source, commit: again.commit });
   assert.equal((await api('GET', `/api/boards/${id}/ext/saludo/hola`)).body.text, 'dos', 'the new code, not the one in memory');
   assert.equal((await api('GET', `/api/boards/${id}`)).body.board.cards.find((c) => c.id === card.id).hola, '1', 'what the cards had is kept');

@@ -21,6 +21,10 @@ const GUIDE_TEXTS = {
       keep_role: 'La columna «{0}» no tiene el rol «{2}»', keep_sizes: 'Talla «{0}»: sigue con {1} h, no {2} h', keep_setting: 'Ajuste «{3}» de «{0}»: sigue con {1}, no {2}', keep_data: 'Los datos de «{0}»',
     },
     xFor: 'Para quién', xNeeds: 'Qué necesita', xNothing: 'Nada más: se activa y funciona.', xProgram: 'El programa «{0}»', xFound: 'lo tienes', xMissing: 'no está en este equipo',
+    xTouches: 'Qué toca', xTouchesHint: 'Sale de leer su código sin ejecutarlo: es una pista, no una garantía.', xTouchesRights: 'Una extensión tiene tus mismos permisos en el equipo.', xTouchesNew: 'Nuevo ·', xTouchesCare: 'Ojo:',
+    xNoCode: 'No lleva código.', xOnlyPage: 'Solo cambia la página de Atalaya.', xOnlyServer: 'Trabaja dentro de Atalaya: no se ve que ejecute programas, salga a internet ni lea otros ficheros.',
+    xPrograms: 'Ejecuta programas: {0}.', xSites: 'Se conecta a internet: {0}.', xFolders: 'Lee o escribe ficheros: {0}.',
+    xProgramsHid: 'ejecuta programas que no declara: {0}.', xSitesHid: 'se conecta a sitios que no declara: {0}.', xProgramsMute: 'ejecuta programas y no dice cuáles.', xSitesMute: 'se conecta a internet y no dice a dónde.', xFoldersMute: 'lee o escribe ficheros y no dice cuáles.', xHidden: 'tiene código que no se puede seguir sin ejecutarlo: {0}.',
     xHow: 'Cómo se usa', xNoHow: 'Quien la hizo no ha escrito cómo se usa.', xDeprecated: 'Obsoleta: {0}', xIncompatible: 'No funciona con esta versión de Atalaya ({1}): necesita {0}.', xProblem: 'No se ha podido cargar: {0}',
     xSettings: 'Ajustes en este tablero', xAdvanced: 'Avanzado', xJson: 'Todos sus ajustes, en JSON', xSave: 'Guardar los ajustes', xSaved: 'Ajustes guardados', xListHelp: 'Separados por comas.', xBadJson: 'El JSON no es válido: {0}',
     xBoardLine: 'Activas en este tablero: {0}.', xNone: 'Ninguna extensión activa en este tablero.', gExtNeeds: 'Antes hace falta: {0}', gNeedExt: 'activar «{0}»', gNeedRole: 'una columna con el rol «{0}»',
@@ -94,6 +98,10 @@ const GUIDE_TEXTS = {
       keep_role: 'The column "{0}" does not have the role "{2}"', keep_sizes: 'Size "{0}": it stays at {1} h, not {2} h', keep_setting: 'Setting "{3}" of "{0}": it stays at {1}, not {2}', keep_data: 'The data of "{0}"',
     },
     xFor: 'Who it is for', xNeeds: 'What it needs', xNothing: 'Nothing else: turn it on and it works.', xProgram: 'The program "{0}"', xFound: 'you have it', xMissing: 'it is not on this computer',
+    xTouches: 'What it touches', xTouchesHint: 'It comes from reading its code without running it: it is a hint, not a guarantee.', xTouchesRights: 'An extension has the same permissions as you on the computer.', xTouchesNew: 'New ·', xTouchesCare: 'Careful:',
+    xNoCode: 'It has no code.', xOnlyPage: 'It only changes the page of Atalaya.', xOnlyServer: 'It works inside Atalaya: it is not seen to run programs, go to the internet or read other files.',
+    xPrograms: 'It runs programs: {0}.', xSites: 'It connects to the internet: {0}.', xFolders: 'It reads or writes files: {0}.',
+    xProgramsHid: 'it runs programs it does not declare: {0}.', xSitesHid: 'it connects to sites it does not declare: {0}.', xProgramsMute: 'it runs programs and does not say which.', xSitesMute: 'it connects to the internet and does not say where.', xFoldersMute: 'it reads or writes files and does not say which.', xHidden: 'it has code that cannot be followed without running it: {0}.',
     xHow: 'How to use it', xNoHow: 'Whoever made it has not written how to use it.', xDeprecated: 'Obsolete: {0}', xIncompatible: 'It does not work with this version of Atalaya ({1}): it needs {0}.', xProblem: 'It could not be loaded: {0}',
     xSettings: 'Settings in this board', xAdvanced: 'Advanced', xJson: 'All its settings, in JSON', xSave: 'Save the settings', xSaved: 'Settings saved', xListHelp: 'Separated by commas.', xBadJson: 'The JSON is not valid: {0}',
     xBoardLine: 'On in this board: {0}.', xNone: 'No extension is on in this board.', gExtNeeds: 'First you need: {0}', gNeedExt: 'to enable "{0}"', gNeedRole: 'a column with the role "{0}"',
@@ -361,6 +369,25 @@ function bullets(items) {
   return list;
 }
 
+// Qué toca su código (app/touches.js). care: hace algo que no declara, o no se puede seguir.
+/** @returns {{ text: string, care: boolean }[]} */
+function touchLines(x) {
+  if (!x) return [];
+  const lines = [];
+  const add = (key, items, care = false) => lines.push({ text: `${care ? `${t('xTouchesCare')} ` : ''}${t(key, items.join(', '))}`, care });
+  for (const [kind, key] of [['programs', 'xPrograms'], ['sites', 'xSites'], ['folders', 'xFolders']]) {
+    if (!x[kind]) continue;
+    const { what, undeclared } = x[kind];
+    if (what.length) add(key, what.map((v) => v[lang] ?? v.en ?? v));
+    if (undeclared.length) add(undeclared[0] ? `${key}Hid` : `${key}Mute`, undeclared.filter(Boolean), true);
+  }
+  if (x.hidden.length) add('xHidden', x.hidden, true);
+  if (!lines.length) add(x.server ? 'xOnlyServer' : x.page ? 'xOnlyPage' : 'xNoCode', []);
+  return lines;
+}
+
+const touchSection = (x) => (x.touches ? [paneSection(t('xTouches'), bullets(touchLines(x.touches).map((line) => line.text)), paragraph(`${t('xTouchesHint')} ${t('xTouchesRights')}`, 'muted'))] : []);
+
 // Su ficha: qué es, si está activa aquí, qué necesita, cómo se usa y, si está activa, lo suyo y sus ajustes.
 function extensionPane(x) {
   const { title, text, for: who } = aboutExtension(x);
@@ -387,6 +414,7 @@ function extensionPane(x) {
   ];
   const parts = [...head, actions, paragraph(text), ...(x.private ? [paragraph(t('xPrivateHelp'), 'muted')] : []), ...(who ? [paneSection(t('xFor'), paragraph(who))] : [])];
   if (!x.problem || wants.length) parts.push(paneSection(t('xNeeds'), wants.length ? bullets(wants) : paragraph(t('xNothing'), 'muted')));
+  parts.push(...touchSection(x));
   const how = x.how?.[lang] ?? x.how?.en;
   parts.push(paneSection(t('xHow'), ...(how ? howNodes(how) : [paragraph(t('xNoHow'), 'muted')])));
   if (here && !x.problem) {
@@ -414,7 +442,7 @@ function packagePane(p) {
     .filter(([, items]) => items.length).map(([key, items]) => t(key, items.join(', ')));
   return [
     ...paneHead(p, title, [el('span', 'chip tone-ok', t('pInstalledHere')), ...(p.boards ? [el('span', 'chip', t('pBoards', p.boards))] : [])]),
-    actions, paragraph(text), paragraph(t('pLead'), 'muted'), ...(brings.length ? [paneSection(t('pBrings'), bullets(brings))] : []),
+    actions, paragraph(text), paragraph(t('pLead'), 'muted'), ...(brings.length ? [paneSection(t('pBrings'), bullets(brings))] : []), ...touchSection(p),
   ];
 }
 
@@ -564,9 +592,12 @@ async function installExtension(source, file) {
   const other = again && from(again) && from(again) !== from(found) ? t('gInstallOther', from(again)) : '';
   const signature = !found.key ? '' : again?.key === found.key ? t('gSignedSame') : t('gSigned', found.key.slice(0, 16));
   const brings = found.own.length ? t('gInstallBrings', found.own.join(', ')) : '';
+  const had = touchLines(found.touched).map((line) => line.text);
+  const lines = touchLines(found.touches);
+  const touches = `${t('xTouches')}:\n${lines.map((line) => `• ${again && found.touched && !had.includes(line.text) ? `${t('xTouchesNew')} ` : ''}${line.text}`).join('\n')}`;
   const ok = await ask({
-    title: t(again ? 'gInstallAgain' : 'gInstallTitle', title), ok: t(again ? 'gUpdatesNow' : 'gInstallOk'), danger: found.changed,
-    text: [found.changed && t('gPublisher'), text, [found.author && `${t('xBy', found.author)}.`, t('gInstallText', from(found), found.version || '—', t(found.repo ? 'gCommit' : 'gPrint', found.commit.slice(0, 7))), signature, brings, other].filter(Boolean).join(' '), found.deprecated && t('xDeprecated', found.deprecated), t('gInstallTrust')].filter(Boolean).join('\n\n'),
+    title: t(again ? 'gInstallAgain' : 'gInstallTitle', title), ok: t(again ? 'gUpdatesNow' : 'gInstallOk'), danger: found.changed || lines.some((line) => line.care),
+    text: [found.changed && t('gPublisher'), text, [found.author && `${t('xBy', found.author)}.`, t('gInstallText', from(found), found.version || '—', t(found.repo ? 'gCommit' : 'gPrint', found.commit.slice(0, 7))), signature, brings, other].filter(Boolean).join(' '), found.deprecated && t('xDeprecated', found.deprecated), touches, `${t('xTouchesHint')} ${t('gInstallTrust')}`].filter(Boolean).join('\n\n'),
   });
   if (!ok) return;
   await api('POST', '/api/app/extensions', { source: found.source, commit: found.commit, file });
