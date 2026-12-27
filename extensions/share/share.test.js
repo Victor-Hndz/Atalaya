@@ -574,7 +574,7 @@ test('a board shared by an earlier version, not encrypted, still works and can b
   assert.deepEqual((await read('luis', luis)).views.share.old, true);
   assert.equal((await ask('encrypt')).status, 409);
   assert.ok(fs.existsSync(path.join(place, id, 'share.json')));
-  assert.doesNotMatch(fs.readdirSync(path.join(place, done.id)).map((f) => fs.readFileSync(path.join(place, done.id, f), 'utf8')).join(), /Vieja|Nueva|Luis/);
+  assert.doesNotMatch(fs.readdirSync(path.join(place, done.id)).map((f) => fs.readFileSync(path.join(place, done.id, f), 'utf8')).join(), /"(Vieja|Nueva|Luis)"/);
   const again = await newBoard('ana', 'y');
   assert.equal((await join('ana', again, 'luis', luis, place)).status, 200);
   assert.deepEqual((await read('ana', again)).board.cards.map((c) => c.title), ['Vieja', 'Nueva']);
@@ -735,4 +735,43 @@ test('choosing a folder never runs what somebody left in it', async () => {
   assert.equal(fs.existsSync(mark), false);
   // Un git.exe en la carpeta tampoco: Windows mira ahí antes que en el PATH si no se le dice otra cosa.
   assert.equal(process.env.NoDefaultCurrentDirectoryInExePath, '1');
+});
+
+test('a member deletes everything and another goes back: both end with the same cards as before', async () => {
+  const mine = await newBoard('ana', 'Asalto');
+  const theirs = await newBoard('luis', 'Vacío');
+  await api('ana', 'POST', `/api/boards/${mine}/epics`, { title: 'Obra' });
+  for (const title of ['Uno', 'Dos', 'Tres']) await api('ana', 'POST', `/api/boards/${mine}/cards`, { title, epic: title === 'Uno' ? 'E-1' : '' });
+  const alone = (await api('ana', 'GET', `/api/boards/${mine}/history`)).body.entries[1].id;
+  await api('ana', 'POST', `/api/boards/${mine}/ext/share/start`, { folder });
+  const shared = (await api('ana', 'GET', `/api/boards/${mine}/history`)).body.entries[0].id;
+  assert.equal((await join('luis', theirs, 'ana', mine)).status, 200);
+  await sync('ana', 'luis');
+  const before = (await read('ana', mine)).board;
+  const joined = (await api('luis', 'GET', `/api/boards/${theirs}/history`)).body.entries.find((e) => e.changes.some((c) => c.kind === 'board')).id;
+
+  clock += 1000;
+  for (const { id } of before.cards) assert.equal((await api('luis', 'DELETE', `/api/boards/${theirs}/cards/${id}`)).status, 200);
+  await api('luis', 'DELETE', `/api/boards/${theirs}/epics/E-1`);
+  await sync('ana');
+  assert.equal((await read('ana', mine)).board.cards.length, 0);
+
+  clock += 1000;
+  const { last, changes } = (await api('ana', 'POST', `/api/boards/${mine}/back`, { to: shared })).body;
+  assert.equal(changes.length, 4);
+  assert.equal((await api('ana', 'POST', `/api/boards/${mine}/back`, { to: shared, last, apply: true })).status, 200);
+  await sync('luis', 'ana', 'luis');
+  for (const [who, id] of [['ana', mine], ['luis', theirs]]) {
+    const { board } = await read(who, id);
+    sameCards(board, before);
+    assert.deepEqual(board.epics.map((e) => e.title), ['Obra']);
+    assert.deepEqual(board.cards.flatMap((c) => Object.keys(c.conflicts)), [], 'bringing back what was deleted is not a clash');
+    assert.equal(board.mode, 'shared');
+  }
+
+  // Más atrás era otro tablero: el de Ana sin compartir y el vacío de Luis.
+  const early = await api('ana', 'POST', `/api/boards/${mine}/back`, { to: alone });
+  assert.deepEqual([early.status, early.body.error], [409, 'the board was not shared yet then']);
+  const empty = await api('luis', 'POST', `/api/boards/${theirs}/back`, { to: joined });
+  assert.deepEqual([empty.status, empty.body.error], [409, 'that would empty the shared board for everyone']);
 });

@@ -100,6 +100,8 @@ export interface Entry {
   via?: string;
   undoes?: string;
   redoes?: string;
+  /** The entry it took the board back to. */
+  back?: string;
   /** Brought from somewhere else, such as another computer. */
   foreign?: boolean;
 }

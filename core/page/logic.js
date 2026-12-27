@@ -253,6 +253,12 @@
     return new Set([...last.keys()].filter((id) => last.get(id)));
   }
 
+  // A cuántas entradas de un historial (lo más nuevo primero) se puede volver: en un tablero compartido, hasta la que lo compartió.
+  function reachable(entries, shared) {
+    const start = shared ? entries.findIndex((e) => e.changes.some((c) => c.kind === 'board' && c.before?.mode !== c.after?.mode)) : -1;
+    return start < 0 ? entries.length : start + 1;
+  }
+
   // Lo que le falta a un tablero para poder activar una extensión: roles de columna y otras extensiones.
   function missingFor(extension, board) {
     return {
@@ -311,7 +317,7 @@
     return { side, ring, bubble: { left: clamp(x, bubble.width, view.width), top: clamp(y, bubble.height, view.height) } };
   }
 
-  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, SWATCHES, inkFor, hexToHsl, hslToHex, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, showValue, describeChange, describeStep, reverse, undoneIds, missingFor, howBlocks, unfence, placeBubble };
+  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, SWATCHES, inkFor, hexToHsl, hslToHex, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, showValue, describeChange, describeStep, reverse, undoneIds, reachable, missingFor, howBlocks, unfence, placeBubble };
   if (typeof module === 'object') module.exports = api;
   else globalThis.AtalayaLogic = api;
 })();

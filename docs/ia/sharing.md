@@ -110,6 +110,8 @@ Reading tolerates a half-written last line in someone else's journal (OneDrive m
 
 The result is applied to the local board as a **foreign** write (`via: "share"`, author `by`): no undo, the history keeps the author, the cards keep the author's `updatedAt`/`updatedBy` and get a new local `version` (a client with an old version gets 409, as always).
 
+**Going back** (`POST /api/boards/:id/back`, "Go back to this moment" in the history): the state comes from the history of this computer, so nothing of it is in the journal: what changes goes as one more entry, like any other write, and what was deleted comes back without a mark (`resolve` of `deleted`, as with undo). It is how a board is put back after a member deletes or breaks everything. It never goes further back than when the board was shared or joined here, nor leaves it empty: that would take the cards away from everyone. The settings of the extensions, and so where it is shared, do not go back. Nothing stops that member from doing it again.
+
 The server reads the shared folder every 2 seconds and appends each local write (`onCommit`) to its journal.
 
 ## Whole board or one epic

@@ -8,7 +8,7 @@
     MODES, CARD_DEFAULTS, EPIC_DEFAULTS, SYSTEM_LANG, startTexts, httpError, newBoard, upgrade, syncCards, syncEpics,
     SETTING_TYPES, fieldDefaults, cleanColor, cleanCard, checkCard, cleanColumn, cleanEpic, cleanCatalogs, cleanRename,
     cardsToRename, setInCards, checkVersion, stamped, cardsToMove, moveIntoEpic, endOrder, stateOf, setState, sameState,
-    undoSteps, touch, renumber, slug, toMarkdown, parseImport, mergeImport, applyImport, dependencyWarnings,
+    undoSteps, statesBefore, touch, renumber, slug, toMarkdown, parseImport, mergeImport, applyImport, dependencyWarnings,
   } = typeof module === 'object' ? require('./rules.js') : globalThis.AtalayaRules;
 
   /**
@@ -233,6 +233,40 @@
       for (const c of [...changes].reverse()) setState(board, c.kind, c.id, structuredClone(c.before));
       changes.length = 0;
     };
+    // Las tarjetas que apuntan a algo que no está en el tablero: su columna, su épica, su tipo…
+    /** @param {Board} board */
+    const broken = (board) => board.cards.filter((card) => {
+      try { return checkCard(board, card); } catch { return true; }
+    }).map((card) => card.id);
+
+    // Qué cambiaría al volver a como estaba el tablero justo después de una entrada del historial, sin escribir nada. Las extensiones y
+    // sus ajustes no vuelven (kept): encender una, o dónde se comparte el tablero, se decide aparte. Tampoco el modo.
+    /** @param {Board} board @param {Entry[]} since lo que ha pasado después @returns {{ changes: Entry['changes'], kept: boolean }} */
+    const planBack = (board, since) => {
+      const shared = board.mode === 'shared';
+      // Antes de compartirlo o de unirse, el tablero era otro: volver ahí cambiaría a todos lo que nunca vieron.
+      if (shared && since.some((e) => e.changes.some((c) => c.kind === 'board' && c.before?.mode !== c.after?.mode))) throw httpError('the board was not shared yet then', 409);
+      const next = structuredClone(board);
+      /** @type {Change[]} */
+      const changes = [];
+      const states = statesBefore(since);
+      for (const { kind, id, before } of states.filter((c) => c.kind !== 'extensions')) {
+        touch(next, changes, kind, id);
+        setState(next, kind, id, structuredClone(kind === 'board' ? { ...before, mode: board.mode } : before));
+      }
+      if (shared && !next.cards.length && !next.epics.length && board.cards.length + board.epics.length) throw httpError('that would empty the shared board for everyone', 409);
+      checkExtensions(next, next.extensions);
+      const already = broken(board);
+      const lost = broken(next).find((card) => !already.includes(card));
+      if (lost) throw httpError(`the history is not complete: ${lost} would point to something that is gone`, 409);
+      syncCards(next, changes, now().toISOString());
+      syncEpics(next, changes);
+      return {
+        changes: changes.map((c) => ({ ...c, after: structuredClone(stateOf(next, c.kind, c.id)) })).filter((c) => !sameState(c.before, c.after)),
+        kept: states.some((c) => c.kind === 'extensions' && !sameState(c.before, board.extensions)),
+      };
+    };
+
     const validateWith = (hook) => (board, item, input, before) => {
       for (const ext of activeOf(board)) ext.server[hook]?.(item, input, context(board, ext, [], { before }));
     };
@@ -617,19 +651,34 @@
           const refuse = (what) => httpError(`${what} changed afterwards: ${kind} it by hand`, 409);
           const changed = step.changes.find((c) => !sameState(stateOf(board, c.kind, c.id), c.after));
           if (changed) throw refuse(changed.id ?? changed.kind);
-          const wrong = () => board.cards.filter((card) => {
-            try { return checkCard(board, card); } catch { return true; }
-          }).map((card) => card.id);
-          const before = wrong();
+          const before = broken(board);
           for (const c of step.changes) touch(board, changes, c.kind, c.id);
           for (const c of [...step.changes].reverse()) setState(board, c.kind, c.id, structuredClone(c.before));
           // Una tarjeta que se quedaría apuntando a algo que ya no está (la épica nueva en la que se ha metido, su tipo…).
-          const lost = wrong().find((card) => !before.includes(card));
+          const lost = broken(board).find((card) => !before.includes(card));
           if (lost) {
             rollback(board, changes);
             throw refuse(lost);
           }
           const entry = commit(board, changes, { [kind === 'undo' ? 'undoes' : 'redoes']: id });
+          fillDefaults(board);
+          return [200, { entry }];
+        }
+        // Vuelve a como estaba el tablero justo después de una entrada (to; 'start', antes de la primera), en una sola escritura que se deshace como otra cualquiera. Sin
+        // apply solo dice qué cambiaría y cuál es la última entrada (last): con ella, no se aplica si ha cambiado algo desde entonces.
+        case 'POST boards/:/back': {
+          const entries = store.history(board.id);
+          const at = entries.findIndex((e) => e.id === body.to);
+          if (at < 0 && body.to !== 'start') throw httpError('that moment is not in the history', 404);
+          const last = entries.at(-1)?.id;
+          if (body.last !== undefined && body.last !== last) throw httpError('the board has changed meanwhile: look again at what would change', 409);
+          const plan = planBack(board, entries.slice(at + 1));
+          if (body.apply !== true) return [200, { ...plan, last }];
+          for (const { kind, id, after } of plan.changes) {
+            touch(board, changes, kind, id);
+            setState(board, kind, id, after);
+          }
+          const entry = commit(board, changes, { back: body.to }, false);
           fillDefaults(board);
           return [200, { entry }];
         }

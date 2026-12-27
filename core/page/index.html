@@ -455,6 +455,12 @@ dialog.drawer form { height: 100%; grid-template-columns: minmax(0, 1fr); grid-t
 .timeline .who { font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .timeline .who b { color: var(--text); }
 .timeline .change { font-size: 13.5px; overflow-wrap: anywhere; }
+.timeline .entry { grid-template-columns: minmax(0, 1fr); }
+.timeline .entry > .link { justify-self: start; font-size: 13px; min-height: 24px; white-space: normal; }
+.timeline .chip { white-space: normal; }
+#backLead { overflow-wrap: anywhere; }
+#backPlan { max-height: 46vh; overflow: auto; }
+#backNotes { margin: 0; padding-left: 18px; font-size: 13px; display: grid; gap: 4px; }
 .timeline .undone .change { text-decoration: line-through; color: var(--muted); }
 .plan details { border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; }
 .plan summary { cursor: pointer; font-weight: 600; }
@@ -999,6 +1005,19 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
   </div>
 </dialog>
 
+<dialog id="backDialog" aria-labelledby="backHeading">
+  <div class="box">
+    <h2 id="backHeading" data-t="backTo"></h2>
+    <p class="lead" id="backLead"></p>
+    <div id="backPlan" class="plan stack"></div>
+    <ul id="backNotes" class="muted"></ul>
+    <div class="foot">
+      <button type="button" data-close data-t="cancel"></button>
+      <button type="button" class="primary" id="backApplyBtn" data-t="backApply"></button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="viewDialog" aria-labelledby="viewTitle">
   <div class="box">
     <h2 id="viewTitle"></h2>
@@ -1107,10 +1126,19 @@ const TEXTS = {
     newEpic: 'Nueva épica', editEpic: 'Editar épica', groups_: 'Grupos', types_: 'Tipos de tarea', sizes_: 'Tallas y sus horas', validations_: 'Validaciones de una tarjeta nueva', code: 'Código', hours: 'Horas',
     inUse: 'Tarjetas con «{0}»: {1}. Cambiarlas a', choose: 'Elige…', leaveNone: 'Dejarlas sin ninguno', keepRow: 'No quitar', rowNeedsName: 'Escribe un nombre', rowRepeated: 'Ya hay otro con ese nombre',
     boardHistory: 'Historial del tablero', cardHistory: 'Historial de {0}', noHistory: 'Sin cambios todavía',
+    backTo: 'Volver a este momento', backFrom: 'Volver a este momento: {0}, {1}', backLead: 'El tablero quedará como estaba el {0}, después de esto: {1}.', backLeadStart: 'El tablero quedará como estaba al empezar este historial.', backSame: 'El tablero ya está como entonces: no hay nada que cambiar.',
+    backReturn: 'Vuelven', backLeave: 'Se van', backChange: 'Cambian', backApply: 'Volver', backUndo: 'Se guarda como un cambio más: lo puedes deshacer.',
+    backShared: 'El tablero es compartido: cambia para todos, también lo que hayan hecho los demás desde entonces.', backKept: 'Las extensiones y sus ajustes se quedan como están ahora.',
+    wentBack: 'El tablero vuelve a estar como el {0}', wentBackStart: 'El tablero vuelve a estar como al principio', backStart: 'Volver a como estaba al principio', backChip: 'volvió a un momento anterior', olderHistory: 'Ver cambios anteriores',
+    backLimit: 'Antes de esto el tablero no estaba compartido: no se puede volver más atrás.', historyStart: 'Aquí empieza el historial. Si buscas algo que no sale, están las copias de cada día: la carpeta «backups», con tus datos. Se abren con «Importar».',
     undoes: 'deshizo un cambio', redoes: 'rehízo un cambio', wasUndone: 'deshecho', columns: 'Columnas', catalogs_: 'los catálogos', extensions_: 'las extensiones', board_: 'Tablero', people_: 'las personas',
     blocked: 'Depende de tarjetas sin terminar', subtasks: 'subtareas', moveHint: 'Arrastra para mover · Alt+flechas para moverla con el teclado · Intro para abrir',
     // Lo que dice el servidor y se puede ver en la página. Lo que no esté aquí sale como llega.
     server: [
+      [/^the board has changed meanwhile: look again at what would change$/, 'el tablero ha cambiado mientras lo mirabas: repasa otra vez qué cambiaría'],
+      [/^that moment is not in the history$/, 'ese momento ya no está en el historial'], [/^the board was not shared yet then$/, 'entonces el tablero aún no estaba compartido'],
+      [/^that would empty the shared board for everyone$/, 'eso vaciaría el tablero compartido para todos'],
+      [/^the history is not complete: (\S+) would point to something that is gone$/, 'al historial le falta algo: $1 apuntaría a algo que ya no está. Mira las copias de cada día, en la carpeta «backups» de tus datos'],
       [/^it has just been opened$/, 'se acaba de abrir: míralo en tu navegador'], [/^the settings of (.+) are only changed from its own panel$/, 'los ajustes de $1 solo se cambian desde su panel'],
       [/^(\S+) depends on unfinished cards: (.+)$/, '$1 depende de tarjetas sin terminar: $2'],
       [/^(\S+) cannot depend on itself$/, '$1 no puede depender de sí misma'],
@@ -1207,6 +1235,11 @@ const TEXTS = {
     newEpic: 'New epic', editEpic: 'Edit epic', groups_: 'Groups', types_: 'Task types', sizes_: 'Sizes and their hours', validations_: 'Validations of a new card', code: 'Code', hours: 'Hours',
     inUse: 'Cards with "{0}": {1}. Change them to', choose: 'Choose…', leaveNone: 'Leave them without one', keepRow: 'Keep it', rowNeedsName: 'Write a name', rowRepeated: 'There is another one with that name',
     boardHistory: 'Board history', cardHistory: 'History of {0}', noHistory: 'No changes yet',
+    backTo: 'Go back to this moment', backFrom: 'Go back to this moment: {0}, {1}', backLead: 'The board will be as it was on {0}, after this: {1}.', backLeadStart: 'The board will be as it was when this history started.', backSame: 'The board is already as it was then: there is nothing to change.',
+    backReturn: 'Come back', backLeave: 'Go away', backChange: 'Change', backApply: 'Go back', backUndo: 'It is saved as one more change: you can undo it.',
+    backShared: 'The board is shared: it changes for everyone, also what the others have done since then.', backKept: 'The extensions and their settings stay as they are now.',
+    wentBack: 'The board is again as it was on {0}', wentBackStart: 'The board is again as it was at the start', backStart: 'Go back to how it was at the start', backChip: 'went back to an earlier moment', olderHistory: 'Show earlier changes',
+    backLimit: 'Before this the board was not shared: you cannot go back any further.', historyStart: 'The history starts here. If what you are looking for is not in it, there are the copies of each day: the "backups" folder, with your data. Open them with "Import".',
     undoes: 'undid a change', redoes: 'redid a change', wasUndone: 'undone', columns: 'Columns', catalogs_: 'the catalogs', extensions_: 'the extensions', board_: 'Board', people_: 'the people',
     blocked: 'Depends on unfinished cards', subtasks: 'subtasks', moveHint: 'Drag to move · Alt+arrows to move it with the keyboard · Enter to open',
     envTest: 'Test environment "{0}": its data is separate and can be emptied.', envOwn: 'Environment "{0}": its data is separate.',
@@ -3197,14 +3230,18 @@ function dayLabel(iso) {
 const historyCtx = () => ({ t, board, person, label: fieldLabel, skip: skipInHistory });
 const describeStep = (step) => L.describeStep(step, historyCtx());
 
-async function openHistory(cardId) {
-  const { entries } = await api('GET', boardUrl(`/history${cardId ? `?card=${encodeURIComponent(cardId)}` : ''}`));
+const HISTORY_PAGE = 200;
+async function openHistory(cardId, limit = HISTORY_PAGE) {
+  const { entries } = await api('GET', boardUrl(`/history?limit=${limit}${cardId ? `&card=${encodeURIComponent(cardId)}` : ''}`));
+  // Se vuelve atrás con el tablero entero, así que el historial de una tarjeta no lo ofrece; ni la última entrada, que es ahora.
+  const reachable = cardId ? 0 : L.reachable(entries, board.mode === 'shared');
   const undone = L.undoneIds(entries);
   const ctx = historyCtx();
   $('historyHeading').textContent = cardId ? t('cardHistory', cardId) : t('boardHistory');
   const items = [];
   let lastDay = '';
-  for (const entry of entries) {
+  let firstOlder;
+  for (const [i, entry] of entries.entries()) {
     const day = dayLabel(entry.at);
     if (day !== lastDay) items.push(el('li', 'day', (lastDay = day)));
     const item = el('li', `entry${undone.has(entry.id) ? ' undone' : ''}`);
@@ -3213,13 +3250,67 @@ async function openHistory(cardId) {
     who.append(el('b', '', person(entry.by).name), new Date(entry.at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }));
     if (entry.via) who.append(el('span', 'chip', entry.via === 'auto-archive' ? t('via_auto_archive') : t('via', entry.via)));
     if (entry.undoes || entry.redoes) who.append(el('span', 'chip t3', t(entry.undoes ? 'undoes' : 'redoes')));
+    if (entry.back) who.append(el('span', 'chip t3', t('backChip')));
     if (undone.has(entry.id)) who.append(el('span', 'chip', t('wasUndone')));
     item.title = new Date(entry.at).toLocaleString(lang);
     item.append(who, ...entry.changes.map((c) => L.describeChange(c, ctx)).filter(Boolean).map((text) => el('div', 'change', text)));
+    if (i && i < reachable) {
+      const back = button(t('backTo'), () => run(openBack(entry)), 'link');
+      back.setAttribute('aria-label', t('backFrom', new Date(entry.at).toLocaleString(lang), person(entry.by).name));
+      item.append(back);
+    }
     items.push(item);
+    if (i + 1 === reachable && reachable < entries.length) items.push(el('li', 'muted', t('backLimit')));
+    if (i === limit - HISTORY_PAGE) firstOlder = item;
+  }
+  if (entries.length === limit) {
+    const more = el('li');
+    more.append(button(t('olderHistory'), () => run(openHistory(cardId, limit + HISTORY_PAGE))));
+    items.push(more);
+  } else if (items.length && !cardId && !environment?.demo) {
+    const start = el('li', 'muted entry', t('historyStart'));
+    if (reachable === entries.length) start.append(button(t('backStart'), () => run(openBack(null)), 'link'));
+    items.push(start);
   }
   $('historyList').replaceChildren(...(items.length ? items : [el('li', 'muted', t('noHistory'))]));
-  openDialog($('historyDialog'), $('historyDialog').querySelector('[data-close]'));
+  openDialog($('historyDialog'), (limit > HISTORY_PAGE && firstOlder?.querySelector('button')) || $('historyDialog').querySelector('[data-close]'));
+}
+
+// Volver a un momento del historial: primero, qué vuelve, qué se va y qué cambia; al aceptar, en una sola escritura que se puede deshacer.
+let goBack = async () => {};
+async function openBack(entry) {
+  const to = entry?.id ?? 'start';
+  const { changes, kept, last } = await api('POST', boardUrl('/back'), { to });
+  const when = entry && new Date(entry.at).toLocaleString(lang, { dateStyle: 'long', timeStyle: 'short' });
+  const line = (c) => (/^(card|epic)$/.test(c.kind) && !(c.before && c.after) ? `${c.id} · ${(c.before ?? c.after).title}` : L.describeChange(c, historyCtx()) || c.id || c.kind);
+  const groups = [['backReturn', 't2', (c) => !c.before && c.after], ['backLeave', 't5', (c) => c.before && !c.after], ['backChange', 't1', (c) => c.before && c.after]];
+  $('backLead').textContent = !changes.length ? t('backSame') : entry ? t('backLead', when, describeStep({ change: entry.changes[0], count: entry.changes.length })) : t('backLeadStart');
+  $('backPlan').replaceChildren(...groups.map(([key, tone, test]) => [key, tone, changes.filter(test)]).filter(([, , list]) => list.length).map(([key, tone, list]) => {
+    const box = el('details');
+    box.open = true;
+    const summary = el('summary', '', `${t(key)} `);
+    summary.append(el('span', `chip ${tone}`, String(list.length)));
+    const lines = el('ul');
+    lines.append(...list.map((c) => el('li', '', line(c))));
+    box.append(summary, lines);
+    return box;
+  }));
+  $('backNotes').replaceChildren(...[board.mode === 'shared' && 'backShared', kept && 'backKept', 'backUndo'].filter((key) => key && changes.length).map((key) => el('li', '', t(key))));
+  $('backApplyBtn').disabled = !changes.length;
+  goBack = async () => {
+    try {
+      const { entry: done } = await api('POST', boardUrl('/back'), { to, last, apply: true });
+      $('backDialog').close();
+      $('historyDialog').close();
+      toast(entry ? t('wentBack', when) : t('wentBackStart'), done?.id);
+    } catch (e) {
+      // Alguien ha cambiado algo mientras se miraba: se vuelve a enseñar, con lo nuevo.
+      if (e.status !== 409) throw e;
+      await openBack(entry);
+      toast(fromServer(e.message));
+    }
+  };
+  openDialog($('backDialog'), $('backDialog').querySelector('[data-close]'));
 }
 
 // Deshace (o rehace) el último cambio, o el que se pida, y dice cuál, con el botón para volver atrás.
@@ -3416,6 +3507,7 @@ $('catalogsBtn').addEventListener('click', openCatalogs);
 $('extBtn').addEventListener('click', () => { closeSide(); openExtensions(); });
 $('boardExtBtn').addEventListener('click', () => openExtensions());
 $('historyBtn').addEventListener('click', () => run(openHistory()));
+$('backApplyBtn').addEventListener('click', () => run(goBack()));
 $('meBtn').addEventListener('click', openMe);
 $('undoBtn').addEventListener('click', () => undo());
 $('redoBtn').addEventListener('click', () => undo('', 'redo'));

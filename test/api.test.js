@@ -470,6 +470,90 @@ test('undo reverts the last own change, one at a time', async () => {
   assert.equal(await card(c.id), undefined);
 });
 
+test('a board goes back to how it was at a moment of its history, in one change that can be undone', async () => {
+  const { id } = (await api('POST', '/api/boards', { title: 'Atrás' })).body.board;
+  const url = `/api/boards/${id}`;
+  const now = async () => (await api('GET', url)).body.board;
+  const back = (body) => api('POST', `${url}/back`, body);
+  const plain = ({ title, archiveAfterH, columns, catalogs, epics, cards }) => ({
+    title, archiveAfterH, columns, catalogs, epics: epics.map(({ version, ...e }) => e), cards: cards.map(({ version, updatedAt, updatedBy, ...c }) => c).sort((a, b) => a.id.localeCompare(b.id)),
+  });
+  await api('POST', `${url}/epics`, { title: 'Pedidos', groups: [{ code: 'A', title: 'Alta' }] });
+  await api('POST', `${url}/cards`, { title: 'Una', epic: 'E-1', group: 'A' });
+  await api('POST', `${url}/cards`, { title: 'Dos', dependsOn: ['T-1'] });
+  const to = (await api('POST', `${url}/cards`, { title: 'Tres', parent: 'T-2' })).body.change;
+  const good = await now();
+  // Lo que haría alguien que quiere estropearlo, y algo nuevo.
+  await api('PATCH', url, { title: 'Roto', archiveAfterH: 3 });
+  await api('PATCH', `${url}/cards/T-2`, { dependsOn: [], title: 'Rota' });
+  for (const card of ['T-3', 'T-1']) assert.equal((await api('DELETE', `${url}/cards/${card}`)).status, 200);
+  await api('DELETE', `${url}/epics/E-1`);
+  await api('POST', `${url}/cards`, { title: 'Nueva' });
+  await api('POST', `${url}/columns`, { name: 'De más' });
+  const file = path.join(dataDir, 'boards', `${id}.json`);
+  const bad = fs.readFileSync(file, 'utf8');
+
+  const { status, body: plan } = await back({ to });
+  assert.equal(status, 200);
+  const kinds = (test) => plan.changes.filter(test).map((c) => c.id ?? c.kind).sort();
+  assert.deepEqual(kinds((c) => !c.before), ['E-1', 'T-1', 'T-3'], 'what comes back');
+  assert.deepEqual(kinds((c) => !c.after), ['T-4'], 'what goes away');
+  assert.deepEqual(kinds((c) => c.before && c.after), ['T-2', 'board', 'columns']);
+  assert.equal(plan.kept, false);
+  assert.equal(fs.readFileSync(file, 'utf8'), bad, 'looking changes nothing');
+
+  await api('POST', `${url}/cards`, { title: 'Otra más' });
+  assert.equal((await back({ to, last: plan.last, apply: true })).status, 409, 'something changed since it was shown');
+  const { last } = (await back({ to })).body;
+  const { entry } = (await back({ to, last, apply: true })).body;
+  assert.equal(entry.back, to);
+  assert.deepEqual(plain(await now()), plain(good));
+  assert.equal((await api('POST', `${url}/cards`, { title: 'Después' })).body.card.id, 'T-6', 'the numbers never go back');
+  await api('POST', `${url}/undo`);
+  assert.equal((await api('POST', `${url}/undo`)).body.entry.undoes, entry.id);
+  assert.deepEqual((await now()).cards.map((c) => c.id).sort(), ['T-2', 'T-4', 'T-5']);
+  assert.equal((await api('POST', `${url}/redo`)).status, 200);
+  assert.deepEqual(plain(await now()), plain(good));
+  assert.deepEqual((await back({ to })).body.changes, []);
+  assert.deepEqual((await back({ to: 'start' })).body.changes.map((c) => [c.kind, c.id, c.after?.title]), [['epic', 'E-1', undefined], ['card', 'T-1', undefined], ['card', 'T-2', undefined], ['card', 'T-3', undefined]], 'before the first one');
+  assert.equal((await back({ to: 'nada' })).status, 404);
+  assert.equal((await back({})).status, 404);
+});
+
+test('going back leaves the extensions as they are, and says so', async () => {
+  const { id } = (await api('POST', '/api/boards', { title: 'Extensiones' })).body.board;
+  const url = `/api/boards/${id}`;
+  const to = (await api('POST', `${url}/cards`, { title: 'Una' })).body.change;
+  await api('PUT', `${url}/extensions`, { git: {} });
+  await api('PATCH', `${url}/cards/T-1`, { title: 'Otra', branch: 'rama' });
+  const { kept, last } = (await api('POST', `${url}/back`, { to })).body;
+  assert.equal(kept, true);
+  await api('POST', `${url}/back`, { to, last, apply: true });
+  const { extensions, cards: [one] } = (await api('GET', url)).body.board;
+  assert.deepEqual([extensions, one.title, one.branch], [{ git: {} }, 'Una', '']);
+});
+
+test('the last change can be undone after Atalaya is closed and opened, on a board with extensions', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-again-'));
+  const opened = async (work) => {
+    const other = createServer(dir, { timers: false });
+    await new Promise((ok) => other.listen(0, '127.0.0.1', ok));
+    const call = async (method, url, body = {}) => (await fetch(`http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (other.address()).port}${url}`, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }));
+    try { return await work(call); } finally { other.close(); other.closeAllConnections(); }
+  };
+  try {
+    const id = await opened(async (call) => {
+      const { board: { id: made } } = await (await call('POST', '/api/boards', { title: 'x' })).json();
+      await call('PUT', `/api/boards/${made}/extensions`, { git: {} });
+      await call('POST', `/api/boards/${made}/cards`, { title: 'a' });
+      return made;
+    });
+    assert.equal(await opened(async (call) => (await call('POST', `/api/boards/${id}/undo`)).status), 200);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('redo does again what was undone, one at a time, until there is another own change', async () => {
   const undo = (body) => api('POST', `/api/boards/${boardId}/undo`, body);
   const redo = (body) => api('POST', `/api/boards/${boardId}/redo`, body);
