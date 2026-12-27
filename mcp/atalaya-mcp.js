@@ -311,6 +311,13 @@ const TOOLS = [
     },
   },
   {
+    name: 'board_recap',
+    readOnly: true,
+    description: 'What was done on a board between two days (both included; one alone is that day). Without dates, the last day with changes before today. The cards that were finished, moved or created, from which column to which and by whom, first the finished ones; changed: those that only changed otherwise; blocked: the ones blocked now. The extensions add theirs, such as the hours.',
+    inputSchema: schema({ board: BOARD, from: id('YYYY-MM-DD'), to: id('YYYY-MM-DD') }, ['board']),
+    run: ({ board, from = '', to = '' }) => api('GET', `/api/boards/${enc(board)}/recap?${new URLSearchParams({ from, to })}`),
+  },
+  {
     name: 'history',
     readOnly: true,
     description: 'Last writes of a board or of one card, newest first: who, when, and the fields that changed with their value before and after.',

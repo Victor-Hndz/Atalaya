@@ -18,7 +18,7 @@ const { openTab } = require('../a11y.js');
 const { fakeHome, fillData } = require('../sample.js');
 const { version } = require('../../package.json');
 const identity = require('./identity.json');
-const { CHOICES, LISTINGS, SHOTS, SUBMISSION, sampleBoard } = require('./listing.js');
+const { CHOICES, LISTINGS, SHOTS, SUBMISSION, historyOf, sampleBoard } = require('./listing.js');
 
 const root = path.join(__dirname, '..', '..');
 const wait = (/** @type {number} */ ms) => new Promise((done) => setTimeout(done, ms));
@@ -123,7 +123,7 @@ ${title ? `<path transform="translate(${800 - title * 1.05} ${title * .9}) scale
 /** @param {string} folder @param {string} lang */
 async function startBoard(folder, lang) {
   const dataDir = path.join(folder, 'datos');
-  fillData(dataDir, { user: { id: 'ana', name: 'Ana', color: '#2f6fde' }, boards: [sampleBoard(lang)], prefs: { lang, theme: 'light', board: 'ficha' } });
+  fillData(dataDir, { user: { id: 'ana', name: 'Ana', color: '#2f6fde' }, boards: [sampleBoard(lang)], history: historyOf, prefs: { lang, theme: 'light', board: 'ficha' } });
   const server = createServer(dataDir, { ...fakeHome(folder), services: { places: async () => [] } });
   await new Promise((ok) => server.listen(0, '127.0.0.1', () => ok(null)));
   const url = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}/`;

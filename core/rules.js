@@ -389,6 +389,75 @@
     return [...first.values()];
   }
 
+  // El día de una hora (AAAA-MM-DD) en el reloj de este equipo, no en UTC; vacío si no es una hora.
+  /** @param {string | number | Date} at */
+  function dayOf(at) {
+    const d = new Date(at);
+    return Number.isNaN(+d) ? '' : [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+  }
+
+  // Lo que se hizo entre dos días (incluidos), sacado del historial; sin fechas, en el último día con cambios antes de hoy. De cada
+  // tarjeta, solo dónde empezó y dónde acabó. No cuenta lo deshecho ni lo que se archiva solo. Lo que llegó de otro equipo (foreign)
+  // es del día en que se hizo y de quien lo hizo, no de cuando llegó.
+  /** @param {Board} board @param {Entry[]} entries @param {{ from?: string, to?: string, today: string }} days */
+  function recap(board, entries, { from = '', to = '', today }) {
+    const undone = new Set();
+    const names = new Map();
+    for (const { undoes, redoes, changes } of entries) {
+      if (undoes) undone.add(undoes);
+      if (redoes) undone.delete(redoes);
+      for (const c of changes) if (c.kind === 'columns') for (const column of [...(c.before ?? []), ...(c.after ?? [])]) names.set(column.id, column.name);
+    }
+    for (const column of board.columns) names.set(column.id, column.name);
+    const quiet = (card) => card && { ...card, order: 0, doneAt: '' };
+    const events = entries.filter((e) => !undone.has(e.id) && !e.undoes && !e.redoes && e.via !== 'auto-archive').flatMap((e) => e.changes
+      .filter((c) => c.kind === 'card' && !sameState(quiet(c.before), quiet(c.after)))
+      .map(({ id, before, after }) => (e.foreign && after ? { id, before, after, day: dayOf(after.updatedAt), by: after.updatedBy, via: '' }
+        : { id, before, after, day: dayOf(e.at), by: e.by, via: e.foreign ? '' : e.via ?? '' })));
+    const last = () => events.reduce((day, e) => (e.day < today && e.day > day ? e.day : day), '') || dayOf(Date.parse(`${today}T12:00:00`) - 864e5);
+    const start = from || to || last();
+    const end = to || start;
+    const within = (day) => day >= start && day <= end;
+
+    /** @type {Map<string | null, typeof events>} */
+    const touched = new Map();
+    for (const e of events.filter((x) => within(x.day))) touched.set(e.id, [...(touched.get(e.id) ?? []), e]);
+    const done = new Set(board.columns.filter((c) => c.role === 'done').map((c) => c.id));
+    const place = (id) => board.columns.findIndex((c) => c.id === id);
+    const cards = [];
+    const changed = [];
+    for (const [id, list] of touched) {
+      const after = list[list.length - 1].after;
+      if (!list[0].before && !after) continue;
+      const created = !list[0].before && within(dayOf(list[0].after.createdAt));
+      // Una que llega ya hecha de otro sitio (importar, unirse a un tablero) no se ha creado ni movido hoy.
+      const before = list[0].before ?? (created ? null : list[0].after);
+      if (after && before?.column === after.column) {
+        changed.push(id);
+        continue;
+      }
+      const moves = list.filter((e) => e.before?.column !== e.after?.column);
+      const now = board.cards.find((c) => c.id === id);
+      cards.push({
+        id, title: (now ?? after ?? before).title, from: before ? names.get(before.column) ?? before.column : '', to: after ? names.get(after.column) ?? after.column : '',
+        ...(after && done.has(after.column) && !done.has(before?.column) && { finished: true }), ...(created && { created: true }), ...(!now && { gone: true }),
+        by: [...new Set(moves.filter((e) => !e.via).map((e) => e.by))], via: [...new Set(moves.map((e) => e.via).filter(Boolean))],
+        place: after ? place(after.column) : -1,
+      });
+    }
+    // Lo terminado, delante; después, lo que está más cerca de acabar; al final, lo borrado.
+    cards.sort((a, b) => Number(Boolean(b.finished)) - Number(Boolean(a.finished)) || b.place - a.place);
+    const archived = new Set(board.epics.filter((e) => e.archived).map((e) => e.id));
+    return {
+      from: start, to: end, today,
+      finished: cards.filter((c) => c.finished).length,
+      moved: cards.filter((c) => !c.finished && !c.created && c.to).length,
+      created: cards.filter((c) => c.created).length,
+      cards: cards.map(({ place: _, ...c }) => c), changed,
+      blocked: board.cards.filter((c) => c.blocked && !c.archived && !archived.has(c.epic)).map(({ id, title, blocked }) => ({ id, title, blocked })),
+    };
+  }
+
   /** @param {Board} board @param {Change[]} changes @param {Kind} kind @param {string | null} [id] */
   function touch(board, changes, kind, id = null) {
     if (!changes.some((c) => c.kind === kind && c.id === id)) changes.push({ kind, id, before: structuredClone(stateOf(board, kind, id)) });
@@ -817,7 +886,7 @@
     META, MODES, CARD_DEFAULTS, FIELD_TYPES, EPIC_DEFAULTS, SYSTEM_LANG, startTexts, httpError, newBoard, upgrade, syncCards,
     syncEpics, SETTING_TYPES, fieldDefaults, cleanColor, cleanCard, checkCard, cleanColumn, cleanEpic, cleanCatalogs,
     cleanRename, cardsToRename, setInCards, checkVersion, stamped, cardsToMove, moveIntoEpic, endOrder, stateOf, setState,
-    sameState, undoSteps, statesBefore, touch, renumber, slug, toMarkdown, parseImport, mergeImport, applyImport, dependencyWarnings,
+    sameState, undoSteps, statesBefore, dayOf, recap, touch, renumber, slug, toMarkdown, parseImport, mergeImport, applyImport, dependencyWarnings,
   };
   if (typeof module === 'object') module.exports = api;
   else globalThis.AtalayaRules = api;

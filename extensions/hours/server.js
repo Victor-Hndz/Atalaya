@@ -273,6 +273,11 @@ module.exports = {
       spentH: Object.fromEntries(ctx.board.cards.map((c) => [c.id, spentHours(c, now, workday, doing)])),
     };
   },
+  // Las horas de reloj de esos días, para el resumen del tablero.
+  recap(ctx, { from, to }) {
+    const { hours, cards } = summary(ctx.board, from, to, ctx.now(), workdayOf(ctx));
+    return { hours, cards: cards.filter((c) => c.hours > 0).map((c) => ({ id: c.id, title: c.title, hours: c.hours })) };
+  },
   routes: {
     'GET workday': (ctx) => ({ workday: workdayOf(ctx) }),
     'PUT workday': (ctx) => {

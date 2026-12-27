@@ -232,10 +232,12 @@ test('the tools of the extensions are listed when a board uses them and call the
   assert.deepEqual(summary.inputSchema.required, ['board']);
   assert.ok(tools.find((t) => t.name === 'azure_prs_unlink').inputSchema.required.includes('key'));
   const readOnly = tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name).sort();
-  assert.deepEqual(readOnly, ['azure_prs_list', 'azure_search', 'export_markdown', 'get_board', 'get_card', 'github_status', 'history', 'hours_summary', 'list_boards', 'search_cards']);
+  assert.deepEqual(readOnly, ['azure_prs_list', 'azure_search', 'board_recap', 'export_markdown', 'get_board', 'get_card', 'github_status', 'history', 'hours_summary', 'list_boards', 'search_cards']);
   await fetch(`${base}/api/boards/${boardId}/extensions`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hours: {} }) });
   const workday = (await call('hours_set_workday', { board: boardId, holidays: [{ date: '2026-12-25', reason: 'Navidad' }] })).data.workday;
   assert.deepEqual(workday.holidays, [{ date: '2026-12-25', reason: 'Navidad' }]);
+  const recap = (await call('board_recap', { board: boardId, from: '2000-01-01', to: '2099-01-01' })).data;
+  assert.ok(recap.created > 0 && recap.cards.every((c) => c.id && c.to) && recap.extensions.hours, 'with the hours of the extension');
   const result = (await call('hours_summary', { board: boardId, from: '2026-12-01', to: '2026-12-02' })).data;
   assert.deepEqual([result.from, result.to], ['2026-12-01', '2026-12-02']);
   const off = await call('azure_prs_unlink', { board: boardId, key: 'PR-1' });

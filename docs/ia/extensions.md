@@ -80,6 +80,7 @@ module.exports = {
   refuses(entry, ctx) {},              // before every write is saved, undo and import too: the reason why this person may not make it (403), or ''
   onCommit(entry, ctx) {},             // after every saved write (its history entry), outside the write; errors are only logged
   view(ctx) { return {}; },            // computed on GET /api/boards/:id → views[name]
+  recap(ctx, { from, to }) { return {}; }, // what it adds to the summary of those days (GET …/recap → extensions[name])
   routes: { 'GET summary': (ctx) => ({}), 'DELETE prs/:key': (ctx) => [200, {}] },
   tools: [{ name: 'hours_summary', description: '…', route: 'GET summary', inputSchema: {type: 'object', properties: {}} }],
   tasks: [{ minutes: 10, atStart: true, run: async (ctx) => {} }],   // or seconds: 2
@@ -130,7 +131,7 @@ Atalaya.register('git', {
   header: (ctx) => [/* nodes next to the board selector */],
   detail: (card, ctx) => ({ node, read: () => ({ /* fields to save */ }) }),
   filters: (ctx) => [{ id: 'branch', label: 'Branch: all', options: [['main', 'main']], match: (card, value) => card.branch === value }],
-  keys: { r: (ctx) => {} },            // single-key shortcuts (not while typing)
+  keys: { g: (ctx) => {} },            // single-key shortcuts (not while typing); the page keeps n, /, c, r, m and ? for itself
   highlight: (card, ctx) => ({ color: '#2e7d32', seconds: 120, title: 'changed by Luis' }),   // or null
   guide: (ctx) => ({ title: 'Share boards', nodes: [/* how to use it */] }),
   errors: { es: [[/^folder not found: (.+)$/, 'no existe la carpeta $1']] },   // its server's messages, for the page
@@ -139,6 +140,7 @@ Atalaya.register('git', {
 
 - `blocked(text, ctx)` returns the reason of a block that the extension wrote, in the language of the page and with the detail this computer has, or `''`. On the board, write a reason without names or language: on a shared board everyone reads it, and two computers in different languages would rewrite it to each other. `ctx.blockedText(text)` gives it to other extensions.
 - `locked(kind, what, ctx)` returns why this person cannot change something, or `''`: the page turns off its buttons and shows the reason. `kind`: `card`, `epic`, `board`, `columns`, `catalogs`, `extensions` or `back`; `what`: which one, if it is about one. What really refuses is `refuses`, in `server.js`.
+- `recap(found, ctx)` returns what to show in the summary of the board (the `Yesterday` button) from `found`, what each `recap` of a `server.js` returned, by extension name: `{figures: [['6 h', 'on the clock']], cards: {'T-1': '2 h'}}`. A card with text that did not change column is listed too.
 - `history(entry, ctx)` returns nodes to add to an entry of the history, next to who wrote it. `share` says there whether the change is signed (`entry.signs`).
 - `badges` returns strings, `{text, title, className, tone, quiet}` (`tone`: `info|ok|warn|accent|bad`; `quiet: true` shows it only in the card detail, not on the card face), `{bar, over, label, title}` (a progress bar under the card; `bar` from 0 to 1) or nodes.
 - `header` returns nodes for the top bar (buttons that open views).
@@ -210,7 +212,7 @@ Extensions, columns and settings ready for a way of working. A folder with `atal
 | Extension | Needs | What |
 |---|---|---|
 | `git` | | Card `project`, `branch` (inherited by subtasks), `commit`, `files`; epic `project` |
-| `hours` | role `doing` | Clock while a card is in `doing`, within the workday (days with start, end and break, special workdays, vacations, holidays), manual adjustment (`spentH`), card `steps`, summary per period, today and week in the header. The page can fill in the holidays of a town of Spain: routes `towns` (by province) and `holidays?town=<INE code>` ask festivos.io (CC BY 4.0) only when the user presses the button; those not touched since carry `auto: true` in `workday.holidays` and are replaced when filling again. The town is kept in the browser, not on the board, which may be shared |
+| `hours` | role `doing` | Clock while a card is in `doing`, within the workday (days with start, end and break, special workdays, vacations, holidays), manual adjustment (`spentH`), card `steps`, its hours in the summary of the board, today and week in the header. The page can fill in the holidays of a town of Spain: routes `towns` (by province) and `holidays?town=<INE code>` ask festivos.io (CC BY 4.0) only when the user presses the button; those not touched since carry `auto: true` in `workday.holidays` and are replaced when filling again. The town is kept in the browser, not on the board, which may be shared |
 | `share` | | Shares a whole board or one epic through a shared folder (OneDrive, network drive): one journal per person and computer, merge by field type, conflict marks on cards (card field `conflicts`, route `resolve`, MCP tool `resolve_conflict`), presence, changes of others highlighted. See [sharing.md](sharing.md) |
 | `docker` | | The panel of the Docker environments of this computer (`app/docker.js`; see [distribution.md](distribution.md)): routes `environments` (list, create, start, stop, update, empty, remove, backup, copy a board there or here). No fields and no MCP tools |
 | `github` | role `done` | Pull requests and CI of one GitHub repository, read with the user's `gh` (only `pr list`, `run list`, `repo view`, `repo list`) every 2 minutes. Card field `pulls` (`#5`). Setting `onlyMe`: nothing is written and `view.links` has what it would link |
