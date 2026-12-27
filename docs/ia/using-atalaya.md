@@ -40,6 +40,7 @@ Atalaya is the user's local Kanban board. This guide is for an agent that reads 
 | "Add these to E-2" | `get_board` → version of E-2 → `save_epic {epic: "E-2", version, cards: ["T-4", "T-9"]}` |
 | "What changed today?" | `history {limit}` |
 | "Undo that", "put it back as it was before undoing" | `undo`, `redo` |
+| "Put the board back as it was yesterday" | There is no tool: the user does it in "History", "Go back to this moment", which shows first what would change. Use `history` to tell them which moment |
 | "How is the CI?", "Which PRs are open?" (extension `github`) | `github_status`; `github_sync` to read it now |
 | "What do I have in Azure?" | `azure_search` → show PRs and work items per project and which cards have them → link or create only what the user picks |
 

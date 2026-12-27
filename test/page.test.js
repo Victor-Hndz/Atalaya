@@ -203,6 +203,12 @@ test('a change is undone or not by the last thing done with it', () => {
   assert.deepEqual([...logic.undoneIds(history)].sort(), ['a', 'x']);
 });
 
+test('on a shared board one can go back only to when it was shared', () => {
+  const mode = (before, after) => [{ kind: 'board', id: null, before: { mode: before }, after: { mode: after } }];
+  const entries = [{ changes: [{ kind: 'card', id: 'T-1' }] }, { changes: mode('shared', 'shared') }, { changes: mode('private', 'shared') }, { changes: [] }];
+  assert.deepEqual([logic.reachable(entries, true), logic.reachable(entries, false), logic.reachable(entries.slice(0, 2), true)], [3, 4, 2]);
+});
+
 test('a form sends only what it changes, and only a field changed by both is a clash', () => {
   const original = { title: 'Alta', description: 'una', groups: [{ code: 'A', title: 'Uno' }], archived: false };
   const patch = logic.changedFields({ ...original, title: 'Alta nueva', groups: [{ code: 'A', title: 'Dos' }] }, original);

@@ -346,13 +346,15 @@
     if (kind !== 'card' && kind !== 'epic') return (board[kind] = value);
     const list = board[`${kind}s`];
     const i = list.findIndex((x) => x.id === id);
-    if (value === null) list.splice(i, 1);
-    else if (i >= 0) list[i] = value;
+    if (value === null) {
+      if (i >= 0) list.splice(i, 1);
+    } else if (i >= 0) list[i] = value;
     else list.push(value);
   }
 
+  // El orden de los campos no cuenta: al abrir Atalaya, los de las extensiones quedan los primeros.
   function sameState(a, b) {
-    const strip = (x) => (x && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).filter(([k]) => !META.includes(k))) : x);
+    const strip = (x) => (x && !Array.isArray(x) ? Object.entries(x).filter(([k]) => !META.includes(k)).sort(([p], [q]) => (p < q ? -1 : 1)) : x);
     return JSON.stringify(strip(a)) === JSON.stringify(strip(b));
   }
 
@@ -375,6 +377,14 @@
       undo.set(entry.redoes ?? entry.id, entry);
     }
     return { undo, redo };
+  }
+
+  // Cómo estaba, tras las primeras entradas del historial, lo que ha cambiado en las demás (since): de cada cosa, su primer «antes».
+  /** @param {Entry[]} since @returns {Change[]} */
+  function statesBefore(since) {
+    const first = new Map();
+    for (const { kind, id, before } of since.flatMap((e) => e.changes)) if (!first.has(`${kind} ${id}`)) first.set(`${kind} ${id}`, { kind, id, before });
+    return [...first.values()];
   }
 
   /** @param {Board} board @param {Change[]} changes @param {Kind} kind @param {string | null} [id] */
@@ -805,7 +815,7 @@
     META, MODES, CARD_DEFAULTS, FIELD_TYPES, EPIC_DEFAULTS, SYSTEM_LANG, startTexts, httpError, newBoard, upgrade, syncCards,
     syncEpics, SETTING_TYPES, fieldDefaults, cleanColor, cleanCard, checkCard, cleanColumn, cleanEpic, cleanCatalogs,
     cleanRename, cardsToRename, setInCards, checkVersion, stamped, cardsToMove, moveIntoEpic, endOrder, stateOf, setState,
-    sameState, undoSteps, touch, renumber, slug, toMarkdown, parseImport, mergeImport, applyImport, dependencyWarnings,
+    sameState, undoSteps, statesBefore, touch, renumber, slug, toMarkdown, parseImport, mergeImport, applyImport, dependencyWarnings,
   };
   if (typeof module === 'object') module.exports = api;
   else globalThis.AtalayaRules = api;
