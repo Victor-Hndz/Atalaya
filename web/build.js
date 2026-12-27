@@ -13,6 +13,7 @@ const path = require('node:path');
 const { version, repository, homepage } = require('../package.json');
 const { howBlocks } = require('../core/page/logic.js');
 const { versions, notesOf } = require('../app/releases.js');
+const { touchesOf } = require('../app/touches.js');
 const { land, ridge, door } = require('./drawings.js');
 
 const ROOT = path.join(__dirname, '..');
@@ -23,8 +24,8 @@ const FOOT = { 'kanban-mcp': ['Con tu IA', 'With your AI'], 'trello-alternative'
 const PAGES = { ...NAV, ...FOOT };
 const LOCALES = { es: 'es_ES', en: 'en_US' };
 const T = {
-  es: { skip: 'Ir al contenido', menu: 'Páginas', lang: 'Idioma', open: 'Menú', dark: 'Pasar a modo oscuro', light: 'Pasar a modo claro', up: 'Volver arriba', code: 'Código fuente', bug: 'Avisar de un fallo', license: 'Licencia MIT', needs: 'Necesita', ai: 'Tu IA puede usar', for: 'Para quién', program: 'el programa {0}', role: 'una columna con el rol «{0}»', ext: 'la extensión {0}', source: 'Ver su código', by: 'De {0}', how: 'Cómo se usa', version: 'Versión {0}', works: 'Atalaya {0}', since: 'Atalaya {0} o posterior', pkg: 'Paquete', print: 'Firma', reviewed: 'Revisada en el commit {0}', install: 'Instalar en Atalaya', installHelp: 'Con Atalaya abierta en este equipo, deja escrita su dirección; tú decides si se instala. Si no se abre, copia la dirección y pégala en <strong>Extensiones</strong>, <strong>Instalar otra</strong>:', show: 'Enséñame', all: 'Todas', uses: { team: 'Para trabajar en equipo', time: 'Para medir el tiempo', code: 'Para programar' }, none: 'Todavía no hay ninguna publicada. La primera puede ser la tuya.' },
-  en: { skip: 'Skip to the content', menu: 'Pages', lang: 'Language', open: 'Menu', dark: 'Switch to dark mode', light: 'Switch to light mode', up: 'Back to top', code: 'Source code', bug: 'Report a problem', license: 'MIT license', needs: 'Needs', ai: 'Your AI can use', for: 'Who it is for', program: 'the program {0}', role: 'a column with the role "{0}"', ext: 'the {0} extension', source: 'See its code', by: 'By {0}', how: 'How it is used', version: 'Version {0}', works: 'Atalaya {0}', since: 'Atalaya {0} or later', pkg: 'Package', print: 'Signature', reviewed: 'Reviewed at commit {0}', install: 'Install in Atalaya', installHelp: 'With Atalaya open on this computer, it leaves its address written; you decide whether to install it. If it does not open, copy the address and paste it in <strong>Extensions</strong>, <strong>Install another</strong>:', show: 'Show me', all: 'All', uses: { team: 'For working as a team', time: 'For measuring time', code: 'For programming' }, none: 'None has been published yet. The first one can be yours.' },
+  es: { skip: 'Ir al contenido', menu: 'Páginas', lang: 'Idioma', open: 'Menú', dark: 'Pasar a modo oscuro', light: 'Pasar a modo claro', up: 'Volver arriba', code: 'Código fuente', bug: 'Avisar de un fallo', license: 'Licencia MIT', needs: 'Necesita', touches: 'Qué toca', programs: 'ejecuta {0}', sites: 'se conecta a {0}', folders: 'lee o escribe {0}', inside: 'nada fuera de Atalaya', noCode: 'nada: no lleva código', ai: 'Tu IA puede usar', for: 'Para quién', program: 'el programa {0}', role: 'una columna con el rol «{0}»', ext: 'la extensión {0}', source: 'Ver su código', by: 'De {0}', how: 'Cómo se usa', version: 'Versión {0}', works: 'Atalaya {0}', since: 'Atalaya {0} o posterior', pkg: 'Paquete', print: 'Firma', reviewed: 'Revisada en el commit {0}', install: 'Instalar en Atalaya', installHelp: 'Con Atalaya abierta en este equipo, deja escrita su dirección; tú decides si se instala. Si no se abre, copia la dirección y pégala en <strong>Extensiones</strong>, <strong>Instalar otra</strong>:', show: 'Enséñame', all: 'Todas', uses: { team: 'Para trabajar en equipo', time: 'Para medir el tiempo', code: 'Para programar' }, none: 'Todavía no hay ninguna publicada. La primera puede ser la tuya.' },
+  en: { skip: 'Skip to the content', menu: 'Pages', lang: 'Language', open: 'Menu', dark: 'Switch to dark mode', light: 'Switch to light mode', up: 'Back to top', code: 'Source code', bug: 'Report a problem', license: 'MIT license', needs: 'Needs', touches: 'What it touches', programs: 'runs {0}', sites: 'connects to {0}', folders: 'reads or writes {0}', inside: 'nothing outside Atalaya', noCode: 'nothing: it has no code', ai: 'Your AI can use', for: 'Who it is for', program: 'the program {0}', role: 'a column with the role "{0}"', ext: 'the {0} extension', source: 'See its code', by: 'By {0}', how: 'How it is used', version: 'Version {0}', works: 'Atalaya {0}', since: 'Atalaya {0} or later', pkg: 'Package', print: 'Signature', reviewed: 'Reviewed at commit {0}', install: 'Install in Atalaya', installHelp: 'With Atalaya open on this computer, it leaves its address written; you decide whether to install it. If it does not open, copy the address and paste it in <strong>Extensions</strong>, <strong>Install another</strong>:', show: 'Show me', all: 'All', uses: { team: 'For working as a team', time: 'For measuring time', code: 'For programming' }, none: 'None has been published yet. The first one can be yours.' },
 };
 const ORDER = ['share', 'hours', 'git', 'github', 'azure-prs', 'docker'];
 
@@ -47,14 +48,21 @@ function filter(lang) {
   return `<fieldset class="filter"><legend>${t.show}</legend>${choice('all', t.all)}${Object.entries(t.uses).map(([id, text]) => choice(id, text)).join('')}</fieldset>`;
 }
 
+// Qué toca su código (app/touches.js). En el catálogo no entra nada que haga algo sin declararlo.
+function touched(touches, lang) {
+  const t = T[lang];
+  const parts = ['programs', 'sites', 'folders'].filter((kind) => touches[kind]).map((kind) => t[kind].replace('{0}', touches[kind].what.map((x) => (x[lang] ? escape(x[lang]) : `<code>${escape(x)}</code>`)).join(', ')));
+  return parts.join('; ') || (touches.server || touches.page ? t.inside : t.noCode);
+}
+
 // La ficha de una extensión o un paquete. data es su extension.json (o lo que guarda de él community.json).
-/** @param {string} lang @param {{ data: Record<string, any>, usage?: string, tools?: string[], id?: string, extra?: string[][], end?: string }} item */
-function sheet(lang, { data, usage = '', tools = [], id = '', extra = [], end = '' }) {
+/** @param {string} lang @param {{ data: Record<string, any>, touches: Record<string, any>, usage?: string, tools?: string[], id?: string, extra?: string[][], end?: string }} item */
+function sheet(lang, { data, touches, usage = '', tools = [], id = '', extra = [], end = '' }) {
   const t = T[lang];
   const { title, text, for: who } = about(data, lang);
   const titleOf = (name) => (bundled().includes(name) ? about(manifestOf(name), lang).title : name);
   const needs = [...(data.requires ?? []).map((x) => t.ext.replace('{0}', escape(titleOf(x)))), ...(data.roles ?? []).map((x) => t.role.replace('{0}', escape(x))), ...(data.programs ?? []).map((x) => t.program.replace('{0}', `<code>${escape(x)}</code>`))];
-  const facts = [[t.for, who && escape(who)], [t.needs, needs.join(', ')], [t.ai, tools.map((x) => `<code>${escape(x)}</code>`).join(', ')], ...extra].filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+  const facts = [[t.for, who && escape(who)], [t.needs, needs.join(', ')], [t.touches, touched(touches, lang)], [t.ai, tools.map((x) => `<code>${escape(x)}</code>`).join(', ')], ...extra].filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
   const line = [data.kind === 'package' && t.pkg, t.version.replace('{0}', data.version), t.by.replace('{0}', data.author), data.license, data.atalaya && (/^>=\S+$/.test(data.atalaya) ? t.since.replace('{0}', data.atalaya.slice(2)) : t.works.replace('{0}', data.atalaya))].filter(Boolean);
   return `<article class="ext"${id && ` id="${id}"`} data-use="${escape((data.uses ?? []).join(' '))}">
 <h3>${escape(title)}</h3>
@@ -72,7 +80,7 @@ function catalog(lang) {
     const data = manifestOf(name);
     const server = path.join(ROOT, 'extensions', name, 'server.js');
     return sheet(lang, {
-      data, id: name,
+      data, id: name, touches: touchesOf(path.join(ROOT, 'extensions', name)),
       usage: how(fs.readFileSync(path.join(ROOT, 'extensions', name, `how.${lang}.md`), 'utf8')),
       tools: ((fs.existsSync(server) && require(server).tools) || []).map((x) => x.name),
       end: `<p><a href="${repository.url}/tree/main/extensions/${name}">${t.source}<span class="sr">: ${escape(about(data, lang).title)}</span></a></p>`,
@@ -86,7 +94,7 @@ function community(lang, list = JSON.parse(read('community.json'))) {
   const t = T[lang];
   if (!list.length) return `<p class="empty">${t.none}</p>`;
   return list.map((data) => sheet(lang, {
-    data,
+    data, touches: data.touches,
     extra: [[t.print, data.key && `<code>${escape(data.key.slice(0, 16))}</code>`]],
     end: `<p><a class="button" href="http://127.0.0.1:6431/#install=${encodeURIComponent(data.source)}">${t.install}<span class="sr">: ${escape(about(data, lang).title)}</span></a></p>
 <p class="small">${t.installHelp} <code>${escape(data.source)}</code></p>

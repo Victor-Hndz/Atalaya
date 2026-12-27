@@ -19,6 +19,7 @@
     }
   },
   "programs": ["az"],
+  "touches": { "sites": ["dev.azure.com", "visualstudio.com"] },
   "settings": {
     "organization": { "type": "text", "label": { "es": "Organización", "en": "Organization" }, "placeholder": "https://dev.azure.com/…" },
     "projects": {

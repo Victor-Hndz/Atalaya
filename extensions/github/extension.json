@@ -19,6 +19,7 @@
     }
   },
   "programs": ["gh"],
+  "touches": { "sites": ["github.com"] },
   "roles": ["done"],
   "fields": { "card": { "pulls": { "type": "list" } } },
   "labels": { "es": { "pulls": "Pull requests de GitHub (#5)" }, "en": { "pulls": "GitHub pull requests (#5)" } }

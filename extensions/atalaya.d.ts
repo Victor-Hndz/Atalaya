@@ -144,6 +144,8 @@ export interface Manifest {
   deprecated?: string;
   uses?: ('team' | 'time' | 'code')[];
   programs?: string[];
+  /** What it uses, for whoever installs it. `programs`: those that come with the system or it can do without. Shown with what its code does. */
+  touches?: { programs?: string[]; sites?: string[]; folders?: Text };
   settings?: Record<string, SettingSpec>;
   roles?: string[];
   requires?: string[];

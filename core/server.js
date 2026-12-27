@@ -21,6 +21,7 @@ const { HEADER, ensureKey, sameKey, proofOf, createTickets } = require('../app/k
 const { createUpdater, relaunch, clean } = require('../app/update.js');
 const { createInstaller, readOrigin, isPrivate } = require('../app/install.js');
 const { notesOf } = require('../app/releases.js');
+const { touchesOf } = require('../app/touches.js');
 const { diagnose, dataOf, diskOf } = require('../app/diagnose.js');
 const { createUninstaller } = require('../app/uninstall.js');
 const { CARD_DEFAULTS, FIELD_TYPES, EPIC_DEFAULTS, META, SETTING_TYPES, SYSTEM_LANG, httpError, newBoard } = require('./rules.js');
@@ -350,7 +351,7 @@ function readExtension(folder, extensions, pkg = '') {
   const file = (x) => (fs.existsSync(path.join(folder, x)) ? path.join(folder, x) : '');
   // Cómo se usa, en how.<idioma>.md: texto, nunca HTML (lib. de la página: logic.js, howBlocks).
   const how = Object.fromEntries(['es', 'en'].filter((lang) => file(`how.${lang}.md`)).map((lang) => [lang, fs.readFileSync(file(`how.${lang}.md`), 'utf8').slice(0, 20000)]));
-  return { name, package: pkg, folder, private: false, manifest, how, server: file('server.js') ? require(file('server.js')) : {}, pageFile: file('page.js') };
+  return { name, package: pkg, folder, private: false, manifest, how, touches: touchesOf(folder), server: file('server.js') ? require(file('server.js')) : {}, pageFile: file('page.js') };
 }
 
 const foldersWith = (dir, file) => (fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []).filter((name) => !name.startsWith('.')).map((name) => path.join(dir, name)).filter((folder) => fs.existsSync(path.join(folder, file)));
@@ -371,7 +372,7 @@ function addPackage(dir, extensions, packages, origin = null) {
     for (const name of own) extensions.delete(name);
     throw Object.assign(e, { incompatible: Boolean(e.manifest), manifest });
   }
-  packages.set(manifest.name, { name: manifest.name, dir, manifest, origin, private: isPrivate(origin), own });
+  packages.set(manifest.name, { name: manifest.name, dir, manifest, origin, private: isPrivate(origin), own, touches: touchesOf(dir) });
 }
 
 // Extensiones del repo (extensions/), de los paquetes de config.json (packages: [ruta…]) y de los instalados (<datos>/packages/), y
@@ -536,7 +537,7 @@ function createServer(dataDir, options = {}) {
       });
       return {
         extensions: [...registry.values()].map((x) => ({
-          ...card(x), how: x.how, fields: x.manifest.fields ?? {}, labels: x.manifest.labels ?? {}, page: Boolean(x.pageFile),
+          ...card(x), how: x.how, touches: x.touches, fields: x.manifest.fields ?? {}, labels: x.manifest.labels ?? {}, page: Boolean(x.pageFile),
           exclusive: x.manifest.exclusive === true, active: [...boards.values()].some((b) => x.name in b.extensions),
           tools: (x.server.tools ?? []).map(({ name: tool, description, route, inputSchema }) => ({ name: tool, description, route, inputSchema })),
         })),
@@ -551,7 +552,7 @@ function createServer(dataDir, options = {}) {
       columns: (manifest.board?.columns ?? []).map((c) => c.name), types: manifest.board?.catalogs?.types ?? [], sizes: (manifest.board?.catalogs?.sizes ?? []).map((s) => s.id),
       validations: manifest.board?.catalogs?.validations ?? [], boards: [...boards.values()].filter((b) => b.package === name).length,
     });
-    return { packages: [...packages.values()].map(card), broken: skipped.filter((x) => x.kind === 'package').map((x) => ({ ...card(x), problem: x.problem })) };
+    return { packages: [...packages.values()].map((x) => ({ ...card(x), touches: x.touches })), broken: skipped.filter((x) => x.kind === 'package').map((x) => ({ ...card(x), problem: x.problem })) };
   };
 
   // /api/boards/<tablero>/ext/<extensión>/<ruta…>: solo si la extensión está activa en ese tablero.
@@ -671,7 +672,7 @@ function createServer(dataDir, options = {}) {
         turnOffFirst((present?.own ?? []).filter((ext) => !own.includes(ext)));
         await installer.place(found, load(kind), kind === 'package' ? unloadPackage : unloadExtension);
       }
-      return { kind, name, version, about, title, description, author, atalaya, deprecated, compatible, private: isPrivate(found.origin), own, ...found.origin, runs: found.runs, installed: present?.origin ?? null, changed: newPublisher(present?.origin, found.origin) };
+      return { kind, name, version, about, title, description, author, atalaya, deprecated, compatible, private: isPrivate(found.origin), own, ...found.origin, touches: found.touches, touched: present?.touches ?? null, installed: present?.origin ?? null, changed: newPublisher(present?.origin, found.origin) };
     } finally {
       installing = false;
       installer.clean();
