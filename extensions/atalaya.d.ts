@@ -296,6 +296,8 @@ export interface PageContext {
   showBoard(id: string): Promise<void>;
   refresh(): Promise<void>;
   extTitle(name: string): string;
+  /** For `ask`, if the extension has the setting `onlyMe`: whether what it does on its own stays on this computer ('me') or reaches everyone ('all'). */
+  onlyMeChoices(name: string): string[][] | null;
   /** Why a card is blocked, as its extension says it (its `blocked`), or the same text. */
   blockedText(text: string): string;
   /** What the active extensions say to whoever is about to share the board (their `sharing`). */

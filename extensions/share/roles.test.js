@@ -145,11 +145,14 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-roles-'));
 const folder = path.join(root, 'shared');
 const running = {};
 let now = Date.now();
+const gh = async (args) => (args[0] === 'pr'
+  ? [{ number: 3, title: 'T-1: x', state: 'OPEN', isDraft: false, isCrossRepository: false, url: 'https://github.com/ana/casa/pull/3', headRefName: 'x', baseRefName: 'main', mergeable: 'MERGEABLE', statusCheckRollup: [], createdAt: '2099-01-01T00:00:00Z' }]
+  : args[0] === 'run' ? [] : { defaultBranchRef: { name: 'main' }, latestRelease: null, url: 'https://github.com/ana/casa' });
 async function start(id, name) {
   const dir = path.join(root, id);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ user: { id, name, color: '#cc3333' } }));
-  const server = createServer(dir, { timers: false, now: () => new Date(now), services: { hostname: `pc-${id}`, places: async () => [] } });
+  const server = createServer(dir, { timers: false, now: () => new Date(now), services: { hostname: `pc-${id}`, places: async () => [], gh } });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   running[id] = { dir, server, base: `http://127.0.0.1:${server.address().port}` };
 }
@@ -378,7 +381,14 @@ test('a reader still decides about their own computer: what to accept, and when 
   const [pending] = (await boardOf('eva', b.eva)).views.share.pending;
   assert.equal(pending.name, 'github');
   assert.equal((await api('eva', 'POST', `${b.eva}/ext/share/accept`, { name: 'github', settings: pending.settings })).status, 200);
-  assert.deepEqual((await boardOf('eva', b.eva)).board.extensions.github, { repo: 'ana/casa' });
+  assert.deepEqual((await boardOf('eva', b.eva)).board.extensions.github, { repo: 'ana/casa', onlyMe: true });
+  // Aunque quiera cambiar el tablero de todos, no puede: ve lo que lee, sin que salga como un fallo de GitHub.
+  const { extensions } = (await boardOf('eva', b.eva)).board;
+  assert.equal((await api('eva', 'PUT', `${b.eva}/extensions`, { ...extensions, github: { repo: 'ana/casa' } })).status, 200);
+  const read = await api('eva', 'POST', `${b.eva}/ext/github/sync`, {});
+  assert.deepEqual([read.status, read.body.changes], [200, []]);
+  const { views, board } = await boardOf('eva', b.eva);
+  assert.deepEqual([views.github.error, views.github.links, board.cards[0].pulls], ['', { 'T-1': ['#3'] }, []]);
   assert.equal((await api('eva', 'POST', `${b.eva}/cards`, { title: 'No' })).status, 403);
   assert.equal((await api('eva', 'POST', `${b.eva}/ext/share/stop`, {})).status, 200);
   assert.equal((await api('eva', 'POST', `${b.eva}/cards`, { title: 'Ya sí' })).status, 201);

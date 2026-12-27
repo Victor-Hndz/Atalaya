@@ -886,7 +886,11 @@ module.exports = {
       if (!same(found.settings, ctx.body.settings)) throw ctx.error('its settings have changed since you looked at them: look at them again', 409);
       const { share, ...extensions } = ctx.board.extensions;
       const own = Object.fromEntries((unsharedOf(ctx).settings[found.name] ?? []).flatMap((key) => (extensions[found.name]?.[key] === undefined ? [] : [[key, extensions[found.name][key]]])));
-      ctx.set('extensions', null, { ...extensions, [found.name]: { ...found.settings, ...own }, share });
+      // Solo para mí: lo elige cada persona en su equipo, nunca lo que diga otra. Al encenderla, si no dice nada, sí.
+      const { onlyMe: _theirs, ...given } = found.settings;
+      const alone = ctx.body.onlyMe ?? (found.on ? own.onlyMe === true : true);
+      ctx.set('extensions', null, { ...extensions, [found.name]: { ...given, ...own }, share });
+      if (ctx.unshared().settings[found.name]?.includes('onlyMe')) ctx.set('extensions', null, { ...ctx.board.extensions, [found.name]: { ...given, ...omit(own, ['onlyMe']), ...(alone === true && { onlyMe: true }) } });
       // Una privada también empieza a compartirse desde aquí: ya la tienen los demás.
       if (share.private && unsharedOf(ctx).names.includes(found.name)) ctx.set('extensions', null, { ...ctx.board.extensions, share: { ...share, private: [...share.private, found.name] } });
       ctx.commit({ via: 'share' });

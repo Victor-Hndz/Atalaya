@@ -28,6 +28,7 @@ const GUIDE_TEXTS = {
     xHow: 'Cómo se usa', xNoHow: 'Quien la hizo no ha escrito cómo se usa.', xDeprecated: 'Obsoleta: {0}', xIncompatible: 'No funciona con esta versión de Atalaya ({1}): necesita {0}.', xProblem: 'No se ha podido cargar: {0}',
     xSettings: 'Ajustes en este tablero', xAdvanced: 'Avanzado', xJson: 'Todos sus ajustes, en JSON', xSave: 'Guardar los ajustes', xSaved: 'Ajustes guardados', xListHelp: 'Separados por comas.', xBadJson: 'El JSON no es válido: {0}',
     xBoardLine: 'Activas en este tablero: {0}.', xNone: 'Ninguna extensión activa en este tablero.', gExtNeeds: 'Antes hace falta: {0}', gNeedExt: 'activar «{0}»', gNeedRole: 'una columna con el rol «{0}»',
+    gOnlyMe: 'Solo para mí: lo veo yo y no cambia las tarjetas', gForAll: 'Para todos: enlaza, mueve y bloquea tarjetas', gOnTitle: 'Activar «{0}» en un tablero compartido', gOnText: 'Elige si lo que haga en las tarjetas llega a todos. Puedes cambiarlo después en sus ajustes.',
     gExtOff: 'Quitarla', gExtOffTitle: '¿Quitar «{0}» de este tablero?', gExtOffText: 'Se pierde su configuración en este tablero. Las tarjetas no se borran.',
     gComputerLead: 'Cómo se abre Atalaya en este equipo, dónde están tus datos y cómo se actualiza.',
     gDesktop: 'Acceso directo en el escritorio', gDesktopHelp: 'Un icono de Atalaya. Al hacer doble clic se pone en marcha, si no lo estaba, y se abre en el navegador.', gCreate: 'Crear acceso directo', gCreated: 'Acceso directo creado',
@@ -109,6 +110,7 @@ const GUIDE_TEXTS = {
     xHow: 'How to use it', xNoHow: 'Whoever made it has not written how to use it.', xDeprecated: 'Obsolete: {0}', xIncompatible: 'It does not work with this version of Atalaya ({1}): it needs {0}.', xProblem: 'It could not be loaded: {0}',
     xSettings: 'Settings in this board', xAdvanced: 'Advanced', xJson: 'All its settings, in JSON', xSave: 'Save the settings', xSaved: 'Settings saved', xListHelp: 'Separated by commas.', xBadJson: 'The JSON is not valid: {0}',
     xBoardLine: 'On in this board: {0}.', xNone: 'No extension is on in this board.', gExtNeeds: 'First you need: {0}', gNeedExt: 'to enable "{0}"', gNeedRole: 'a column with the role "{0}"',
+    gOnlyMe: 'Only for me: I see it and it does not change the cards', gForAll: 'For everyone: it links, moves and blocks cards', gOnTitle: 'Turn on "{0}" on a shared board', gOnText: 'Choose whether what it does on the cards reaches everyone. You can change it later in its settings.',
     gExtOff: 'Remove it', gExtOffTitle: 'Remove "{0}" from this board?', gExtOffText: 'Its settings on this board are lost. No card is deleted.',
     gComputerLead: 'How Atalaya opens on this computer, where your data is and how it is updated.',
     gDesktop: 'Desktop shortcut', gDesktopHelp: 'An Atalaya icon. A double click starts it, if it was not running, and opens it in the browser.', gCreate: 'Create shortcut', gCreated: 'Shortcut created',
@@ -289,9 +291,21 @@ function extensionNeeds(x, target = board) {
   return [...requires.map((name) => t('gNeedExt', aboutExtension(catalog[name] ?? { name }).title)), ...roles.map((role) => t('gNeedRole', role))].join(' · ');
 }
 
+// En un tablero compartido, una que cambia tarjetas por su cuenta puede hacerlo para todos o solo enseñárselo a quien la enciende: lo dice su
+// ajuste onlyMe. La primera opción es la que sale marcada: la que haya ahora o, de entrada, la que no cambia nada a nadie.
+function onlyMeChoices(name) {
+  if (!catalog[name]?.settings?.onlyMe) return null;
+  const now = board.extensions[name];
+  const choices = [['me', t('gOnlyMe')], ['all', t('gForAll')]];
+  return now && !now.onlyMe ? choices.reverse() : choices;
+}
+
 async function toggleExtension(x, on) {
   const extensions = { ...board.extensions };
-  if (on) extensions[x.name] = {};
+  const choices = on && board.mode === 'shared' && onlyMeChoices(x.name);
+  const answer = choices ? await ask({ title: t('gOnTitle', aboutExtension(x).title), text: t('gOnText'), choices, ok: t('xTurnOn') }) : 'all';
+  if (!answer) return;
+  if (on) extensions[x.name] = answer === 'me' ? { onlyMe: true } : {};
   else {
     const configured = Object.keys(extensions[x.name] ?? {}).length;
     if (configured && !(await ask({ title: t('gExtOffTitle', aboutExtension(x).title), text: t('gExtOffText'), ok: t('gExtOff'), danger: true }))) return;
@@ -434,7 +448,9 @@ function extensionPane(x) {
     const own = fromHooks('guide').find(([name]) => name === x.name)?.[1];
     if (own) parts.push(paneSection(own.title, ...own.nodes));
     const settings = settingsForm(x);
-    if (fixed) for (const node of settings.querySelectorAll('input, textarea, button')) node.disabled = true;
+    // Los que no salen de este equipo los elige cada persona.
+    const mine = Object.values(x.settings ?? {}).some((s) => s.private);
+    if (fixed) for (const node of settings.querySelectorAll('input, textarea, button')) node.disabled = !(mine && (node.type === 'submit' || node.closest('[data-own]')));
     settings.classList.toggle('read-only', Boolean(fixed));
     parts.push(settings);
   }
@@ -516,13 +532,15 @@ function settingsForm(x) {
   for (const [key, spec] of Object.entries(x.settings ?? {})) {
     const label = el('label', spec.type === 'boolean' ? 'check' : 'field');
     const value = config[key];
+    if (spec.private) label.dataset.own = '';
     const input = spec.type === 'boolean' ? Object.assign(el('input'), { type: 'checkbox', checked: value === true }) : Object.assign(el('input'), { type: spec.type === 'number' ? 'number' : 'text', value: spec.type === 'list' ? (value ?? []).join(', ') : value ?? '', placeholder: spec.placeholder ?? '', spellcheck: false });
     if (spec.type === 'number') input.step = 'any';
     inputs[key] = { input, spec };
     const name = el('span', '', spec.label?.[lang] ?? spec.label?.en ?? key);
     label.append(...(spec.type === 'boolean' ? [input, name] : [name, input]));
     const help = [spec.help?.[lang] ?? spec.help?.en, spec.type === 'list' && t('xListHelp')].filter(Boolean).join(' ');
-    if (help) label.append(el('small', 'muted', help));
+    // Junto a una casilla, la ayuda va debajo de su nombre y no en otra columna.
+    if (help) (spec.type === 'boolean' ? name : label).append(...(spec.type === 'boolean' ? [el('br')] : []), el('small', 'muted', help));
     (spec.advanced ? more : fields).append(label);
   }
   const json = Object.assign(el('textarea'), { rows: 6, spellcheck: false, value: JSON.stringify(config, null, 2) });

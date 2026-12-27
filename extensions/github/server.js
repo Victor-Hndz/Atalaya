@@ -65,6 +65,26 @@ function problemOf(prs) {
   return prs.length && prs.every((p) => p.state === 'CLOSED') ? `[${prs[0].key}] ${PROBLEMS[2]}` : '';
 }
 
+// En un tablero compartido, quien ha elegido «Solo para mí» ve lo que lee, pero su equipo no escribe nada por su cuenta.
+const onlyMe = (ctx) => ctx.board.mode === 'shared' && ctx.board.extensions.github?.onlyMe === true;
+
+// Las pull requests que se enlazarían solas, para enseñarlas a quien no las escribe en el tablero.
+function linksOf(ctx, prs) {
+  const links = ctx.board.cards.map((card) => [card.id, prs.filter((pr) => !card.pulls.includes(pr.key) && belongs(card, pr)).map((pr) => pr.key)]);
+  return Object.fromEntries(links.filter(([, keys]) => keys.length));
+}
+
+// Lo que ha hecho en el tablero, o null si aquí no escribe: porque la persona lo ha elegido, o porque en este tablero solo puede leer.
+function write(ctx, prs) {
+  if (onlyMe(ctx)) return null;
+  try {
+    return apply(ctx, prs);
+  } catch (e) {
+    if (e.status === 403) return null;
+    throw e;
+  }
+}
+
 // Enlaza, mueve y bloquea las tarjetas según sus PRs. Devuelve lo que ha hecho.
 function apply(ctx, prs) {
   const done = [];
@@ -130,9 +150,11 @@ function sync(ctx) {
       const runs = base ? await gh(['run', 'list', '--repo', repo, '--branch', base, '--limit', '20', '--json', RUN_FIELDS]) : [];
       // Mientras se leía, el tablero ha podido cambiar de repositorio.
       if (configured(ctx) !== repo) return [];
-      const next = { repo, base, url: info.url ?? '', release: info.latestRelease ?? null, prs: prs.map(summary), runs: lastRuns(runs), at: ctx.now().toISOString(), error: '' };
+      const next = { repo, base, url: info.url ?? '', release: info.latestRelease ?? null, prs: prs.map(summary), runs: lastRuns(runs), links: {}, at: ctx.now().toISOString(), error: '' };
       memory.set(id, next);
-      return apply(ctx, next.prs);
+      const done = write(ctx, next.prs);
+      if (!done) next.links = linksOf(ctx, next.prs);
+      return done ?? [];
     } catch (e) {
       memory.set(id, { ...old, error: e.message });
       throw e;
@@ -193,7 +215,7 @@ module.exports = {
   },
   tools: [
     { name: 'github_status', description: 'Pull requests of the GitHub repository of the board (state, checks, failed ones, conflicts) and the last CI run of each workflow on its main branch, as last read (every 2 minutes). Read only.', route: 'GET status', inputSchema: { type: 'object', properties: {} } },
-    { name: 'github_sync', description: 'Read GitHub now and update the linked cards: they move when their pull request opens or is merged, and are blocked while its CI fails. Nothing is written to GitHub.', route: 'POST sync', inputSchema: { type: 'object', properties: {} } },
+    { name: 'github_sync', description: 'Read GitHub now and update the linked cards: they move when their pull request opens or is merged, and are blocked while its CI fails (on a shared board, not if this person chose "Only for me"). Nothing is written to GitHub.', route: 'POST sync', inputSchema: { type: 'object', properties: {} } },
   ],
   tasks: [{ minutes: EVERY_MINUTES, atStart: true, run: (ctx) => sync(ctx) }],
   api: { checksOf, summary, mentions, belongs, lastRuns },
