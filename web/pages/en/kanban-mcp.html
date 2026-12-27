@@ -1,0 +1,37 @@
+<!-- Kanban board with MCP for Claude, Copilot, Codex and Cursor | A local Kanban board with an MCP server: Claude, GitHub Copilot, Codex, Gemini or Cursor see and change the same tasks as you, with history and undo. -->
+<h1>A Kanban with MCP for your AI</h1>
+<p class="lead">Atalaya comes with an MCP server. Your AI sees the same board as you, and what it changes is written down and can be undone.</p>
+<p>MCP is the way an AI uses other programs. With Atalaya, instead of telling it your tasks in every conversation, you ask it to look at the board.</p>
+<h2 id="apps">Which AI it works with</h2>
+<p>These connect with one button, without editing files:</p>
+<ul>
+<li>Claude Code and Claude Desktop</li>
+<li>GitHub Copilot, in VS Code and in the terminal</li>
+<li>Codex</li>
+<li>Gemini, in Antigravity and in the terminal</li>
+<li>Cursor</li>
+</ul>
+<p>Any other that accepts local MCP servers will do. A chat in the browser, such as ChatGPT or Microsoft Copilot, cannot reach a program on your computer: with those you work <a href="guide.html#ai-chat">by copy and paste</a>.</p>
+<h2 id="ask">What you can ask it</h2>
+<ul>
+<li>"What do I have pending, and what is blocked?"</li>
+<li>"Split this idea into cards, with their dependencies."</li>
+<li>"Write in the card what you have changed and move it to review."</li>
+<li>"Sum up what we did this week."</li>
+</ul>
+<h2 id="control">What it can and cannot do</h2>
+<ul>
+<li><strong>It can</strong> read and change boards, columns, epics and cards, delete them too, and import and export.</li>
+<li><strong>It cannot</strong> install extensions, update Atalaya or decide in which folder a board is shared.</li>
+<li><strong>It does not overwrite your changes.</strong> If the card has changed since it read it, it gets a warning and has to read it again.</li>
+<li><strong>Everything is kept in the history</strong>, and can be undone from the page or by asking for it.</li>
+</ul>
+<p>What the AI reads reaches the company that offers it, just like what you write to it. If a board has data that must not leave your computer, do not connect it. <a href="privacy.html#ai">More about privacy</a>.</p>
+<h2 id="connect">How to connect it</h2>
+<ol>
+<li><a href="start.html">Download Atalaya</a> and open it.</li>
+<li>In <strong>Guide and help</strong>, tab <strong>Connect an AI</strong>, press the button of yours.</li>
+<li>Close your AI, open it again and ask it what you have pending. Atalaya has to be running.</li>
+</ol>
+<p>If you would rather set it up by hand, the texts for each one are in <a href="{{repo}}/blob/main/docs/ia/mcp-setup.md">the documentation of the MCP server</a>.</p>
+<p><a class="button" href="start.html">Get started</a> <a class="button plain" href="demo/">Try the board here</a></p>
