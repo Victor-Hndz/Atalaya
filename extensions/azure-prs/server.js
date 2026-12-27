@@ -108,12 +108,24 @@ function deployedIn(pr, env) {
   return pr.pieces.length > 0 && pr.pieces.every((piece) => pr.deployments.some((d) => d.piece === piece && d.env === env && d.result === 'succeeded'));
 }
 
+// En un tablero compartido una pull request la ha podido enlazar otro, se lee con la sesión de esta persona y lo ven todos: solo se lee de
+// los proyectos que ella ha aceptado en los ajustes, y sin ninguno no se lee nada. null: el tablero no se comparte y vale cualquiera.
+const allowedIn = (ctx) => (ctx.board.mode === 'shared' ? (ctx.config.projects ?? []).map((p) => String(p).trim()).filter(Boolean) : null);
+const NO_PROJECTS = 'this board is shared: choose the projects of azure-prs in its settings first';
+const OTHER_PROJECT = 'its project is not one of those in the settings of the board';
+/** @returns {string} por qué no se puede leer ese proyecto; '' si se puede */
+function refused(only, project) {
+  if (!only) return '';
+  if (!only.length) return NO_PROJECTS;
+  return only.some((p) => p.toLowerCase() === project.toLowerCase()) ? '' : OTHER_PROJECT;
+}
+
 async function syncPr(pr, az = runAz, config = {}) {
   const id = String(pr.number);
   const org = config.organization ? ['--organization', config.organization] : [];
   const show = await az(['repos', 'pr', 'show', '--id', id, '--detect', 'false', ...org, '--query', PR_FIELDS, '-o', 'json']);
-  const project = String(show.repository.project?.name ?? '').toLowerCase();
-  if (config.only?.length && !config.only.some((p) => String(p).toLowerCase() === project)) throw new Error('its project is not one of those in the settings of the board');
+  const problem = refused(config.only, String(show.repository.project?.name ?? ''));
+  if (problem) throw new Error(problem);
   const policies = await az(['repos', 'pr', 'policy', 'list', '--id', id, '--detect', 'false', ...org, '--query', POLICY_FIELDS, '-o', 'json']);
   const info = summarize(show, policies);
   const api = `${String(show.repository.url).split('/_apis/')[0]}/_apis`;
@@ -219,6 +231,16 @@ function repoApiOf(board, card, data) {
   return pr ? pr.url.replace(/\/_git\/([^/]+)\/pullrequest\/\d+$/, '/_apis/git/repositories/$1') : '';
 }
 
+// El proyecto de una dirección …/<proyecto>/_git/<repositorio>; '' si no es de esa forma (con «..» acabaría en otro). Azure lo quita si se
+// llama igual que el repositorio.
+function projectIn(url) {
+  const [, host, before, repo] = /^https:\/\/([^/]+)(\/.*)?\/_(?:git|apis\/git\/repositories)\/([^/?]+)/.exec(url) ?? [];
+  const parts = (before ?? '').split('/').filter((x) => x && x !== 'DefaultCollection');
+  const at = host === 'dev.azure.com' ? 1 : 0;
+  if (!repo || parts.length > at + 1 || parts.length < at || /[?#\\]/.test(before ?? '')) return '';
+  try { return decodeURIComponent(parts[at] ?? repo); } catch { return ''; }
+}
+
 const inSomePr = (data, hash) => (data.prs ?? []).some((p) => (p.commits ?? []).some((c) => c.startsWith(hash)));
 
 // 'yes' si todos los commits de la tarjeta están en Azure (en una PR o en su rama), 'no' si alguno no está y '' si no tiene
@@ -242,7 +264,7 @@ async function checkCommits(ctx, az) {
   for (const card of ctx.board.cards.filter((c) => c.branch && ctx.rank(c.column) < limit)) {
     const api = repoApiOf(ctx.board, card, data);
     const pending = hashesOf(card).filter((h) => data.commits?.[h] !== true && !inSomePr(data, h));
-    if (!api || !pending.length) continue;
+    if (!api || !pending.length || refused(allowedIn(ctx), projectIn(api))) continue;
     const key = `${api} ${card.branch}`;
     if (!branches.has(key)) {
       const url = `${api}/commits?searchCriteria.itemVersion.version=${encodeURIComponent(card.branch)}&searchCriteria.$top=500&api-version=7.1`;
@@ -267,6 +289,8 @@ const syncedAt = new Map();
 function sync(ctx, all) {
   const id = ctx.board.id;
   if (running.has(id)) return running.get(id).then(() => sync(ctx, all));
+  // Ni se pregunta ni se apunta un error en cada pull request: lo verían los demás, que pueden tenerlos puestos.
+  if (refused(allowedIn(ctx), '') === NO_PROJECTS) return Promise.resolve([]);
   const az = ctx.services.az ?? runAz;
   const production = ctx.config.production ?? 'prod';
   const job = (async () => {
@@ -279,9 +303,7 @@ function sync(ctx, all) {
       if (!previous) continue;
       let fresh;
       try {
-        // En un tablero compartido la ha podido enlazar otro, y se lee con la sesión de esta persona y lo ven todos: solo de los proyectos que
-        // ella ha aceptado en los ajustes, si dicen alguno.
-        fresh = await syncPr(previous, az, { ...ctx.config, only: ctx.board.mode === 'shared' ? ctx.config.projects : [] });
+        fresh = await syncPr(previous, az, { ...ctx.config, only: allowedIn(ctx) });
       } catch (e) {
         fresh = { ...previous, error: e.message };
       }
@@ -315,6 +337,13 @@ function checkSame(ctx, old, input, fields) {
   if (other) throw ctx.error(`${old.key} is already linked from ${fields.map((f) => old[f]).filter(Boolean).join('/')}`, 409);
 }
 
+// Sin proyecto, que es opcional al enlazar una pull request, se mira al leerla.
+function checkProject(ctx, project) {
+  const only = allowedIn(ctx);
+  const problem = refused(only, project || only?.[0] || '');
+  if (problem) throw ctx.error(problem);
+}
+
 // Enlaza una PR al tablero si no lo estaba (sin cerrar la escritura).
 function addPr(ctx, input = {}) {
   const number = Number(input.number);
@@ -327,6 +356,7 @@ function addPr(ctx, input = {}) {
     checkSame(ctx, old, { project, repo }, ['project', 'repo']);
     return { pr: old, created: false };
   }
+  checkProject(ctx, project);
   const pr = { key, number, project, repo, title: '', status: '', pieces: [], deployments: [], checkedBuilds: [], policies: [], error: '' };
   ctx.touch('ext:azure-prs');
   ctx.data().prs = [...(ctx.data().prs ?? []), pr];
@@ -339,6 +369,7 @@ function addWorkItem(ctx, input = {}) {
   if (!Number.isInteger(id) || id <= 0) throw ctx.error('workItem.id must be a positive integer');
   const project = String(input.project ?? '').trim();
   if (!project) throw ctx.error('workItem.project is required');
+  checkProject(ctx, project);
   const key = `WI-${id}`;
   const items = ctx.data().workItems ?? [];
   const old = items.find((w) => w.key === key);
@@ -460,6 +491,7 @@ module.exports = {
     const data = ctx.data();
     return {
       syncing: running.has(ctx.board.id),
+      needsProjects: allowedIn(ctx)?.length === 0,
       syncedAt: Object.fromEntries((data.prs ?? []).map((p) => [p.key, syncedAt.get(`${ctx.board.id} ${p.key}`) ?? p.syncedAt ?? ''])),
       pushed: Object.fromEntries(ctx.board.cards.map((c) => [c.id, pushed(c, data)])),
     };
@@ -490,7 +522,10 @@ module.exports = {
       ctx.commit();
       return { deleted: key };
     },
-    'POST sync': async (ctx) => ({ changes: await sync(ctx, true) }),
+    'POST sync': async (ctx) => {
+      checkProject(ctx, '');
+      return { changes: await sync(ctx, true) };
+    },
     'GET search': search,
     'POST link': linkToCard,
     'POST work-items/card': cardFromWorkItem,
@@ -541,5 +576,5 @@ module.exports = {
     },
   ],
   tasks: [{ minutes: EVERY_MINUTES, atStart: true, run: (ctx) => sync(ctx, false) }],
-  api: { ADO, decode, parseAzOutput, checkArgs, runAz, piecesOf, summarize, deployedIn, syncPr, problemOf, pushed },
+  api: { ADO, decode, parseAzOutput, checkArgs, runAz, piecesOf, summarize, deployedIn, syncPr, problemOf, pushed, projectIn },
 };

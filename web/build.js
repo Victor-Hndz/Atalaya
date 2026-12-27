@@ -20,8 +20,9 @@ const ROOT = path.join(__dirname, '..');
 const LANGS = { es: 'Español', en: 'English' };
 const NAV = { index: ['Inicio', 'Home'], start: ['Empezar', 'Get started'], guide: ['Guía', 'Guide'], extensions: ['Extensiones', 'Extensions'] };
 // Estas van en el pie, no en el menú.
-const FOOT = { releases: ['Novedades', 'What is new'], performance: ['Rendimiento', 'Performance'], accessibility: ['Accesibilidad', 'Accessibility'], privacy: ['Privacidad', 'Privacy'] };
+const FOOT = { 'kanban-mcp': ['Con tu IA', 'With your AI'], 'trello-alternative': ['Frente a Trello', 'Compared with Trello'], releases: ['Novedades', 'What is new'], performance: ['Rendimiento', 'Performance'], accessibility: ['Accesibilidad', 'Accessibility'], privacy: ['Privacidad', 'Privacy'] };
 const PAGES = { ...NAV, ...FOOT };
+const LOCALES = { es: 'es_ES', en: 'en_US' };
 const T = {
   es: { skip: 'Ir al contenido', menu: 'Páginas', lang: 'Idioma', open: 'Menú', dark: 'Pasar a modo oscuro', light: 'Pasar a modo claro', up: 'Volver arriba', code: 'Código fuente', bug: 'Avisar de un fallo', license: 'Licencia MIT', needs: 'Necesita', touches: 'Qué toca', programs: 'ejecuta {0}', sites: 'se conecta a {0}', folders: 'lee o escribe {0}', inside: 'nada fuera de Atalaya', noCode: 'nada: no lleva código', ai: 'Tu IA puede usar', for: 'Para quién', program: 'el programa {0}', role: 'una columna con el rol «{0}»', ext: 'la extensión {0}', source: 'Ver su código', by: 'De {0}', how: 'Cómo se usa', version: 'Versión {0}', works: 'Atalaya {0}', since: 'Atalaya {0} o posterior', pkg: 'Paquete', print: 'Firma', reviewed: 'Revisada en el commit {0}', install: 'Instalar en Atalaya', installHelp: 'Con Atalaya abierta en este equipo, deja escrita su dirección; tú decides si se instala. Si no se abre, copia la dirección y pégala en <strong>Extensiones</strong>, <strong>Instalar otra</strong>:', show: 'Enséñame', all: 'Todas', uses: { team: 'Para trabajar en equipo', time: 'Para medir el tiempo', code: 'Para programar' }, none: 'Todavía no hay ninguna publicada. La primera puede ser la tuya.' },
   en: { skip: 'Skip to the content', menu: 'Pages', lang: 'Language', open: 'Menu', dark: 'Switch to dark mode', light: 'Switch to light mode', up: 'Back to top', code: 'Source code', bug: 'Report a problem', license: 'MIT license', needs: 'Needs', touches: 'What it touches', programs: 'runs {0}', sites: 'connects to {0}', folders: 'reads or writes {0}', inside: 'nothing outside Atalaya', noCode: 'nothing: it has no code', ai: 'Your AI can use', for: 'Who it is for', program: 'the program {0}', role: 'a column with the role "{0}"', ext: 'the {0} extension', source: 'See its code', by: 'By {0}', how: 'How it is used', version: 'Version {0}', works: 'Atalaya {0}', since: 'Atalaya {0} or later', pkg: 'Package', print: 'Signature', reviewed: 'Reviewed at commit {0}', install: 'Install in Atalaya', installHelp: 'With Atalaya open on this computer, it leaves its address written; you decide whether to install it. If it does not open, copy the address and paste it in <strong>Extensions</strong>, <strong>Install another</strong>:', show: 'Show me', all: 'All', uses: { team: 'For working as a team', time: 'For measuring time', code: 'For programming' }, none: 'None has been published yet. The first one can be yours.' },
@@ -139,6 +140,20 @@ const ICONS = {
 };
 const icon = (name) => `<svg class="icon ${name}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 
+// La dirección de una página, la misma en su canonical, en los idiomas y en el sitemap. La de la portada no lleva fichero.
+const addressOf = (lang, page) => `${homepage}${lang}/${page === 'index' ? '' : `${page}.html`}`;
+// Sin idioma conocido (x-default), la portada es la que lo elige; las demás, en inglés.
+const languages = (page) => [...Object.keys(LANGS).map((l) => [l, addressOf(l, page)]), ['x-default', page === 'index' ? homepage : addressOf('en', page)]]
+  .map(([l, href]) => `<link rel="alternate" hreflang="${l}" href="${href}">`).join('\n');
+
+// Qué es Atalaya, para los buscadores. Sin valoraciones: no las hay, y Google solo enseña estrellas con ellas.
+const product = (lang, description) => JSON.stringify({
+  '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Atalaya Kanban', description, url: addressOf(lang, 'index'), inLanguage: Object.keys(LANGS),
+  applicationCategory: 'BusinessApplication', operatingSystem: 'Windows 10, macOS 13.5, Linux', softwareVersion: version, isAccessibleForFree: true,
+  offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' }, license: `${repository.url}/blob/main/LICENSE`, downloadUrl: `${repository.url}/releases/latest`,
+  releaseNotes: addressOf(lang, 'releases'), image: `${homepage}img/social.png`, screenshot: `${homepage}img/board.${lang}.png`, sameAs: repository.url,
+}).replace(/</g, '\\u003c');
+
 function layout(lang, page, { title, description, body }) {
   const t = T[lang];
   const file = page === 'index' ? './' : `${page}.html`;
@@ -151,12 +166,19 @@ function layout(lang, page, { title, description, body }) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
 <meta name="description" content="${escape(description)}">
+<link rel="canonical" href="${addressOf(lang, page)}">
+${languages(page)}
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Atalaya Kanban">
+<meta property="og:url" content="${addressOf(lang, page)}">
+<meta property="og:locale" content="${LOCALES[lang]}">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${escape(description)}">
 <meta property="og:image" content="${homepage}img/social.png">
+<meta property="og:image:alt" content="Atalaya Kanban">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="../img/logo.svg" type="image/svg+xml">
-${Object.keys(LANGS).map((l) => `<link rel="alternate" hreflang="${l}" href="${homepage}${l}/${file.replace('./', '')}">`).join('\n')}
-<link rel="stylesheet" href="../style.css">
+${page === 'index' ? `<script type="application/ld+json">${product(lang, description)}</script>\n` : ''}<link rel="stylesheet" href="../style.css">
 <script src="../web.js"></script>
 </head>
 <body class="${page}" id="top">
@@ -231,7 +253,11 @@ function build(out) {
   demo(out);
   for (const folder of ['img', 'fonts']) fs.cpSync(path.join(__dirname, folder), path.join(out, folder), { recursive: true });
   for (const file of ['logo.svg', 'social.png']) fs.copyFileSync(path.join(ROOT, 'docs', 'img', file), path.join(out, 'img', file));
-  for (const file of ['style.css', 'web.js', 'index.html']) fs.copyFileSync(path.join(__dirname, file), path.join(out, file));
+  for (const file of ['style.css', 'web.js']) fs.copyFileSync(path.join(__dirname, file), path.join(out, file));
+  const fill = { homepage, languages: languages('index'), base: new URL(homepage).pathname };
+  for (const file of ['index.html', '404.html']) fs.writeFileSync(path.join(out, file), read(file).replace(/\{\{(\w+)\}\}/g, (_, key) => fill[key]));
+  // Se da de alta en Google Search Console y en Bing. Sin robots.txt: solo cuenta en la raíz del dominio, que es de GitHub.
+  fs.writeFileSync(path.join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${Object.keys(LANGS).flatMap((l) => Object.keys(PAGES).map((page) => `<url><loc>${addressOf(l, page)}</loc></url>`)).join('\n')}\n</urlset>\n`);
   return out;
 }
 

@@ -5,6 +5,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { execFile } = require('node:child_process');
 
 const LOW_SPACE = 500e6;
 
@@ -33,11 +34,41 @@ const dataOf = (dir) => {
   return { writable: canWrite(dir), size: sizeOf(dir), free };
 };
 
-// Lo que recibe es lo que ya enseña la página: GET /api/extensions, /api/packages y /api/app/setup, más boards y data (dataOf).
+/** @returns {Promise<string>} lo que contesta un programa, aunque salga con error; '' si no está o no contesta */
+const ask = (exe, args, env = {}) => new Promise((resolve) => {
+  execFile(exe, args, { env: { ...process.env, LC_ALL: 'C', ...env }, windowsHide: true, timeout: 10000 }, (e, out) => resolve(String(out ?? '').trim()));
+});
+
+// Si el disco donde está dir va cifrado: 'on', 'off' o 'unknown'. Sin permisos de administrador, y ante la duda no se sabe: un «cifrado» de más
+// dejaría tranquilo a quien no lo está.
+async function diskOf(dir, { platform = process.platform, container = false, release = os.release(), run = ask } = {}) {
+  // En Docker y en WSL el disco que se ve es otro que hay dentro del de verdad.
+  if (container || /microsoft/i.test(release)) return 'unknown';
+  if (platform === 'win32') {
+    const [drive] = /^[A-Za-z]:/.exec(dir) ?? [];
+    if (!drive) return 'unknown';
+    const exe = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    const script = "(New-Object -ComObject Shell.Application).NameSpace($env:ATALAYA_DRIVE).Self.ExtendedProperty('System.Volume.BitLockerProtection')";
+    // 1 protegido, 2 sin cifrar, 4 descifrándose, 5 en pausa y 8 a la espera de activarse: en los tres últimos la clave está a la vista.
+    return { 1: 'on', 2: 'off', 4: 'off', 5: 'off', 8: 'off' }[await run(exe, ['-NoProfile', '-NonInteractive', '-Command', script], { ATALAYA_DRIVE: drive })] ?? 'unknown';
+  }
+  if (platform === 'darwin') {
+    // FileVault es del disco del sistema: de otro no dice nada.
+    const [, state] = dir.startsWith('/Volumes/') ? [] : /^FileVault is (On|Off)\./m.exec(await run('/usr/bin/fdesetup', ['status'])) ?? [];
+    return state === 'On' ? 'on' : state === 'Off' ? 'off' : 'unknown';
+  }
+  if (platform !== 'linux') return 'unknown';
+  const device = await run('findmnt', ['-nvo', 'SOURCE', '-T', dir]);
+  if (!/^\/dev\/\S+$/.test(device)) return 'unknown';
+  const layers = (await run('lsblk', ['-snro', 'TYPE', device])).split(/\s+/);
+  return layers.includes('crypt') ? 'on' : layers.includes('disk') ? 'off' : 'unknown';
+}
+
+// Lo que recibe es lo que ya enseña la página: GET /api/extensions, /api/packages y /api/app/setup, más boards, data (dataOf) y disk (diskOf).
 // Cada comprobación: level (ok, warn o bad), id del texto de la página (guide.js) y sus datos.
 // unreadable: los tableros que no se han podido leer (title, file y copy, su última copia); lost: las líneas ilegibles de cada historial.
 /** @param {Record<string, any>} found */
-function diagnose({ version, updates, boards, data, setup, extensions, broken, packages, lang, unreadable = [], lost = [] }) {
+function diagnose({ version, updates, boards, data, setup, extensions, broken, packages, lang, disk = 'unknown', platform = process.platform, unreadable = [], lost = [] }) {
   const checks = [];
   const add = (level, id, ...args) => checks.push({ level, id, args });
   const cards = boards.reduce((n, b) => n + b.cards.length, 0);
@@ -48,6 +79,10 @@ function diagnose({ version, updates, boards, data, setup, extensions, broken, p
   else if (!unreadable.length) add('ok', 'dData', boards.length, cards);
   for (const x of unreadable) add('bad', x.copy ? 'dBoard' : 'dBoardAlone', x.title, x.file, x.copy);
   for (const x of lost) add('warn', 'dHistory', x.title, x.lines);
+  // Solo aquí, nunca en el informe: es público.
+  if (disk === 'on') add('ok', 'dDisk');
+  else if (disk === 'off') add('warn', { win32: 'dDiskWindows', darwin: 'dDiskMac' }[platform] ?? 'dDiskLinux');
+  else add('ok', 'dDiskUnknown');
 
   const { update } = setup;
   if (update.kind === 'store') add('ok', 'dVersionStore', version);
@@ -93,4 +128,4 @@ function diagnose({ version, updates, boards, data, setup, extensions, broken, p
   return { checks, report };
 }
 
-module.exports = { diagnose, dataOf };
+module.exports = { diagnose, dataOf, diskOf };
