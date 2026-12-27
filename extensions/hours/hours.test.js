@@ -105,7 +105,7 @@ before(async () => {
   server = createServer(dataDir, { timers: false, now: () => clock, services: { fetch: async (url) => festivos(url) } });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${server.address().port}`;
-  boardId = (await call('POST', '/api/boards', { title: 'Horas' })).body.board.id;
+  boardId = (await call('POST', '/api/boards', { title: 'Horas', lang: 'es' })).body.board.id;
   review = (await call('POST', boardUrl('/columns'), { name: 'Revisar', role: 'review', index: 2 })).body.column.id;
   assert.equal((await call('PUT', boardUrl('/extensions'), { hours: {} })).status, 200);
 });

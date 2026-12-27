@@ -550,7 +550,7 @@ details.box[open] { display: grid; gap: 10px; }
 .total { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 12px; background: var(--surface-2); font-weight: 600; }
 .list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: baseline; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
-.list li .sub { grid-column: 2 / -1; color: var(--muted); font-size: 12px; }
+.list li .sub { grid-column: 2 / -1; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .list li span > .sub { display: block; }
 details.advanced summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 details.advanced[open] { display: grid; gap: 6px; }
@@ -685,7 +685,7 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
   .dates .rows input[type=date]:first-child + input[type=text] { flex-basis: 100%; order: 1; }
   .fill .fields { grid-template-columns: minmax(0, 1fr); }
   .list li, .archive .list li { grid-template-columns: auto minmax(0, 1fr); }
-  .list li > .row, .list li > button { grid-column: 2; justify-self: start; }
+  .list li > .row, .list li > button:not(:first-child) { grid-column: 2; justify-self: start; }
   /* Con letras anchas la etiqueta no cabe en una línea: parte su texto en vez de empujar la fila. */
   .list li > .row .chip, #guideBody .chip { white-space: normal; }
   .lane .bar { width: 48px; }
