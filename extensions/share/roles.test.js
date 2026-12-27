@@ -369,3 +369,19 @@ test('with only an epic shared, the rest of the board is still of each one', asy
   await sync('ana', 'luis');
   assert.deepEqual([await cardsOf('ana', ana), await cardsOf('luis', luis)], [['De la épica'], ['De la épica', 'Suelta, solo mía']]);
 });
+
+test('a reader still decides about their own computer: what to accept, and when to stop sharing', async () => {
+  const b = await three('Su equipo');
+  await give('ana', b.ana, 'eva', 'reader');
+  await api('ana', 'PUT', `${b.ana}/extensions`, { ...(await boardOf('ana', b.ana)).board.extensions, github: { repo: 'ana/casa' } });
+  await sync('ana', 'eva');
+  const [pending] = (await boardOf('eva', b.eva)).views.share.pending;
+  assert.equal(pending.name, 'github');
+  assert.equal((await api('eva', 'POST', `${b.eva}/ext/share/accept`, { name: 'github', settings: pending.settings })).status, 200);
+  assert.deepEqual((await boardOf('eva', b.eva)).board.extensions.github, { repo: 'ana/casa' });
+  assert.equal((await api('eva', 'POST', `${b.eva}/cards`, { title: 'No' })).status, 403);
+  assert.equal((await api('eva', 'POST', `${b.eva}/ext/share/stop`, {})).status, 200);
+  assert.equal((await api('eva', 'POST', `${b.eva}/cards`, { title: 'Ya sí' })).status, 201);
+  await sync('ana');
+  assert.deepEqual(await cardsOf('ana', b.ana), ['Una']);
+});
