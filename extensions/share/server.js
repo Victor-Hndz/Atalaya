@@ -45,30 +45,42 @@ function withoutMeta(card) {
 // La clave de un tablero vive en este equipo, fuera del tablero: así no sale en una copia JSON, en el historial ni en lo que lee una IA.
 const keyFile = (ctx, id) => path.join(ctx.dir, id, 'key');
 
+// Vacía si no está o si no se puede abrir: con otra cuenta del equipo o en otro equipo (app/protect.js).
 function readKey(ctx, id) {
-  try { return fs.readFileSync(keyFile(ctx, id), 'utf8').trim(); } catch { return ''; }
+  try { return ctx.readSecret(keyFile(ctx, id)); } catch { return ''; }
 }
 
 function saveKey(ctx, id, key) {
-  fs.mkdirSync(path.dirname(keyFile(ctx, id)), { recursive: true });
-  fs.writeFileSync(keyFile(ctx, id), key, { mode: 0o600 });
+  // Se entra con la que firme: si la suya no se podía abrir, la de ahora pasa a ser la de este equipo.
+  const own = identity(ctx);
+  if (own.loose) {
+    ctx.writeSecret(identityFile(ctx), JSON.stringify(own.jwk));
+    own.loose = false;
+  }
+  ctx.writeSecret(keyFile(ctx, id), key);
 }
 
 // La clave con la que firma este Atalaya, la misma en todos sus tableros, y las de otras personas que esta ha confirmado, por huella.
 // Ninguna de las dos sale de este equipo.
+// loose: la guardada no se puede abrir ahora. Se usa otra, sin guardarla, hasta que se abra o se entre en un tablero con ella.
+// ponytail: en un tablero sin cifrar, de una versión anterior, se firma con ella y cambia en cada arranque; se arregla al cifrarlo.
 const identities = new Map();
+const identityFile = (ctx) => path.join(ctx.dir, 'identity.json');
 function identity(ctx) {
-  const file = path.join(ctx.dir, 'identity.json');
-  if (!identities.has(file)) {
-    let saved = null;
-    try { saved = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* la primera vez no hay */ }
-    const own = identityOf(saved);
-    if (own.jwk !== saved) {
-      fs.mkdirSync(ctx.dir, { recursive: true });
-      fs.writeFileSync(file, JSON.stringify(own.jwk), { mode: 0o600 });
-    }
-    identities.set(file, { ...own, confirmed: readConfirmed(ctx), changes: 0 });
+  const file = identityFile(ctx);
+  const known = identities.get(file);
+  if (known && !known.loose) return known;
+  let text = '';
+  try { text = ctx.readSecret(file); } catch {
+    if (known) return known;
+    text = 'loose';
   }
+  let saved = null;
+  try { saved = JSON.parse(text); } catch { /* la primera vez no hay */ }
+  const own = identityOf(saved);
+  const loose = text === 'loose';
+  if (own.jwk !== saved && !loose) ctx.writeSecret(file, JSON.stringify(own.jwk));
+  identities.set(file, { ...own, loose, confirmed: readConfirmed(ctx), changes: 0 });
   return identities.get(file);
 }
 const confirmedFile = (ctx) => path.join(ctx.dir, 'confirmed.json');
@@ -248,7 +260,9 @@ function runtimeOf(ctx) {
   const { folder, id, epic = '', encrypted, owner = '' } = ctx.board.extensions.share ?? {};
   if (!folder || !id) return null;
   const known = runtimes.get(ctx.board);
-  if (known?.id === id && known.folder === folder) return known;
+  const same = known?.id === id && known.folder === folder;
+  // Uno sin su clave la vuelve a buscar: el almacén del sistema puede haber tardado en abrirse.
+  if (same && !(known.locked && readKey(ctx, id))) return known;
   const key = readKey(ctx, id);
   const box = key ? boxOf(id, key, owner) : PLAIN;
   const computer = box.node(ctx.user.id, ctx.services.hostname ?? os.hostname());
@@ -268,7 +282,17 @@ function runtimeOf(ctx) {
   readJournals(rt, now);
   rt.state = J.replay(validOf(rt));
   runtimes.set(ctx.board, rt);
+  if (same) sendMade(ctx, rt);
   return rt;
+}
+
+// Lo creado en este equipo mientras faltaba la clave.
+function sendMade(ctx, rt) {
+  const hlc = J.tick(rt.state.clock, ctx.now().getTime(), rt.node);
+  const unshared = unsharedOf(ctx);
+  const made = (kind, list) => list.filter((x) => !rt.state.objects.has(J.objectKey(kind, x.id))).flatMap((x) => opsOf(rt, { kind, id: x.id, before: null, after: x }, hlc, unshared));
+  const ops = [...made('epic', ctx.board.epics), ...made('card', ctx.board.cards)].filter((op) => can(roleOf(ctx, rt), op.kind));
+  if (ops.length) record(ctx, rt, hlc, ops);
 }
 
 function boardPart(board) {
@@ -770,12 +794,6 @@ module.exports = {
       try { boxOf(rt.id, code.key, code.owner).open('share', readSmall(file)); } catch { throw ctx.error('the invitation does not open that board: ask for it again'); }
       saveKey(ctx, rt.id, code.key);
       trust(ctx, code.print);
-      runtimes.delete(ctx.board);
-      const open = runtimeOf(ctx);
-      const hlc = J.tick(open.state.clock, ctx.now().getTime(), open.node);
-      const made = (kind, list) => list.filter((x) => !open.state.objects.has(J.objectKey(kind, x.id))).flatMap((x) => opsOf(open, { kind, id: x.id, before: null, after: x }, hlc, unsharedOf(ctx)));
-      const ops = [...made('epic', ctx.board.epics), ...made('card', ctx.board.cards)].filter((op) => can(roleOf(ctx, open), op.kind));
-      if (ops.length) record(ctx, open, hlc, ops);
       syncBoard(ctx);
       return { share: ctx.board.extensions.share };
     },

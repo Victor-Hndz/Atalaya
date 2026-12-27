@@ -202,6 +202,10 @@ export interface ServerContext {
   dir: string;
   /** Whether it could write at once; if not, it keeps trying. */
   writeJson(file: string, value: any): boolean;
+  /** A key that must not be left readable: protected with the account of the system, if it can. `''` if the file is not there; it throws if it cannot be opened with this account. */
+  readSecret(file: string): string;
+  /** It throws if the keys cannot be opened just now. One that this account cannot open is set aside, not deleted. */
+  writeSecret(file: string, text: string): void;
   /** `line` ends in `\n`. */
   appendLine(file: string, line: string): boolean | number;
   /** Tells the open pages that the board changed, without a write. */

@@ -116,6 +116,7 @@ const GROUPS = {
     'diagnóstico': 'await openDiagnosis(); document.querySelector("#viewBody details").open = true;',
     'diagnóstico: algo falla': `catalog.git.origin = { source: 'https://github.com/ana/git', repo: 'ana/git', commit: 'a1b2c3d4' }; const real = api; api = async (method, url, body) => (url.endsWith('/diagnosis') ? { report: 'Atalaya 2.1.0', checks: [{ level: 'ok', id: 'dData', args: [3, 40] }, { level: 'bad', id: 'dExtBroken', args: ['vieja', 'extension vieja needs Atalaya >=1.0.0 <2.0.0'] }, { level: 'warn', id: 'dProgram', args: ['gh', 'github'] }] } : real(method, url, body)); await openDiagnosis();`,
     'diagnóstico: el disco sin cifrar': `const real = api; api = async (method, url, body) => (url.endsWith('/diagnosis') ? { report: 'Atalaya 2.3.0', checks: [{ level: 'ok', id: 'dData', args: [3, 40] }, ...['dDiskWindows', 'dDiskMac', 'dDiskLinux'].map((id) => ({ level: 'warn', id, args: [] })), { level: 'ok', id: 'dDiskUnknown', args: [] }] } : real(method, url, body)); await openDiagnosis();`,
+    'diagnóstico: las claves protegidas': `const real = api; api = async (method, url, body) => (url.endsWith('/diagnosis') ? { report: 'Atalaya 2.3.0', checks: [{ level: 'ok', id: 'dData', args: [3, 40] }, { level: 'ok', id: 'dKeys', args: [] }, { level: 'ok', id: 'dKeysPlain', args: [] }, { level: 'warn', id: 'dKeysClosed', args: [] }] } : real(method, url, body)); await openDiagnosis();`,
     'diagnóstico: un tablero no se puede leer': `const real = api; const at = 'C:/Users/ana/.atalaya/'; const id = '3f0c5a52-8d0e-4c5e-9d5a-6f1f0a2b7c11'; api = async (method, url, body) => (url.endsWith('/diagnosis') ? { report: 'Atalaya 2.1.0', checks: [{ level: 'bad', id: 'dBoard', args: ['Web', at + 'boards/' + id + '.json', at + 'backups/' + id + '/2026-12-21.json'] }, { level: 'bad', id: 'dBoardAlone', args: ['Casa', at + 'boards/casa.json', ''] }, { level: 'warn', id: 'dHistory', args: ['App', 1] }] } : real(method, url, body)); await openDiagnosis();`,
   },
   Extensiones: {
@@ -272,6 +273,7 @@ const BRIEFS = {
   diagnóstico: 'El repaso de si todo está bien, con el informe desplegado. Cópialo y mira que no lleve nada privado.',
   'diagnóstico: algo falla': 'El mismo repaso con un aviso y un error: cada uno tiene que decir cómo se arregla.',
   'diagnóstico: el disco sin cifrar': 'Lo que dice en Windows, en Mac y en Linux si el disco no va cifrado, y cuando no se puede saber. En un equipo sale solo uno. Mira que se entienda qué hacer.',
+  'diagnóstico: las claves protegidas': 'Aquí salen juntas las tres frases; de verdad sale una, y solo si compartes algún tablero.',
   'diagnóstico: un tablero no se puede leer': 'Se abre solo al entrar cuando el fichero de un tablero está roto. Mira que quede claro qué copiar y dónde, y que las rutas largas no se salgan.',
   'extensiones: lista': 'A la izquierda, las que hay; a la derecha, la ficha de la elegida. Activa y desactiva alguna.',
   'extensiones: instalar una del catálogo': 'Lo que sale de entrada: solo la dirección de una revisada, y la casilla para permitir otras.',

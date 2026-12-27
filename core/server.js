@@ -22,6 +22,7 @@ const { createUpdater, relaunch, clean } = require('../app/update.js');
 const { createInstaller, readOrigin, isPrivate, parseSource } = require('../app/install.js');
 const { notesOf } = require('../app/releases.js');
 const { touchesOf } = require('../app/touches.js');
+const { systemStore, createVault } = require('../app/protect.js');
 const { diagnose, dataOf, diskOf } = require('../app/diagnose.js');
 const { createUninstaller } = require('../app/uninstall.js');
 const { CARD_DEFAULTS, FIELD_TYPES, EPIC_DEFAULTS, META, SETTING_TYPES, SYSTEM_LANG, httpError, newBoard } = require('./rules.js');
@@ -497,6 +498,8 @@ function createServer(dataDir, options = {}) {
   const uninstaller = createUninstaller({ dataDir, desktop, connector, container: options.container, ...options.uninstall });
   const { key = '' } = options;
   const tickets = createTickets();
+  // Las claves de las extensiones, protegidas con la cuenta del sistema. Sin vault (tests, demo y recorrido), sin proteger.
+  const vault = options.vault ?? createVault(dataDir, { store: null });
   let openedAt = 0;
   const reply = (res, status, body) => {
     res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
@@ -509,7 +512,7 @@ function createServer(dataDir, options = {}) {
   const unreadable = [];
   const core = createBoards({
     list: loadBoards(dataDir, unreadable), unreadable, user: loadUser(dataDir), prefs: loadPrefs(dataDir), store: diskStore(dataDir), registry, packages, now, services: options.services, notify: broadcast,
-    forExtension: (ext) => ({ dir: path.join(dataDir, 'ext', ext.name), writeJson, appendLine }),
+    forExtension: (ext) => ({ dir: path.join(dataDir, 'ext', ext.name), writeJson, appendLine, readSecret: vault.read, writeSecret: vault.write }),
   });
   const { boards, context, rollback, getBoard, fillDefaults, activeOf, nameInLogs } = core;
 
@@ -744,7 +747,7 @@ function createServer(dataDir, options = {}) {
       const [ext, pkg] = [installed('extensions'), installed('packages')];
       const [state, disk] = await Promise.all([setup(), diskOf(fs.realpathSync(dataDir), { container: Boolean(options.container) })]);
       return reply(res, 200, diagnose({
-        version: VERSION, lang: core.prefs().lang || SYSTEM_LANG, updates: core.prefs().updates ?? 'off', boards: [...boards.values()], data: dataOf(dataDir), setup: state, disk,
+        version: VERSION, lang: core.prefs().lang || SYSTEM_LANG, updates: core.prefs().updates ?? 'off', boards: [...boards.values()], data: dataOf(dataDir), setup: state, disk, keys: vault.status(),
         extensions: ext.extensions, packages: pkg.packages, broken: [...ext.broken, ...pkg.broken],
         unreadable: unreadable.map(({ id: board, title }) => ({ title, file: path.join(boardsDir(dataDir), `${board}.json`), copy: copiesOf(dataDir, board).slice(-1).map((name) => path.join(copiesDir(dataDir, board), name))[0] ?? '' })),
         lost: [...boards.values()].map(({ id: board, title }) => ({ title, lines: readLines(historyFile(dataDir, board)).length - readHistory(dataDir, board).length })).filter((x) => x.lines),
@@ -883,7 +886,7 @@ if (require.main === module) {
     const environment = process.env.ATALAYA_ENV ? { name: process.env.ATALAYA_ENV, test: Boolean(process.env.ATALAYA_TEST) } : null;
     // En Windows, un programa (gh, az, git) se busca antes en la carpeta actual que en el PATH: aquí no.
     process.env.NoDefaultCurrentDirectoryInExePath = '1';
-    const server = createServer(dataDir, { key: ensureKey(dataDir), onStop: container ? undefined : stop, container, environment });
+    const server = createServer(dataDir, { key: ensureKey(dataDir), vault: createVault(dataDir, { store: systemStore({ container }) }), onStop: container ? undefined : stop, container, environment });
     server.once('error', (/** @type {NodeJS.ErrnoException} */ e) => {
       console.error(`Atalaya no arranca: ${e.code === 'EADDRINUSE' ? `el puerto ${port} está ocupado; elige otro con --port` : e.message}`);
       process.exit(1);

@@ -64,11 +64,11 @@ async function diskOf(dir, { platform = process.platform, container = false, rel
   return layers.includes('crypt') ? 'on' : layers.includes('disk') ? 'off' : 'unknown';
 }
 
-// Lo que recibe es lo que ya enseña la página: GET /api/extensions, /api/packages y /api/app/setup, más boards, data (dataOf) y disk (diskOf).
+// Lo que recibe es lo que ya enseña la página: GET /api/extensions, /api/packages y /api/app/setup, más boards, data (dataOf) y disk (diskOf) y keys (el status de app/protect.js).
 // Cada comprobación: level (ok, warn o bad), id del texto de la página (guide.js) y sus datos.
 // unreadable: los tableros que no se han podido leer (title, file y copy, su última copia); lost: las líneas ilegibles de cada historial.
 /** @param {Record<string, any>} found */
-function diagnose({ version, updates, boards, data, setup, extensions, broken, packages, lang, disk = 'unknown', platform = process.platform, unreadable = [], lost = [] }) {
+function diagnose({ version, updates, boards, data, setup, extensions, broken, packages, lang, disk = 'unknown', keys = '', platform = process.platform, unreadable = [], lost = [] }) {
   const checks = [];
   const add = (level, id, ...args) => checks.push({ level, id, args });
   const cards = boards.reduce((n, b) => n + b.cards.length, 0);
@@ -83,6 +83,9 @@ function diagnose({ version, updates, boards, data, setup, extensions, broken, p
   if (disk === 'on') add('ok', 'dDisk');
   else if (disk === 'off') add('warn', { win32: 'dDiskWindows', darwin: 'dDiskMac' }[platform] ?? 'dDiskLinux');
   else add('ok', 'dDiskUnknown');
+
+  // Las claves de los tableros compartidos (app/protect.js); sin ninguna, nada que decir.
+  if (keys) add(keys === 'closed' ? 'warn' : 'ok', { on: 'dKeys', off: 'dKeysPlain', closed: 'dKeysClosed' }[keys]);
 
   const { update } = setup;
   if (update.kind === 'store') add('ok', 'dVersionStore', version);
