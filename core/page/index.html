@@ -1746,7 +1746,7 @@ function extContext(name) {
     data: board.ext?.[name] ?? {},
     url: (rest = '') => boardUrl(`/ext/${encodeURIComponent(name)}/${rest}`),
     errorText: fromServer,
-    openGuide: () => openExtensions(name), extTitle,
+    openGuide: () => openExtensions(name), extTitle, sharingNotes: () => fromHooks('sharing').map(([, text]) => text).filter(Boolean),
     showBoard: (id) => { prefs.board = id; savePrefs(); return refresh(); },
     homepage: site, docsLink,
     openView,

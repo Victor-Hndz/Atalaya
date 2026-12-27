@@ -278,6 +278,8 @@ export interface PageContext {
   showBoard(id: string): Promise<void>;
   refresh(): Promise<void>;
   extTitle(name: string): string;
+  /** What the active extensions say to whoever is about to share the board (their `sharing`). */
+  sharingNotes(): string[];
   homepage: string;
   docsLink(to: string, text: string): HTMLAnchorElement;
 }
@@ -290,6 +292,8 @@ export interface ExtensionPage {
   filters?(ctx: PageContext): { id: string; label: string; options: /** [value, text] */ string[][]; match(card: Card, value: string): boolean }[];
   keys?: Record<string, (ctx: PageContext) => void>;
   highlight?(card: Card, ctx: PageContext): { color: string; seconds: number; title: string } | null | undefined;
+  /** A warning for whoever is about to share the board, or '' if there is nothing to say. */
+  sharing?(ctx: PageContext): string;
   guide?(ctx: PageContext): { title: string; nodes: Node[] } | null | undefined;
   /** [pattern of the message in English, its text], as in String.replace. */
   errors?: Partial<Record<Lang, (RegExp | string)[][]>>;
