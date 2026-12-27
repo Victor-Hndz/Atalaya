@@ -48,7 +48,7 @@ On the board, `board.extensions.share` holds the local settings `{folder, id, ep
 | `unsigned` | It never signed: an earlier version |
 | `invalid` | A signature that does not match; a line without one from a computer that already signed; a key used with two user ids; the same clock with two contents; or another key for a person and computer already confirmed |
 
-`broken`: a line of that key is missing or repeated. `print` is the code that is read aloud to confirm: 16 characters, 80 bits of the SHA-256 of the key. `POST …/ext/share/confirm {print, ok?}` writes it in `<data>/ext/share/confirmed.json`, for all the boards. Joining with an invitation confirms who invites. Each change of others carries in the history `signs` (codes, `unsigned` or `invalid`), and the page says what is known now. No MCP tool confirms anyone.
+`broken`: a line of that key is missing or repeated. `print` is the code that is read aloud to confirm: 16 characters, 80 bits of the SHA-256 of the key. `POST …/ext/share/confirm {print, ok?}` writes it in `<data>/ext/share/confirmed.json`, for all the boards. Joining with an invitation confirms who invites, and writes a line with no changes, so that the others see who has joined and can confirm them. Each change of others carries in the history `signs` (codes, `unsigned` or `invalid`), and the page says what is known now. No MCP tool confirms anyone.
 
 What it does not do: stop someone from changing or deleting, or protect from who uses that person's computer. The presence is not signed.
 

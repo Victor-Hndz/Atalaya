@@ -128,9 +128,9 @@ test('an earlier version that sends back what it read is not listened to nor ans
   await api('ana', 'POST', `${ana}/ext/azure-prs/link`, { card: 'T-1', pr: { number: 7, project: 'Sales', repo: 'Shop' } });
   await api('ana', 'POST', `${ana}/ext/azure-prs/sync`);
   await sync('ana');
-  const [mine] = inFolder(id);
+  const lines = inFolder(id).flat();
   const old = { key: 'PR-7', number: 7, project: 'Sales', repo: 'Shop', title: 'SECRET title', source: 'SECRET', commits: ['5ec2e7aaaa'] };
-  const [{ hlc: birth }] = mine.map((l) => JSON.parse(l));
+  const { hlc: birth } = lines.map((l) => JSON.parse(l)).find((e) => e.snapshot);
   const write = (ops, n) => fs.appendFileSync(path.join(folder, id, 'journal-old.jsonl'), `${JSON.stringify(boxFor(id).seal('journal', { v: 1, hlc: `${new Date(Date.now() + n).toISOString()}/0000/old`, by: 'eva', ops }))}\n`);
   write([
     { op: 'add', kind: 'ext:azure-prs', id: null, field: 'prs', value: old }, { op: 'set', kind: 'ext:azure-prs', id: null, field: 'commits', value: { '5ec2e7a': true } },
@@ -142,7 +142,7 @@ test('an earlier version that sends back what it read is not listened to nor ans
   const { board, views } = await api('ana', 'GET', ana);
   assert.deepEqual(board.ext['azure-prs'], { prs: [{ key: 'PR-7', number: 7, project: 'Sales', repo: 'Shop' }] });
   assert.equal(board.cards[0].blocked, '[PR-7] policy "SECRET check" fails', 'its reason stays: changing it would start a fight between the two');
-  assert.equal(inFolder(id).flat().length, mine.length + 1, 'nothing is written in return');
+  assert.equal(inFolder(id).flat().length, lines.length + 1, 'nothing is written in return');
   assert.equal(views.share.leaked, true);
   assert.doesNotMatch(await (await fetch(`${people.ana.base}${ana}/history`)).text(), /SECRET title/);
 

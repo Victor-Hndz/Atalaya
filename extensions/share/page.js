@@ -435,7 +435,8 @@
     if (v.signers?.length) {
       const list = ctx.el('ul', 'list');
       list.append(...v.signers.map((s) => signerLine(ctx, s)));
-      panel.append(ctx.el('h3', '', tx(ctx, 'signers')), ctx.el('p', 'muted', tx(ctx, 'signersHelp')), list, ctx.el('p', 'muted', tx(ctx, 'myCode', codeText(v.print))));
+      panel.append(ctx.el('h3', '', tx(ctx, 'signers')), ctx.el('p', 'muted', tx(ctx, 'signersHelp')), list);
+      if (!v.signers.some((s) => s.state === 'me')) panel.append(ctx.el('p', 'muted', tx(ctx, 'myCode', codeText(v.print))));
     }
     if (v.encrypted && !v.locked) {
       const out = ctx.el('details', 'box');

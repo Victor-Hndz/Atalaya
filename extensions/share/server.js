@@ -752,6 +752,9 @@ module.exports = {
       if (info.epic && !epic) throw ctx.error(`shared board not found: ${id}`, 404);
       setShare(ctx, { folder, id, epic, ...(code && { encrypted: true }), private: [] }, string(info.title) || ctx.board.title);
       syncBoard(ctx);
+      // Una línea sin cambios, solo firmada: así los demás ven quién se ha unido y pueden confirmarlo antes de que escriba nada.
+      const rt = sharedRuntime(ctx);
+      if (!rt.last) record(ctx, rt, J.tick(rt.state.clock, ctx.now().getTime(), rt.node), []);
       return { share: ctx.board.extensions.share };
     },
     // Comparte también una extensión privada: su nombre, sus ajustes y sus datos van a la carpeta. No tiene vuelta atrás: lo que

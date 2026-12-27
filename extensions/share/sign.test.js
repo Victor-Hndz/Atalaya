@@ -45,6 +45,8 @@ async function twoOnABoard(title) {
   const { code } = (await api('ana', 'GET', `${ana}/ext/share/invite`)).body;
   const luis = await board('luis');
   assert.equal((await api('luis', 'POST', `${luis}/ext/share/join`, { folder, invite: code })).status, 200);
+  await sync('ana');
+  assert.ok((await statesOf('ana', ana)).some((x) => x.startsWith('Luis')), 'whoever joins is seen before writing anything');
   await api('luis', 'POST', `${luis}/cards`, { title: 'Dos' });
   await sync('ana', 'luis');
   const { key } = readCode(code);
