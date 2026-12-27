@@ -470,7 +470,7 @@ dialog.drawer form { height: 100%; grid-template-columns: minmax(0, 1fr); grid-t
 .timeline .undone .change { text-decoration: line-through; color: var(--muted); }
 .plan details { border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; }
 .plan summary { cursor: pointer; font-weight: 600; }
-.plan ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 2px; font-size: 13px; }
+.plan ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 2px; font-size: 13px; overflow-wrap: anywhere; }
 .file-pick { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .file-pick input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .file-pick label { display: inline-flex; padding: 7px 12px; border: 1px dashed var(--muted); border-radius: 10px; cursor: pointer; color: var(--text); font-size: 14px; }
@@ -1186,7 +1186,7 @@ const TEXTS = {
       [/^the update could not be installed, everything is as it was: (.+)$/, 'no se ha podido actualizar y todo sigue como estaba: $1'], [/^the downloaded file could not be extracted: (.+)$/, 'no se ha podido abrir lo descargado: $1'], [/^there is nothing to install$/, 'no hay nada que instalar'],
       [/^a group needs its epic$/, 'el grupo necesita su épica'], [/^nothing to undo$/, 'no hay nada que deshacer'], [/^(.+) changed afterwards: undo it by hand$/, '$1 ha cambiado después: deshazlo a mano'],
       [/^nothing to redo$/, 'no hay nada que rehacer'], [/^(.+) changed afterwards: redo it by hand$/, '$1 ha cambiado después: rehazlo a mano'],
-      [/^invalid JSON file$/, 'el fichero JSON no es válido'], [/^the import has no columns$/, 'lo importado no tiene columnas'], [/^content is required: .+$/, 'falta el contenido: un fichero Markdown o JSON exportado'],
+      [/^invalid JSON file$/, 'el fichero JSON no es válido'], [/^each column, epic and card must be an object$/, 'en el fichero hay una columna, épica o tarjeta mal escrita'], [/^(\S+) must be a list$/, '$1 tiene que ser una lista'], [/^the import has no columns$/, 'lo importado no tiene columnas'], [/^content is required: .+$/, 'falta el contenido: un fichero Markdown o JSON exportado'],
       [/^extension (\S+) needs columns with roles: (.+)$/, 'la extensión $1 necesita columnas con estos roles: $2'], [/^extension (\S+) needs the extensions: (.+)$/, 'la extensión $1 necesita estas extensiones: $2'],
       [/^(title|name) (is required|cannot be empty)$/, 'falta el nombre'], [/^body too large$/, 'es demasiado grande'],
     ],
@@ -3511,6 +3511,7 @@ function renderPlan(plan) {
   const line = (x) => {
     const what = [t(`${x.kind}_`), x.id, x.title === x.id ? '' : x.title].filter(Boolean).join(' ');
     if (x.fields) return `${what}: ${x.fields.map(fieldLabel).join(', ')}`;
+    if (Object.keys(x.settings ?? {}).length) return `${what} · ${Object.entries(x.settings).map(([key, value]) => `${key}: ${typeof value === 'string' ? value : JSON.stringify(value)}`).join(' · ')}`;
     return x.reason ? `${what} — ${fromServer(t(x.reason))}` : what;
   };
   $('importPlan').replaceChildren(...['create', 'change', 'ignore'].map((key) => {

@@ -151,6 +151,7 @@
         if (!Number.isFinite(clean[f]) || (!spec.signed && clean[f] < 0)) throw httpError(`${f} must be a number${spec.signed ? '' : ' ≥ 0'}`);
       } else {
         if (spec.type === 'object' && (typeof value !== 'object' || value === null || Array.isArray(value))) throw httpError(`${f} must be an object`);
+        if (Array.isArray(spec.default) && !Array.isArray(value)) throw httpError(`${f} must be a list`);
         clean[f] = structuredClone(value);
       }
     }
@@ -672,15 +673,19 @@
       package: typeof b.package === 'string' ? b.package : '', extensions: b.extensions ?? {}, ext: b.ext ?? {},
     };
     if (![model.columns, model.epics, model.cards].every(Array.isArray)) throw httpError('columns, epics and cards must be lists');
+    if (![...model.columns, ...model.epics, ...model.cards].every((x) => typeof x === 'object' && x !== null)) throw httpError('each column, epic and card must be an object');
     if ([model.extensions, model.ext].some((x) => typeof x !== 'object' || x === null || Array.isArray(x))) throw httpError('extensions and ext must be objects');
     return model;
   }
+
+  // Con más cifras, el siguiente número libre dejaría de ser exacto y las tarjetas nuevas saldrían todas con el mismo.
+  const IDS = { card: /^T-\d{1,8}$/, epic: /^E-\d{1,8}$/ };
 
   // Fusiona lo importado con una copia del tablero y dice qué se crea, cambia o ignora. Lo que falta en el fichero no se toca.
   // specs son los campos de las extensiones activas, validate sus comprobaciones de tarjeta y active sus nombres: de una exportación
   // JSON entran también sus campos readOnly y sus datos de tablero (ext).
   /**
-   * @typedef {{ kind: string, id: string | null, title: string, fields?: string[], reason?: string }} PlanItem
+   * @typedef {{ kind: string, id: string | null, title: string, fields?: string[], reason?: string, settings?: Record<string, any> }} PlanItem
    * @typedef {{ create: PlanItem[], change: PlanItem[], ignore: PlanItem[] }} Plan
    * @param {Board} board @param {Record<string, any>} model @param {string} userId @param {{ card: FieldSpecs, epic: FieldSpecs }} [specs]
    * @param {(board: Board, card: Card) => void} [validate] @param {string[]} [active]
@@ -733,7 +738,7 @@
       try {
         const { groups = [], ...clean } = cleanEpic(data, specs.epic, model.exact);
         const id = data.id ? String(data.id) : '';
-        if (id && !/^E-\d+$/.test(id)) throw httpError(`invalid epic id: ${id}`);
+        if (id && !IDS.epic.test(id)) throw httpError(`invalid epic id: ${id}`);
         const old = next.epics.find((e) => (id ? e.id === id : e.title.toLowerCase() === clean.title?.toLowerCase()));
         if (!old && !clean.title) throw httpError('title is required');
         const epic = /** @type {Epic} */ (old ?? { id: id || `E-${next.next.E}`, ...structuredClone(EPIC_DEFAULTS), ...fieldDefaults(specs.epic) });
@@ -752,7 +757,7 @@
     }
 
     // Los ids nuevos sin número empiezan después de todos los del fichero, para no chocar con uno que venga más abajo.
-    next.next.T = Math.max(next.next.T, ...model.cards.map((c) => (/^T-\d+$/.test(c.id ?? '') ? idNumber(c.id) + 1 : 0)));
+    next.next.T = Math.max(next.next.T, ...model.cards.map((c) => (IDS.card.test(c.id ?? '') ? idNumber(c.id) + 1 : 0)));
     const now = new Date().toISOString();
     const imported = [];
     for (const data of model.cards) {
@@ -766,7 +771,7 @@
         const named = clean.epic && !next.epics.some((e) => e.id === clean.epic) && next.epics.find((e) => e.title.toLowerCase() === clean.epic.toLowerCase());
         if (named) clean.epic = named.id;
         const id = data.id ? String(data.id) : '';
-        if (id && !/^T-\d+$/.test(id)) throw httpError(`invalid card id: ${id}`);
+        if (id && !IDS.card.test(id)) throw httpError(`invalid card id: ${id}`);
         const old = id ? next.cards.find((c) => c.id === id) : undefined;
         const wasIn = Boolean(old) && (clean.column === undefined || clean.column === old?.column);
         let card = /** @type {Card} */ (old);

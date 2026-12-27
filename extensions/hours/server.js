@@ -6,6 +6,7 @@
 // Por getDay().
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const FIRST_STEP = Date.parse('2000-01-01');
+const MAX_LIST = 1000;
 const NO_DAY = { start: '', end: '', breakMin: 0, hours: 0 };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const round = (n) => Math.round(n * 100) / 100;
@@ -61,10 +62,13 @@ const stepsOf = (card) => (card.steps ?? []).filter((s) => Date.parse(s?.at) > F
 function clockHours(card, now, workday, doing, from = null) {
   const steps = stepsOf(card);
   const byDay = new Map();
+  // Un paso anterior al que le precede no vuelve a contar los días ya contados: con muchos así, la cuenta no acabaría.
+  let counted = from ? +from : 0;
   steps.forEach((step, i) => {
+    counted = Math.max(counted, Date.parse(step.at));
     if (!doing.has(step.column) || step.paused) return;
     const end = new Date(Math.min(steps[i + 1] ? Date.parse(steps[i + 1].at) : +now, +now));
-    const start = from && new Date(step.at) < from ? from : new Date(step.at);
+    const start = new Date(counted);
     for (const day = new Date(start.getFullYear(), start.getMonth(), start.getDate()); day < end; day.setDate(day.getDate() + 1)) {
       const w = dayWindow(workday, day);
       if (!w) continue;
@@ -96,6 +100,9 @@ function today(workday, now) {
 // de un día salen de entrada, salida y pausa; si llegan horas sin pausa, la pausa es lo que sobra de la ventana.
 function normalizeWorkday(input, current, error = (m) => Object.assign(new Error(m), { status: 400 })) {
   const workday = structuredClone(current);
+  // Se miran para cada día de cada tarjeta.
+  const long = ['vacations', 'holidays', 'special'].find((list) => input[list]?.length > MAX_LIST);
+  if (long) throw error(`${long}: at most ${MAX_LIST}`);
   const clock = (value, field) => {
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(value))) throw error(`${field}: invalid time (${value}), use HH:MM`);
     return String(value);

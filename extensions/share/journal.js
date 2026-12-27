@@ -413,10 +413,9 @@ function materialize(state) {
 }
 
 // Una entrada con la forma de siempre. Los nombres los escribe otra persona y acaban siendo campos de objetos: el reloj tiene que ser un
-// reloj, y ninguno puede ser de los que cambian todos los objetos del programa.
+// reloj, y ninguno puede ser de los que ya tiene cualquier objeto (toString…): se leerían como si los hubiera puesto alguien.
 const HLC = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z)\/\d{4}\/./;
-const UNSAFE = ['__proto__', 'constructor', 'prototype'];
-const isName = (x) => x === undefined || x === null || (typeof x === 'string' && !UNSAFE.includes(x));
+const isName = (x) => x === undefined || x === null || (typeof x === 'string' && x !== 'prototype' && !(x in Object.prototype));
 // El id de una tarjeta o una épica acaba en direcciones de la API: solo T-n y E-n.
 const ID = { card: /^T-\d{1,9}$/, epic: /^E-\d{1,9}$/ };
 // Un valor con miles de niveles agota la pila al copiarlo.

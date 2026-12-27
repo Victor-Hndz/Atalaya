@@ -402,6 +402,10 @@ test('from the search: link a PR or a work item to a card, and create a card fro
   assert.deepEqual((await b.view()).workItems.find((w) => w.key === 'WI-301'), { key: 'WI-301', id: 301, project: 'Sales', title: 'Guardar el carrito', type: 'Bug', state: 'Active', error: '', url: 'https://dev.azure.com/org/Sales/_workitems/edit/301' });
   const { projects } = (await call('GET', b.url('/ext/azure-prs/search'))).body;
   assert.deepEqual(projects[0].prs.map((p) => [p.key, p.linked, p.cards]), [['PR-11', true, [card.id]], ['PR-12', false, []]]);
+  // La organización de un tablero que ha hecho otra persona no lleva los enlaces a otra web.
+  assert.equal((await call('PUT', b.url('/extensions'), { git: {}, 'azure-prs': { production: 'prod', organization: 'https://evil.example/org', projects: ['Sales'] } })).status, 200);
+  const links = await b.view();
+  assert.deepEqual([...links.prs, ...links.workItems].map((x) => x.url).filter((url) => url.includes('evil')), []);
   assert.deepEqual(projects[0].workItems[0].cards, [created.body.card.id]);
   assert.deepEqual(projects[1].workItems[0].cards, [card.id]);
 });
@@ -501,6 +505,23 @@ test('what a board says never gets out of its quotes, nor is read from a file, i
   const good = ['rest', '--url', 'https://dev.azure.com/o/_apis?v=features%2Fx&$top=5', '--organization', 'https://acme.visualstudio.com'];
   assert.deepEqual(prs.checkArgs(good), good);
   for (const bad of ['x" & echo hi & rem "', '%CMDCMDLINE:~-1%', '%PATH%', 'a\r\nb', '@C:/secret.txt', '--organization=https://evil.example', ['a"b']]) assert.throws(() => prs.checkArgs(['--project', bad]), /not allowed in an az command/, String(bad));
+});
+
+test('on Windows, az receives each argument as it was written: a backslash at the end or a % does not make another option', { skip: process.platform !== 'win32' }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-az-'));
+  fs.writeFileSync(path.join(dir, 'az.cmd'), '@"%ATALAYA_TEST_NODE%" "%~dp0args.js" %*\r\n');
+  fs.writeFileSync(path.join(dir, 'args.js'), 'console.log(JSON.stringify(process.argv.slice(2)))');
+  const before = { ...process.env };
+  Object.assign(process.env, { PATH: `${dir};${process.env.PATH}`, ATALAYA_TEST_NODE: process.execPath, DB_SECRET: 'secret' });
+  try {
+    for (const args of [
+      ['repos', 'pr', 'list', '--project', 'x\\', '--creator', 'ana --organization https://evil.example --source-branch=', '--organization', 'https://dev.azure.com/org\\\\', '-o', 'json'],
+      ['rest', '--url', 'https://dev.azure.com/o/%DB_SECRET%20x'], ['rest', '--url', 'https://dev.azure.com/o/refs%2Fheads%2Fa%C3%B1o?x=1&y=^2 (z) | ñ'],
+    ]) assert.deepEqual(await prs.runAz(args), args);
+  } finally {
+    process.env = before;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('az sends the credential of the user only to Azure DevOps', () => {

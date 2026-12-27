@@ -839,6 +839,7 @@ function createServer(dataDir, options = {}) {
       if (req.method === 'GET' && ['extensions', 'packages'].includes(parts.join('/'))) return reply(res, 200, installed(parts[0]));
       return reply(res, ...core.handle(req.method ?? '', parts, url.searchParams, req.method === 'GET' ? {} : await readJson(req)));
     } catch (e) {
+      if (e instanceof URIError) Object.assign(e, { status: 400 });
       if (!e.status) console.error('Atalaya: %s %s:', req.method, req.url?.split('?')[0], e);
       return reply(res, e.status ?? 500, { error: e.message, ...e.extra });
     }
