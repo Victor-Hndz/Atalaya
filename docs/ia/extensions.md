@@ -77,6 +77,7 @@ module.exports = {
   validateEpic(epic, input, ctx) {},
   keep(data) { return data; },         // what the board may hold of its data (ctx.data()), which everyone on a shared board sees: a list of what stays. On opening the board and in every write, also what comes from another computer. It must take anything
   onChange(changes, ctx) {},           // inside every board write (not undo or redo, not foreign), may touch and change more; if it throws, the write is refused
+  refuses(entry, ctx) {},              // before every write is saved, undo and import too: the reason why this person may not make it (403), or ''
   onCommit(entry, ctx) {},             // after every saved write (its history entry), outside the write; errors are only logged
   view(ctx) { return {}; },            // computed on GET /api/boards/:id → views[name]
   routes: { 'GET summary': (ctx) => ({}), 'DELETE prs/:key': (ctx) => [200, {}] },
@@ -136,6 +137,7 @@ Atalaya.register('git', {
 ```
 
 - `blocked(text, ctx)` returns the reason of a block that the extension wrote, in the language of the page and with the detail this computer has, or `''`. On the board, write a reason without names or language: on a shared board everyone reads it, and two computers in different languages would rewrite it to each other. `ctx.blockedText(text)` gives it to other extensions.
+- `locked(kind, what, ctx)` returns why this person cannot change something, or `''`: the page turns off its buttons and shows the reason. `kind`: `card`, `epic`, `board`, `columns`, `catalogs`, `extensions` or `back`; `what`: which one, if it is about one. What really refuses is `refuses`, in `server.js`.
 - `history(entry, ctx)` returns nodes to add to an entry of the history, next to who wrote it. `share` says there whether the change is signed (`entry.signs`).
 - `badges` returns strings, `{text, title, className, tone, quiet}` (`tone`: `info|ok|warn|accent|bad`; `quiet: true` shows it only in the card detail, not on the card face), `{bar, over, label, title}` (a progress bar under the card; `bar` from 0 to 1) or nodes.
 - `header` returns nodes for the top bar (buttons that open views).

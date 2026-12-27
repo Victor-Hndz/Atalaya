@@ -90,9 +90,9 @@ test('the invitation carries who invites, and an earlier version still reads it'
   const id = '12345678-1234-1234-1234-123456789abc';
   const key = 'k'.repeat(43);
   const { print } = identityOf(null);
-  assert.deepEqual(readCode(`Código: ${codeOf(id, key, print)}\n\nEl tablero`), { id, key, print });
-  assert.deepEqual(readCode(codeOf(id, key)), { id, key, print: '' });
-  assert.deepEqual(readCode(`${codeOf(id, key)}: gracias`), { id, key, print: '' });
+  assert.deepEqual(readCode(`Código: ${codeOf(id, key, print)}\n\nEl tablero`), { id, key, print, owner: '' });
+  assert.deepEqual(readCode(codeOf(id, key)), { id, key, print: '', owner: '' });
+  assert.deepEqual(readCode(`${codeOf(id, key)}: gracias`), { id, key, print: '', owner: '' });
   const old = /atalaya:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}):([\w-]{43})(?![\w-])/;
   assert.deepEqual(old.exec(codeOf(id, key, print)).slice(1), [id, key]);
 });

@@ -564,6 +564,8 @@ details.advanced[open] { display: grid; gap: 6px; }
 #extBody textarea { width: 100%; font-family: Consolas, ui-monospace, monospace; }
 .note { background: var(--cs, var(--surface-2)); color: var(--c, var(--text)); padding: 8px 12px; border-radius: 10px; }
 .note:empty { padding: 0; }
+/* En solo lectura se tiene que poder leer: los campos apagados no se quedan en gris claro. */
+.read-only :is(input, select, textarea):disabled { opacity: 1; color: var(--text); cursor: default; }
 #guideDialog { width: min(960px, calc(100vw - 24px)); }
 #guideDialog > .box { grid-template-rows: auto minmax(0, 1fr) auto; height: min(720px, calc(100dvh - 34px)); }
 #guideDialog h2 .icon { margin-left: auto; }
@@ -828,13 +830,13 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
       <select name="column" data-tl="column"></select>
       <span class="chip" id="cardHours" hidden></span>
       <span class="spacer"></span>
-      <button type="button" class="icon ghost" id="copyFullBtn" data-i="copy" data-tt="copyFullHint" data-tl="copyFull"></button>
-      <button type="button" class="icon ghost" id="exportCardBtn" data-i="download" data-tt="exportMd" data-tl="exportMd"></button>
-      <button type="button" class="icon ghost" id="cardHistoryBtn" data-i="clock" data-tt="history" data-tl="history"></button>
+      <button type="button" class="icon ghost" id="copyFullBtn" data-read data-i="copy" data-tt="copyFullHint" data-tl="copyFull"></button>
+      <button type="button" class="icon ghost" id="exportCardBtn" data-read data-i="download" data-tt="exportMd" data-tl="exportMd"></button>
+      <button type="button" class="icon ghost" id="cardHistoryBtn" data-read data-i="clock" data-tt="history" data-tl="history"></button>
       <button type="button" class="icon ghost" data-close data-i="close" data-tt="close" data-tl="close"></button>
     </div>
     <div class="drawer-body">
-      <button type="button" class="link" id="parentLink" hidden></button>
+      <button type="button" class="link" id="parentLink" data-read hidden></button>
       <p class="note tone-bad" id="blockedNote" hidden></p>
       <input name="title" class="big-title" required data-tl="title" data-tp="titlePlaceholder">
       <div class="section"><h3 data-t="classification"></h3>
@@ -914,17 +916,17 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
     <div class="section"><h3 data-t="extensions"></h3>
       <p class="meta-line" id="packageLine"></p>
       <p class="meta-line" id="extLine"></p>
-      <div class="row"><button type="button" id="boardExtBtn" data-t="xOpen"></button></div>
+      <div class="row"><button type="button" id="boardExtBtn" data-read data-t="xOpen"></button></div>
     </div>
     <div class="section"><h3 data-t="importExport"></h3>
       <div class="row">
-        <button type="button" id="importBtn" data-t="import"></button>
-        <button type="button" id="exportMdBtn" data-t="exportMd"></button>
-        <button type="button" id="exportJsonBtn" data-t="exportJson"></button>
+        <button type="button" id="importBtn" data-read data-t="import"></button>
+        <button type="button" id="exportMdBtn" data-read data-t="exportMd"></button>
+        <button type="button" id="exportJsonBtn" data-read data-t="exportJson"></button>
       </div>
     </div>
     <div class="foot">
-      <button type="button" class="ghost danger left" id="deleteBoardBtn" data-t="deleteBoard"></button>
+      <button type="button" class="ghost danger left" id="deleteBoardBtn" data-read data-t="deleteBoard"></button>
       <button type="button" data-close data-t="cancel"></button>
       <button class="primary" value="save" data-t="save"></button>
     </div>
@@ -951,7 +953,7 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
   <form id="epicForm" method="dialog">
     <h2 id="epicHeading"></h2>
     <div class="fields">
-      <label class="wide"><span data-t="epic"></span><select name="id"></select></label>
+      <label class="wide"><span data-t="epic"></span><select name="id" data-read></select></label>
       <label class="wide"><span data-t="title"></span><input name="title" required></label>
       <div class="field wide"><span data-t="color"></span><div class="swatches" id="epicSwatches"></div></div>
       <label class="wide"><span data-t="description"></span><textarea name="description" rows="3"></textarea></label>
@@ -960,7 +962,7 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
     </div>
     <div class="foot">
       <button type="button" class="ghost danger left" id="deleteEpicBtn" data-t="delete"></button>
-      <button type="button" class="ghost" id="exportEpicBtn" data-t="exportMd"></button>
+      <button type="button" class="ghost" id="exportEpicBtn" data-read data-t="exportMd"></button>
       <button type="button" data-close data-t="close"></button>
       <button class="primary" value="save" data-t="save"></button>
     </div>
@@ -1130,6 +1132,7 @@ const TEXTS = {
     backReturn: 'Vuelven', backLeave: 'Se van', backChange: 'Cambian', backApply: 'Volver', backUndo: 'Se guarda como un cambio más: lo puedes deshacer.',
     backShared: 'El tablero es compartido: cambia para todos, también lo que hayan hecho los demás desde entonces.', backKept: 'Las extensiones y sus ajustes se quedan como están ahora.',
     wentBack: 'El tablero vuelve a estar como el {0}', wentBackStart: 'El tablero vuelve a estar como al principio', backStart: 'Volver a como estaba al principio', backChip: 'volvió a un momento anterior', olderHistory: 'Ver cambios anteriores',
+    noBack: 'Aquí no puedes volver a un momento anterior. {0}',
     backLimit: 'Antes de esto el tablero no estaba compartido: no se puede volver más atrás.', historyStart: 'Aquí empieza el historial. Si buscas algo que no sale, están las copias de cada día: la carpeta «backups», con tus datos. Se abren con «Importar».',
     undoes: 'deshizo un cambio', redoes: 'rehízo un cambio', wasUndone: 'deshecho', columns: 'Columnas', catalogs_: 'los catálogos', extensions_: 'las extensiones', board_: 'Tablero', people_: 'las personas',
     blocked: 'Depende de tarjetas sin terminar', subtasks: 'subtareas', moveHint: 'Arrastra para mover · Alt+flechas para moverla con el teclado · Intro para abrir',
@@ -1239,6 +1242,7 @@ const TEXTS = {
     backReturn: 'Come back', backLeave: 'Go away', backChange: 'Change', backApply: 'Go back', backUndo: 'It is saved as one more change: you can undo it.',
     backShared: 'The board is shared: it changes for everyone, also what the others have done since then.', backKept: 'The extensions and their settings stay as they are now.',
     wentBack: 'The board is again as it was on {0}', wentBackStart: 'The board is again as it was at the start', backStart: 'Go back to how it was at the start', backChip: 'went back to an earlier moment', olderHistory: 'Show earlier changes',
+    noBack: 'You cannot go back to an earlier moment here. {0}',
     backLimit: 'Before this the board was not shared: you cannot go back any further.', historyStart: 'The history starts here. If what you are looking for is not in it, there are the copies of each day: the "backups" folder, with your data. Open them with "Import".',
     undoes: 'undid a change', redoes: 'redid a change', wasUndone: 'undone', columns: 'Columns', catalogs_: 'the catalogs', extensions_: 'the extensions', board_: 'Board', people_: 'the people',
     blocked: 'Depends on unfinished cards', subtasks: 'subtasks', moveHint: 'Drag to move · Alt+arrows to move it with the keyboard · Enter to open',
@@ -1538,6 +1542,7 @@ function openDialog(dialog, focus) {
     dialog.showModal();
     stack.push(dialog);
   }
+  lockDialog(dialog);
   markClean(dialog);
   (focus ?? dialog.querySelector('[autofocus], input:not([type=hidden]):not([type=checkbox]), select, textarea, button.primary'))?.focus({ preventScroll: true });
 }
@@ -1801,6 +1806,43 @@ function fromHooks(hook, ...args) {
   });
 }
 
+// Por qué esta persona no puede cambiar algo, si alguna extensión lo impide (share, en un tablero con permisos); vacío si puede. kind: card,
+// epic, board, columns, catalogs, extensions o back; what: la tarjeta, la épica o la extensión, si es una en concreto.
+const lockOf = (kind, what) => fromHooks('locked', kind, what).map(([, why]) => why).find(Boolean) ?? '';
+// Apaga un botón y dice por qué al pasar el ratón; el motivo está también a la vista, en la cabecera o en el diálogo.
+function lock(node, why, title = node.title) {
+  node.disabled = Boolean(why);
+  node.title = why || title;
+  return node;
+}
+
+// Un diálogo de lo que no se puede cambiar se abre para leerlo: el motivo arriba, los textos sin poder escribir (se copian) y apagado lo
+// que cambia algo. data-read: lo que solo mira, o es de este equipo.
+const LOCKED = { cardDialog: () => ['card', editing], epicsDialog: () => ['epic', editingEpic], columnDialog: () => ['columns'], catalogsDialog: () => ['catalogs'], boardDialog: () => ['board'] };
+function lockDialog(dialog) {
+  if (!LOCKED[dialog.id]) return;
+  const [kind, what] = LOCKED[dialog.id]();
+  const why = lockOf(kind, what ?? undefined);
+  for (const node of dialog.querySelectorAll('[data-locked]')) {
+    node[node.dataset.locked] = false;
+    delete node.dataset.locked;
+  }
+  dialog.querySelector('.lock-note')?.remove();
+  dialog.classList.toggle('read-only', Boolean(why));
+  dialog.removeAttribute('aria-describedby');
+  if (!why) return;
+  const note = Object.assign(el('p', 'note tone-info lock-note', why), { id: `${dialog.id}Lock` });
+  dialog.setAttribute('aria-describedby', note.id);
+  const body = dialog.querySelector('.drawer-body');
+  if (body) body.prepend(note);
+  else dialog.querySelector('h2').after(note);
+  for (const node of dialog.querySelectorAll('input, textarea, select, button')) {
+    if (node.disabled || node.readOnly || node.type === 'hidden' || node.matches('[data-close], [data-read]')) continue;
+    node.dataset.locked = node.matches('textarea, input:not([type=checkbox], [type=radio], [type=color])') ? 'readOnly' : 'disabled';
+    node[node.dataset.locked] = true;
+  }
+}
+
 // Campos que declaran las extensiones activas y la página edita sin código propio: texto, lista y número, salvo hidden y readOnly.
 function extFields() {
   return activeExtensions().flatMap((name) => Object.entries(catalog[name].fields?.card ?? {})
@@ -1996,6 +2038,7 @@ const setArchived = (kind, item, archived) => run(api('PATCH', boardUrl(`/${kind
 
 // Arrastrar una épica hasta el Archivo la archiva. Sin arrastrar: el botón «Archivar» de la épica.
 function dragToArchive(node, epic) {
+  if (lockOf('epic', epic)) return;
   node.draggable = true;
   node.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/x-epic', epic.id); e.dataTransfer.effectAllowed = 'move'; $('fixedList').classList.add('waiting'); });
   node.addEventListener('dragend', () => { $('fixedList').classList.remove('waiting'); clearDrop(); });
@@ -2043,6 +2086,7 @@ function renderSide() {
     return item;
   }));
   $('showArchived').checked = showArchived;
+  lock($('newEpicBtn'), lockOf('epic'), t('newEpic'));
   $('meBtn').replaceChildren(avatar(me.id), el('span', '', me.name));
 }
 
@@ -2061,6 +2105,10 @@ function renderHead() {
   if (steps.redo) $('redoBtn').title = t('redoStep', describeStep(steps.redo));
   else if (document.activeElement === $('redoBtn')) $('undoBtn').focus({ preventScroll: true });
   $('redoBtn').hidden = !steps.redo;
+  const noCards = lockOf('card');
+  for (const node of [$('undoBtn'), $('redoBtn')]) lock(node, noCards);
+  for (const node of [$('newCardBtn'), $('toEpicBtn')]) lock(node, noCards, '');
+  lock($('archiveEpicBtn'), epic ? lockOf('epic', epic) : '', '');
   $('editEpicBtn').hidden = $('archiveEpicBtn').hidden = !epic;
   $('archiveEpicBtn').replaceChildren(icon('archive'), t(epic?.archived ? 'restore' : 'archiveIt'));
   $('toEpicBtn').hidden = view !== L.LOOSE;
@@ -2137,8 +2185,9 @@ function renderBoard() {
   });
   const addWrap = el('div', 'col-add');
   addWrap.style.setProperty('--x', shown.length);
-  addWrap.append(iconButton('plus', t('newColumn'), addColumn));
+  addWrap.append(lock(iconButton('plus', t('newColumn'), addColumn), lockOf('columns')));
   nodes.push(addWrap);
+  const noNew = lockOf('card');
   const celebrate = lastColumns ? L.newlyDone(lastColumns, board.cards, doneColumns()) : new Set();
   const lanes = L.lanes(visible, board.epics, groupMode(), epicView(), { noGroup: t('noGroup'), noEpic: t('noEpic'), noTag: t('noTag'), noOwner: t('noOwner'), person: (id) => person(id).name });
   showFoldAll(visible.length ? lanes.filter((lane) => lane.title) : []);
@@ -2158,7 +2207,7 @@ function renderBoard() {
       cell.append(...lane.cards.filter((c) => c.column === column.id).map((c) => renderCard(c, celebrate)));
       const plus = button(t('quickAdd'), () => quickAdd(cell), 'quick ghost');
       plus.setAttribute('aria-label', `${t('quickAdd')}: ${column.name}`);
-      cell.append(plus);
+      if (!noNew) cell.append(plus);
       nodes.push(cell);
     }
     nodes.push(el('div'));
@@ -2186,7 +2235,7 @@ function emptyBoard() {
   const first = !board.cards.length;
   const add = button(t('newCardTitle'), () => openCard(null), 'primary');
   add.prepend(icon('plus'));
-  row.append(add);
+  row.append(lock(add, lockOf('card')));
   if (first) row.append(button(t('gTour'), () => run(startTour())));
   node.append(icon('all'), ...(first ? [el('h2', '', t('firstCard')), el('p', '', t('firstCardText'))] : [el('p', '', t('noCards'))]), row);
   return node;
@@ -2234,12 +2283,12 @@ function archiveRow({ kind, item }) {
     dot.style.background = item.color || 'var(--muted)';
     const own = board.cards.filter((c) => c.epic === item.id);
     sub.textContent = [t('cardsCount', own.length), item.completed ? `✓ ${t('completed')}` : t('notCompleted')].join(' · ');
-    actions.append(button(t('see'), () => setView(item.id), 'ghost'), button(t('restore'), () => setArchived('epic', item, false)));
+    actions.append(button(t('see'), () => setView(item.id), 'ghost'), lock(button(t('restore'), () => setArchived('epic', item, false)), lockOf('epic', item)));
   } else {
     const epic = epicOf(item.epic);
     if (epic?.color) dot.style.background = epic.color;
     sub.textContent = [board.columns.find((c) => c.id === item.column)?.name, epic ? `${t('epic')} «${epic.title}»` : t('loose')].filter(Boolean).join(' · ');
-    actions.append(button(t('open'), () => openCard(item.id), 'ghost'), button(t('restore'), () => setArchived('card', item, false)));
+    actions.append(button(t('open'), () => openCard(item.id), 'ghost'), lock(button(t('restore'), () => setArchived('card', item, false)), lockOf('card', item)));
   }
   li.append(dot, el('span', '', `${item.id} · ${item.title}`), actions, sub);
   return li;
@@ -2248,11 +2297,12 @@ function archiveRow({ kind, item }) {
 function columnHead(column, count, narrow) {
   const head = el('div', `col-head${narrow ? ' narrow' : ''}`);
   head.dataset.column = column.id;
-  head.draggable = true;
-  head.title = `${column.name}${column.role ? ` · ${t('roleIs', roleName(column.role))}` : ''} · ${t('renameHint')}`;
+  const fixed = lockOf('columns');
+  head.draggable = !fixed;
+  head.title = fixed ? column.name : `${column.name}${column.role ? ` · ${t('roleIs', roleName(column.role))}` : ''} · ${t('renameHint')}`;
   if (column.color) head.style.setProperty('--c', column.color);
   const name = el('span', 'name', column.name);
-  name.addEventListener('dblclick', () => renameColumn(name, column));
+  if (!fixed) name.addEventListener('dblclick', () => renameColumn(name, column));
   head.append(el('span', 'dot'), name, el('span', 'num', String(count)));
   head.append(iconButton('more', `${t('columnMenu')}: ${column.name}`, () => openColumn(column)));
   head.addEventListener('dragstart', (e) => { if (e.target === head) e.dataTransfer.setData('text/x-column', column.id); });
@@ -2307,6 +2357,7 @@ function laneHead(lane, folded) {
   if (groupMode() === 'epic' && epicOf(lane.key.split(':')[0])?.archived) h2.lastChild.after(iconText('archive', t('archivedTag'), 'chip'));
   const done = lane.cards.filter(isDone).length;
   const plus = iconButton('plus', `${t('newInLane')}: ${lane.title}`, () => openCard(null, laneFields(lane.key)));
+  lock(plus, lockOf('card'));
   const inner = el('div', 'lane-in');
   inner.append(fold, h2, progressBar(done, lane.cards.length, lane.color), el('small', '', `${done}/${lane.cards.length}`), plus);
   head.append(inner);
@@ -2333,8 +2384,8 @@ function laneFields(key, card = null) {
 function renderCard(card, celebrate) {
   const node = el('article', 'card');
   node.dataset.id = card.id;
-  node.draggable = true;
-  node.title = t('moveHint');
+  node.draggable = !lockOf('card', card);
+  if (node.draggable) node.title = t('moveHint');
   node.setAttribute('aria-label', `${card.id} ${card.title}`);
   const epic = epicOf(card.epic);
   if (epic?.color) node.style.setProperty('--epic', epic.color);
@@ -2431,6 +2482,8 @@ function copyContext() {
 
 // ---------- Arrastrar y mover ----------
 function moveCard(card, fields) {
+  const why = lockOf('card', card);
+  if (why) return Promise.resolve(toast(why));
   return run(api('PATCH', boardUrl(`/cards/${encodeURIComponent(card.id)}`), { ...fields, version: card.version }).then(warn));
 }
 
@@ -2490,17 +2543,19 @@ function fillCardMenu() {
     b.append(symbol, label);
     return b;
   };
+  const why = lockOf('card', card);
   const columns = board.columns.map((column) => {
     const dot = el('span', 'dot');
     if (column.color) dot.style.background = column.color;
     const b = item(column.name, (c) => sendCard(c, column), dot);
+    if (why) lock(b, why);
     if (column.id === card.column) { b.disabled = true; b.setAttribute('aria-current', 'true'); }
     return b;
   });
   const up = item(t('moveUp'), (c) => shiftCard(c, -1), icon('up'));
   const down = item(t('moveDown'), (c) => shiftCard(c, 1), icon('down'));
-  up.disabled = i === 0;
-  down.disabled = i === list.length - 1;
+  up.disabled = Boolean(why) || i === 0;
+  down.disabled = Boolean(why) || i === list.length - 1;
   $('cardMenu').replaceChildren(el('b', '', t('moveTo', card.id)), ...columns, el('hr'), up, down, el('hr'), item(t('copyShort'), copyCard, icon('copy')));
 }
 
@@ -2845,6 +2900,9 @@ async function openCard(id, base = {}) {
   if (dialog.open && snapshots.has(dialog) && !(await requestCloseCard())) return;
   const card = id ? board.cards.find((c) => c.id === id) : null;
   if (id && !card) return;
+  // Con la N, o desde una extensión.
+  const why = card ? '' : lockOf('card');
+  if (why) return toast(why);
   const fresh = { id: '', title: '', description: '', column: board.columns[0].id, epic: epicView(), group: '', archived: false, parent: '', priority: 'medium', tags: [], dependsOn: [], type: '', size: '', estimateH: 0, validations: [], blocked: '', owners: [me.id], ...base };
   const values = card ?? fresh;
   editing = card ? structuredClone(card) : null;
@@ -2948,6 +3006,7 @@ function renderDeps() {
     const done = isDone(dep);
     const node = el('span', 'person');
     const open = button(`${id}${dep ? ` · ${dep.title}` : ''}`, () => dep && openCard(id));
+    open.dataset.read = '';
     const remove = button('×', () => { editingDeps = editingDeps.filter((x) => x !== id); renderDeps(); $('depInput').focus(); });
     remove.title = `${t('removeDep')}: ${id}`;
     remove.setAttribute('aria-label', remove.title);
@@ -2983,6 +3042,7 @@ function renderSubtasks(id) {
   $('subtaskChips').replaceChildren(...children.map((c) => {
     const chip = button(`${isDone(c) ? '✓' : '○'} ${c.id} · ${c.title}`, () => openCard(c.id), `chip ${isDone(c) ? 't2' : ''}`);
     chip.title = board.columns.find((x) => x.id === c.column)?.name ?? '';
+    chip.dataset.read = '';
     return chip;
   }), button(t('newSubtask'), addSubtask, 'ghost'));
 }
@@ -3240,6 +3300,7 @@ async function openHistory(cardId, limit = HISTORY_PAGE) {
   const reachable = cardId ? 0 : L.reachable(entries, board.mode === 'shared');
   const undone = L.undoneIds(entries);
   const ctx = historyCtx();
+  const noBack = cardId ? '' : lockOf('back');
   $('historyHeading').textContent = cardId ? t('cardHistory', cardId) : t('boardHistory');
   const items = [];
   let lastDay = '';
@@ -3258,7 +3319,7 @@ async function openHistory(cardId, limit = HISTORY_PAGE) {
     who.append(...fromHooks('history', entry).flatMap(([, nodes]) => nodes ?? []));
     item.title = new Date(entry.at).toLocaleString(lang);
     item.append(who, ...entry.changes.map((c) => L.describeChange(c, ctx)).filter(Boolean).map((text) => el('div', 'change', text)));
-    if (i && i < reachable) {
+    if (i && i < reachable && !noBack) {
       const back = button(t('backTo'), () => run(openBack(entry)), 'link');
       back.setAttribute('aria-label', t('backFrom', new Date(entry.at).toLocaleString(lang), person(entry.by).name));
       item.append(back);
@@ -3273,9 +3334,10 @@ async function openHistory(cardId, limit = HISTORY_PAGE) {
     items.push(more);
   } else if (items.length && !cardId && !environment?.demo) {
     const start = el('li', 'muted entry', t('historyStart'));
-    if (reachable === entries.length) start.append(button(t('backStart'), () => run(openBack(null)), 'link'));
+    if (reachable === entries.length && !noBack) start.append(button(t('backStart'), () => run(openBack(null)), 'link'));
     items.push(start);
   }
+  if (noBack && items.length) items.unshift(el('li', 'muted', t('noBack', noBack)));
   $('historyList').replaceChildren(...(items.length ? items : [el('li', 'muted', t('noHistory'))]));
   openDialog($('historyDialog'), (limit > HISTORY_PAGE && firstOlder?.querySelector('button')) || $('historyDialog').querySelector('[data-close]'));
 }

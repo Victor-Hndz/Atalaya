@@ -407,9 +407,13 @@ function extensionPane(x) {
     ...(x.boards > (here ? 1 : 0) ? [el('span', 'chip', t('xBoards', x.boards))] : []),
   ]);
   const actions = el('div', 'row');
+  // En un tablero compartido con permisos, las que viajan con él son de los dueños.
+  const fixed = lockOf('extensions', x);
+  if (fixed) head.push(paragraph(fixed, 'note tone-info'));
   if (!x.problem || here) {
     const toggle = button(t(here ? 'xTurnOff' : 'xTurnOn'), () => run(toggleExtension(x, !here)), here ? '' : 'primary');
     toggle.disabled = Boolean(needs);
+    if (fixed) lock(toggle, fixed);
     toggle.dataset.main = '';
     actions.append(toggle);
   }
@@ -429,7 +433,10 @@ function extensionPane(x) {
     // Lo que su page.js enseña al estar activa (elegir carpeta, repositorio…).
     const own = fromHooks('guide').find(([name]) => name === x.name)?.[1];
     if (own) parts.push(paneSection(own.title, ...own.nodes));
-    parts.push(settingsForm(x));
+    const settings = settingsForm(x);
+    if (fixed) for (const node of settings.querySelectorAll('input, textarea, button')) node.disabled = true;
+    settings.classList.toggle('read-only', Boolean(fixed));
+    parts.push(settings);
   }
   return parts;
 }

@@ -246,6 +246,11 @@ export interface ExtensionServer {
   validateEpic?(epic: Epic, input: any, ctx: ServerContext): void;
   /** Inside every write of the board, except undo, redo and foreign ones. It may touch and change more. */
   onChange?(changes: Change[], ctx: ServerContext): void;
+  /**
+   * Before every write is saved, undo and import too: the reason why this person may not make it (403), or nothing. `share` answers here
+   * for the boards with permissions. A task that is refused stops without a line in the log.
+   */
+  refuses?(entry: Partial<Entry> & { changes: (Change & { after: any })[] }, ctx: ServerContext): string;
   /** After each saved write. */
   onCommit?(entry: Entry, ctx: ServerContext): void;
   /** What the page gets as `ctx.view`. */
@@ -314,6 +319,12 @@ export interface ExtensionPage {
   blocked?(text: string, ctx: PageContext): string;
   /** What to add to an entry of the history, next to who wrote it. */
   history?(entry: Entry, ctx: PageContext): Node[] | null | undefined;
+  /**
+   * Why this person cannot change something, or '' if they can: the page turns off its buttons and shows the reason. `kind`: card, epic,
+   * board, columns, catalogs, extensions or back (to an earlier moment); `what`: which one, if it is about one. It only shows it: what
+   * refuses is `refuses` in server.js.
+   */
+  locked?(kind: string, what: any, ctx: PageContext): string;
   /** A warning for whoever is about to share the board, or '' if there is nothing to say. */
   sharing?(ctx: PageContext): string;
   guide?(ctx: PageContext): { title: string; nodes: Node[] } | null | undefined;

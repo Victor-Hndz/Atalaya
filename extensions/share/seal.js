@@ -6,21 +6,22 @@
 const crypto = require('node:crypto');
 
 const FORMAT = 2;
-const CODE = /atalaya:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}):([\w-]{43})(?![\w-])(?::([0-9A-HJKMNP-TV-Z]{16})(?![\w-]))?/;
+const CODE = /atalaya:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}):([\w-]{43})(?![\w-])(?::([0-9A-HJKMNP-TV-Z]{16})(?![\w-])(?::(owner)(?![\w-]))?)?/;
 
 const newKey = () => crypto.randomBytes(32).toString('base64url');
-// print: la huella de quien invita (sign.js). La 2.2.1 lee el código igual, sin ella.
-const codeOf = (id, key, print = '') => `atalaya:${id}:${key}${print && `:${print}`}`;
+// print: la huella de quien invita (sign.js) o, en un tablero con permisos (owner), la de su primer dueño. La 2.2.1 lee el código igual, sin ella.
+const codeOf = (id, key, print = '', owner = false) => `atalaya:${id}:${key}${print && `:${print}`}${owner ? ':owner' : ''}`;
 // El código, venga solo o dentro de la invitación entera.
 function readCode(text) {
-  const [, id, key, print = ''] = CODE.exec(String(text ?? '')) ?? [];
-  return id ? { id, key, print } : null;
+  const [, id, key, print = '', owner] = CODE.exec(String(text ?? '')) ?? [];
+  return id ? { id, key, print, owner: owner ? print : '' } : null;
 }
 
-// what (journal, presence, share) y el id del tablero van atados a cada pieza: no vale en otro sitio.
-function boxOf(id, key) {
+// what (journal, presence, share) y el id del tablero van atados a cada pieza: no vale en otro sitio. Con permisos, también la huella del
+// primer dueño: así no lo abre una versión que no los conoce, ni sirve una invitación que diga otro dueño o ninguno.
+function boxOf(id, key, owner = '') {
   const secret = Buffer.from(key, 'base64url');
-  const bind = (what) => Buffer.from(`${id}/${what}`);
+  const bind = (what) => Buffer.from([id, what, owner].filter(Boolean).join('/'));
   return {
     seal(what, value) {
       const iv = crypto.randomBytes(12);
