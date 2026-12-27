@@ -46,6 +46,39 @@ test('every link to a page, a section, an image or a file of the repository exis
   }
 });
 
+test('search engines get one address per page, the same everywhere, and every page is in the sitemap', () => {
+  const { homepage } = require('../package.json');
+  const listed = all(html('sitemap.xml'), /<loc>([^<]+)<\/loc>/g);
+  const seen = [];
+  for (const lang of Object.keys(LANGS)) {
+    for (const page of Object.keys(PAGES)) {
+      const text = html(`${lang}/${page}.html`);
+      const own = all(text, /<link rel="canonical" href="([^"]+)">/g);
+      assert.equal(own.length, 1, page);
+      seen.push(own[0]);
+      assert.deepEqual(all(text, /property="og:url" content="([^"]+)"/g), own);
+      const others = Object.fromEntries([...text.matchAll(/hreflang="([^"]+)" href="(https:[^"]+)"/g)].map(([, l, href]) => [l, href]));
+      assert.deepEqual(Object.keys(others).sort(), ['en', 'es', 'x-default'], page);
+      assert.equal(others[lang], own[0]);
+      for (const href of Object.values(others)) assert.ok(fs.existsSync(path.join(out, href.replace(homepage, ''), href.endsWith('/') ? 'index.html' : '')), href);
+      const [, title, description] = /<title>([^<]+)<\/title>\n<meta name="description" content="([^"]+)">/.exec(text);
+      // Lo que Google enseña sin cortar, más o menos.
+      assert.ok(title.length <= 70 && description.length <= 180, `${lang}/${page}: ${title.length}, ${description.length}`);
+    }
+    const about = JSON.parse(all(html(`${lang}/index.html`), /<script type="application\/ld\+json">(.+?)<\/script>/g)[0]);
+    assert.deepEqual([about['@type'], about.softwareVersion, about.offers.price], ['SoftwareApplication', version, 0]);
+    for (const image of [about.image, about.screenshot]) assert.ok(fs.existsSync(path.join(out, image.replace(homepage, ''))), image);
+  }
+  assert.deepEqual(listed.sort(), seen.sort());
+  assert.equal(new Set(seen).size, seen.length);
+  for (const file of ['index.html', '404.html']) {
+    assert.doesNotMatch(html(file), /\{\{|undefined/, file);
+    for (const link of all(html(file), /(?:href|src)="([^"]+)"/g)) assert.ok(fs.existsSync(path.join(out, link.replace(homepage, '').replace(new URL(homepage).pathname, ''))), `${file}: ${link}`);
+  }
+  // Se enseña en cualquier dirección: un enlace que no empiece por la raíz no llevaría a ningún sitio.
+  for (const link of all(html('404.html'), /(?:href|src)="([^"]+)"/g)) assert.ok(link.startsWith(new URL(homepage).pathname), link);
+});
+
 test('the demo of the web is the page of Atalaya with the rules of the board, and nothing of a server', async () => {
   const vm = require('node:vm');
   for (const lang of Object.keys(LANGS)) {
@@ -126,7 +159,7 @@ test('the web loads nothing from other servers, and each font comes with its lic
   assert.ok(files.length);
   for (const file of files) assert.ok(!/^(https?:)?\/\//.test(file) && fs.existsSync(path.join(out, file)), file);
   for (const font of files.filter((f) => f.startsWith('fonts/'))) assert.match(html(font.replace('.woff2', '-OFL.txt')), /SIL Open Font License/, font);
-  for (const lang of Object.keys(LANGS)) for (const page of Object.keys(PAGES)) assert.doesNotMatch(html(`${lang}/${page}.html`), /<script(?! src="\.\.\/web\.js"><\/script>)|<link rel="stylesheet" href="http|<img src="http/, page);
+  for (const lang of Object.keys(LANGS)) for (const page of Object.keys(PAGES)) assert.doesNotMatch(html(`${lang}/${page}.html`), /<script(?! src="\.\.\/web\.js"><\/script>| type="application\/ld\+json">)|<link rel="stylesheet" href="http|<img src="http/, page);
 });
 
 test('every link of the application to the web leads to one of its sections', () => {
