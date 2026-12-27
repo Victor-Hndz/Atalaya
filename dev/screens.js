@@ -120,8 +120,11 @@ const GROUPS = {
   },
   Extensiones: {
     'extensiones: lista': 'openExtensions();',
-    'extensiones: instalar otra': `catalog.git.origin = { source: 'https://github.com/ana/git', repo: 'ana/git', commit: 'a1b2c3d4' }; openExtensions(INSTALL);`,
+    'extensiones: instalar una del catálogo': 'openExtensions(INSTALL);',
+    'extensiones: permitir otras': `openExtensions(INSTALL); allowOthers(true);`,
+    'extensiones: instalar otra': `catalog.git.origin = { source: 'https://github.com/ana/git', repo: 'ana/git', commit: 'a1b2c3d4' }; othersAllowed = true; openExtensions(INSTALL);`,
     'extensiones: antes de instalar': INSTALLING(''),
+    'extensiones: antes de instalar una revisada': INSTALLING('reviewed: true'),
     'extensiones: antes de actualizar, toca algo nuevo': INSTALLING("installed: { repo: 'ana/marcas', commit: '99887766', key: '' }, touched: { ...touches, sites: null }, touches: { ...touches, programs: { what: ['git'], undeclared: ['powershell'] }, folders: { what: [], undeclared: [''] }, hidden: ['server.js'] }"),
     'extensiones: antes de actualizar, la publica otra persona': INSTALLING("changed: true, key: 'f0e1d2c3b4a59687', installed: { repo: 'luis/marcas', commit: '99887766', key: '' }"),
     'extensiones: una que no funciona y una obsoleta': `brokenExtensions = [{ name: 'vieja', version: '0.3.0', author: 'Ana', atalaya: '>=1.0.0 <2.0.0', boards: 1, programs: [], how: {}, origin: { source: 'https://github.com/ana/vieja', repo: 'ana/vieja', commit: 'a1b2c3d4' }, problem: 'extension vieja needs Atalaya >=1.0.0 <2.0.0' }];
@@ -271,7 +274,10 @@ const BRIEFS = {
   'diagnóstico: el disco sin cifrar': 'Lo que dice en Windows, en Mac y en Linux si el disco no va cifrado, y cuando no se puede saber. En un equipo sale solo uno. Mira que se entienda qué hacer.',
   'diagnóstico: un tablero no se puede leer': 'Se abre solo al entrar cuando el fichero de un tablero está roto. Mira que quede claro qué copiar y dónde, y que las rutas largas no se salgan.',
   'extensiones: lista': 'A la izquierda, las que hay; a la derecha, la ficha de la elegida. Activa y desactiva alguna.',
+  'extensiones: instalar una del catálogo': 'Lo que sale de entrada: solo la dirección de una revisada, y la casilla para permitir otras.',
+  'extensiones: permitir otras': 'Al marcar la casilla avisa del riesgo. Si cancelas, tiene que quedarse sin marcar.',
   'extensiones: instalar otra': 'Instalar desde GitHub, una carpeta o un .zip, y buscar cambios en las ya instaladas.',
+  'extensiones: antes de instalar una revisada': 'Igual que la otra, pero dice que alguien ha revisado esa versión.',
   'extensiones: antes de instalar': 'Qué es, de quién y qué toca su código, antes de aceptar. Tiene que quedar claro el riesgo.',
   'extensiones: antes de actualizar, toca algo nuevo': 'Lo que toca de más la versión nueva sale con «Nuevo», y lo que hace sin declararlo, con «Ojo». Tiene que entenderse sin saber programar.',
   'extensiones: antes de actualizar, la publica otra persona': 'La nueva versión viene de otro dueño: el aviso tiene que llamar la atención.',

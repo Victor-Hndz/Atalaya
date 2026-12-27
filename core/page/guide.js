@@ -36,7 +36,7 @@ const GUIDE_TEXTS = {
     gStartup: 'Abrir al encender el equipo', gMenu: 'En el menú de aplicaciones', gMenuHelp: 'Un icono de Atalaya entre tus programas. Al abrirlo se pone en marcha, si no lo estaba, y se abre en el navegador.', gStartupHelp: 'Atalaya arranca sola cuando entras en tu usuario, sin abrir ninguna ventana. Así tu IA la encuentra siempre en marcha.', gActivate: 'Activar', gActivated: 'Activado',
     gRemove: 'Quitar', gOldIcon: 'Tiene el logo anterior', gNewIcon: 'Poner el nuevo', gOther: 'Abre la Atalaya de otra carpeta', gUseThis: 'Que abra esta', gMove: 'Si mueves la carpeta de Atalaya a otro sitio, ábrela desde allí, vuelve aquí y pulsa «Que abra esta».',
     gData: 'Tus datos', gDataHelp: 'Están en {0}, aparte de la carpeta de Atalaya: puedes cambiarla por una versión nueva sin perder nada.', gCopyPath: 'Copiar la ruta', gCopies: 'Guardar una copia al día de los tableros que cambien: las 7 últimas, en «backups»',
-    gInstall: 'Instalar otra', gInstallHelp: 'Sirve para extensiones y para paquetes. Verás qué es y de quién antes de que se instale nada.', gInstallFile: 'Elegir un fichero .zip', gInstallDrop: 'O suéltalo aquí', gInstallOr: 'O desde GitHub o una carpeta', gInstallNotZip: 'Elige un fichero .zip', gInstallBig: 'El fichero pasa de 20 MB', gInstallPath: 'Para copiar una ruta en Windows: clic derecho en la carpeta o el .zip y «Copiar como ruta de acceso».', gInstallPrivate: 'Un repositorio privado se lee con tu sesión de «gh», si la tienes. Atalaya no guarda ninguna clave.', gInstallList: 'Ver las publicadas', gInstallUrl: 'Dirección en GitHub o ruta', gInstallLook: 'Ver qué es', gInstallTitle: '¿Instalar «{0}»?', gInstallAgain: '¿Actualizar «{0}»?',
+    gInstall: 'Instalar otra', gInstallHelp: 'Sirve para extensiones y para paquetes. Verás qué es y de quién antes de que se instale nada.', gInstallOnly: 'Pega la dirección de una del catálogo. Se instala la versión que alguien ha revisado, y verás qué es y de quién antes.', gOthers: 'Permitir otras extensiones', gOthersHelp: 'Para instalar las de cualquier repositorio, una carpeta o un .zip, como las de tu empresa. No las ha revisado nadie.', gOthersTitle: '¿Permitir otras extensiones?', gOthersText: 'Podrás instalar extensiones que no ha revisado nadie. Una extensión es un programa: puede leer y cambiar tus tableros y los ficheros de tu usuario. Antes de instalar cada una verás de quién es y qué toca.', gOthersOk: 'Permitirlas', gReviewed: 'Está en el catálogo, y alguien ha revisado esta misma versión.', gNotReviewed: 'Esta versión no la ha revisado nadie.', gInstallFile: 'Elegir un fichero .zip', gInstallDrop: 'O suéltalo aquí', gInstallOr: 'O desde GitHub o una carpeta', gInstallNotZip: 'Elige un fichero .zip', gInstallBig: 'El fichero pasa de 20 MB', gInstallPath: 'Para copiar una ruta en Windows: clic derecho en la carpeta o el .zip y «Copiar como ruta de acceso».', gInstallPrivate: 'Un repositorio privado se lee con tu sesión de «gh», si la tienes. Atalaya no guarda ninguna clave.', gInstallList: 'Ver las publicadas', gInstallUrl: 'Dirección en GitHub o ruta', gInstallLook: 'Ver qué es', gInstallTitle: '¿Instalar «{0}»?', gInstallAgain: '¿Actualizar «{0}»?',
     gInstallText: 'De {0}, versión {1}, {2}.', gCommit: 'commit {0}', gPrint: 'huella {0}', gInstallBrings: 'Trae estas extensiones: {0}.', gInstallTrust: 'Una extensión es un programa: puede leer y cambiar tus tableros y los ficheros de tu usuario. Sigue solo si te fías de quien la publica.', gInstallOther: 'Sustituye a la que tienes, que es de {0}.', gSigned: 'Firmada con la clave {0}.', gSignedSame: 'Firmada con la misma clave que la que tienes.', gPublisher: 'Cuidado: la que tienes la publicó otra persona. Puede haber cambiado de manos o que alguien se haga pasar por ella. Pregunta a quien te la dio antes de seguir.', xKey: 'Firma {0}',
     gInstallOk: 'Instalar', gInstalled: '«{0}» está instalada: actívala aquí cuando quieras.', pInstalled: '«{0}» está instalado: crea un tablero con él o añádelo a este.', gUpToDateExt: 'Ya tienes lo último de «{0}».', gFrom: 'De {0} · {1}', gFromFolder: 'Puesta a mano en la carpeta de extensiones', gExtUpdate: 'Buscar cambios', gExtRemove: 'Desinstalar', gExtRemoveTitle: '¿Desinstalar «{0}»?', gExtRemoveText: 'Lo que haya guardado en tus tableros se conserva, por si la instalas otra vez.',
     gUpdates: 'Actualizaciones', gUpdatesHelp: 'Si quieres, una vez al día pregunta a GitHub cuál es la última versión. No envía nada tuyo.', gUpdatesMode: 'Versiones nuevas', gUpdatesOff: 'No buscarlas', gUpdatesNotify: 'Avisarme', gUpdatesAuto: 'Instalarlas solas, con Atalaya cerrada en el navegador',
@@ -118,7 +118,7 @@ const GUIDE_TEXTS = {
     gStartup: 'Open when the computer starts', gMenu: 'In the applications menu', gMenuHelp: 'An Atalaya icon among your programs. Opening it starts Atalaya, if it was not running, and opens it in the browser.', gStartupHelp: 'Atalaya starts when you sign in to your user, with no window. That way your AI always finds it running.', gActivate: 'Enable', gActivated: 'Enabled',
     gRemove: 'Remove', gOldIcon: 'It has the old logo', gNewIcon: 'Use the new one', gOther: 'Opens the Atalaya of another folder', gUseThis: 'Make it open this one', gMove: 'If you move the Atalaya folder somewhere else, open it from there, come back here and press "Make it open this one".',
     gData: 'Your data', gDataHelp: 'It is in {0}, apart from the Atalaya folder: you can replace that folder with a new version and lose nothing.', gCopyPath: 'Copy the path', gCopies: 'Keep one copy a day of the boards that change: the last 7, in "backups"',
-    gInstall: 'Install another', gInstallHelp: 'It works for extensions and for packages. You will see what it is and whose before anything is installed.', gInstallFile: 'Choose a .zip file', gInstallDrop: 'Or drop it here', gInstallOr: 'Or from GitHub or a folder', gInstallNotZip: 'Choose a .zip file', gInstallBig: 'The file is larger than 20 MB', gInstallPath: 'To copy a path in Windows: right click on the folder or the .zip and "Copy as path".', gInstallPrivate: 'A private repository is read with your session of "gh", if you have one. Atalaya keeps no key.', gInstallList: 'See the published ones', gInstallUrl: 'Address on GitHub or path', gInstallLook: 'See what it is', gInstallTitle: 'Install "{0}"?', gInstallAgain: 'Update "{0}"?',
+    gInstall: 'Install another', gInstallHelp: 'It works for extensions and for packages. You will see what it is and whose before anything is installed.', gInstallOnly: 'Paste the address of one of the catalog. The version that somebody has reviewed is installed, and you will see what it is and whose before.', gOthers: 'Allow other extensions', gOthersHelp: 'To install those of any repository, a folder or a .zip, such as the ones of your company. Nobody has reviewed them.', gOthersTitle: 'Allow other extensions?', gOthersText: 'You will be able to install extensions that nobody has reviewed. An extension is a program: it can read and change your boards and the files of your user. Before installing each one you will see whose it is and what it touches.', gOthersOk: 'Allow them', gReviewed: 'It is in the catalog, and somebody has reviewed this very version.', gNotReviewed: 'Nobody has reviewed this version.', gInstallFile: 'Choose a .zip file', gInstallDrop: 'Or drop it here', gInstallOr: 'Or from GitHub or a folder', gInstallNotZip: 'Choose a .zip file', gInstallBig: 'The file is larger than 20 MB', gInstallPath: 'To copy a path in Windows: right click on the folder or the .zip and "Copy as path".', gInstallPrivate: 'A private repository is read with your session of "gh", if you have one. Atalaya keeps no key.', gInstallList: 'See the published ones', gInstallUrl: 'Address on GitHub or path', gInstallLook: 'See what it is', gInstallTitle: 'Install "{0}"?', gInstallAgain: 'Update "{0}"?',
     gInstallText: 'From {0}, version {1}, {2}.', gCommit: 'commit {0}', gPrint: 'fingerprint {0}', gInstallBrings: 'It brings these extensions: {0}.', gInstallTrust: 'An extension is a program: it can read and change your boards and the files of your user. Go on only if you trust whoever publishes it.', gInstallOther: 'It replaces the one you have, which is from {0}.', gSigned: 'Signed with the key {0}.', gSignedSame: 'Signed with the same key as the one you have.', gPublisher: 'Careful: the one you have was published by someone else. It may have changed hands, or someone may be posing as them. Ask whoever gave it to you before going on.', xKey: 'Signature {0}',
     gInstallOk: 'Install', gInstalled: '"{0}" is installed: turn it on here when you want.', pInstalled: '"{0}" is installed: make a board with it or add it to this one.', gUpToDateExt: 'You already have the latest of "{0}".', gFrom: 'From {0} · {1}', gFromFolder: 'Put by hand in the extensions folder', gExtUpdate: 'Look for changes', gExtRemove: 'Uninstall', gExtRemoveTitle: 'Uninstall "{0}"?', gExtRemoveText: 'What it has saved in your boards is kept, in case you install it again.',
     gUpdates: 'Updates', gUpdatesHelp: 'If you want, once a day it asks GitHub which is the latest version. It sends nothing of yours.', gUpdatesMode: 'New versions', gUpdatesOff: 'Do not look for them', gUpdatesNotify: 'Tell me', gUpdatesAuto: 'Install them on their own, while Atalaya is closed in the browser',
@@ -595,10 +595,29 @@ function installPane() {
     if (!file) return;
     run(installFile(file)).finally(() => { zip.value = ''; });
   });
+  const box = Object.assign(el('input'), { type: 'checkbox', checked: othersAllowed });
+  box.addEventListener('change', () => run(allowOthers(box.checked)));
+  const label = el('label', 'check');
+  const name = el('span', '', t('gOthers'));
+  name.append(el('br'), el('small', 'muted', t('gOthersHelp')));
+  label.append(box, name);
+  const list = docsLink('extensions#community', t('gInstallList'));
+  if (!othersAllowed) return [el('h3', '', t('gInstall')), paragraph(t('gInstallOnly')), form, list, label];
   return [
     el('h3', '', t('gInstall')), paragraph(t('gInstallHelp')), drop,
-    paneSection(t('gInstallOr'), form, paragraph(t('gInstallPath'), 'muted'), paragraph(t('gInstallPrivate'), 'muted')), docsLink('extensions#community', t('gInstallList')),
+    paneSection(t('gInstallOr'), form, paragraph(t('gInstallPath'), 'muted'), paragraph(t('gInstallPrivate'), 'muted')), list, label,
   ];
+}
+
+// Las que no ha revisado nadie: se permiten a sabiendas. Las ya instaladas siguen igual en los dos casos.
+async function allowOthers(on) {
+  if (!on || await ask({ title: t('gOthersTitle'), text: t('gOthersText'), ok: t('gOthersOk'), danger: true })) {
+    prefs.otherExtensions = on;
+    savePrefs();
+    await savingPrefs;
+  }
+  await load();
+  $('extBody').querySelector('input[type=checkbox]')?.focus();
 }
 
 async function installFile(file) {
@@ -630,7 +649,7 @@ async function installExtension(source, file) {
   const touches = `${t('xTouches')}:\n${lines.map((line) => `• ${again && found.touched && !had.includes(line.text) ? `${t('xTouchesNew')} ` : ''}${line.text}`).join('\n')}`;
   const ok = await ask({
     title: t(again ? 'gInstallAgain' : 'gInstallTitle', title), ok: t(again ? 'gUpdatesNow' : 'gInstallOk'), danger: found.changed || lines.some((line) => line.care),
-    text: [found.changed && t('gPublisher'), text, [found.author && `${t('xBy', found.author)}.`, t('gInstallText', from(found), found.version || '—', t(found.repo ? 'gCommit' : 'gPrint', found.commit.slice(0, 7))), signature, brings, other].filter(Boolean).join(' '), found.deprecated && t('xDeprecated', found.deprecated), touches, `${t('xTouchesHint')} ${t('gInstallTrust')}`].filter(Boolean).join('\n\n'),
+    text: [found.changed && t('gPublisher'), text, [found.author && `${t('xBy', found.author)}.`, t('gInstallText', from(found), found.version || '—', t(found.repo ? 'gCommit' : 'gPrint', found.commit.slice(0, 7))), signature, brings, other].filter(Boolean).join(' '), found.deprecated && t('xDeprecated', found.deprecated), touches, `${t('xTouchesHint')} ${t(found.reviewed ? 'gReviewed' : 'gNotReviewed')} ${t('gInstallTrust')}`].filter(Boolean).join('\n\n'),
   });
   if (!ok) return;
   await api('POST', '/api/app/extensions', { source: found.source, commit: found.commit, file });
@@ -738,7 +757,7 @@ async function openDiagnosis() {
 
 // Las instaladas desde una dirección pueden tener cambios. Mirarlo sale a internet, así que se pide aparte.
 function newsOfExtensions() {
-  const installed = Object.values(catalog).filter((x) => x.origin?.source && x.origin.repo);
+  const installed = Object.values(catalog).filter((x) => x.origin?.source && x.origin.repo && (othersAllowed || x.origin.reviewed));
   if (!installed.length) return [];
   const result = paragraph('', 'muted');
   result.setAttribute('role', 'status');
