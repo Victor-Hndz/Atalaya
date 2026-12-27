@@ -26,22 +26,38 @@ On the board, `board.extensions.share` holds the local settings `{folder, id, ep
 
 ## Security
 
-`extensions/share/seal.js`. AES-256-GCM with a random 256-bit key per board. The key travels only in the invitation: `atalaya:<shareId>:<key>`, with the steps to join. What kind of piece it is (`journal`, `presence`, `share`) and the id of the board are bound to each box.
+`extensions/share/seal.js`. AES-256-GCM with a random 256-bit key per board. The key travels only in the invitation: `atalaya:<shareId>:<key>:<code>`, with the steps to join (`code` is who invites: see [Who signs what](#who-signs-what); earlier versions read it without that part). What kind of piece it is (`journal`, `presence`, `share`) and the id of the board are bound to each box.
 
 | Who | What they can do |
 |---|---|
 | Whoever sees the folder without the invitation: the service that syncs it, its administrators, someone with more access than they should | Read nothing. They see the name of the folder (`Atalaya - <title>`, for people to recognise it), how many computers there are, the sizes and when something changes |
 | The same, if they can also write | Nothing the others accept: a line that the key does not open is skipped. They can delete files or hide changes that have not arrived yet: each computer keeps its own journal and copies it again, and every member has the whole board |
 | Whoever has the invitation but not the folder | Nothing |
-| Whoever has both | Everything: read, change, and also sign a change as another member |
+| Whoever has both | Everything: read, change and delete. A change with the name of another member goes in too, but it shows as not signed by them |
 
-**Why the author is not signed.** Whoever is in the board can already change and delete anything in it: a signature per person would only add who to blame, and would ask for a key per person and per computer, and for deciding what to do with a computer nobody knows yet. If someone outside the group must not write, the encryption already stops them. It would make sense (Ed25519, as in `app/sign.js`) if a board ever had members with different permissions.
+### Who signs what
+
+`extensions/share/sign.js`. The key of the board is everybody's, so it does not say who wrote a line. For that, each Atalaya has an Ed25519 key, the same for all its boards, in `<data>/ext/share/identity.json`: it never leaves the computer. Each entry carries `pub` (the public key), `n` (its number among those of that key on that board), `prev` (hash of the signature before) and `sig`, which covers the id of the board and the whole entry. 2.2.1 ignores those fields.
+
+**A signature does not change the board**, only what is shown: `replay` does not look at it, so all the computers have the same board, with whatever versions and whoever they have confirmed. `whoWrote` gives `views.share.signers`, `[{print, by, name, was, state, broken}]`:
+
+| `state` | When |
+|---|---|
+| `me`, `confirmed` | This computer; a key that the person confirmed. `was`: the name they confirmed, if it is another now |
+| `unconfirmed` | It signs well, but nobody has said whose key it is. Another computer of the same person is another key |
+| `unsigned` | It never signed: an earlier version |
+| `invalid` | A signature that does not match; a line without one from a computer that already signed; a key used with two user ids; the same clock with two contents; or another key for a person and computer already confirmed |
+
+`broken`: a line of that key is missing or repeated. `print` is the code that is read aloud to confirm: 16 characters, 80 bits of the SHA-256 of the key. `POST …/ext/share/confirm {print, ok?}` writes it in `<data>/ext/share/confirmed.json`, for all the boards. Joining with an invitation confirms who invites, and writes a line with no changes, so that the others see who has joined and can confirm them. Each change of others carries in the history `signs` (codes, `unsigned` or `invalid`), and the page says what is known now. No MCP tool confirms anyone.
+
+What it does not do: stop someone from changing or deleting, or protect from who uses that person's computer. The presence is not signed.
 
 - **Taking someone out:** take away their access to the folder. If they may see it again and kept the invitation, share the board once more: a new share has a new key.
 - **Losing the key:** any member can copy the invitation again. If no computer has it, the folder cannot be read, but every member still has their own copy of the board.
 - **A computer without its key** (a partial copy of the data): `views.share.locked`. Nothing is read or written, above all nothing in plain text. Pasting the invitation (`unlock`) puts the key back.
 - **What others write is never trusted.** They may have the invitation and not use Atalaya to write. `parseLines` skips an entry with a clock that is not a date, an id that is not `T-n` or `E-n` (they end up in addresses), or a value more than 32 levels deep. `applyEntry` skips each operation on a core field that does not have its type, so the value before it stays. `materialize` only takes the kinds listed below, and cleans columns, catalogs and people. `mend` (`core/boards.js`) gives its default to a field of an extension with another type.
 - **What an extension reads with someone's session does not travel.** Its `keep` says what the board may hold of its data. `apply` passes through it what the journals bring, so an earlier version that sends more is not listened to, and nothing is written in return.
+- **The same clock twice, with different content:** its author never writes that, so one of the two is somebody else's. The same one wins on every computer whichever arrives first (`prefer` in `journal.js`); otherwise their boards would be different for ever.
 - **Clocks far ahead** (more than a day): the entry waits until its time comes, on every computer (`views.share.late`). Otherwise it would win over every change of the others for ever.
 - **Files of the folder:** only plain files are read, never a link, and `share.json` and presence only up to 1 MB. If the own journal is a link, it is removed and written again.
 - **The folder cannot be inside a git repository**, unless it is the one that holds the home folder and ignores it: `git` runs what the settings of a repository say, and those may have been written by someone else.
@@ -132,7 +148,7 @@ The server reads the shared folder every 2 seconds and appends each local write 
 
 `presence-<node>.json`: `{node, by, name, color, card, field, at, until}`. The page sends `POST …/ext/share/presence {card, field}` when a card dialog opens and on focus changes, and every 20 s while it stays open. The file is written at most every 3 s and renewed every 20 s; it expires 60 s after the last renewal. Expired files and the node itself are left out.
 
-`views.share`: `{shared, id, folder, epic, node, encrypted, locked, online, entries, late, presence, recent, private, pending, old, leaked}`. `private` are the active private extensions that are not being shared. `recent` lists cards changed by others in the last 120 s (`{by, seconds}`); what arrives when joining or starting is not marked. The page shows connected people in the header, `✎ Name` on cards being edited, a warning in a card dialog someone else edits, and a frame in the author's colour on cards changed by others.
+`views.share`: `{shared, id, folder, epic, node, encrypted, locked, online, entries, late, presence, recent, private, pending, old, leaked, signers, print}`. `private` are the active private extensions that are not being shared. `recent` lists cards changed by others in the last 120 s (`{by, seconds}`); what arrives when joining or starting is not marked. The page shows connected people in the header, `✎ Name` on cards being edited, a warning in a card dialog someone else edits, and a frame in the author's colour on cards changed by others.
 
 ## Writes on Windows
 

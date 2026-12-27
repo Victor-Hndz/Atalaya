@@ -6,14 +6,15 @@
 const crypto = require('node:crypto');
 
 const FORMAT = 2;
-const CODE = /atalaya:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}):([\w-]{43})(?![\w-])/;
+const CODE = /atalaya:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}):([\w-]{43})(?![\w-])(?::([0-9A-HJKMNP-TV-Z]{16})(?![\w-]))?/;
 
 const newKey = () => crypto.randomBytes(32).toString('base64url');
-const codeOf = (id, key) => `atalaya:${id}:${key}`;
+// print: la huella de quien invita (sign.js). La 2.2.1 lee el código igual, sin ella.
+const codeOf = (id, key, print = '') => `atalaya:${id}:${key}${print && `:${print}`}`;
 // El código, venga solo o dentro de la invitación entera.
 function readCode(text) {
-  const [, id, key] = CODE.exec(String(text ?? '')) ?? [];
-  return id ? { id, key } : null;
+  const [, id, key, print = ''] = CODE.exec(String(text ?? '')) ?? [];
+  return id ? { id, key, print } : null;
 }
 
 // what (journal, presence, share) y el id del tablero van atados a cada pieza: no vale en otro sitio.

@@ -12,6 +12,7 @@ const crypto = require('node:crypto');
 const J = require('./journal.js');
 const { findPlaces, showFolder, folderName } = require('./places.js');
 const { FORMAT, PLAIN, newKey, codeOf, readCode, boxOf } = require('./seal.js');
+const { PRINT, identityOf, signLine, checkLine, whoWrote } = require('./sign.js');
 const { isVersionable, repoOf } = require('../../core/server.js');
 
 // Segundos que dura la presencia sin renovarla, cada cuánto se renueva, el mínimo entre dos escrituras (OneDrive no llega a
@@ -50,6 +51,61 @@ function readKey(ctx, id) {
 function saveKey(ctx, id, key) {
   fs.mkdirSync(path.dirname(keyFile(ctx, id)), { recursive: true });
   fs.writeFileSync(keyFile(ctx, id), key, { mode: 0o600 });
+}
+
+// La clave con la que firma este Atalaya, la misma en todos sus tableros, y las de otras personas que esta ha confirmado, por huella.
+// Ninguna de las dos sale de este equipo.
+const identities = new Map();
+function identity(ctx) {
+  const file = path.join(ctx.dir, 'identity.json');
+  if (!identities.has(file)) {
+    let saved = null;
+    try { saved = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* la primera vez no hay */ }
+    const own = identityOf(saved);
+    if (own.jwk !== saved) {
+      fs.mkdirSync(ctx.dir, { recursive: true });
+      fs.writeFileSync(file, JSON.stringify(own.jwk), { mode: 0o600 });
+    }
+    identities.set(file, { ...own, confirmed: readConfirmed(ctx), changes: 0 });
+  }
+  return identities.get(file);
+}
+const confirmedFile = (ctx) => path.join(ctx.dir, 'confirmed.json');
+function readConfirmed(ctx) {
+  try { return { ...JSON.parse(fs.readFileSync(confirmedFile(ctx), 'utf8')) }; } catch { return {}; }
+}
+// who: { by, name }, o null para quitarla.
+function confirm(ctx, print, who) {
+  const own = identity(ctx);
+  if (who) own.confirmed[print] = who;
+  else delete own.confirmed[print];
+  own.changes++;
+  ctx.writeJson(confirmedFile(ctx), own.confirmed);
+}
+
+// La invitación llega de la mano de quien invita y lleva su huella: queda confirmado. Su nombre se sabrá al leer lo que firme.
+function trust(ctx, print) {
+  const own = identity(ctx);
+  if (print && print !== own.print && !own.confirmed[print]) confirm(ctx, print, { by: '', name: '' });
+}
+
+// Quién ha escrito en el tablero y de quién es cada línea. Cada firma se comprueba una vez.
+// ponytail: comprobar 10.000 líneas al abrir tarda cerca de un segundo; si pesa, guardar las ya comprobadas.
+function writersOf(ctx, rt) {
+  const own = identity(ctx);
+  const version = `${rt.entries.size} ${rt.clashes.size} ${own.changes}`;
+  if (rt.writers?.version !== version) {
+    const check = (entry) => {
+      if (!rt.checked.has(entry)) rt.checked.set(entry, checkLine(rt.id, entry));
+      return rt.checked.get(entry);
+    };
+    rt.writers = { version, ...whoWrote([...rt.entries.values()], { check, clashes: rt.clashes, me: own.print, confirmed: own.confirmed }) };
+    // Quien invitó se confirmó por la huella de la invitación, antes de saber su nombre.
+    const named = rt.writers.signers.filter((s) => s.by && own.confirmed[s.print]?.by === '');
+    for (const s of named) confirm(ctx, s.print, { by: s.by, name: s.name });
+    if (named.length) return writersOf(ctx, rt);
+  }
+  return rt.writers;
 }
 
 function shareDir(rt) {
@@ -111,12 +167,13 @@ function readJournal(rt, file, own, now) {
     rt.offsets.set(file, offset);
     for (const entry of read.entries) {
       if (own) rt.mirrored.add(entry.hlc);
-      if (rt.entries.has(entry.hlc)) continue;
-      if (isLate(entry, now)) rt.later.set(entry.hlc, entry);
-      else {
-        rt.entries.set(entry.hlc, entry);
-        fresh++;
-      }
+      const list = isLate(entry, now) ? rt.later : rt.entries;
+      const known = list.get(entry.hlc);
+      if (known && same(known, entry)) continue;
+      if (known) rt.clashes.add(entry.hlc);
+      if (known && J.prefer(known, entry) === known) continue;
+      list.set(entry.hlc, entry);
+      if (list === rt.entries) fresh++;
     }
   }
   return fresh;
@@ -165,6 +222,8 @@ function runtimeOf(ctx) {
     // locked: va cifrado y falta la clave. No se lee ni se escribe nada; sobre todo, nada sin cifrar.
     id, folder, epic, node, key, box, locked: Boolean(encrypted) && !key, online: true, fresh: true, wrote: 0,
     master: path.join(ctx.dir, id, journalName(node)),
+    // clashes: relojes que han llegado con dos contenidos; checked: lo que dio la firma de cada entrada.
+    clashes: new Set(), checked: new WeakMap(),
     entries: new Map(), later: new Map(), offsets: new Map(), mirrored: new Set(), presence: [], recent: new Map(), mine: { card: '', field: '', until: 0 },
   };
   const now = ctx.now().getTime();
@@ -247,7 +306,10 @@ function opsOf(rt, change, hlc, unshared) {
 }
 
 function record(ctx, rt, hlc, ops, extra = {}) {
-  const entry = { v: J.FORMAT, hlc, by: ctx.user.id, person: { name: ctx.user.name, color: ctx.user.color }, next: { ...ctx.board.next }, ops, ...extra };
+  const own = identity(ctx);
+  rt.last ??= [...rt.entries.values(), ...rt.later.values()].filter((e) => e.pub === own.pub && Number.isSafeInteger(e.n)).sort((a, b) => b.n - a.n).find((e) => checkLine(rt.id, e) === own.print);
+  const entry = signLine(rt.id, { v: J.FORMAT, hlc, by: ctx.user.id, person: { name: ctx.user.name, color: ctx.user.color }, next: { ...ctx.board.next }, ops, ...extra }, own, rt.last);
+  rt.last = entry;
   ctx.appendLine(rt.master, `${JSON.stringify(entry)}\n`);
   rt.entries.set(hlc, entry);
   J.applyEntry(rt.state, entry);
@@ -304,8 +366,9 @@ function applyItem(ctx, rt, object, value) {
   const list = ctx.board[`${object.kind}s`];
   const local = list.find((x) => x.id === object.id);
   if (value === null || !inScope(rt, object.kind, value)) {
-    if (local && inScope(rt, object.kind, local)) ctx.set(object.kind, object.id, null);
-    return false;
+    if (!local || !inScope(rt, object.kind, local)) return false;
+    ctx.set(object.kind, object.id, null);
+    return true;
   }
   if (local && !inScope(rt, object.kind, local)) moveAside(ctx, rt, object.kind, local);
   const current = list.find((x) => x.id === object.id);
@@ -330,10 +393,25 @@ function apply(ctx, rt) {
   const { board: shared, objects } = J.materialize(rt.state);
   const board = ctx.board;
   const authors = [];
+  // De quién es cada cambio que entra y qué se sabe de su firma, para el historial.
+  const signs = new Set();
+  const { marks } = writersOf(ctx, rt);
+  const from = (object) => {
+    if (!object) return;
+    authors.push(object.by);
+    const mark = marks.get(object.hlc);
+    if (mark && mark !== identity(ctx).print) signs.add(mark);
+  };
+  const part = (kind) => objects.get(J.objectKey(kind, null));
   if (!rt.epic && shared.title !== undefined && !same(boardPart(shared), boardPart(board))) {
     ctx.set('board', null, { title: shared.title, mode: board.mode, archiveAfterH: shared.archiveAfterH ?? board.archiveAfterH });
+    from(part('board'));
   }
-  for (const kind of ['columns', 'catalogs']) if (shared[kind] && !same(shared[kind], board[kind])) ctx.set(kind, null, shared[kind]);
+  for (const kind of ['columns', 'catalogs']) {
+    if (!shared[kind] || same(shared[kind], board[kind])) continue;
+    ctx.set(kind, null, shared[kind]);
+    from(part(kind));
+  }
   // Lo que no viaja se queda como lo tiene este equipo.
   const unshared = unsharedOf(ctx);
   const waiting = pendingOf(ctx, rt).map((x) => x.name);
@@ -345,27 +423,33 @@ function apply(ctx, rt) {
     ...Object.fromEntries([...unshared.names, ...waiting].filter((name) => board.extensions[name]).map((name) => [name, board.extensions[name]])),
     share: board.extensions.share,
   };
-  if (extensions && !same(extensions, board.extensions)) ctx.set('extensions', null, extensions);
+  if (extensions && !same(extensions, board.extensions)) {
+    ctx.set('extensions', null, extensions);
+    from(part('extensions'));
+  }
   const items = { card: new Map(shared.cards.map((c) => [c.id, c])), epic: new Map(shared.epics.map((e) => [e.id, e])) };
   for (const object of [...objects.values()].sort((a, b) => (a.kind === 'epic' ? -1 : 0) - (b.kind === 'epic' ? -1 : 0))) {
     if (object.kind.startsWith('ext:')) {
       if (rt.epic || unshared.names.includes(object.kind.slice(4))) continue;
       // Un equipo con una versión anterior puede mandar más de lo que la extensión deja en el tablero: aquí no entra.
       const value = object.deleted ? null : ctx.keep(object.kind.slice(4), shared.ext[object.kind.slice(4)]);
-      if (!same(value, board.ext[object.kind.slice(4)])) ctx.set(object.kind, null, value);
+      if (!same(value, board.ext[object.kind.slice(4)])) {
+        ctx.set(object.kind, null, value);
+        from(object);
+      }
       continue;
     }
     if (!items[object.kind]) continue;
     const value = object.deleted ? null : omit(items[object.kind].get(object.id), unshared[object.kind]);
     // Sin valor: aún no ha llegado su creación.
     if (value === undefined || !applyItem(ctx, rt, object, value)) continue;
-    authors.push(object.by);
-    if (object.kind === 'card' && object.by !== ctx.user.id && rt.applied) rt.recent.set(object.id, { by: object.by, at: ctx.now().getTime() });
+    from(object);
+    if (value && object.kind === 'card' && object.by !== ctx.user.id && rt.applied) rt.recent.set(object.id, { by: object.by, at: ctx.now().getTime() });
   }
   if (rt.epic) repairRest(ctx);
   for (const prefix of ['T', 'E']) board.next[prefix] = Math.max(board.next[prefix], shared.next[prefix]);
   Object.assign(board.people, shared.people);
-  ctx.commit({ via: 'share', foreign: true, by: authors.at(-1) ?? ctx.user.id });
+  ctx.commit({ via: 'share', foreign: true, by: authors.at(-1) ?? ctx.user.id, ...(signs.size && { signs: [...signs] }) });
   // Lo que llega al unirse o al arrancar no se resalta: solo los cambios que llegan después.
   rt.applied = true;
 }
@@ -534,6 +618,8 @@ module.exports = {
       // Cambios de un equipo con la fecha adelantada, que esperan.
       late: rt.later.size,
       leaked: !rt.locked && leaked(ctx, rt),
+      // Quién ha escrito en el tablero: con qué clave firma y si esta persona la ha confirmado.
+      signers: rt.locked ? [] : writersOf(ctx, rt).signers, print: identity(ctx).print,
       recent: Object.fromEntries([...rt.recent].map(([id, mark]) => [id, { by: mark.by, seconds: Math.max(0, RECENT_S - Math.round((now - mark.at) / 1000)) }])),
     };
   },
@@ -610,6 +696,7 @@ module.exports = {
       if (!fileStat(file)) throw ctx.error(`shared board not found: ${rt.id}`, 404);
       try { boxOf(rt.id, code.key).open('share', readSmall(file)); } catch { throw ctx.error('the invitation does not open that board: ask for it again'); }
       saveKey(ctx, rt.id, code.key);
+      trust(ctx, code.print);
       runtimes.delete(ctx.board);
       const open = runtimeOf(ctx);
       const hlc = J.tick(open.state.clock, ctx.now().getTime(), open.node);
@@ -619,10 +706,22 @@ module.exports = {
       syncBoard(ctx);
       return { share: ctx.board.extensions.share };
     },
+    // Confirma que una clave es de quien dice (o lo retira, con ok: false), tras comparar su código con esa persona. Solo cambia lo que
+    // enseña este equipo, en todos sus tableros.
+    'POST confirm': (ctx) => {
+      const rt = sharedRuntime(ctx);
+      const { print, ok = true } = ctx.body;
+      const found = !rt.locked && PRINT.test(String(print)) && writersOf(ctx, rt).signers.find((s) => s.print === print);
+      if (!found) throw ctx.error('nobody signs with that code on this board', 404);
+      if (found.state === 'me') throw ctx.error('that code is yours', 409);
+      confirm(ctx, print, ok === false ? null : { by: found.by, name: found.name });
+      ctx.notify();
+      return { signers: writersOf(ctx, rt).signers };
+    },
     // El código de la invitación, para dársela a otra persona: con él y la carpeta se lee y se cambia todo. Vacío si no va cifrado.
     'GET invite': (ctx) => {
       const rt = sharedRuntime(ctx);
-      return { code: rt.key ? codeOf(rt.id, rt.key) : '' };
+      return { code: rt.key ? codeOf(rt.id, rt.key, identity(ctx).print) : '' };
     },
     // Unirse desde un tablero vacío: con la invitación (busca sola la carpeta, salvo que se diga cuál) o, a uno sin cifrar de una
     // versión anterior, con su carpeta y su id.
@@ -647,11 +746,15 @@ module.exports = {
       if (code) {
         try { info = boxOf(id, code.key).open('share', info); } catch { throw ctx.error('the invitation does not open that board: ask for it again'); }
         saveKey(ctx, id, code.key);
+        trust(ctx, code.print);
       }
       const epic = /^E-\d{1,9}$/.test(string(info.epic)) ? info.epic : '';
       if (info.epic && !epic) throw ctx.error(`shared board not found: ${id}`, 404);
       setShare(ctx, { folder, id, epic, ...(code && { encrypted: true }), private: [] }, string(info.title) || ctx.board.title);
       syncBoard(ctx);
+      // Una línea sin cambios, solo firmada: así los demás ven quién se ha unido y pueden confirmarlo antes de que escriba nada.
+      const rt = sharedRuntime(ctx);
+      if (!rt.last) record(ctx, rt, J.tick(rt.state.clock, ctx.now().getTime(), rt.node), []);
       return { share: ctx.board.extensions.share };
     },
     // Comparte también una extensión privada: su nombre, sus ajustes y sus datos van a la carpeta. No tiene vuelta atrás: lo que

@@ -3255,6 +3255,7 @@ async function openHistory(cardId, limit = HISTORY_PAGE) {
     if (entry.undoes || entry.redoes) who.append(el('span', 'chip t3', t(entry.undoes ? 'undoes' : 'redoes')));
     if (entry.back) who.append(el('span', 'chip t3', t('backChip')));
     if (undone.has(entry.id)) who.append(el('span', 'chip', t('wasUndone')));
+    who.append(...fromHooks('history', entry).flatMap(([, nodes]) => nodes ?? []));
     item.title = new Date(entry.at).toLocaleString(lang);
     item.append(who, ...entry.changes.map((c) => L.describeChange(c, ctx)).filter(Boolean).map((text) => el('div', 'change', text)));
     if (i && i < reachable) {
