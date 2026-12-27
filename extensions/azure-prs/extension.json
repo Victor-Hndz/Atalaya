@@ -24,7 +24,7 @@
     "projects": {
       "type": "list",
       "label": { "es": "Proyectos", "en": "Projects" },
-      "help": { "es": "Donde busca «Buscar en Azure».", "en": "Where \"Search Azure\" looks." }
+      "help": { "es": "Donde busca «Buscar en Azure». En un tablero compartido, los únicos que se leen.", "en": "Where \"Search Azure\" looks. On a shared board, the only ones that are read." }
     },
     "user": {
       "type": "text", "private": true,

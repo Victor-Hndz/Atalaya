@@ -450,6 +450,54 @@ test('on a shared board, a PR of a project that is not in the settings is not re
   assert.throws(() => validateCard({ prs: ['PR-9', 'PR-10'], workItems: [] }, {}, ctx), /PR not linked: PR-10/);
 });
 
+test('on a shared board, nothing is read or linked until its projects are chosen, and then only from them', async () => {
+  const calls = [];
+  // Los demás tableros del fichero también se leen: solo cuentan las de este.
+  const own = () => calls.filter((l) => /\b555\b|features%2Fown/.test(l));
+  az = recorded({ status: 'active' }, calls);
+  const b = await newBoard();
+  await call('POST', b.url('/ext/azure-prs/prs'), { number: 555 });
+  await call('POST', b.url('/ext/azure-prs/sync'));
+  const { card } = (await call('POST', b.url('/cards'), { title: 'x', prs: ['PR-555'], commit: 'abcdef123', branch: 'features/own' })).body;
+  assert.equal((await b.board()).views['azure-prs'].needsProjects, false);
+
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-prs-shared-'));
+  const { extensions } = (await b.board()).board;
+  assert.equal((await call('PUT', b.url('/extensions'), { ...extensions, share: {} })).status, 200);
+  assert.equal((await call('POST', b.url('/ext/share/start'), { folder })).status, 200);
+  const shared = (await b.board()).board.extensions.share;
+  const choose = (projects) => call('PUT', b.url('/extensions'), { git: {}, share: shared, 'azure-prs': { projects } });
+  calls.length = 0;
+  const before = (await b.board()).board;
+  await server.runTasks('azure-prs');
+  assert.match((await call('POST', b.url('/ext/azure-prs/sync'))).body.error, /choose the projects/);
+  assert.match((await call('POST', b.url('/ext/azure-prs/prs'), { number: 6 })).body.error, /choose the projects/);
+  assert.match((await call('POST', b.url('/ext/azure-prs/link'), { card: card.id, workItem: { id: 7, project: 'Sales', title: 'Secreto' } })).body.error, /choose the projects/);
+  assert.deepEqual(own(), []);
+  assert.deepEqual((await b.board()).board.ext, before.ext, 'and no error is written for the others');
+  assert.equal((await b.board()).views['azure-prs'].needsProjects, true);
+
+  assert.equal((await choose(['Support'])).status, 200);
+  assert.match((await call('POST', b.url('/ext/azure-prs/link'), { card: card.id, workItem: { id: 7, project: 'Sales', title: 'Secreto' } })).body.error, /not one of those/);
+  await call('POST', b.url('/ext/azure-prs/sync'));
+  assert.ok(!own().some((l) => l.includes('/commits?')), 'nor are the commits of a card looked for in the repository of another project');
+  assert.equal((await choose(['sales'])).status, 200);
+  assert.equal((await call('POST', b.url('/ext/azure-prs/link'), { card: card.id, workItem: { id: 7, project: 'Sales' } })).status, 200);
+  await call('POST', b.url('/ext/azure-prs/sync'));
+  assert.ok(own().some((l) => l.includes('/commits?')));
+  assert.equal((await b.board()).board.ext['azure-prs'].prs[0].error, '');
+  await call('POST', b.url('/ext/share/stop'), {});
+  fs.rmSync(folder, { recursive: true, force: true });
+});
+
+test('the project of the address of a repository, without being fooled by it', () => {
+  for (const [url, project] of [
+    ['https://dev.azure.com/org/Sales/_git/Shop/pullrequest/1', 'Sales'], ['https://dev.azure.com/org/_git/Sales', 'Sales'], ['https://dev.azure.com/org/My%20Team/_apis/git/repositories/Shop', 'My Team'],
+    ['https://org.visualstudio.com/DefaultCollection/Sales/_git/Shop', 'Sales'], ['https://org.visualstudio.com/_git/Sales', 'Sales'],
+    ['https://dev.azure.com/org/Sales/../Secret/_git/Shop', ''], ['https://dev.azure.com/org/Secret/_git/x/../../../Sales/_git/Shop', ''], ['https://dev.azure.com/org/Secret?/_git/Shop', ''], ['nada', ''], ['', ''],
+  ]) assert.equal(prs.projectIn(url), project, url);
+});
+
 // Lo que un tablero importado o compartido puede traer, y az no debe recibir.
 test('what a board says never gets out of its quotes, nor is read from a file, in the az command', () => {
   const good = ['rest', '--url', 'https://dev.azure.com/o/_apis?v=features%2Fx&$top=5', '--organization', 'https://acme.visualstudio.com'];

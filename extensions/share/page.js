@@ -231,7 +231,8 @@
     const row = ctx.el('div', 'row');
     row.append(ctx.el('span', 'spacer'), start);
     panel.replaceChildren(...(join.open ? [join] : []), place.node, field(ctx, tx(ctx, 'scope'), scope),
-      ...(going.length ? [ctx.el('p', 'muted', tx(ctx, 'extGo', going.map(ctx.extTitle).join(', ')))] : []), ...(hidden.length ? [extras] : []), row, ...(join.open ? [] : [join]));
+      ...(going.length ? [ctx.el('p', 'muted', tx(ctx, 'extGo', going.map(ctx.extTitle).join(', ')))] : []),
+      ...ctx.sharingNotes().map((text) => ctx.el('p', 'note tone-warn', text)), ...(hidden.length ? [extras] : []), row, ...(join.open ? [] : [join]));
   }
 
   // Lo que falta para que entren los demás: darles acceso a la carpeta y decirles cómo unirse.
