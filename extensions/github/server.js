@@ -8,7 +8,8 @@
 //
 // Mueve por rol, solo hacia delante y una vez por cada cambio de estado, para no pelearse con quien la mueva después a mano:
 // borrador → doing; abierta → in-review; todas fusionadas → merged, o done si no hay esa columna.
-// Bloquea con la marca [#5] si falla la CI, hay conflictos o se cierra sin fusionar; un bloqueo puesto a mano nunca se toca.
+// Bloquea con la marca [#5] si falla la CI, hay conflictos o se cierra sin fusionar; un bloqueo puesto a mano nunca se toca. El motivo va
+// al tablero sin nombres ni idioma, porque en uno compartido lo leen todos: page.js lo traduce y le añade qué falla.
 
 const { execFile } = require('node:child_process');
 
@@ -18,10 +19,7 @@ const PR_FIELDS = 'number,title,state,isDraft,isCrossRepository,url,headRefName,
 const RUN_FIELDS = 'databaseId,workflowName,displayTitle,status,conclusion,url,createdAt';
 const BAD = ['FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE', 'ACTION_REQUIRED', 'ERROR'];
 const REPO = /^(?:https?:\/\/github\.com\/|git@github\.com:)?(\w[\w.-]*\/[\w.-]+?)(?:\.git)?\/?$/;
-const TEXTS = {
-  es: { failing: 'falla la CI: {0}', conflicts: 'tiene conflictos con {0}', closed: 'cerrada sin fusionar' },
-  en: { failing: 'CI fails: {0}', conflicts: 'has conflicts with {0}', closed: 'closed without merging' },
-};
+const PROBLEMS = ['CI fails', 'merge conflicts', 'closed without merging'];
 
 function runGh(args) {
   return new Promise((ok, ko) => {
@@ -59,19 +57,17 @@ function belongs(card, pr) {
   return (Boolean(card.branch) && card.branch === pr.branch && pr.branch !== pr.base) || mentions(pr.title, card.id) || mentions(pr.branch, card.id);
 }
 
-function problemOf(prs, texts) {
-  const say = (pr, key, value = '') => `[${pr.key}] ${texts[key].replace('{0}', value)}`;
+function problemOf(prs) {
   for (const pr of prs.filter((p) => p.state === 'OPEN')) {
-    if (pr.checks.failed.length) return say(pr, 'failing', pr.checks.failed.map((c) => c.name).join(', '));
-    if (pr.conflicts) return say(pr, 'conflicts', pr.base);
+    if (pr.checks.failed.length) return `[${pr.key}] ${PROBLEMS[0]}`;
+    if (pr.conflicts) return `[${pr.key}] ${PROBLEMS[1]}`;
   }
-  return prs.length && prs.every((p) => p.state === 'CLOSED') ? say(prs[0], 'closed') : '';
+  return prs.length && prs.every((p) => p.state === 'CLOSED') ? `[${prs[0].key}] ${PROBLEMS[2]}` : '';
 }
 
 // Enlaza, mueve y bloquea las tarjetas según sus PRs. Devuelve lo que ha hecho.
 function apply(ctx, prs) {
   const done = [];
-  const texts = TEXTS[ctx.lang] ?? TEXTS.en;
   const applied = { ...ctx.data().applied };
   for (const card of ctx.board.cards) {
     const found = prs.filter((pr) => !card.pulls.includes(pr.key) && belongs(card, pr)).map((pr) => pr.key);
@@ -93,9 +89,11 @@ function apply(ctx, prs) {
         done.push(`${card.id} → ${target.name}`);
       }
     }
-    const problem = problemOf(own, texts);
+    const problem = problemOf(own);
     const mine = /^\[#\d+\] /.test(card.blocked);
-    if (card.blocked !== problem && (mine || (problem && !card.blocked))) {
+    // En un tablero compartido, el texto de una versión anterior se deja: cambiarlo sería pelearse con el equipo que la tiene.
+    const older = mine && problem && ctx.board.mode === 'shared' && !PROBLEMS.includes(card.blocked.replace(/^\[#\d+\] /, ''));
+    if (card.blocked !== problem && !older && (mine || (problem && !card.blocked))) {
       ctx.touch('card', card.id);
       card.blocked = problem;
       done.push(problem ? `${card.id} ${problem}` : `${card.id} ✓`);

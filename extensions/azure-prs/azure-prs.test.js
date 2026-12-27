@@ -140,12 +140,13 @@ async function newBoard() {
   assert.equal((await call('PUT', `/api/boards/${id}/extensions`, { git: {}, 'azure-prs': { production: 'prod' } })).status, 200);
   const url = (rest = '') => `/api/boards/${id}${rest}`;
   const board = async () => (await call('GET', url())).body;
+  const view = async () => (await board()).views['azure-prs'];
   const card = async (cardId) => (await board()).board.cards.find((c) => c.id === cardId);
   const columnOf = async (cardId) => {
     const b = (await board()).board;
     return b.columns.find((c) => c.id === b.cards.find((x) => x.id === cardId).column).role;
   };
-  return { id, url, board, card, columnOf };
+  return { id, url, board, view, card, columnOf };
 }
 
 before(async () => {
@@ -221,10 +222,11 @@ test('the PR blocks its cards for conflicts, policies or a failed deployment, an
   assert.equal((await b.card(manual.id)).blocked, 'waiting for the OK in production');
   az = recorded({ status: 'active', policies: [{ status: 'rejected', configuration: { isBlocking: true, type: { displayName: 'Build' } } }] });
   await call('POST', b.url('/ext/azure-prs/sync'));
-  assert.equal((await b.card(a.id)).blocked, '[PR-1] policy "Build" fails');
+  assert.equal((await b.card(a.id)).blocked, '[PR-1] a policy fails');
   az = recorded({ builds: BUILDS.slice(1, 2) });
   await call('POST', b.url('/ext/azure-prs/sync'));
-  assert.equal((await b.card(a.id)).blocked, '[PR-1] deployment test-Web.App-11.0.9 failed');
+  assert.equal((await b.card(a.id)).blocked, '[PR-1] a deployment failed');
+  assert.deepEqual((await b.view()).prs[0].failed, ['test-Web.App-11.0.9'], 'which one is only in the view');
   az = recorded({ builds: [{ ...BUILDS[1], id: 7, sourceBranch: 'refs/tags/test-Web.App-11.0.10', result: 'succeeded', finishTime: '2026-12-03T11:00:00Z' }] });
   await call('POST', b.url('/ext/azure-prs/sync'));
   assert.equal((await b.card(a.id)).blocked, '');
@@ -269,23 +271,19 @@ test('pushed commits: looked up in the PRs and in the remote branch of the card;
   assert.equal(calls.filter((l) => l.includes('features%2Fx')).length, 0);
 });
 
-test('the read time is in the view right after each read, and saved with the PR when the read changed something', async () => {
+test('each read sets its time in the view and writes nothing on the board', async () => {
   const b = await newBoard();
   az = recorded({ status: 'active' });
   await call('POST', b.url('/ext/azure-prs/prs'), { number: 4 });
   await call('POST', b.url('/ext/azure-prs/sync'));
-  const first = await b.board();
-  const saved = first.board.ext['azure-prs'].prs[0].syncedAt;
-  assert.ok(saved);
-  assert.ok(first.views['azure-prs'].syncedAt['PR-4'] >= saved);
-  assert.equal(first.views['azure-prs'].syncing, false);
+  const first = await b.view();
+  assert.ok(first.prs[0].syncedAt);
+  assert.equal(first.syncing, false);
   const entries = (await call('GET', b.url('/history'))).body.entries.length;
   await new Promise((ok) => setTimeout(ok, 5));
   await call('POST', b.url('/ext/azure-prs/sync'));
-  const second = await b.board();
   assert.equal((await call('GET', b.url('/history'))).body.entries.length, entries, 'a read without changes writes nothing');
-  assert.equal(second.board.ext['azure-prs'].prs[0].syncedAt, saved);
-  assert.ok(second.views['azure-prs'].syncedAt['PR-4'] > first.views['azure-prs'].syncedAt['PR-4']);
+  assert.ok((await b.view()).prs[0].syncedAt > first.prs[0].syncedAt);
 });
 
 test('a PR linked while another is being read is read too', async () => {
@@ -294,8 +292,7 @@ test('a PR linked while another is being read is read too', async () => {
   await call('POST', b.url('/ext/azure-prs/prs'), { number: 1 });
   await call('POST', b.url('/ext/azure-prs/prs'), { number: 2 });
   await call('POST', b.url('/ext/azure-prs/sync'));
-  const { board } = await b.board();
-  assert.deepEqual(board.ext['azure-prs'].prs.map((p) => p.title), ['Feat: corrección 1', 'Feat: corrección 2']);
+  assert.deepEqual((await b.view()).prs.map((p) => p.title), ['Feat: corrección 1', 'Feat: corrección 2']);
 });
 
 // Búsqueda: mis PRs activas (creador o revisor) y mis work items abiertos por proyecto; lo demás lo contesta base.
@@ -401,7 +398,8 @@ test('from the search: link a PR or a work item to a card, and create a card fro
   assert.equal(other.body.card.type, '', 'a type that does not fit is left empty');
 
   const { board } = await b.board();
-  assert.deepEqual(board.ext['azure-prs'].workItems.find((w) => w.key === 'WI-301'), { key: 'WI-301', id: 301, project: 'Sales', title: 'Guardar el carrito', type: 'Bug', state: 'Active', url: 'https://dev.azure.com/org/Sales/_workitems/edit/301' });
+  assert.deepEqual(board.ext['azure-prs'].workItems.find((w) => w.key === 'WI-301'), { key: 'WI-301', id: 301, project: 'Sales' });
+  assert.deepEqual((await b.view()).workItems.find((w) => w.key === 'WI-301'), { key: 'WI-301', id: 301, project: 'Sales', title: 'Guardar el carrito', type: 'Bug', state: 'Active', error: '', url: 'https://dev.azure.com/org/Sales/_workitems/edit/301' });
   const { projects } = (await call('GET', b.url('/ext/azure-prs/search'))).body;
   assert.deepEqual(projects[0].prs.map((p) => [p.key, p.linked, p.cards]), [['PR-11', true, [card.id]], ['PR-12', false, []]]);
   assert.deepEqual(projects[0].workItems[0].cards, [created.body.card.id]);
@@ -432,7 +430,7 @@ test('the periodic task reads the open PRs of the boards where azure-prs is acti
   await call('POST', b.url('/ext/azure-prs/sync'));
   az = recorded({ status: 'abandoned' });
   await server.runTasks('azure-prs');
-  assert.equal((await b.board()).board.ext['azure-prs'].prs[0].status, 'abandoned');
+  assert.equal((await b.view()).prs[0].status, 'abandoned');
 });
 
 test('on a shared board, a PR of a project that is not in the settings is not read: another member may have linked it', async () => {
@@ -485,7 +483,7 @@ test('on a shared board, nothing is read or linked until its projects are chosen
   assert.equal((await call('POST', b.url('/ext/azure-prs/link'), { card: card.id, workItem: { id: 7, project: 'Sales' } })).status, 200);
   await call('POST', b.url('/ext/azure-prs/sync'));
   assert.ok(own().some((l) => l.includes('/commits?')));
-  assert.equal((await b.board()).board.ext['azure-prs'].prs[0].error, '');
+  assert.equal((await b.view()).prs[0].error, '');
   await call('POST', b.url('/ext/share/stop'), {});
   fs.rmSync(folder, { recursive: true, force: true });
 });

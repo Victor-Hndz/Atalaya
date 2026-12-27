@@ -263,7 +263,7 @@
       `${name} (${s.from === s.to ? s.from : `${s.from} → ${s.to}`}) · ${hours(ctx, s.hours)} h ${tx(ctx, 'clockH')}`,
       ...s.cards.map((c) => `- ${c.id} ${c.title}${c.hours ? ` · ${hours(ctx, c.hours)} h` : ''}${c.steps.length ? ` · ${c.steps.map((x) => columns[x.column] ?? x.column).join(' → ')}` : ''}`),
       s.done.length ? `${tx(ctx, 'done')}: ${s.done.join(', ')}` : '',
-      s.blocked.length ? `${tx(ctx, 'blocked')}: ${s.blocked.map((b) => `${b.id} (${b.blocked})`).join('; ')}` : '',
+      s.blocked.length ? `${tx(ctx, 'blocked')}: ${s.blocked.map((b) => `${b.id} (${ctx.blockedText(b.blocked)})`).join('; ')}` : '',
     ].filter(Boolean).join('\n');
   }
 
@@ -298,7 +298,7 @@
         return li;
       }), ...s.blocked.map((b) => {
         const li = ctx.el('li');
-        li.append(ctx.button(b.id, () => ctx.openCard(b.id), 'chip tone-bad'), ctx.el('span', '', b.title), ctx.el('span'), ctx.el('span', 'sub', `⛔ ${b.blocked}`));
+        li.append(ctx.button(b.id, () => ctx.openCard(b.id), 'chip tone-bad'), ctx.el('span', '', b.title), ctx.el('span'), ctx.el('span', 'sub', `⛔ ${ctx.blockedText(b.blocked)}`));
         return li;
       }));
       out.replaceChildren(figures, s.cards.length || s.blocked.length ? list : ctx.el('p', 'muted', tx(ctx, 'nothing')));

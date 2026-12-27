@@ -1779,7 +1779,7 @@ function extContext(name) {
     data: board.ext?.[name] ?? {},
     url: (rest = '') => boardUrl(`/ext/${encodeURIComponent(name)}/${rest}`),
     errorText: fromServer,
-    openGuide: () => openExtensions(name), extTitle, sharingNotes: () => fromHooks('sharing').map(([, text]) => text).filter(Boolean),
+    openGuide: () => openExtensions(name), extTitle, blockedText, sharingNotes: () => fromHooks('sharing').map(([, text]) => text).filter(Boolean),
     showBoard: (id) => { prefs.board = id; savePrefs(); return refresh(); },
     homepage: site, docsLink,
     openView,
@@ -1819,6 +1819,8 @@ function fieldLabel(field) {
 const skipInHistory = (field) => field === 'doneAt' || activeExtensions().some((name) => catalog[name].fields?.card?.[field]?.type === 'json');
 const extFilterList = () => fromHooks('filters').flatMap(([name, list]) => (list ?? []).map((f) => ({ ...f, id: `${name}.${f.id}` })));
 
+// El motivo de un bloqueo que ha puesto una extensión, en el idioma de la página y con el detalle que tenga este equipo.
+const blockedText = (text) => fromHooks('blocked', text).map(([, own]) => own).find(Boolean) ?? text;
 const badgesOf = (card) => fromHooks('badges', card).flatMap(([, items]) => items ?? []).filter(Boolean);
 const badgeText = (item) => (item instanceof Node ? item.textContent : typeof item === 'string' ? item : item.text ?? '');
 
@@ -2368,7 +2370,7 @@ function renderCard(card, celebrate) {
   tools.append(copyBtn, moreBtn);
   node.append(top, title, tools);
   if (card.owners.length) node.append(Object.assign(ownerBadge(card.owners, false), { className: 'owner mini' }));
-  if (card.blocked) node.append(el('div', 'reason', `⛔ ${card.blocked}`));
+  if (card.blocked) node.append(el('div', 'reason', `⛔ ${blockedText(card.blocked)}`));
 
   const meta = el('div', 'meta');
   // Si el carril ya dice la épica, solo se pone su grupo.
@@ -2421,6 +2423,7 @@ function renderCard(card, celebrate) {
 function copyContext() {
   return {
     board, t, person,
+    blocked: blockedText,
     badges: (card) => badgesOf(card).filter((b) => b.bar === undefined).map(badgeText).filter(Boolean),
     fields: (card) => extFields().map(({ field, spec, label }) => [label, spec.type === 'list' ? (card[field] ?? []).join(', ') : card[field]]).filter(([, v]) => v !== '' && v !== 0 && v !== undefined),
   };
@@ -2915,7 +2918,7 @@ function paintCardForm() {
   else form.style.removeProperty('--epic');
   form.classList.toggle('is-blocked', Boolean(reason));
   $('blockedNote').hidden = !reason;
-  $('blockedNote').textContent = `⛔ ${t('blocked_')}: ${reason}`;
+  $('blockedNote').textContent = `⛔ ${t('blocked_')}: ${blockedText(reason)}`;
 }
 
 const requestCloseCard = () => requestClose($('cardDialog')).then((closed) => closed);
@@ -3227,7 +3230,7 @@ function dayLabel(iso) {
   return new Date(iso).toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-const historyCtx = () => ({ t, board, person, label: fieldLabel, skip: skipInHistory });
+const historyCtx = () => ({ t, board, person, blocked: blockedText, label: fieldLabel, skip: skipInHistory });
 const describeStep = (step) => L.describeStep(step, historyCtx());
 
 const HISTORY_PAGE = 200;

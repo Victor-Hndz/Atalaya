@@ -27,7 +27,7 @@ Stored in `<data>/` (default `~/.atalaya/`). Only one server runs on a data fold
 - `boards/<id>.history.jsonl`: one line per write, `{id, at, by, changes: [{kind, id, before, after}], undoes?, redoes?, back?, via?}`. `back` is the entry the board went back to. `undoes` and `redoes` carry the id of the original change: the last of them says whether it is undone. `kind` is `card`, `epic`, `columns`, `catalogs`, `board`, `extensions` or `ext:<extension>` (that extension's board data). A line that cannot be read (a cut while writing) is skipped, and the next one starts on a new line. `via: <extension>` marks a write made by an extension on its own (periodic task), and `via: "auto-archive"` the core's own sweep: undo skips both.
 - `deleted/`: deleted boards with their history.
 - `backups/<id>/<YYYY-MM-DD>.json`: the board as it was that day the first time the server looked (at start, then every hour), only if it had changed since the copy before. The last 7 of each board; none with the preference `copies: false`. Without the history. To put one back: with Atalaya closed, copy it over `boards/<id>.json`; or import it as a new board.
-- `ext/<extension>/`: files an extension keeps on its own (e.g. the local journals of `share`, [sharing.md](sharing.md)).
+- `ext/<extension>/`: files an extension keeps on its own (e.g. the local journals of `share`, [sharing.md](sharing.md), and what `azure-prs` read for each board, which is not in the board).
 
 `via: "share"` entries carry `foreign: true`: changes made by someone else on a shared board, written with their author in `by` ([sharing.md](sharing.md)).
 

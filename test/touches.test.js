@@ -27,7 +27,7 @@ test('the six of Atalaya say what they touch, and declare all of it', () => {
     return [d.name, [x.server, x.programs?.what ?? [], x.sites?.what ?? [], Boolean(x.folders)]];
   }));
   assert.deepEqual(found, {
-    'azure-prs': [true, ['az'], ['dev.azure.com', 'visualstudio.com'], false],
+    'azure-prs': [true, ['az'], ['dev.azure.com', 'visualstudio.com'], true],
     docker: [true, ['docker'], [], true],
     git: [false, [], [], false],
     github: [true, ['gh'], ['github.com'], false],
