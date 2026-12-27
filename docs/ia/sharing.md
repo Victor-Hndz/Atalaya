@@ -8,17 +8,17 @@ In the shared folder, one subfolder per shared board (`<folder>/<shareId>/`):
 
 | File | Written by | What |
 |---|---|---|
-| `share.json` | whoever started it | `{format: 2, id, createdAt, v, box}`; in the box, `{title, epic, epicTitle, by, name}` |
+| `share.json` | whoever started it | `{format: 2, id, createdAt, v, box}` (3 with [permissions](#permissions)); in the box, `{title, epic, epicTitle, by, name}` |
 | `journal-<node>.jsonl` | only that node | Its changes, one entry per line, append only; each line is `{v: 2, box}` |
 | `presence-<node>.json` | only that node | Who is connected and what they are editing, `{v: 2, box}` |
 
-`box` is encrypted (see [Security](#security)). `<node>` is 16 hexadecimal digits: an HMAC, with the key of the board, of the user id and the computer name. It is always the same for that person on that computer, different on another one, and says neither. Two people with the same user id and computer name would write the same journal.
+`box` is encrypted (see [Security](#security)). `<node>` is 16 hexadecimal digits: an HMAC, with the key of the board, of the user id and the computer name. It is always the same for that person on that computer, different on another one, and says neither. With permissions it comes from the key that signs, so that nobody can write with someone else's: 16 digits of the HMAC of the public key, `-`, and 8 of the other. Two people with the same user id and computer name would write the same journal.
 
 **Boards shared by earlier versions** (`format: 1`) stay as they were, with no `box`: the same content in plain JSON, and `<node>` is `<user id>-<computer name>`. They keep working and can still be joined without an invitation. They are never converted on their own: someone on the board presses "Encrypt this board" (`encrypt`, below).
 
 Each server keeps its own journal at `<data>/ext/share/<shareId>/journal-<node>.jsonl` and copies the new bytes to the shared folder. If the copy in the folder disappears or shrinks (OneDrive restore, someone deleted it), it is written again from the local one. The board file `boards/<id>.json` is only a cache: the shared state is what the journals say.
 
-On the board, `board.extensions.share` holds the local settings `{folder, id, epic, encrypted, private, old}`; they are never shared. `old` is the id of the unencrypted copy still in the folder after `encrypt`. The key is not there but in `<data>/ext/share/<shareId>/key`, so it does not go out in a JSON copy, in the history or in what an AI reads.
+On the board, `board.extensions.share` holds the local settings `{folder, id, epic, encrypted, private, old, owner}`; they are never shared. `old` is the id of the unencrypted copy still in the folder after `encrypt`; `owner`, the code of the first owner, on a board with permissions. The key is not there but in `<data>/ext/share/<shareId>/key`, so it does not go out in a JSON copy, in the history or in what an AI reads.
 
 **What stays on this computer:** the settings marked `private: true` in an `extension.json`, and the private extensions (not from a public repository: [extensions.md](extensions.md)) that are not in `private`, the list of those the user chose to share. For those nothing goes to the journal: not their name, their settings, their board data nor their card fields. Without `private` (a board shared before it existed) everything goes, as always: taking it out later would look like a deletion to the others.
 
@@ -26,14 +26,14 @@ On the board, `board.extensions.share` holds the local settings `{folder, id, ep
 
 ## Security
 
-`extensions/share/seal.js`. AES-256-GCM with a random 256-bit key per board. The key travels only in the invitation: `atalaya:<shareId>:<key>:<code>`, with the steps to join (`code` is who invites: see [Who signs what](#who-signs-what); earlier versions read it without that part). What kind of piece it is (`journal`, `presence`, `share`) and the id of the board are bound to each box.
+`extensions/share/seal.js`. AES-256-GCM with a random 256-bit key per board. The key travels only in the invitation: `atalaya:<shareId>:<key>:<code>`, with the steps to join (`code` is who invites: see [Who signs what](#who-signs-what); earlier versions read it without that part). With permissions it ends in `:owner`, and `code` is the first owner whoever invites. What kind of piece it is (`journal`, `presence`, `share`) and the id of the board are bound to each box.
 
 | Who | What they can do |
 |---|---|
 | Whoever sees the folder without the invitation: the service that syncs it, its administrators, someone with more access than they should | Read nothing. They see the name of the folder (`Atalaya - <title>`, for people to recognise it), how many computers there are, the sizes and when something changes |
 | The same, if they can also write | Nothing the others accept: a line that the key does not open is skipped. They can delete files or hide changes that have not arrived yet: each computer keeps its own journal and copies it again, and every member has the whole board |
 | Whoever has the invitation but not the folder | Nothing |
-| Whoever has both | Everything: read, change and delete. A change with the name of another member goes in too, but it shows as not signed by them |
+| Whoever has both | Everything: read, change and delete. A change with the name of another member goes in too, but it shows as not signed by them. With permissions, read everything and change only what an owner lets them |
 
 ### Who signs what
 
@@ -50,7 +50,33 @@ On the board, `board.extensions.share` holds the local settings `{folder, id, ep
 
 `broken`: a line of that key is missing or repeated. `print` is the code that is read aloud to confirm: 16 characters, 80 bits of the SHA-256 of the key. `POST …/ext/share/confirm {print, ok?}` writes it in `<data>/ext/share/confirmed.json`, for all the boards. Joining with an invitation confirms who invites, and writes a line with no changes, so that the others see who has joined and can confirm them. Each change of others carries in the history `signs` (codes, `unsigned` or `invalid`), and the page says what is known now. No MCP tool confirms anyone.
 
-What it does not do: stop someone from changing or deleting, or protect from who uses that person's computer. The presence is not signed.
+What it does not do: stop someone from changing or deleting (that takes permissions), or protect from who uses that person's computer. The presence is not signed. A signature only counts written in one way (`checkLine`): the same bytes with other letters would be another line, with another hash, and would break the chain of its author.
+
+### Permissions
+
+`extensions/share/roles.js`, pure. Off unless the person who shares asks for it (`start` or `encrypt` with `{roles: true}`, which shares again with another key and invitation). Whoever does it is the **first owner**.
+
+| `role` | What it can change (`can`) |
+|---|---|
+| `owner` | Everything, and gives permissions to the others |
+| `editor` | `card`, `epic` and `ext:<name>` (linking a pull request). Not columns, catalogs, extensions, title, nor going back to an earlier moment |
+| `reader` | Nothing: only their name counts |
+| `''` | Has joined and nobody has given them a permission: like a reader, and not even their name counts |
+
+**A permission is a line**: an entry with `grant: {print, by, role, seen: {n, link}}`, signed by an owner. `seen` is the last line of that person the owner had seen (its `n` and the hash of its signature). `judge` gives what counts of each line, and that is what `replay` gets:
+
+1. The first owner is the key in the invitation, bound to every box: with another one, or without it, nothing opens. So a version that does not know permissions cannot open the board, and nobody can hand out an invitation that leaves them out.
+2. A line counts with the permission its author had at **its number**, not at its time. After `seen.n`, the new one; up to `seen.n`, the one before, and only if following `prev` from `seen.link` reaches it. So whoever loses a permission gains nothing by writing an earlier date or another line with an old number. The price: what they did offline and had not arrived yet is lost on the board (it stays in the history of their computer, and `apply` takes it off their board too).
+3. A permission is for one key and one user id (`by`): with another name, nothing.
+4. **Only the first owner names or removes owners.** The others give and change `editor` and `reader`. If owners could remove each other, one already removed could write an earlier line that removes whoever removed them, and there would be no way to tell which came first.
+5. If two owners decide about the same person at once, the last one (`hlc`) counts, everywhere.
+6. A line whose signature or node is not of its author is left out before comparing it with any other (`readJournal`): with the same clock as a good one, it would take its place. It shows as `invalid`.
+
+**The same rule on both sides.** `refuses` (`server.js`) turns down a local write with 403 if it would send an operation that the others would discard; what does not travel (another epic, a private extension) stays free. So a reader's computer does not archive or move cards on its own. The page asks `locked` to turn off its buttons and say why.
+
+`views.share` adds `role`, `first` (this is the first owner) and, in each of `signers`, `role` and `ignored` (how many of their lines had something they could not do). `POST …/ext/share/role {print, role}` gives a permission and confirms the key, in one step; no MCP tool does it.
+
+What it does not do: stop a reader from copying what they see, or someone from deleting files of the folder (each computer writes its own again). If the computer of the first owner is lost with its data, the other owners go on, but nobody can name more; with no other owner, the board has to be shared again.
 
 - **Taking someone out:** take away their access to the folder. If they may see it again and kept the invitation, share the board once more: a new share has a new key.
 - **Losing the key:** any member can copy the invitation again. If no computer has it, the folder cannot be read, but every member still has their own copy of the board.
@@ -75,7 +101,7 @@ What is inside each box of a journal:
 ```
 
 - `hlc`: hybrid logical clock as sortable text, `ISO time / counter (4 digits) / node`. It is never lower than any clock the node has seen, so it orders entries even with skewed computer clocks; the node breaks ties. Unique per entry.
-- `by`, `person`: the author and how to show them. `next`: the author's next free ids. `snapshot`: the entry that dumps the state when a board or epic becomes shared. `auto`: the server wrote it on its own (a task, the auto-archive sweep: any local write with `via`).
+- `by`, `person`: the author and how to show them. `next`: the author's next free ids. `pub`, `n`, `prev`, `sig`: [who signs it](#who-signs-what). `grant`: [a permission](#permissions). `snapshot`: the entry that dumps the state when a board or epic becomes shared. `auto`: the server wrote it on its own (a task, the auto-archive sweep: any local write with `via`).
 - Operations, one per field:
 
 | `op` | Fields | Meaning |
@@ -97,7 +123,7 @@ Reading tolerates a half-written last line in someone else's journal (OneDrive m
 
 ## Rebuilding the board
 
-`journal.js` replays every entry of every journal in `hlc` order:
+`journal.js` replays every entry of every journal in `hlc` order (with permissions, what `judge` leaves of them):
 
 1. Entries are unique by `hlc`; order is the text order of `hlc`. Same entries in any order → same board and same marks (tested with every permutation).
 2. A `set` on top of the value its author saw (`base` = current clock) just applies. A concurrent `set` merges by field type:

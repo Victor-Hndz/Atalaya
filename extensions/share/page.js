@@ -17,6 +17,14 @@
       old: 'La copia de antes sigue en la carpeta. Cuando todos hayan entrado con la invitación nueva, bórrala.', forget: 'Borrar la copia de antes', forgetConfirm: 'Se borra de la carpeta para todos y no se puede deshacer. Quien no haya entrado con la invitación nueva se queda con su tablero, pero la próxima vez que abra Atalaya volverá a escribir lo suyo en la carpeta, como estaba.', forgotten: 'Copia de antes borrada',
       leaked: 'En la carpeta sigue lo que una versión anterior leyó de Azure DevOps (títulos, ramas, estados), y lo ve quien esté en el tablero. Ahora cada persona lo lee con su sesión. Para quitarlo, actualizad todos y comparte el tablero de nuevo.', again: 'Compartir de nuevo', againConfirm: 'Se comparte otra vez en la misma carpeta, con otra clave y sin lo que se leyó. Después envía la invitación nueva a los demás: hasta que entren con ella siguen en la copia de antes, y lo que cambien allí no te llega.', againDone: 'Compartido de nuevo. Envía la invitación nueva a los demás.',
       locked: 'Falta la clave de este tablero en este equipo, así que no se lee ni se envía nada. La lleva su invitación: pídesela a cualquiera que esté en el tablero.', unlock: 'Abrir el tablero', unlockHelp: 'El mensaje entero, o solo su código. Lo que hayas creado aquí mientras tanto se manda a los demás; en lo que hayas cambiado, se queda lo que tengan ellos.', unlocked: 'El tablero vuelve a estar al día',
+      roles: 'Personas y permisos', rolesHelp: 'Quien entra solo puede leer hasta que un dueño le da permiso. Antes de dárselo, pídele su código por teléfono o en persona y comprueba que coincide.',
+      owner: 'dueño', editor: 'editor', reader: 'lector', noRole: 'quiere entrar', giveRole: 'Dar permiso', changeRole: 'Cambiar permiso', roleOf: 'Permiso de {0}', roleText: 'Comprueba que {0} te dice este mismo código: {1}', roleDone: '{0}: {1}',
+      asOwner: 'Dueño: todo, y reparte los permisos', asEditor: 'Editor: tarjetas y épicas, también borrarlas', asReader: 'Lector: solo mira',
+      ignored: 'Cambios suyos que no han entrado porque no tenía permiso: {0}.', myIgnored: 'Cambios tuyos que no han entrado porque ya no tenías permiso: {0}. Están en el historial de este equipo.',
+      oneOwner: 'Solo tú repartes permisos. Nombra otro dueño por si pierdes este equipo; si no, habría que compartir el tablero de nuevo.', wantIn: 'quieren entrar: {0}',
+      waitTag: 'esperando permiso', readTag: 'solo lectura', waitWhy: 'Solo puedes leer este tablero hasta que te dé permiso {0}.', readWhy: 'En este tablero solo puedes leer. Si necesitas cambiar algo, pide permiso a {0}.', editWhy: 'En este tablero compartido, esto solo lo cambia {0}.', someOwner: 'un dueño', or: ' o ',
+      rolesStart: 'Dar un permiso a cada persona', rolesStartHelp: 'Quien entre solo podrá leer hasta que tú le des permiso. Todos necesitan Atalaya 2.3.0 o posterior.', rolesTitle: 'Dar permisos a cada persona', rolesText: 'Ahora, quien tiene la invitación puede cambiar y borrar todo. Con permisos, tú decides quién edita y quién solo mira.', rolesOn: 'Compartir con permisos',
+      rolesOnConfirm: 'Se comparte de nuevo en la misma carpeta, con otra clave, y tú serás su dueño. Después envía la invitación nueva a los demás, que necesitan Atalaya 2.3.0 o posterior: hasta que entren con ella y les des permiso siguen en la copia de antes, y lo que cambien allí no te llega.', rolesOnDone: 'Ya va con permisos. Envía la invitación nueva a los demás.', outRoles: 'Si solo quieres que no cambie nada, hazla lectora en «Personas y permisos».',
       signers: 'Quién escribe aquí', signersHelp: 'Cada equipo firma lo que escribe. Para saber que un nombre es de quien dice, pídele su código por teléfono o en persona y confírmalo si coincide. No cambia el tablero, solo lo que ves tú, y vale para todos los que compartáis.', myCode: 'Tu código es {0}. Lo ven los demás junto a tu nombre.',
       me: 'tú', confirmed: 'confirmado', unconfirmed: 'sin confirmar', unsigned: 'sin firmar', invalid: 'firma no válida', wasName: 'Lo confirmaste con el nombre «{0}».', other: 'Otro equipo que dice ser {0}.', broken: 'Falta alguno de sus cambios, o está repetido.',
       unsignedHelp: 'Sus cambios llegan sin firma, como los de una versión anterior a la 2.3.0: no se puede saber de quién son.', invalidKey: 'Firma con otra clave que la que confirmaste. Si ha reinstalado Atalaya, pídele el código nuevo. Si no, alguien se hace pasar por {0}.', invalidLines: 'Hay cambios con el nombre de {0} que no ha firmado su equipo.',
@@ -61,6 +69,14 @@
       old: 'The earlier copy is still in the folder. When everybody has joined with the new invitation, delete it.', forget: 'Delete the earlier copy', forgetConfirm: 'It is deleted from the folder for everybody and cannot be undone. Whoever has not joined with the new invitation keeps their board, but the next time they open Atalaya it will write their part to the folder again, as it was.', forgotten: 'Earlier copy deleted',
       leaked: 'What an earlier version read from Azure DevOps (titles, branches, states) is still in the folder, and whoever is on the board sees it. Now each person reads it with their own session. To take it out, everybody updates and you share the board again.', again: 'Share again', againConfirm: 'It is shared once more in the same folder, with another key and without what was read. Then send the new invitation to the others: until they join with it they stay on the earlier copy, and what they change there does not reach you.', againDone: 'Shared again. Send the new invitation to the others.',
       locked: 'The key of this board is missing on this computer, so nothing is read or sent. Its invitation carries it: ask anyone on the board for it.', unlock: 'Open the board', unlockHelp: 'The whole message, or only its code. What you created here in the meantime is sent to the others; where you changed something, theirs stays.', unlocked: 'The board is up to date again',
+      roles: 'People and permissions', rolesHelp: 'Whoever joins can only read until an owner gives them a permission. Before you give it, ask them for their code by phone or in person and check that it matches.',
+      owner: 'owner', editor: 'editor', reader: 'reader', noRole: 'wants to join', giveRole: 'Give permission', changeRole: 'Change permission', roleOf: 'Permission of {0}', roleText: 'Check that {0} tells you this same code: {1}', roleDone: '{0}: {1}',
+      asOwner: 'Owner: everything, and gives the permissions', asEditor: 'Editor: cards and epics, deleting them too', asReader: 'Reader: only looks',
+      ignored: 'Changes of theirs that did not enter because they had no permission: {0}.', myIgnored: 'Changes of yours that did not enter because you no longer had permission: {0}. They are in the history of this computer.',
+      oneOwner: 'Only you give permissions. Name another owner in case you lose this computer; if not, the board would have to be shared again.', wantIn: 'want to join: {0}',
+      waitTag: 'waiting for permission', readTag: 'read only', waitWhy: 'You can only read this board until you get permission from {0}.', readWhy: 'On this board you can only read. If you need to change something, ask {0} for permission.', editWhy: 'On this shared board, only {0} can change this.', someOwner: 'an owner', or: ' or ',
+      rolesStart: 'Give each person a permission', rolesStartHelp: 'Whoever joins can only read until you give them permission. Everybody needs Atalaya 2.3.0 or later.', rolesTitle: 'Give each person a permission', rolesText: 'Now, whoever has the invitation can change and delete everything. With permissions, you decide who edits and who only looks.', rolesOn: 'Share with permissions',
+      rolesOnConfirm: 'It is shared again in the same folder, with another key, and you will be its owner. Then send the new invitation to the others, who need Atalaya 2.3.0 or later: until they join with it and you give them permission they stay on the earlier copy, and what they change there does not reach you.', rolesOnDone: 'It has permissions now. Send the new invitation to the others.', outRoles: 'If you only want them not to change anything, make them a reader in "People and permissions".',
       signers: 'Who writes here', signersHelp: 'Each computer signs what it writes. To know that a name is who it says, ask them for their code by phone or in person and confirm it if it matches. It does not change the board, only what you see, and it counts for all the boards you share with them.', myCode: 'Your code is {0}. The others see it next to your name.',
       me: 'you', confirmed: 'confirmed', unconfirmed: 'not confirmed', unsigned: 'not signed', invalid: 'signature not valid', wasName: 'You confirmed them with the name "{0}".', other: 'Another computer that says it is {0}.', broken: 'One of their changes is missing, or repeated.',
       unsignedHelp: 'Their changes come without a signature, like those of a version before 2.3.0: there is no way to know whose they are.', invalidKey: 'It signs with another key than the one you confirmed. If they have installed Atalaya again, ask them for the new code. If not, someone is posing as {0}.', invalidLines: 'There are changes with the name of {0} that their computer has not signed.',
@@ -232,15 +248,20 @@
       label.append(Object.assign(ctx.el('input'), { type: 'checkbox', value: name }), ctx.el('b', '', ctx.extTitle(name)), ctx.el('small', '', tx(ctx, 'extPrivateHelp')));
       return label;
     }));
+    const roles = Object.assign(ctx.el('input'), { type: 'checkbox' });
+    const withRoles = ctx.el('label', 'check');
+    const rolesText = ctx.el('span', '', tx(ctx, 'rolesStart'));
+    rolesText.append(ctx.el('small', 'muted', ` ${tx(ctx, 'rolesStartHelp')}`));
+    withRoles.append(roles, rolesText);
     const chosen = () => [...extras.querySelectorAll('input:checked')].map((x) => x.value);
-    const start = ctx.button(tx(ctx, 'start'), () => ctx.run(ctx.api('POST', ctx.url('start'), { ...place.read(), epic: scope.value, private: chosen() }).then(async () => {
+    const start = ctx.button(tx(ctx, 'start'), () => ctx.run(ctx.api('POST', ctx.url('start'), { ...place.read(), epic: scope.value, private: chosen(), roles: roles.checked }).then(async () => {
       ctx.toast(tx(ctx, 'started'));
       await ctx.refresh();
       openStatus(latest);
     })), 'primary');
     const row = ctx.el('div', 'row');
     row.append(ctx.el('span', 'spacer'), start);
-    panel.replaceChildren(...(join.open ? [join] : []), place.node, field(ctx, tx(ctx, 'scope'), scope),
+    panel.replaceChildren(...(join.open ? [join] : []), place.node, field(ctx, tx(ctx, 'scope'), scope), withRoles,
       ...(going.length ? [ctx.el('p', 'muted', tx(ctx, 'extGo', going.map(ctx.extTitle).join(', ')))] : []),
       ...ctx.sharingNotes().map((text) => ctx.el('p', 'note tone-warn', text)), ...(hidden.length ? [extras] : []), row, ...(join.open ? [] : [join]));
   }
@@ -363,16 +384,46 @@
   // Del que menos se sabe al que más: en el historial manda el primero.
   const STATES = { invalid: 'bad', unsigned: 'warn', unconfirmed: '', confirmed: 'ok', me: 'ok' };
 
+  // Comprobar quién es y darle permiso es un solo paso. Los demás dueños los nombra el primero.
+  async function giveRole(ctx, s, name) {
+    const roles = [['reader', 'asReader'], ['editor', 'asEditor'], ...(ctx.view.first ? [['owner', 'asOwner']] : [])].filter(([role]) => role !== s.role);
+    const role = await ctx.ask({ title: tx(ctx, 'roleOf', name), text: tx(ctx, 'roleText', name, codeText(s.print)), choices: roles.map(([id, key]) => [id, tx(ctx, key)]), ok: tx(ctx, s.role ? 'changeRole' : 'giveRole') });
+    if (role) await ctx.run(changeShare(ctx, 'role', { print: s.print, role }, 'roleDone', name, tx(ctx, role)));
+  }
+
+  // Por qué no se puede cambiar algo en un tablero con permisos. En una épica compartida, lo demás del tablero es de este equipo.
+  function lockedBy(kind, what, ctx) {
+    const { role, epic, signers = [] } = ctx.view;
+    if (role === undefined || role === 'owner') return '';
+    if (kind === 'extensions' && (what?.private || what?.name === 'share')) return '';
+    if (role === 'editor' && ['card', 'epic'].includes(kind)) return '';
+    if (epic && (kind === 'board' || (kind === 'card' && what?.epic !== epic) || (kind === 'epic' && what?.id !== epic))) return '';
+    const owners = signers.filter((s) => s.role === 'owner').map((s) => s.name || s.by);
+    return tx(ctx, role === 'editor' ? 'editWhy' : role === 'reader' ? 'readWhy' : 'waitWhy', owners.join(tx(ctx, 'or')) || tx(ctx, 'someOwner'));
+  }
+
   function signerLine(ctx, s) {
     const name = s.name || s.by;
+    const withRoles = ctx.view.role !== undefined;
     const item = ctx.el('li');
     // En una sola caja que se parte en líneas: el nombre, el código y el botón no caben juntos en una pantalla estrecha.
     const what = ctx.el('span', 'row');
     what.style.gridColumn = '1 / -1';
     what.append(ctx.el('b', '', name), ctx.el('span', `chip${STATES[s.state] ? ` tone-${STATES[s.state]}` : ''}`, tx(ctx, s.state)));
+    // Con permisos, que lo haya comprobado un dueño va con el papel que le ha dado.
+    if (withRoles && s.print) {
+      if (['confirmed', 'unconfirmed'].includes(s.state)) what.lastChild.remove();
+      if (s.state !== 'invalid' || s.role) what.append(ctx.el('span', `chip ${s.role ? 'tone-info' : 'tone-warn'}`, tx(ctx, s.role || 'noRole')));
+    }
     if (s.print) what.append(ctx.el('code', '', codeText(s.print)));
     item.append(what);
-    if (s.print && s.state !== 'me') {
+    if (withRoles) {
+      if (s.print && !['me', 'invalid'].includes(s.state) && ctx.view.role === 'owner' && (ctx.view.first || s.role !== 'owner')) {
+        const change = ctx.button(tx(ctx, s.role ? 'changeRole' : 'giveRole'), () => giveRole(ctx, s, name), s.role ? 'ghost' : 'primary');
+        change.setAttribute('aria-label', `${change.textContent}: ${name}`);
+        what.append(ctx.el('span', 'spacer'), change);
+      }
+    } else if (s.print && s.state !== 'me') {
       const sure = s.state === 'confirmed';
       const change = ctx.button(tx(ctx, sure ? 'unconfirm' : 'confirm'), async () => {
         const text = sure ? tx(ctx, 'unconfirmText', name) : tx(ctx, 'confirmText', name, codeText(s.print));
@@ -385,6 +436,7 @@
     const notes = [
       s.was && tx(ctx, 'wasName', s.was), twin && tx(ctx, 'other', name), s.state === 'unsigned' && tx(ctx, 'unsignedHelp'),
       s.state === 'invalid' && tx(ctx, s.print ? 'invalidKey' : 'invalidLines', name), s.broken && tx(ctx, 'broken'),
+      s.ignored && tx(ctx, s.state === 'me' ? 'myIgnored' : 'ignored', s.ignored),
     ].filter(Boolean);
     if (notes.length) item.append(Object.assign(ctx.el('span', 'sub', notes.join(' ')), { style: 'grid-column: 1 / -1' }));
     return item;
@@ -405,13 +457,15 @@
     const epic = ctx.board.epics.find((e) => e.id === v.epic);
     const panel = ctx.el('div', 'panel');
     // Un botón que pregunta, lo hace y vuelve a enseñar cómo queda.
-    const act = (key, route, done, className) => {
+    const act = (key, route, done, className, body = {}) => {
       const row = ctx.el('div', 'row');
       row.append(ctx.button(tx(ctx, key), async () => {
-        if (await ctx.ask({ title: tx(ctx, key), text: tx(ctx, `${key}Confirm`), ok: tx(ctx, key), danger: className === 'danger' })) ctx.run(changeShare(ctx, route, {}, done));
+        if (await ctx.ask({ title: tx(ctx, key), text: tx(ctx, `${key}Confirm`), ok: tx(ctx, key), danger: className === 'danger' })) ctx.run(changeShare(ctx, route, body, done));
       }, className));
       return row;
     };
+    const why = lockedBy('columns', null, ctx);
+    if (why && v.role !== 'editor' && !v.locked) panel.append(ctx.el('p', 'note tone-info', why));
     panel.append(
       ctx.el('div', 'subline', tx(ctx, 'where', v.folder)),
       ctx.el('div', 'subline', tx(ctx, 'what', v.epic ? tx(ctx, 'epic', `${v.epic} ${epic?.title ?? ''}`) : tx(ctx, 'whole'))),
@@ -419,7 +473,7 @@
       ctx.el('p', v.locked ? 'note tone-bad' : v.encrypted ? 'muted' : 'note tone-warn', tx(ctx, v.locked ? 'locked' : v.encrypted ? 'sealed' : 'plain')),
       ...(v.locked ? unlockBox(ctx) : v.encrypted ? [] : [act('encrypt', 'encrypt', 'encrypted', 'primary')]),
       // Con la copia de antes aún en la carpeta, primero se borra esa.
-      ...(v.leaked && v.encrypted && !v.old ? [ctx.el('p', 'note tone-warn', tx(ctx, 'leaked')), act('again', 'encrypt', 'againDone', 'primary')] : []),
+      ...(v.leaked && v.encrypted && !v.old && (v.role ?? 'owner') === 'owner' ? [ctx.el('p', 'note tone-warn', tx(ctx, 'leaked')), act('again', 'encrypt', 'againDone', 'primary')] : []),
       ...(v.pending?.length ? [ctx.el('h3', '', tx(ctx, 'extWaiting')), ctx.el('p', 'note tone-warn', tx(ctx, 'extWaitingHelp')), pendingList(ctx, v.pending)] : []),
       ...(v.late ? [ctx.el('p', 'note tone-warn', tx(ctx, 'late', v.late))] : []),
       ...(v.old ? [ctx.el('p', 'note tone-warn', tx(ctx, 'old')), act('forget', 'forget', 'forgotten', 'danger')] : []),
@@ -435,12 +489,20 @@
     if (v.signers?.length) {
       const list = ctx.el('ul', 'list');
       list.append(...v.signers.map((s) => signerLine(ctx, s)));
-      panel.append(ctx.el('h3', '', tx(ctx, 'signers')), ctx.el('p', 'muted', tx(ctx, 'signersHelp')), list);
+      const withRoles = v.role !== undefined;
+      panel.append(ctx.el('h3', '', tx(ctx, withRoles ? 'roles' : 'signers')), ctx.el('p', 'muted', tx(ctx, withRoles ? 'rolesHelp' : 'signersHelp')), list);
+      if (v.first && v.signers.filter((s) => s.role === 'owner').length < 2) panel.append(ctx.el('p', 'muted', tx(ctx, 'oneOwner')));
       if (!v.signers.some((s) => s.state === 'me')) panel.append(ctx.el('p', 'muted', tx(ctx, 'myCode', codeText(v.print))));
+    }
+    // Con la copia de antes aún en la carpeta, primero se borra esa.
+    if (v.encrypted && !v.locked && v.role === undefined && !v.old && v.online) {
+      const roles = ctx.el('details', 'box');
+      roles.append(ctx.el('summary', '', tx(ctx, 'rolesTitle')), ctx.el('p', '', tx(ctx, 'rolesText')), act('rolesOn', 'encrypt', 'rolesOnDone', 'primary', { roles: true }));
+      panel.append(roles);
     }
     if (v.encrypted && !v.locked) {
       const out = ctx.el('details', 'box');
-      out.append(ctx.el('summary', '', tx(ctx, 'outTitle')), ctx.el('p', '', tx(ctx, 'out')));
+      out.append(ctx.el('summary', '', tx(ctx, 'outTitle')), ctx.el('p', '', tx(ctx, 'out')), ...(v.role !== undefined ? [ctx.el('p', '', tx(ctx, 'outRoles'))] : []));
       panel.append(out);
     }
     const foot = ctx.el('div', 'row');
@@ -552,6 +614,7 @@
   }
 
   Atalaya.register('share', {
+    locked: lockedBy,
     history: (entry, ctx) => (entry.signs ? signedChip(ctx, entry.signs) : null),
     errors: { es: [
       [/^folder must be an absolute path$/, 'escribe la ruta entera de la carpeta, como C:\\Users\\…'], [/^folder not found: (.+)$/, 'no existe la carpeta $1'],
@@ -560,6 +623,9 @@
       [/^its settings have changed since .+$/, 'sus ajustes han cambiado desde que los miraste: míralos otra vez'],
       [/^that is not an invitation: .+$/, 'eso no es una invitación: pega el mensaje entero, con su código'], [/^that shared board is not in the folders .+$/, 'ese tablero no está todavía en las carpetas de este equipo: espera a que se sincronice o escribe la ruta de su carpeta'],
       [/^the invitation does not open that board: .+$/, 'esa invitación no abre el tablero: pide otra a quien te invitó'], [/^this board is encrypted: .+$/, 'ese tablero va cifrado: hace falta su invitación'],
+      [/^an owner of this shared board has not given you permission yet: .+$/, 'un dueño de este tablero compartido aún no te ha dado permiso: hasta entonces solo puedes leerlo'],
+      [/^you can only read this shared board: .+$/, 'en este tablero compartido solo puedes leer: pide permiso a un dueño para cambiarlo'], [/^only an owner of this shared board can change that$/, 'eso solo lo cambia un dueño de este tablero compartido'],
+      [/^only the first owner can name or remove other owners$/, 'solo el primer dueño puede nombrar o quitar a otros dueños'], [/^this board is shared without permissions$/, 'este tablero se comparte sin permisos'],
       [/^nobody signs with that code on this board$/, 'nadie firma con ese código en este tablero'], [/^that code is yours$/, 'ese código es el tuyo'],
       [/^delete the earlier copy first$/, 'borra antes de la carpeta la copia de la otra vez'],
       [/^already joined in the board (.+)$/, 'ya estás en ese tablero compartido, en «$1»'], [/^this board is already shared$/, 'este tablero ya está compartido'], [/^this board is not shared$/, 'este tablero no está compartido'], [/^this board is already encrypted$/, 'este tablero ya va cifrado'], [/^that invitation is for another board$/, 'esa invitación es de otro tablero'],
@@ -576,7 +642,9 @@
         return [share];
       }
       const waiting = ctx.view.pending?.filter((x) => !x.missing).length;
-      const status = ctx.button([tx(ctx, 'shared'), !ctx.view.online && tx(ctx, 'offline'), waiting && tx(ctx, 'waiting', waiting)].filter(Boolean).join(' · '), () => openStatus(ctx), 'ghost');
+      const { role, signers = [] } = ctx.view;
+      const joining = role === 'owner' ? signers.filter((s) => s.print && !s.role && s.state !== 'invalid').length : 0;
+      const status = ctx.button([tx(ctx, 'shared'), !ctx.view.online && tx(ctx, 'offline'), role === '' && tx(ctx, 'waitTag'), role === 'reader' && tx(ctx, 'readTag'), joining && tx(ctx, 'wantIn', joining), waiting && tx(ctx, 'waiting', waiting)].filter(Boolean).join(' · '), () => openStatus(ctx), 'ghost');
       status.title = tx(ctx, 'sharedHint');
       return [status, ...ctx.view.presence.map((p) => Object.assign(personChip(ctx, p, p.name || p.by), { title: p.card ? tx(ctx, 'editing', p.card) : tx(ctx, 'online') }))];
     },
@@ -597,6 +665,8 @@
       const node = ctx.el('div', 'stack');
       node.append(...conflictPanels(ctx, card));
       for (const p of ctx.view.presence.filter((x) => x.card === card.id)) node.append(personChip(ctx, p, tx(ctx, p.field ? 'busyField' : 'busy', p.name || p.by, p.field)));
+      // Quien solo lee no edita: a los demás no les sale en la tarjeta.
+      if (lockedBy('card', card, ctx)) return { node, read: () => ({}) };
       session = { ctx, card: card.id, field: '', dialog: null, onFocus: null };
       session.timer = setInterval(() => report(ctx, session.card, session.field), 20000);
       report(ctx, card.id, '');

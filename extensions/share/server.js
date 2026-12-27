@@ -12,7 +12,8 @@ const crypto = require('node:crypto');
 const J = require('./journal.js');
 const { findPlaces, showFolder, folderName } = require('./places.js');
 const { FORMAT, PLAIN, newKey, codeOf, readCode, boxOf } = require('./seal.js');
-const { PRINT, identityOf, signLine, checkLine, whoWrote } = require('./sign.js');
+const { PRINT, identityOf, linkOf, signLine, checkLine, whoWrote } = require('./sign.js');
+const { ROLES, can, judge } = require('./roles.js');
 const { isVersionable, repoOf } = require('../../core/server.js');
 
 // Segundos que dura la presencia sin renovarla, cada cuánto se renueva, el mínimo entre dos escrituras (OneDrive no llega a
@@ -89,21 +90,49 @@ function trust(ctx, print) {
   if (print && print !== own.print && !own.confirmed[print]) confirm(ctx, print, { by: '', name: '' });
 }
 
-// Quién ha escrito en el tablero y de quién es cada línea. Cada firma se comprueba una vez.
+// De quién es una línea. Cada firma se comprueba una vez.
 // ponytail: comprobar 10.000 líneas al abrir tarda cerca de un segundo; si pesa, guardar las ya comprobadas.
+function checkOf(rt, entry) {
+  if (!rt.checked.has(entry)) {
+    const print = checkLine(rt.id, entry);
+    // Con permisos, el nombre del equipo sale de su clave: nadie puede escribir con la hora y el equipo de otro.
+    const own = !rt.owner || (print.length === 16 && entry.hlc.split('/')[2].startsWith(nodeOf(rt.box, entry.pub)));
+    rt.checked.set(entry, own ? print : 'invalid');
+  }
+  return rt.checked.get(entry);
+}
+const nodeOf = (box, pub) => `${box.node(pub, 'key')}-`;
+
+// Con permisos: lo que vale de cada línea y el permiso de cada persona.
+function judged(rt) {
+  const version = `${rt.entries.size} ${rt.clashes.size}`;
+  if (rt.judged?.version !== version) rt.judged = { version, ...judge([...rt.entries.values()], { owner: rt.owner, check: (entry) => checkOf(rt, entry) }) };
+  return rt.judged;
+}
+const validOf = (rt) => (rt.owner ? judged(rt).entries : [...rt.entries.values()]);
+// El permiso de este equipo; vacío mientras un dueño no le dé uno. Sin permisos, todos pueden todo.
+const roleOf = (ctx, rt) => (!rt.owner ? 'owner' : rt.locked ? '' : judged(rt).members.get(identity(ctx).print)?.role ?? '');
+const REFUSALS = {
+  '': 'an owner of this shared board has not given you permission yet: until then you can only read it',
+  reader: 'you can only read this shared board: ask an owner for permission to change it',
+  editor: 'only an owner of this shared board can change that',
+};
+
+// Quién ha escrito en el tablero y de quién es cada línea.
 function writersOf(ctx, rt) {
   const own = identity(ctx);
-  const version = `${rt.entries.size} ${rt.clashes.size} ${own.changes}`;
+  const version = `${rt.entries.size} ${rt.clashes.size} ${rt.fakes.size} ${own.changes}`;
   if (rt.writers?.version !== version) {
-    const check = (entry) => {
-      if (!rt.checked.has(entry)) rt.checked.set(entry, checkLine(rt.id, entry));
-      return rt.checked.get(entry);
-    };
-    rt.writers = { version, ...whoWrote([...rt.entries.values()], { check, clashes: rt.clashes, me: own.print, confirmed: own.confirmed }) };
+    const { members, ignored } = rt.owner ? judged(rt) : { members: new Map(), ignored: new Map() };
+    // Con permisos, a quien un dueño ha dado uno ya lo ha comprobado él.
+    const vouched = Object.fromEntries([...members].filter(([, m]) => m.by).map(([print, { by }]) => [print, { by, name: '' }]));
+    const found = whoWrote([...rt.entries.values()], { check: (entry) => checkOf(rt, entry), clashes: rt.clashes, me: own.print, confirmed: { ...vouched, ...own.confirmed } });
+    rt.writers = { version, marks: found.marks, signers: found.signers.map((s) => ({ ...s, ...(rt.owner && { role: members.get(s.print)?.role ?? '', ignored: ignored.get(s.print) ?? 0 }) })) };
     // Quien invitó se confirmó por la huella de la invitación, antes de saber su nombre.
     const named = rt.writers.signers.filter((s) => s.by && own.confirmed[s.print]?.by === '');
     for (const s of named) confirm(ctx, s.print, { by: s.by, name: s.name });
     if (named.length) return writersOf(ctx, rt);
+    rt.writers.signers.push(...[...rt.fakes].map(([by, name]) => ({ print: '', by, name, was: '', state: 'invalid', broken: false, role: '', ignored: 0 })));
   }
   return rt.writers;
 }
@@ -167,9 +196,14 @@ function readJournal(rt, file, own, now) {
     rt.offsets.set(file, offset);
     for (const entry of read.entries) {
       if (own) rt.mirrored.add(entry.hlc);
+      // Con permisos, una línea que no es de quien dice no compite con la buena: con su misma hora, la quitaría.
+      if (rt.owner && checkOf(rt, entry) === 'invalid') {
+        if (rt.fakes.size < 20) rt.fakes.set(string(entry.by), string(entry.person?.name) || string(entry.by));
+        continue;
+      }
       const list = isLate(entry, now) ? rt.later : rt.entries;
       const known = list.get(entry.hlc);
-      if (known && same(known, entry)) continue;
+      if (known && (same(known, entry) || (rt.owner && known.sig === entry.sig))) continue;
       if (known) rt.clashes.add(entry.hlc);
       if (known && J.prefer(known, entry) === known) continue;
       list.set(entry.hlc, entry);
@@ -211,25 +245,28 @@ function mirror(ctx, rt) {
 // El estado de un tablero compartido; al crearlo lee el diario propio y los de la carpeta, para que la primera escritura
 // local ya sepa qué tarjetas existen y cuándo nacieron.
 function runtimeOf(ctx) {
-  const { folder, id, epic = '', encrypted } = ctx.board.extensions.share ?? {};
+  const { folder, id, epic = '', encrypted, owner = '' } = ctx.board.extensions.share ?? {};
   if (!folder || !id) return null;
   const known = runtimes.get(ctx.board);
   if (known?.id === id && known.folder === folder) return known;
   const key = readKey(ctx, id);
-  const box = key ? boxOf(id, key) : PLAIN;
-  const node = box.node(ctx.user.id, ctx.services.hostname ?? os.hostname());
+  const box = key ? boxOf(id, key, owner) : PLAIN;
+  const computer = box.node(ctx.user.id, ctx.services.hostname ?? os.hostname());
+  const node = owner && key ? `${nodeOf(box, identity(ctx).pub)}${computer.slice(0, 8)}` : computer;
   const rt = {
     // locked: va cifrado y falta la clave. No se lee ni se escribe nada; sobre todo, nada sin cifrar.
-    id, folder, epic, node, key, box, locked: Boolean(encrypted) && !key, online: true, fresh: true, wrote: 0,
+    // owner: la huella del primer dueño, si el tablero va con permisos.
+    id, folder, epic, owner, node, key, box, locked: Boolean(encrypted) && !key, online: true, fresh: true, wrote: 0,
     master: path.join(ctx.dir, id, journalName(node)),
     // clashes: relojes que han llegado con dos contenidos; checked: lo que dio la firma de cada entrada.
-    clashes: new Set(), checked: new WeakMap(),
+    // fakes: con permisos, quién firma lo que no vale, por usuario.
+    clashes: new Set(), checked: new WeakMap(), fakes: new Map(),
     entries: new Map(), later: new Map(), offsets: new Map(), mirrored: new Set(), presence: [], recent: new Map(), mine: { card: '', field: '', until: 0 },
   };
   const now = ctx.now().getTime();
   if (fs.existsSync(rt.master)) for (const entry of J.parseLines(fs.readFileSync(rt.master)).entries) (isLate(entry, now) ? rt.later : rt.entries).set(entry.hlc, entry);
   readJournals(rt, now);
-  rt.state = J.replay([...rt.entries.values()]);
+  rt.state = J.replay(validOf(rt));
   runtimes.set(ctx.board, rt);
   return rt;
 }
@@ -306,6 +343,8 @@ function opsOf(rt, change, hlc, unshared) {
 }
 
 function record(ctx, rt, hlc, ops, extra = {}) {
+  const role = roleOf(ctx, rt);
+  if (!ops.every((op) => can(role, op.kind))) throw ctx.error(REFUSALS[role], 403);
   const own = identity(ctx);
   rt.last ??= [...rt.entries.values(), ...rt.later.values()].filter((e) => e.pub === own.pub && Number.isSafeInteger(e.n)).sort((a, b) => b.n - a.n).find((e) => checkLine(rt.id, e) === own.print);
   const entry = signLine(rt.id, { v: J.FORMAT, hlc, by: ctx.user.id, person: { name: ctx.user.name, color: ctx.user.color }, next: { ...ctx.board.next }, ops, ...extra }, own, rt.last);
@@ -324,7 +363,7 @@ function leaked(ctx, rt) {
       const data = { [field]: op === 'add' ? [value] : value };
       return !same(ctx.keep(kind.slice(4), data), data);
     };
-    rt.leaked = { size: rt.entries.size, found: [...rt.entries.values()].some((e) => e.ops.some(spills)) };
+    rt.leaked = { size: rt.entries.size, found: validOf(rt).some((e) => e.ops.some(spills)) };
   }
   return rt.leaked.found;
 }
@@ -446,6 +485,16 @@ function apply(ctx, rt) {
     from(object);
     if (value && object.kind === 'card' && object.by !== ctx.user.id && rt.applied) rt.recent.set(object.id, { by: object.by, at: ctx.now().getTime() });
   }
+  // Lo creado sin permiso (sin conexión, después de que se lo quitaran) no está en el tablero de los demás: aquí tampoco se queda.
+  if (rt.owner && judged(rt).ignored.size) {
+    const all = J.replay([...rt.entries.values()]).objects;
+    for (const kind of ['epic', 'card']) {
+      for (const item of [...board[`${kind}s`]]) {
+        const key = J.objectKey(kind, item.id);
+        if (inScope(rt, kind, item) && !objects.has(key) && all.has(key)) ctx.set(kind, item.id, null);
+      }
+    }
+  }
   if (rt.epic) repairRest(ctx);
   for (const prefix of ['T', 'E']) board.next[prefix] = Math.max(board.next[prefix], shared.next[prefix]);
   Object.assign(board.people, shared.people);
@@ -508,9 +557,13 @@ function syncBoard(ctx) {
   const fresh = readJournals(rt, ctx.now().getTime());
   mirror(ctx, rt);
   if (fresh || rt.fresh) {
-    rt.state = J.replay([...rt.entries.values()]);
+    rt.state = J.replay(validOf(rt));
     rt.fresh = false;
     apply(ctx, rt);
+    // Quién escribe y con qué permiso no está en el tablero: la página se entera aparte.
+    const shown = JSON.stringify(writersOf(ctx, rt).signers);
+    if (rt.shown !== shown) ctx.notify();
+    rt.shown = shown;
   }
   syncPresence(ctx, rt);
 }
@@ -569,13 +622,15 @@ function sharedRuntime(ctx) {
 }
 
 // Empieza a compartir en folder, con una clave nueva, y vuelca allí el estado del tablero.
-function startShare(ctx, { folder, epic, epicTitle, private: going, old = '' }) {
+// roles: con permisos, y este equipo es su primer dueño.
+function startShare(ctx, { folder, epic, epicTitle, private: going, old = '', roles = false }) {
+  const owner = roles ? identity(ctx).print : '';
   const id = crypto.randomUUID();
   const key = newKey();
   saveKey(ctx, id, key);
-  const info = boxOf(id, key).seal('share', { title: ctx.board.title, epic, epicTitle, by: ctx.user.id, name: ctx.user.name });
-  ctx.writeJson(path.join(folder, id, 'share.json'), { format: FORMAT, id, createdAt: ctx.now().toISOString(), ...info });
-  setShare(ctx, { folder, id, epic, encrypted: true, private: going, ...(old && { old }) });
+  const info = boxOf(id, key, owner).seal('share', { title: ctx.board.title, epic, epicTitle, by: ctx.user.id, name: ctx.user.name });
+  ctx.writeJson(path.join(folder, id, 'share.json'), { format: owner ? FORMAT + 1 : FORMAT, id, createdAt: ctx.now().toISOString(), ...info });
+  setShare(ctx, { folder, id, epic, encrypted: true, private: going, ...(old && { old }), ...(owner && { owner }) });
   const rt = runtimeOf(ctx);
   const hlc = J.tick(rt.state.clock, ctx.now().getTime(), rt.node);
   record(ctx, rt, hlc, snapshotOps(ctx, rt, hlc), { snapshot: true });
@@ -591,6 +646,20 @@ module.exports = {
     if (ctx.board.mode === mode || !changes.some((c) => c.kind === 'board' || c.kind === 'extensions')) return;
     ctx.touch('board');
     ctx.board.mode = mode;
+  },
+  // Lo que esta persona no puede cambiar en un tablero con permisos: la misma regla con la que los demás lo descartarían. Lo que no viaja
+  // (otra épica, una extensión privada) sí puede.
+  refuses(entry, ctx) {
+    const rt = runtimeOf(ctx);
+    if (!rt || entry.via === 'share') return '';
+    const role = roleOf(ctx, rt);
+    if (role === 'owner') return '';
+    const unshared = unsharedOf(ctx);
+    const stopped = entry.back || entry.changes.some((change) => {
+      const scoped = scope(rt, change, unshared);
+      return scoped && J.diff(change.kind, change.id, scoped.before, scoped.after).some((op) => !can(role, op.kind));
+    });
+    return stopped ? REFUSALS[role] : '';
   },
   onCommit(entry, ctx) {
     const rt = runtimeOf(ctx);
@@ -620,6 +689,8 @@ module.exports = {
       leaked: !rt.locked && leaked(ctx, rt),
       // Quién ha escrito en el tablero: con qué clave firma y si esta persona la ha confirmado.
       signers: rt.locked ? [] : writersOf(ctx, rt).signers, print: identity(ctx).print,
+      // Con permisos: el de este equipo ('' si espera a que le den uno), y si es del primer dueño, que es quien nombra a los demás.
+      ...(rt.owner && { role: roleOf(ctx, rt), first: identity(ctx).print === rt.owner }),
       recent: Object.fromEntries([...rt.recent].map(([id, mark]) => [id, { by: mark.by, seconds: Math.max(0, RECENT_S - Math.round((now - mark.at) / 1000)) }])),
     };
   },
@@ -654,14 +725,16 @@ module.exports = {
       const epicTitle = epic ? ctx.board.epics.find((e) => e.id === epic)?.title : '';
       if (epicTitle === undefined) throw ctx.error(`epic not found: ${epic}`);
       if (ctx.body.create === true) folder = path.join(folder, folderName(ctx.board.title));
-      return { share: startShare(ctx, { folder, epic, epicTitle, private: names(ctx.body.private) }) };
+      return { share: startShare(ctx, { folder, epic, epicTitle, private: names(ctx.body.private), roles: ctx.body.roles === true }) };
     },
     // Comparte otra vez, con otra clave y en la misma carpeta, uno de una versión anterior: el que va sin cifrar o el que lleva en sus
-    // diarios lo que una extensión leyó con la sesión de alguien. La copia de antes (old) se
+    // diarios lo que una extensión leyó con la sesión de alguien. Con roles, para que lleve permisos. La copia de antes (old) se
     // queda hasta que se borre con forget: los demás siguen en ella mientras no entren con la invitación nueva.
     'POST encrypt': (ctx) => {
       const rt = sharedRuntime(ctx);
-      if (rt.locked || (rt.key && !leaked(ctx, rt))) throw ctx.error('this board is already encrypted', 409);
+      const roles = ctx.body.roles === true || Boolean(rt.owner);
+      if (roleOf(ctx, rt) !== 'owner') throw ctx.error(REFUSALS.editor, 403);
+      if (rt.locked || (rt.key && !leaked(ctx, rt) && !(roles && !rt.owner))) throw ctx.error('this board is already encrypted', 409);
       if (ctx.board.extensions.share.old) throw ctx.error('delete the earlier copy first', 409);
       syncBoard(ctx);
       if (!rt.online) throw ctx.error(`folder not found: ${rt.folder}`);
@@ -669,7 +742,7 @@ module.exports = {
       // Lo que ya iba a la carpeta sigue yendo.
       const { names: kept } = unsharedOf(ctx);
       const going = ctx.unshared().extensions.map((e) => e.name).filter((name) => !kept.includes(name));
-      const share = startShare(ctx, { folder: rt.folder, epic: rt.epic, epicTitle, private: going, old: rt.id });
+      const share = startShare(ctx, { folder: rt.folder, epic: rt.epic, epicTitle, private: going, old: rt.id, roles });
       fs.rmSync(path.join(shareDir(rt), `presence-${rt.node}.json`), { force: true });
       return { share };
     },
@@ -691,17 +764,17 @@ module.exports = {
       if (!rt.locked) throw ctx.error('this board is not missing its key', 409);
       const code = readCode(ctx.body.invite);
       if (!code) throw ctx.error('that is not an invitation: paste it whole');
-      if (code.id !== rt.id) throw ctx.error('that invitation is for another board', 409);
+      if (code.id !== rt.id || code.owner !== rt.owner) throw ctx.error('that invitation is for another board', 409);
       const file = path.join(rt.folder, rt.id, 'share.json');
       if (!fileStat(file)) throw ctx.error(`shared board not found: ${rt.id}`, 404);
-      try { boxOf(rt.id, code.key).open('share', readSmall(file)); } catch { throw ctx.error('the invitation does not open that board: ask for it again'); }
+      try { boxOf(rt.id, code.key, code.owner).open('share', readSmall(file)); } catch { throw ctx.error('the invitation does not open that board: ask for it again'); }
       saveKey(ctx, rt.id, code.key);
       trust(ctx, code.print);
       runtimes.delete(ctx.board);
       const open = runtimeOf(ctx);
       const hlc = J.tick(open.state.clock, ctx.now().getTime(), open.node);
       const made = (kind, list) => list.filter((x) => !open.state.objects.has(J.objectKey(kind, x.id))).flatMap((x) => opsOf(open, { kind, id: x.id, before: null, after: x }, hlc, unsharedOf(ctx)));
-      const ops = [...made('epic', ctx.board.epics), ...made('card', ctx.board.cards)];
+      const ops = [...made('epic', ctx.board.epics), ...made('card', ctx.board.cards)].filter((op) => can(roleOf(ctx, open), op.kind));
       if (ops.length) record(ctx, open, hlc, ops);
       syncBoard(ctx);
       return { share: ctx.board.extensions.share };
@@ -718,10 +791,34 @@ module.exports = {
       ctx.notify();
       return { signers: writersOf(ctx, rt).signers };
     },
-    // El código de la invitación, para dársela a otra persona: con él y la carpeta se lee y se cambia todo. Vacío si no va cifrado.
+    // Da o quita permiso a quien ya firma en el tablero, tras comparar su código: lo confirma también. Lo que esa persona haya escrito y
+    // aún no haya llegado aquí va con el permiso nuevo.
+    'POST role': (ctx) => {
+      const rt = sharedRuntime(ctx);
+      const { print, role } = ctx.body;
+      if (!rt.owner) throw ctx.error('this board is shared without permissions', 409);
+      if (!ROLES.includes(role)) throw ctx.error(`role must be one of: ${ROLES.join(', ')}`);
+      if (roleOf(ctx, rt) !== 'owner') throw ctx.error(REFUSALS.editor, 403);
+      syncBoard(ctx);
+      const found = PRINT.test(String(print)) && writersOf(ctx, rt).signers.find((s) => s.print === print);
+      if (!found) throw ctx.error('nobody signs with that code on this board', 404);
+      if (found.state === 'me') throw ctx.error('that code is yours', 409);
+      if ((role === 'owner' || found.role === 'owner') && identity(ctx).print !== rt.owner) throw ctx.error('only the first owner can name or remove other owners', 403);
+      if (found.role !== role) {
+        const last = [...rt.entries.values()].filter((e) => checkOf(rt, e) === print).sort((a, b) => b.n - a.n)[0];
+        const hlc = J.tick(rt.state.clock, ctx.now().getTime(), rt.node);
+        record(ctx, rt, hlc, [], { grant: { print, by: found.by, role, seen: { n: last.n, link: linkOf(last) } } });
+        rt.fresh = true;
+      }
+      confirm(ctx, print, { by: found.by, name: found.name });
+      syncBoard(ctx);
+      ctx.notify();
+      return { signers: writersOf(ctx, rt).signers };
+    },
+    // El código de la invitación, para dársela a otra persona: con él y la carpeta se lee todo y, sin permisos, se cambia todo. Vacío si no va cifrado.
     'GET invite': (ctx) => {
       const rt = sharedRuntime(ctx);
-      return { code: rt.key ? codeOf(rt.id, rt.key, identity(ctx).print) : '' };
+      return { code: rt.key ? codeOf(rt.id, rt.key, rt.owner || identity(ctx).print, Boolean(rt.owner)) : '' };
     },
     // Unirse desde un tablero vacío: con la invitación (busca sola la carpeta, salvo que se diga cuál) o, a uno sin cifrar de una
     // versión anterior, con su carpeta y su id.
@@ -744,13 +841,13 @@ module.exports = {
       let info = readSmall(file);
       if (info.box && !code) throw ctx.error('this board is encrypted: join with its invitation');
       if (code) {
-        try { info = boxOf(id, code.key).open('share', info); } catch { throw ctx.error('the invitation does not open that board: ask for it again'); }
+        try { info = boxOf(id, code.key, code.owner).open('share', info); } catch { throw ctx.error('the invitation does not open that board: ask for it again'); }
         saveKey(ctx, id, code.key);
         trust(ctx, code.print);
       }
       const epic = /^E-\d{1,9}$/.test(string(info.epic)) ? info.epic : '';
       if (info.epic && !epic) throw ctx.error(`shared board not found: ${id}`, 404);
-      setShare(ctx, { folder, id, epic, ...(code && { encrypted: true }), private: [] }, string(info.title) || ctx.board.title);
+      setShare(ctx, { folder, id, epic, ...(code && { encrypted: true }), ...(code?.owner && { owner: code.owner }), private: [] }, string(info.title) || ctx.board.title);
       syncBoard(ctx);
       // Una línea sin cambios, solo firmada: así los demás ven quién se ha unido y pueden confirmarlo antes de que escriba nada.
       const rt = sharedRuntime(ctx);

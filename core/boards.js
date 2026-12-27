@@ -335,6 +335,12 @@
         done.push({ ...change, after: structuredClone(current) });
       }
       if (!done.length) return null;
+      // Lo que alguna extensión no deja hacer a esta persona (share, en un tablero con permisos). Vale también para deshacer e importar.
+      const why = extra.foreign ? '' : activeOf(board).map((ext) => ext.server.refuses?.({ changes: done, ...extra }, context(board, ext, []))).find(Boolean);
+      if (why) {
+        rollback(board, changes);
+        throw httpError(why, 403);
+      }
       const people = structuredClone(board.people);
       board.people[user.id] = { name: user.name, color: user.color };
       // Si no se puede guardar, el tablero en memoria vuelve a como estaba: memoria, disco e historial siguen iguales.
@@ -707,7 +713,8 @@
         try {
           commit(board, [], { via: 'auto-archive' }, false, true);
         } catch (e) {
-          console.error(`Atalaya: auto-archive failed on ${board.title}: ${e.message}`);
+          // En un tablero en el que solo se puede mirar, lo archiva otro.
+          if (e.status !== 403) console.error(`Atalaya: auto-archive failed on ${board.title}: ${e.message}`);
         }
       }
     };

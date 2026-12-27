@@ -53,7 +53,9 @@ function checkLine(board, entry) {
   if (typeof sig !== 'string' || !PUBLIC.test(line.pub) || !Number.isSafeInteger(line.n) || line.n < 1 || typeof line.prev !== 'string') return 'invalid';
   try {
     const key = crypto.createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: line.pub }, format: 'jwk' });
-    return crypto.verify(null, bytesOf(board, line), key, Buffer.from(sig, 'base64url')) ? printOf(line.pub) : 'invalid';
+    const bytes = Buffer.from(sig, 'base64url');
+    // La misma firma escrita con otras letras también se leería: sería otra línea con otra huella, y la cadena de su autor se rompería.
+    return bytes.toString('base64url') === sig && crypto.verify(null, bytesOf(board, line), key, bytes) ? printOf(line.pub) : 'invalid';
   } catch {
     return 'invalid';
   }
@@ -107,4 +109,4 @@ function whoWrote(entries, { check, clashes, me, confirmed }) {
   return { marks, signers: [...signers.map(({ nodes, ...s }) => s), ...loose.values()] };
 }
 
-module.exports = { PRINT, printOf, identityOf, signLine, checkLine, whoWrote };
+module.exports = { PRINT, printOf, identityOf, linkOf, signLine, checkLine, whoWrote };

@@ -581,7 +581,8 @@ function createServer(dataDir, options = {}) {
       await task.run(context(board, ext, changes, { auto: true }));
     } catch (e) {
       rollback(board, changes);
-      console.error(`Atalaya: task of ${nameInLogs(ext)} failed on ${board.title}: ${e.message}`);
+      // En un tablero en el que solo se puede mirar, lo hace el equipo de otro.
+      if (e.status !== 403) console.error(`Atalaya: task of ${nameInLogs(ext)} failed on ${board.title}: ${e.message}`);
     }
   };
   // De entrada sí; se quita en «En tu equipo».
