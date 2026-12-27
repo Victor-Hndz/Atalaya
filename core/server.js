@@ -19,7 +19,7 @@ const { createConnector } = require('../app/connect.js');
 const { createDesktop } = require('../app/desktop.js');
 const { HEADER, ensureKey, sameKey, proofOf, createTickets } = require('../app/key.js');
 const { createUpdater, relaunch, clean } = require('../app/update.js');
-const { createInstaller, readOrigin, isPrivate } = require('../app/install.js');
+const { createInstaller, readOrigin, isPrivate, parseSource } = require('../app/install.js');
 const { notesOf } = require('../app/releases.js');
 const { touchesOf } = require('../app/touches.js');
 const { diagnose, dataOf, diskOf } = require('../app/diagnose.js');
@@ -543,6 +543,7 @@ function createServer(dataDir, options = {}) {
         })),
         // Las instaladas que no se han podido cargar, con el motivo: se ven y se pueden desinstalar.
         broken: skipped.filter((x) => x.kind === 'extension').map((x) => ({ ...card(x), problem: x.problem })),
+        others: allowsOthers(),
       };
     }
     const card = ({ name, manifest, origin, private: hidden, own = [] }) => ({
@@ -654,13 +655,27 @@ function createServer(dataDir, options = {}) {
   };
   // Si la publica otra persona que la que ya está: otra clave de firma (o ninguna) o, sin firma, otra cuenta de GitHub.
   const newPublisher = (old, now) => (old?.key ? old.key !== now.key : Boolean(old?.owner) && old.owner !== now.owner);
+  // De entrada solo se instala lo revisado del catálogo. Lo demás, si la persona lo ha permitido o si, sin haber dicho nada, ya tiene alguna
+  // de fuera de antes: así no se queda sin poder actualizarla.
+  const allowsOthers = () => core.prefs().otherExtensions ?? [...registry.values(), ...packages.values(), ...skipped].some((x) => (x.private || x.origin) && !x.origin?.reviewed);
+  // El commit revisado de esa dirección y el que toca bajar.
+  const pick = async ({ source, commit, file }) => {
+    const others = allowsOthers();
+    const checked = file ? '' : await installer.reviewed(source);
+    if (!others && !checked) throw httpError('only the reviewed extensions of the catalog can be installed: to install this one, turn on "Allow other extensions"', 403);
+    if (!others && commit && commit !== checked) throw httpError('it has changed since you looked at it: look at it again', 409);
+    // Quien pide una rama o un commit concretos, y puede, recibe eso.
+    const wanted = !others || (checked && parseSource(source).ref === 'HEAD') ? checked : undefined;
+    return { checked, commit: commit ?? wanted };
+  };
   // Sin commit solo enseña lo que hay; con él, lo instala.
   let installing = false;
   const installExtension = async ({ source, commit, file }) => {
     if (installing) throw httpError('another extension is being installed: try again', 409);
     installing = true;
     try {
-      const found = await installer.download(source, commit, file);
+      const { checked, commit: wanted } = await pick({ source, commit, file });
+      const found = await installer.download(source, wanted, file, checked);
       const { kind, manifest } = found;
       const { name, version = '', about = {}, title = '', description = '', author = '', atalaya = '', deprecated = '' } = manifest;
       const present = (kind === 'package' ? packages : registry).get(name) ?? skipped.find((x) => x.kind === kind && x.name === name);
