@@ -38,6 +38,18 @@
       return board;
     };
 
+    // Lo que una extensión deja guardar en el tablero de sus datos (su keep), que en uno compartido ven todos. Se aplica al abrirlo y en
+    // cada escritura, también a lo que llega de otro equipo o de una copia.
+    /** @param {string} name @param {any} data */
+    const keep = (name, data) => (data && registry.get(name)?.server.keep?.(data)) ?? data;
+    /** @param {Board} board @param {string[]} [names] */
+    const keepOnly = (board, names = Object.keys(board.ext)) => {
+      for (const name of names) if (board.ext[name]) board.ext[name] = keep(name, board.ext[name]);
+      return board;
+    };
+    /** @param {{ kind: string }[]} changes */
+    const extensionsIn = (changes) => changes.filter((c) => c.kind.startsWith('ext:')).map((c) => c.kind.slice(4));
+
     // Lo que llega de otro equipo no pasa por cleanCard: un campo que falta, o que no es de su tipo, queda con su valor por defecto. Si no,
     // una tarjeta rota no dejaría abrir el tablero.
     const FITS = { text: (v) => typeof v === 'string', list: (v) => Array.isArray(v) && v.every((x) => typeof x === 'string'), number: (v) => Number.isFinite(v), object: (v) => typeof v === 'object' && v !== null && !Array.isArray(v), json: (v, usual) => Array.isArray(v) || !Array.isArray(usual) };
@@ -174,6 +186,7 @@
         if (kind === 'extensions') fillDefaults(board);
       },
       use: (name) => registry.get(name)?.server.api,
+      keep,
       // Lo que al compartir no sale de este equipo: las extensiones privadas del tablero, con sus campos, y los ajustes private.
       unshared: () => {
         const active = activeOf(board);
@@ -256,6 +269,7 @@
       }
       if (shared && !next.cards.length && !next.epics.length && board.cards.length + board.epics.length) throw httpError('that would empty the shared board for everyone', 409);
       checkExtensions(next, next.extensions);
+      keepOnly(next, extensionsIn(changes));
       const already = broken(board);
       const lost = broken(next).find((card) => !already.includes(card));
       if (lost) throw httpError(`the history is not complete: ${lost} would point to something that is gone`, 409);
@@ -297,6 +311,7 @@
     const commit = (board, changes, extra = {}, hooks = !extra.undoes && !extra.redoes && !extra.foreign, sweep = false) => {
       try {
         if (hooks) for (const ext of activeOf(board)) ext.server.onChange?.(changes.slice(), context(board, ext, changes, { via: extra.via ?? '' }));
+        keepOnly(board, extensionsIn(changes));
       } catch (e) {
         rollback(board, changes);
         throw e;
@@ -711,7 +726,7 @@
       return [status, result];
     };
 
-    const boards = new Map(list.map((b) => [b.id, fillDefaults(upgrade(b))]));
+    const boards = new Map(list.map((b) => [b.id, keepOnly(fillDefaults(upgrade(b)))]));
     if (!boards.size) {
       const board = newBoard();
       store.save(board);

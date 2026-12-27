@@ -103,21 +103,21 @@ test('a card goes forward when its pull request changes, once: moving it back by
   assert.equal(await role(id), 'done');
 });
 
-test('a failing CI, a conflict or a closed pull request blocks the card in the language of the page; a block by hand is kept', async () => {
+test('a failing CI, a conflict or a closed pull request blocks the card without names or language; a block by hand is kept', async () => {
   const [id, mine] = [await create({ title: 'e', pulls: ['#20'] }), await create({ title: 'f', pulls: ['20'], blocked: 'espero a Ana' })];
   prs = [pull(20, { statusCheckRollup: [check('test', 'SUCCESS'), check('lint', 'FAILURE'), { __typename: 'StatusContext', context: 'deploy', state: 'ERROR' }] })];
   await sync();
-  assert.equal((await card(id)).blocked, '[#20] falla la CI: lint, deploy');
+  assert.equal((await card(id)).blocked, '[#20] CI fails');
   assert.equal((await card(mine)).blocked, 'espero a Ana');
   prs = [pull(20, { mergeable: 'CONFLICTING' })];
   await sync();
-  assert.equal((await card(id)).blocked, '[#20] tiene conflictos con main');
+  assert.equal((await card(id)).blocked, '[#20] merge conflicts');
   prs = [pull(20)];
   await sync();
   assert.equal((await card(id)).blocked, '');
   prs = [pull(20, { state: 'CLOSED' })];
   await sync();
-  assert.equal((await card(id)).blocked, '[#20] cerrada sin fusionar');
+  assert.equal((await card(id)).blocked, '[#20] closed without merging');
   assert.equal((await card(mine)).blocked, 'espero a Ana');
 });
 

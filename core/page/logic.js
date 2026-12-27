@@ -149,7 +149,7 @@
       card.estimateH ? `${card.estimateH} h` : '',
       epic ? `${t('epic')} «${epic.title}»${group ? ` › ${group.code} ${group.title}` : ''}` : '',
       ...(ctx.badges?.(card) ?? []),
-      card.blocked ? `${t('blocked_').toUpperCase()}: ${card.blocked}` : '',
+      card.blocked ? `${t('blocked_').toUpperCase()}: ${ctx.blocked?.(card.blocked) ?? card.blocked}` : '',
     ].filter(Boolean);
     return `${card.id} · ${card.title}\n${parts.join(' · ')}`;
   }
@@ -203,11 +203,12 @@
   const META = ['version', 'updatedAt', 'updatedBy', 'order'];
 
   // El valor de un campo, como se lee: en el historial y al chocar dos cambios.
-  function showValue(field, value, { t, board, person }) {
+  function showValue(field, value, { t, board, person, blocked }) {
     if (value === '' || value === null || value === undefined || (Array.isArray(value) && !value.length)) return t('none');
     if (field === 'column') return board.columns.find((c) => c.id === value)?.name ?? value;
     if (field === 'epic') return board.epics.find((e) => e.id === value)?.title ?? value;
     if (field === 'priority') return t(value);
+    if (field === 'blocked' && blocked) return blocked(value);
     if (field === 'owners' || field === 'creator') return [].concat(value).map((p) => person(p).name).join(', ');
     if (field === 'validations') return `✓ ${value.filter((v) => v.ok).length}/${value.length}`;
     if (typeof value === 'boolean') return t(value ? 'yes' : 'no');

@@ -75,6 +75,7 @@ Exports an object; every member is optional. The types of the whole contract are
 module.exports = {
   validateCard(card, input, ctx) {},   // after the core checks, before saving; throw ctx.error(msg, status) to refuse
   validateEpic(epic, input, ctx) {},
+  keep(data) { return data; },         // what the board may hold of its data (ctx.data()), which everyone on a shared board sees: a list of what stays. On opening the board and in every write, also what comes from another computer. It must take anything
   onChange(changes, ctx) {},           // inside every board write (not undo or redo, not foreign), may touch and change more; if it throws, the write is refused
   onCommit(entry, ctx) {},             // after every saved write (its history entry), outside the write; errors are only logged
   view(ctx) { return {}; },            // computed on GET /api/boards/:id → views[name]
@@ -99,6 +100,7 @@ module.exports = {
 | `column(role)`, `rank(columnId)`, `move(card, columnId)` | Columns by role, their position, move a card to the end of a column |
 | `createCard(fields)` | Create a card with the core checks (call `commit` after) |
 | `use(name)` | `api` of another extension |
+| `keep(name, data)` | What the `keep` of another extension leaves of that data; the same data if it has none |
 | `consentOf(name)` | Whether another member of a shared board can turn that extension on: `free`, it only changes the board; `ask`, it declares `programs` or the person installed it, and they have to accept it; `missing`, it is not installed ([sharing.md](sharing.md)) |
 | `others()` | The other boards, `[{id, title, config}]`, with their settings of this extension |
 | `error(message, status = 400)` | Error to throw |
@@ -133,6 +135,7 @@ Atalaya.register('git', {
 });
 ```
 
+- `blocked(text, ctx)` returns the reason of a block that the extension wrote, in the language of the page and with the detail this computer has, or `''`. On the board, write a reason without names or language: on a shared board everyone reads it, and two computers in different languages would rewrite it to each other. `ctx.blockedText(text)` gives it to other extensions.
 - `badges` returns strings, `{text, title, className, tone, quiet}` (`tone`: `info|ok|warn|accent|bad`; `quiet: true` shows it only in the card detail, not on the card face), `{bar, over, label, title}` (a progress bar under the card; `bar` from 0 to 1) or nodes.
 - `header` returns nodes for the top bar (buttons that open views).
 - `detail` adds a part to the card dialog; `read()` returns the fields to send when saving (only changed ones are sent).
@@ -212,14 +215,14 @@ Extensions, columns and settings ready for a way of working. A folder with `atal
 - Setting: `repo` (`owner/name`), chosen in its page of the Extensions section (`PUT repo {repo}` checks that it exists; `GET repos` lists the user's).
 - A card is linked by hand (`pulls`: `5`, `#5` or the address), or on its own when the pull request is newer than the card and its branch is the card's `branch` (extension `git`) or its branch or title has the card id (`T-12`). Pull requests from a fork are never linked on their own: in a public repository anyone could move cards with a title.
 - Moves by role, only forward and once per change, so a card moved back by hand stays: draft → `doing`, open → `in-review` (if the board has it), all merged → `merged` or `done`. Blocks with the marker `[#5]` when the CI fails, there are conflicts or it is closed without merging; a block by hand is never touched. Its writes are `via: github`.
-- What it reads stays in memory (`views.github`); the board only keeps the last role applied to each card.
+- What it reads stays in memory (`views.github`); the board only keeps the last role applied to each card. The reason of a block is one of `CI fails`, `merge conflicts` or `closed without merging`: the page translates it and adds which checks fail.
 - MCP tools: `github_status`, `github_sync`.
 
 Settings of `azure-prs`: `organization`, `projects` (where "Search Azure" looks; without them there is no search, and on a shared board nothing is read or linked: `view.needsProjects`), `user` (Azure user for the search; default: the account of `az account show`), `doneStates` (work item states that are not open, default `Closed`, `Done`, `Removed`), `typeMap` (work item type → card type, e.g. `{"Bug": "fix"}`; without an entry, a card type with the same name, case ignored, or none), `tagPattern` (regex with groups `env`, `piece`, `version`; default `^refs/tags/(?<env>[a-z]+)-(?<piece>.+)-(?<version>[^-]+)$`), `tagContains` (default `-{piece}-`), `pieceExclude` (default `\.Tests?$`), `production` (env that means done, default `prod`). The user, projects and states may not contain `"`, `'` or `%`.
 
 Keys of `azure-prs`:
 
-- A PR is `PR-<number>` and a work item `WI-<id>`: Azure numbers both per organization, so one board talks to one organization. The board keeps the project and repo of each PR (`ext['azure-prs'].prs`) and the project, type, title, state and URL of each work item (`ext['azure-prs'].workItems`, a snapshot taken when it is linked). Linking the same number from another project or repo is refused with 409, so two PRs never mix.
+- A PR is `PR-<number>` and a work item `WI-<id>`: Azure numbers both per organization, so one board talks to one organization. The board only keeps what is linked: `{key, number, project, repo}` of each PR (`ext['azure-prs'].prs`) and `{key, id, project}` of each work item (`ext['azure-prs'].workItems`). What is read (titles, states, branches, commits, policies, deployments) is in `<data>/ext/azure-prs/<board>.json` of this computer and in `views['azure-prs'].prs` and `.workItems`, each with `error` if the session of the person cannot read it. So on a shared board each one sees what their own session can read. Linking the same number from another project or repo is refused with 409, so two PRs never mix.
 - Card fields `prs` and `workItems` hold keys; a key must be linked on the board first.
 - Routes: `GET search` (read only, nothing is saved; each PR has `linked` and `cards`, each work item `cards`), `POST link {card, pr: {number, project, repo} | workItem: {id, project, title, type, state}}`, `POST work-items/card {workItem, column?, epic?, group?}` (409 if a card already has it), plus `GET prs`, `POST prs`, `DELETE prs/:key`, `POST sync`.
 - MCP tools: `azure_prs_list`, `azure_prs_link`, `azure_prs_unlink`, `azure_prs_sync`, `azure_search`, `azure_link`, `azure_work_item_card`.

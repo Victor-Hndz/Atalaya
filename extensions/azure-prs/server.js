@@ -12,9 +12,15 @@
 //
 // Las tarjetas enlazadas solo avanzan, por rol: PR activa → in-review; completada → merged; todas sus piezas en producción → done.
 // Bloqueo automático con la marca [PR-n] (abandonada, conflictos, política bloqueante rechazada o despliegue fallido sin otro
-// correcto después); un bloqueo puesto a mano nunca se toca. Datos del tablero en board.ext['azure-prs']: prs y commits.
+// correcto después); un bloqueo puesto a mano nunca se toca.
+//
+// En el tablero (board.ext['azure-prs']) solo va qué hay enlazado: número, proyecto y repo. Lo que se lee (títulos, estados, ramas, commits,
+// despliegues) se queda en este equipo, en <datos>/ext/azure-prs/<tablero>.json: en un tablero compartido, cada uno ve lo que su propia
+// sesión puede leer. El motivo de un bloqueo va al tablero sin nombres; la página pone el detalle a quien lo tenga.
 
 const { exec, execFile } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const ADO = '499b84ac-1321-427f-aa17-267ca6975798';
 const DEFAULT_TAG = '^refs/tags/(?<env>[a-z]+)-(?<piece>.+)-(?<version>[^-]+)$';
@@ -72,6 +78,39 @@ function runAz(input) {
   });
 }
 
+const isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
+const text = (x) => (typeof x === 'string' ? x : '');
+
+// Lo que puede haber en el tablero de lo enlazado, venga de donde venga: de otro equipo, de una copia o de una versión anterior, que lo
+// guardaba todo. Es una lista de lo que sí, no de lo que no.
+/** @param {any} data @returns {{ prs?: { key: string, number: number, project: string, repo: string }[], workItems?: { key: string, id: number, project: string }[] }} */
+function keep(data) {
+  const valid = (list, id) => list.filter((x) => isObject(x) && Number.isInteger(x[id]) && x[id] > 0);
+  return {
+    ...(Array.isArray(data?.prs) && { prs: valid(data.prs, 'number').map(({ number, project, repo }) => ({ key: `PR-${number}`, number, project: text(project), repo: text(repo) })) }),
+    ...(Array.isArray(data?.workItems) && { workItems: valid(data.workItems, 'id').map(({ id, project }) => ({ key: `WI-${id}`, id, project: text(project) })) }),
+  };
+}
+
+// Lo leído con la sesión de esta persona: { prs: {PR-n: …}, workItems: {WI-n: …}, commits: {hash: subido} }.
+const reads = new WeakMap();
+const readsFile = (ctx) => path.join(ctx.dir, `${ctx.board.id}.json`);
+function readsOf(ctx) {
+  if (!reads.has(ctx.board)) {
+    let saved = {};
+    try { saved = JSON.parse(fs.readFileSync(readsFile(ctx), 'utf8')); } catch { /* aún no hay, o está roto: se vuelve a leer de Azure */ }
+    reads.set(ctx.board, Object.fromEntries(['prs', 'workItems', 'commits'].map((part) => [part, isObject(saved?.[part]) ? saved[part] : {}])));
+  }
+  return reads.get(ctx.board);
+}
+const saveReads = (ctx) => ctx.writeJson(readsFile(ctx), readsOf(ctx));
+
+const EMPTY_PR = { title: '', status: '', pieces: [], deployments: [], checkedBuilds: [], policies: [], commits: [], error: '' };
+// Lo enlazado en el tablero con lo que se sabe de ello en este equipo.
+const prOf = (ctx, pr) => ({ url: pr.project && pr.repo ? webUrl(ctx.config, pr.project, `_git/${encodeURIComponent(pr.repo)}/pullrequest/${pr.number}`) : '', ...EMPTY_PR, ...readsOf(ctx).prs[pr.key], ...pr });
+const itemOf = (ctx, item) => ({ title: '', type: '', state: '', error: '', ...readsOf(ctx).workItems[item.key], ...item, url: webUrl(ctx.config, item.project, `_workitems/edit/${item.id}`) });
+const prsOf = (ctx) => (ctx.data().prs ?? []).map((pr) => prOf(ctx, pr));
+
 function piecesOf(paths, repo, exclude = '\\.Tests?$') {
   const pieces = new Set();
   const skip = new RegExp(exclude, 'i');
@@ -108,8 +147,8 @@ function deployedIn(pr, env) {
   return pr.pieces.length > 0 && pr.pieces.every((piece) => pr.deployments.some((d) => d.piece === piece && d.env === env && d.result === 'succeeded'));
 }
 
-// En un tablero compartido una pull request la ha podido enlazar otro, se lee con la sesión de esta persona y lo ven todos: solo se lee de
-// los proyectos que ella ha aceptado en los ajustes, y sin ninguno no se lee nada. null: el tablero no se comparte y vale cualquiera.
+// En un tablero compartido una pull request la ha podido enlazar otro, y se lee con la sesión de esta persona: solo se lee de los proyectos
+// que ella ha aceptado en los ajustes, y sin ninguno no se lee nada. null: el tablero no se comparte y vale cualquiera.
 const allowedIn = (ctx) => (ctx.board.mode === 'shared' ? (ctx.config.projects ?? []).map((p) => String(p).trim()).filter(Boolean) : null);
 const NO_PROJECTS = 'this board is shared: choose the projects of azure-prs in its settings first';
 const OTHER_PROJECT = 'its project is not one of those in the settings of the board';
@@ -173,14 +212,17 @@ async function syncPr(pr, az = runAz, config = {}) {
   return { ...pr, ...info, pieces, noDeploy, commits, deployments, checkedBuilds: [...checked], error: '' };
 }
 
+// Los despliegues fallidos sin otro correcto después.
+const failedOf = (pr) => (pr.deployments ?? []).filter((d) => d.result === 'failed'
+  && !pr.deployments.some((o) => o.piece === d.piece && o.env === d.env && o.result === 'succeeded' && o.at > d.at));
+
+// El motivo de un bloqueo, sin nombres ni idioma: lo leen todos los del tablero. page.js lo traduce y le añade el detalle.
+const PROBLEMS = ['PR abandoned', 'merge conflicts', 'a policy fails', 'a deployment failed'];
 function problemOf(pr) {
-  if (pr.status === 'abandoned') return 'PR abandoned';
-  if (pr.merge === 'conflicts') return 'merge conflicts';
-  const policy = (pr.policies ?? []).find((p) => p.blocking && p.status === 'rejected');
-  if (policy) return `policy "${policy.name}" fails`;
-  const failed = (pr.deployments ?? []).find((d) => d.result === 'failed'
-    && !pr.deployments.some((o) => o.piece === d.piece && o.env === d.env && o.result === 'succeeded' && o.at > d.at));
-  return failed ? `deployment ${failed.tag} failed` : '';
+  if (pr.status === 'abandoned') return PROBLEMS[0];
+  if (pr.merge === 'conflicts') return PROBLEMS[1];
+  if ((pr.policies ?? []).some((p) => p.blocking && p.status === 'rejected')) return PROBLEMS[2];
+  return failedOf(pr).length ? PROBLEMS[3] : '';
 }
 
 const hashesOf = (card) => String(card.commit ?? '').split(/[\s,;]+/).filter((h) => h.length >= 7).map((h) => h.toLowerCase());
@@ -208,7 +250,9 @@ function applyPr(ctx, pr, production) {
       ctx.move(card, target.id);
     }
     if (problem && (!card.blocked || card.blocked.startsWith(marker))) {
-      if (card.blocked === `${marker} ${problem}`) continue;
+      // En un tablero compartido, el texto de una versión anterior se deja: cambiarlo sería pelearse con el equipo que la tiene.
+      const older = ctx.board.mode === 'shared' && card.blocked && !PROBLEMS.includes(card.blocked.slice(marker.length + 1));
+      if (older || card.blocked === `${marker} ${problem}`) continue;
       ctx.touch('card', card.id);
       card.blocked = `${marker} ${problem}`;
       done.push(`${card.id}: blocked (${problem})`);
@@ -256,7 +300,7 @@ function pushed(card, data) {
 // remota. Azure solo busca hashes enteros y la tarjeta guarda el corto: se leen los 500 últimos commits de la rama, una vez
 // por rama, y se compara por prefijo. Una rama que no existe en remoto es que no se ha subido nada. Lo subido no se repite.
 async function checkCommits(ctx, az) {
-  const data = ctx.data();
+  const data = { prs: prsOf(ctx), commits: readsOf(ctx).commits };
   const review = ctx.column('in-review');
   const limit = review ? ctx.rank(review.id) : Infinity;
   const branches = new Map();
@@ -274,17 +318,43 @@ async function checkCommits(ctx, az) {
     const remote = branches.get(key);
     if (remote) for (const h of pending) found[h] = remote.some((c) => c.startsWith(h));
   }
-  const next = { ...(ctx.data().commits ?? {}), ...found };
-  if (JSON.stringify(next) === JSON.stringify(ctx.data().commits ?? {})) return;
-  ctx.touch('ext:azure-prs');
-  ctx.data().commits = next;
-  ctx.commit({ via: 'azure-prs' });
+  if (Object.entries(found).every(([h, there]) => data.commits[h] === there)) return;
+  Object.assign(data.commits, found);
+  saveReads(ctx);
+  ctx.notify();
+}
+
+// Los work items enlazados, por proyecto y de una vez: título, tipo y estado, con la sesión de esta persona.
+async function readItems(ctx, az) {
+  const known = readsOf(ctx).workItems;
+  const old = JSON.stringify(known);
+  const items = ctx.data().workItems ?? [];
+  for (const project of new Set(items.map((w) => w.project))) {
+    // ponytail: los 500 últimos de cada proyecto, que es lo que cabe en una línea de órdenes de Windows.
+    const own = items.filter((w) => w.project === project).slice(-500);
+    let found = [];
+    let error = refused(allowedIn(ctx), project) || (plain(project) ? '' : `not allowed in a project: ${project}`);
+    if (!error) {
+      const wiql = `SELECT [System.Id],[System.Title],[System.WorkItemType],[System.State] FROM WorkItems WHERE [System.TeamProject] = @project AND [System.Id] IN (${own.map((w) => w.id).join(',')})`;
+      try {
+        found = (await az(['boards', 'query', '--project', project, '--wiql', wiql, '--detect', 'false', ...orgArgs(ctx.config), '--query', WI_FIELDS, '-o', 'json'])) ?? [];
+      } catch (e) {
+        error = e.message;
+      }
+    }
+    for (const { key, id } of own) {
+      const fresh = found.find((w) => w.id === id);
+      known[key] = fresh ? { ...fieldsOf(fresh), error: '' } : { ...known[key], error: error || 'not found' };
+    }
+  }
+  if (JSON.stringify(known) === old) return;
+  saveReads(ctx);
+  ctx.notify();
 }
 
 // Una lectura por tablero a la vez; la que llega mientras otra está en curso va detrás (y así ve las PRs enlazadas después).
 // Sin all, una PR deja de leerse cuando se abandona o cuando todas sus piezas están en producción.
 const running = new Map();
-const syncedAt = new Map();
 
 function sync(ctx, all) {
   const id = ctx.board.id;
@@ -295,29 +365,36 @@ function sync(ctx, all) {
   const production = ctx.config.production ?? 'prod';
   const job = (async () => {
     const done = [];
-    const keys = (ctx.data().prs ?? [])
+    const keys = prsOf(ctx)
       .filter((pr) => all || !pr.status || pr.status === 'active' || (pr.status === 'completed' && !deployedIn(pr, production)))
       .map((pr) => pr.key);
     for (const key of keys) {
-      const previous = ctx.data().prs?.find((p) => p.key === key);
-      if (!previous) continue;
+      const link = () => ctx.data().prs?.find((p) => p.key === key);
+      if (!link()) continue;
+      const previous = prOf(ctx, link());
       let fresh;
       try {
         fresh = await syncPr(previous, az, { ...ctx.config, only: allowedIn(ctx) });
       } catch (e) {
         fresh = { ...previous, error: e.message };
       }
-      const current = ctx.data().prs?.find((p) => p.key === key);
+      const current = link();
       if (!current) continue;
-      const at = ctx.now().toISOString();
-      syncedAt.set(`${id} ${key}`, at);
-      // La hora de lectura se guarda con la PR solo si la lectura cambió algo: una lectura igual no escribe en el historial.
-      fresh.syncedAt = JSON.stringify({ ...fresh, syncedAt: current.syncedAt }) === JSON.stringify(current) ? current.syncedAt : at;
-      ctx.touch('ext:azure-prs');
-      Object.assign(current, fresh);
-      done.push(...applyPr(ctx, current, production).map((m) => `${key} · ${m}`));
+      const { key: _key, number: _number, project, repo, syncedAt: _at, ...read } = fresh;
+      const { syncedAt: _before, ...known } = readsOf(ctx).prs[key] ?? {};
+      readsOf(ctx).prs[key] = { ...read, syncedAt: ctx.now().toISOString() };
+      saveReads(ctx);
+      if (JSON.stringify(read) !== JSON.stringify(known)) ctx.notify();
+      // Lo que no se ha podido leer no mueve ni bloquea nada: otro equipo del tablero puede saber más que este.
+      if (fresh.error) continue;
+      if (current.project !== project || current.repo !== repo) {
+        ctx.touch('ext:azure-prs');
+        Object.assign(current, { project, repo });
+      }
+      done.push(...applyPr(ctx, fresh, production).map((m) => `${key} · ${m}`));
       ctx.commit({ via: 'azure-prs' });
     }
+    await readItems(ctx, az);
     await checkCommits(ctx, az);
     return done;
   })().finally(() => running.delete(id));
@@ -357,13 +434,15 @@ function addPr(ctx, input = {}) {
     return { pr: old, created: false };
   }
   checkProject(ctx, project);
-  const pr = { key, number, project, repo, title: '', status: '', pieces: [], deployments: [], checkedBuilds: [], policies: [], error: '' };
+  const pr = { key, number, project, repo };
   ctx.touch('ext:azure-prs');
   ctx.data().prs = [...(ctx.data().prs ?? []), pr];
   return { pr, created: true };
 }
 
-// Enlaza o actualiza un work item en el tablero con lo que trae la búsqueda (sin cerrar la escritura).
+const fieldsOf = ({ fields = {} }) => ({ title: fields['System.Title'] ?? '', type: fields['System.WorkItemType'] ?? '', state: fields['System.State'] ?? '' });
+
+// Enlaza un work item al tablero si no lo estaba (sin cerrar la escritura). Lo que trae la búsqueda se guarda en este equipo.
 function addWorkItem(ctx, input = {}) {
   const id = Number(input.id);
   if (!Number.isInteger(id) || id <= 0) throw ctx.error('workItem.id must be a positive integer');
@@ -374,14 +453,14 @@ function addWorkItem(ctx, input = {}) {
   const items = ctx.data().workItems ?? [];
   const old = items.find((w) => w.key === key);
   if (old) checkSame(ctx, old, { project }, ['project']);
-  const item = {
-    key, id, project, title: String(input.title ?? old?.title ?? ''), type: String(input.type ?? old?.type ?? ''),
-    state: String(input.state ?? old?.state ?? ''), url: webUrl(ctx.config, project, `_workitems/edit/${id}`),
-  };
-  if (JSON.stringify(old) === JSON.stringify(item)) return { item: old, changed: false };
-  ctx.touch('ext:azure-prs');
-  ctx.data().workItems = old ? items.map((w) => (w === old ? item : w)) : [...items, item];
-  return { item, changed: true };
+  const known = readsOf(ctx).workItems;
+  known[key] = { ...known[key], ...Object.fromEntries(['title', 'type', 'state'].filter((f) => input[f] !== undefined).map((f) => [f, String(input[f])])) };
+  saveReads(ctx);
+  if (!old) {
+    ctx.touch('ext:azure-prs');
+    ctx.data().workItems = [...items, { key, id, project }];
+  }
+  return itemOf(ctx, { key, id, project });
 }
 
 const cardsWith = (ctx, field, key) => ctx.board.cards.filter((c) => (c[field] ?? []).includes(key)).map((c) => c.id);
@@ -409,10 +488,7 @@ async function searchProject(project, user, az, config) {
   const wiql = 'SELECT [System.Id],[System.Title],[System.WorkItemType],[System.State] FROM WorkItems WHERE [System.TeamProject] = @project'
     + ` AND [System.AssignedTo] = '${user}' AND [System.State] NOT IN (${states}) ORDER BY [System.ChangedDate] DESC`;
   const items = await az(['boards', 'query', '--project', project, '--wiql', wiql, '--detect', 'false', ...orgArgs(config), '--query', WI_FIELDS, '-o', 'json']);
-  const workItems = (items ?? []).map(({ id, fields = {} }) => ({
-    key: `WI-${id}`, id, project, title: fields['System.Title'] ?? '', type: fields['System.WorkItemType'] ?? '', state: fields['System.State'] ?? '',
-    url: webUrl(config, project, `_workitems/edit/${id}`),
-  }));
+  const workItems = (items ?? []).map((item) => ({ key: `WI-${item.id}`, id: item.id, project, ...fieldsOf(item), url: webUrl(config, project, `_workitems/edit/${item.id}`) }));
   return { project, prs: [...prs.values()], workItems, error: '' };
 }
 
@@ -447,16 +523,14 @@ function linkToCard(ctx) {
   const { pr, workItem } = ctx.body;
   if (!pr === !workItem) throw ctx.error('give pr or workItem');
   const field = pr ? 'prs' : 'workItems';
-  const added = pr ? addPr(ctx, pr) : addWorkItem(ctx, workItem);
-  const key = (added.pr ?? added.item).key;
-  const changed = added.created || added.changed || !card[field].includes(key);
+  const added = pr ? addPr(ctx, pr) : null;
+  const { key } = added?.pr ?? addWorkItem(ctx, workItem);
   if (!card[field].includes(key)) {
     ctx.touch('card', card.id);
     card[field] = [...card[field], key];
   }
-  if (!changed) return { card, key };
   ctx.commit();
-  if (added.created) sync(ctx, false).catch(() => {});
+  if (added?.created) sync(ctx, false).catch(() => {});
   return { card, key };
 }
 
@@ -464,7 +538,7 @@ function cardFromWorkItem(ctx) {
   const id = Number(ctx.body.workItem?.id);
   const taken = cardsWith(ctx, 'workItems', `WI-${id}`);
   if (taken.length) throw ctx.error(`WI-${id} is already linked to ${taken.join(', ')}`, 409);
-  const { item } = addWorkItem(ctx, ctx.body.workItem);
+  const item = addWorkItem(ctx, ctx.body.workItem);
   const fields = Object.fromEntries(['column', 'epic', 'group'].filter((f) => ctx.body[f] !== undefined).map((f) => [f, ctx.body[f]]));
   const type = typeOf(ctx, item.type);
   const card = ctx.createCard({ title: item.title || item.key, ...(type && { type }), workItems: [item.key], ...fields });
@@ -474,6 +548,7 @@ function cardFromWorkItem(ctx) {
 
 /** @type {import('../atalaya').ExtensionServer} */
 module.exports = {
+  keep,
   validateCard(card, input, ctx) {
     // Lo que ya llevaba no se vuelve a mirar: en una épica compartida llegan las claves, no los datos, que cada uno lee con su sesión.
     const fresh = (field) => (card[field] ?? []).filter((key) => !ctx.before?.[field]?.includes(key));
@@ -488,22 +563,23 @@ module.exports = {
     if (epic.pr && epic.pr !== ctx.before?.pr && !linked(ctx, epic.pr)) throw ctx.error(`${epic.pr} is not linked: link it first`, 409);
   },
   view(ctx) {
-    const data = ctx.data();
+    const prs = prsOf(ctx);
     return {
       syncing: running.has(ctx.board.id),
       needsProjects: allowedIn(ctx)?.length === 0,
-      syncedAt: Object.fromEntries((data.prs ?? []).map((p) => [p.key, syncedAt.get(`${ctx.board.id} ${p.key}`) ?? p.syncedAt ?? ''])),
-      pushed: Object.fromEntries(ctx.board.cards.map((c) => [c.id, pushed(c, data)])),
+      prs: prs.map((pr) => ({ ...pr, failed: failedOf(pr).map((d) => d.tag) })),
+      workItems: (ctx.data().workItems ?? []).map((item) => itemOf(ctx, item)),
+      pushed: Object.fromEntries(ctx.board.cards.map((c) => [c.id, pushed(c, { prs, commits: readsOf(ctx).commits })])),
     };
   },
   routes: {
-    'GET prs': (ctx) => ({ prs: ctx.data().prs ?? [] }),
+    'GET prs': (ctx) => ({ prs: prsOf(ctx) }),
     'POST prs': (ctx) => {
       const { pr, created } = addPr(ctx, ctx.body);
-      if (!created) return { pr };
+      if (!created) return { pr: prOf(ctx, pr) };
       ctx.commit();
       sync(ctx, false).catch(() => {});
-      return [201, { pr }];
+      return [201, { pr: prOf(ctx, pr) }];
     },
     'DELETE prs/:key': (ctx) => {
       const { key } = ctx.params;
@@ -520,6 +596,8 @@ module.exports = {
         if (card.blocked.startsWith(`[${key}]`)) card.blocked = '';
       }
       ctx.commit();
+      delete readsOf(ctx).prs[key];
+      saveReads(ctx);
       return { deleted: key };
     },
     'POST sync': async (ctx) => {
@@ -531,7 +609,7 @@ module.exports = {
     'POST work-items/card': cardFromWorkItem,
   },
   tools: [
-    { name: 'azure_prs_list', description: 'Linked pull requests of the board with their status, policies, votes, pieces, deployments and commits.', route: 'GET prs', inputSchema: { type: 'object', properties: {} } },
+    { name: 'azure_prs_list', description: 'Linked pull requests of the board with their status, policies, votes, pieces, deployments and commits, as this computer read them with the user\'s session (error: why it could not).', route: 'GET prs', inputSchema: { type: 'object', properties: {} } },
     {
       name: 'azure_prs_link',
       description: 'Link a pull request of Azure DevOps by number (read only; it is read right away). Then add its key (PR-n) to the cards (prs) or to the epic (pr).',

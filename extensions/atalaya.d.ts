@@ -189,6 +189,8 @@ export interface ServerContext {
   createCard(fields: Partial<Card>): Card;
   /** `api` of another extension. */
   use(name: string): any;
+  /** What an extension lets the board hold of that data (its `keep`); the data itself if it has none. */
+  keep(name: string, data: any): any;
   unshared(): { extensions: { name: string; card: string[]; epic: string[] }[]; settings: Record<string, string[]> };
   /** Whether another member of a shared board can turn that extension on ('free'), the person has to accept it ('ask': it declares `programs` or was installed by them) or it is not installed ('missing'). */
   consentOf(name: string): 'free' | 'ask' | 'missing';
@@ -232,6 +234,11 @@ export interface Task {
 }
 
 export interface ExtensionServer {
+  /**
+   * What the board may hold of its data (`board.ext[name]`), which everyone on a shared board sees: a list of what stays, not of what
+   * goes. It runs when the board is opened and in every write, also with what comes from another computer. It must take anything.
+   */
+  keep?(data: any): any;
   /** After the checks of the core and before saving: throw `ctx.error()` to refuse. */
   validateCard?(card: Card, input: any, ctx: ServerContext): void;
   validateEpic?(epic: Epic, input: any, ctx: ServerContext): void;
@@ -282,6 +289,8 @@ export interface PageContext {
   showBoard(id: string): Promise<void>;
   refresh(): Promise<void>;
   extTitle(name: string): string;
+  /** Why a card is blocked, as its extension says it (its `blocked`), or the same text. */
+  blockedText(text: string): string;
   /** What the active extensions say to whoever is about to share the board (their `sharing`). */
   sharingNotes(): string[];
   homepage: string;
@@ -296,6 +305,11 @@ export interface ExtensionPage {
   filters?(ctx: PageContext): { id: string; label: string; options: /** [value, text] */ string[][]; match(card: Card, value: string): boolean }[];
   keys?: Record<string, (ctx: PageContext) => void>;
   highlight?(card: Card, ctx: PageContext): { color: string; seconds: number; title: string } | null | undefined;
+  /**
+   * The reason of a block that its server.js wrote, in the language of the page and with what this computer knows; '' if it is not its
+   * own. The board holds the reason without names or language: on a shared board, everyone reads it.
+   */
+  blocked?(text: string, ctx: PageContext): string;
   /** A warning for whoever is about to share the board, or '' if there is nothing to say. */
   sharing?(ctx: PageContext): string;
   guide?(ctx: PageContext): { title: string; nodes: Node[] } | null | undefined;

@@ -254,6 +254,19 @@ function record(ctx, rt, hlc, ops, extra = {}) {
   mirror(ctx, rt);
 }
 
+// Si los diarios llevan de una extensión más de lo que hoy deja en el tablero: lo escribió una versión anterior y ahí sigue.
+function leaked(ctx, rt) {
+  if (rt.leaked?.size !== rt.entries.size) {
+    const spills = ({ op, kind = '', field, value }) => {
+      if (!String(kind).startsWith('ext:') || (op !== 'set' && op !== 'add') || value === undefined) return false;
+      const data = { [field]: op === 'add' ? [value] : value };
+      return !same(ctx.keep(kind.slice(4), data), data);
+    };
+    rt.leaked = { size: rt.entries.size, found: [...rt.entries.values()].some((e) => e.ops.some(spills)) };
+  }
+  return rt.leaked.found;
+}
+
 // El estado actual de lo que se comparte, como altas: el volcado al pasar de privado a compartido.
 function snapshotOps(ctx, rt, hlc) {
   const board = ctx.board;
@@ -337,7 +350,8 @@ function apply(ctx, rt) {
   for (const object of [...objects.values()].sort((a, b) => (a.kind === 'epic' ? -1 : 0) - (b.kind === 'epic' ? -1 : 0))) {
     if (object.kind.startsWith('ext:')) {
       if (rt.epic || unshared.names.includes(object.kind.slice(4))) continue;
-      const value = object.deleted ? null : shared.ext[object.kind.slice(4)];
+      // Un equipo con una versión anterior puede mandar más de lo que la extensión deja en el tablero: aquí no entra.
+      const value = object.deleted ? null : ctx.keep(object.kind.slice(4), shared.ext[object.kind.slice(4)]);
       if (!same(value, board.ext[object.kind.slice(4)])) ctx.set(object.kind, null, value);
       continue;
     }
@@ -519,6 +533,7 @@ module.exports = {
       pending: rt.locked ? [] : pendingOf(ctx, rt),
       // Cambios de un equipo con la fecha adelantada, que esperan.
       late: rt.later.size,
+      leaked: !rt.locked && leaked(ctx, rt),
       recent: Object.fromEntries([...rt.recent].map(([id, mark]) => [id, { by: mark.by, seconds: Math.max(0, RECENT_S - Math.round((now - mark.at) / 1000)) }])),
     };
   },
@@ -555,11 +570,13 @@ module.exports = {
       if (ctx.body.create === true) folder = path.join(folder, folderName(ctx.board.title));
       return { share: startShare(ctx, { folder, epic, epicTitle, private: names(ctx.body.private) }) };
     },
-    // Cifra uno compartido con una versión anterior: lo comparte otra vez, con clave, en la misma carpeta. La copia de antes (old) se
+    // Comparte otra vez, con otra clave y en la misma carpeta, uno de una versión anterior: el que va sin cifrar o el que lleva en sus
+    // diarios lo que una extensión leyó con la sesión de alguien. La copia de antes (old) se
     // queda hasta que se borre con forget: los demás siguen en ella mientras no entren con la invitación nueva.
     'POST encrypt': (ctx) => {
       const rt = sharedRuntime(ctx);
-      if (rt.locked || rt.key) throw ctx.error('this board is already encrypted', 409);
+      if (rt.locked || (rt.key && !leaked(ctx, rt))) throw ctx.error('this board is already encrypted', 409);
+      if (ctx.board.extensions.share.old) throw ctx.error('delete the earlier copy first', 409);
       syncBoard(ctx);
       if (!rt.online) throw ctx.error(`folder not found: ${rt.folder}`);
       const epicTitle = rt.epic ? ctx.board.epics.find((e) => e.id === rt.epic)?.title ?? '' : '';
@@ -570,7 +587,7 @@ module.exports = {
       fs.rmSync(path.join(shareDir(rt), `presence-${rt.node}.json`), { force: true });
       return { share };
     },
-    // Borra de la carpeta la copia sin cifrar que dejó encrypt.
+    // Borra de la carpeta la copia de antes que dejó encrypt.
     'POST forget': (ctx) => {
       const rt = sharedRuntime(ctx);
       const { old = '', ...share } = ctx.board.extensions.share;
