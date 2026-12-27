@@ -633,7 +633,7 @@ test('another member cannot turn on an extension that uses the session of the pe
   assert.equal((await accept('otra/cosa')).status, 409);
   assert.equal((await api('ana', 'POST', `${a.url}/ext/share/accept`, { name: 'docker', settings: {} })).status, 404);
   assert.equal((await accept('ana/privado')).status, 200);
-  assert.deepEqual((await a.get()).board.extensions.github, { repo: 'ana/privado' });
+  assert.deepEqual((await a.get()).board.extensions.github, { repo: 'ana/privado', onlyMe: true });
   assert.deepEqual(board.cards.length, 2);
   assert.ok((await a.get()).board.cards.every((c) => Array.isArray(c.pulls)), 'its fields are there at once');
   // Cambiar después el repositorio vuelve a pedirlo, y mientras tanto sigue el de antes. Quitarla no pide nada.

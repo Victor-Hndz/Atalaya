@@ -76,7 +76,7 @@ async function sharedBoard(extensions) {
   const { share } = await api('ana', 'POST', `${ana}/ext/share/start`, { folder });
   const luis = await newBoard('luis', 'x', { share: {} });
   await api('luis', 'POST', `${luis}/ext/share/join`, { folder, invite: (await api('ana', 'GET', `${ana}/ext/share/invite`)).code });
-  for (const [name, own] of Object.entries(extensions)) await api('luis', 'POST', `${luis}/ext/share/accept`, { name, settings: own });
+  for (const [name, own] of Object.entries(extensions)) await api('luis', 'POST', `${luis}/ext/share/accept`, { name, settings: own, onlyMe: false });
   return { ana, luis, id: share.id };
 }
 
@@ -202,4 +202,46 @@ test('a board of an earlier version is left with the links when it is opened, an
   assert.equal((await api('eva', 'GET', mine)).views['azure-prs'].prs[0].title, 'SECRET title');
   assert.doesNotMatch(fs.readFileSync(file, 'utf8'), READ);
   assert.match(fs.readFileSync(path.join(root, 'eva', 'ext', 'azure-prs', `${board.id}.json`), 'utf8'), READ);
+});
+
+test('with "Only for me" the computer reads and shows, but writes nothing on the shared board; each person chooses on their own', async () => {
+  const pulls = [{ number: 3, title: 'T-1: x', state: 'OPEN', isDraft: false, isCrossRepository: false, url: 'https://github.com/acme/web/pull/3', headRefName: 'x', baseRefName: 'main', mergeable: 'CONFLICTING', reviewDecision: '', statusCheckRollup: [], createdAt: '2099-01-01T00:00:00Z', mergedAt: null, updatedAt: '', author: { login: 'a' } }];
+  const gh = async (args) => (args[0] === 'pr' ? pulls : args[0] === 'run' ? [] : { defaultBranchRef: { name: 'main' }, latestRelease: null, url: 'https://github.com/acme/web' });
+  for (const id of ['ana', 'luis']) {
+    await new Promise((ok) => people[id].server.close(ok));
+    await start(id, 'es', { az, gh });
+  }
+  const extensions = { git: {}, 'azure-prs': settings, github: { repo: 'acme/web' } };
+  const ana = await newBoard('ana', 'Solo yo', { share: {}, ...extensions });
+  await api('ana', 'POST', `${ana}/cards`, { title: 'Una' });
+  const { share: { id } } = await api('ana', 'POST', `${ana}/ext/share/start`, { folder });
+  await api('ana', 'PUT', `${ana}/extensions`, { ...(await api('ana', 'GET', ana)).board.extensions, 'azure-prs': { ...settings, onlyMe: true }, github: { repo: 'acme/web', onlyMe: true } });
+  await api('ana', 'POST', `${ana}/ext/azure-prs/link`, { card: 'T-1', pr: { number: 7 } });
+  const luis = await newBoard('luis', 'x', { share: {} });
+  await api('luis', 'POST', `${luis}/ext/share/join`, { folder, invite: (await api('ana', 'GET', `${ana}/ext/share/invite`)).code });
+  // Lo de Ana no viaja y, al aceptar sin decir nada, tampoco se escribe.
+  const { pending } = (await api('luis', 'GET', luis)).views.share;
+  assert.deepEqual(pending.find((x) => x.name === 'github').settings, { repo: 'acme/web' });
+  for (const { name, settings: own } of pending) await api('luis', 'POST', `${luis}/ext/share/accept`, { name, settings: own });
+  assert.equal((await api('luis', 'GET', luis)).board.extensions.github.onlyMe, true);
+  await sync('ana', 'luis');
+
+  const lines = inFolder(id).flat().length;
+  for (const [who, url] of [['ana', ana], ['luis', luis]]) {
+    for (const name of ['azure-prs', 'github']) assert.deepEqual((await api(who, 'POST', `${url}/ext/${name}/sync`)).changes, []);
+    const { board, views } = await api(who, 'GET', url);
+    const [one] = board.cards;
+    assert.deepEqual([one.pulls, one.blocked, board.columns.find((c) => c.id === one.column).role], [[], '', 'todo'], who);
+    assert.deepEqual([views.github.links, views.github.prs[0].conflicts, views['azure-prs'].prs[0].title], [{ 'T-1': ['#3'] }, true, 'SECRET title'], who);
+  }
+  assert.equal(inFolder(id).flat().length, lines);
+
+  // Luis pasa a compartirlo, y llega a Ana aunque ella siga con lo suyo.
+  const { extensions: own } = (await api('luis', 'GET', luis)).board;
+  await api('luis', 'PUT', `${luis}/extensions`, { ...own, github: { repo: 'acme/web' } });
+  await api('luis', 'POST', `${luis}/ext/github/sync`);
+  await sync('luis', 'ana');
+  const { board, views } = await api('ana', 'GET', ana);
+  assert.deepEqual([board.cards[0].pulls, board.cards[0].blocked, board.extensions.github.onlyMe, views.share.pending], [['#3'], '[#3] merge conflicts', true, []]);
+  assert.doesNotMatch(JSON.stringify(inFolder(id)), /onlyMe/);
 });

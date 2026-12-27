@@ -352,6 +352,9 @@ async function readItems(ctx, az) {
   ctx.notify();
 }
 
+// En un tablero compartido, quien ha elegido «Solo para mí» ve lo que lee, pero su equipo no escribe nada por su cuenta.
+const onlyMe = (ctx) => ctx.board.mode === 'shared' && ctx.board.extensions['azure-prs']?.onlyMe === true;
+
 // Una lectura por tablero a la vez; la que llega mientras otra está en curso va detrás (y así ve las PRs enlazadas después).
 // Sin all, una PR deja de leerse cuando se abandona o cuando todas sus piezas están en producción.
 const running = new Map();
@@ -386,13 +389,20 @@ function sync(ctx, all) {
       saveReads(ctx);
       if (JSON.stringify(read) !== JSON.stringify(known)) ctx.notify();
       // Lo que no se ha podido leer no mueve ni bloquea nada: otro equipo del tablero puede saber más que este.
-      if (fresh.error) continue;
+      if (fresh.error || onlyMe(ctx)) continue;
       if (current.project !== project || current.repo !== repo) {
         ctx.touch('ext:azure-prs');
         Object.assign(current, { project, repo });
       }
-      done.push(...applyPr(ctx, fresh, production).map((m) => `${key} · ${m}`));
-      ctx.commit({ via: 'azure-prs' });
+      const moved = applyPr(ctx, fresh, production);
+      try {
+        ctx.commit({ via: 'azure-prs' });
+      } catch (e) {
+        // En este tablero esta persona solo puede leer: se queda en lo leído.
+        if (e.status === 403) continue;
+        throw e;
+      }
+      done.push(...moved.map((m) => `${key} · ${m}`));
     }
     await readItems(ctx, az);
     await checkCommits(ctx, az);
@@ -617,7 +627,7 @@ module.exports = {
       inputSchema: { type: 'object', properties: { number: { type: 'integer', minimum: 1 }, project: { type: 'string', description: 'Azure DevOps project (optional; filled when read).' }, repo: { type: 'string', description: 'Repository (optional; filled when read).' } }, required: ['number'] },
     },
     { name: 'azure_prs_unlink', description: 'Unlink a pull request: it leaves the cards and the epic, and its blocks are removed. Only when the user asks.', route: 'DELETE prs/:key', inputSchema: { type: 'object', properties: { key: { type: 'string', description: 'PR-n' } }, required: ['key'] } },
-    { name: 'azure_prs_sync', description: 'Read all linked pull requests from Azure DevOps now and apply their moves and blocks. Returns what changed.', route: 'POST sync', inputSchema: { type: 'object', properties: {} } },
+    { name: 'azure_prs_sync', description: 'Read all linked pull requests from Azure DevOps now and apply their moves and blocks (on a shared board, not if this person chose "Only for me"). Returns what changed.', route: 'POST sync', inputSchema: { type: 'object', properties: {} } },
     {
       name: 'azure_search',
       description: 'Search Azure DevOps, read only, in the projects of its settings: my active pull requests (as creator or reviewer) and my open work items (assigned to me), per project. Each one says whether it is already linked and to which cards (cards). Show the result to the user; link or create cards from it only when the user asks.',

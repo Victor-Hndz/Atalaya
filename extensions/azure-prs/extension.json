@@ -30,6 +30,11 @@
       "label": { "es": "Proyectos", "en": "Projects" },
       "help": { "es": "Donde busca «Buscar en Azure». En un tablero compartido, los únicos que se leen.", "en": "Where \"Search Azure\" looks. On a shared board, the only ones that are read." }
     },
+    "onlyMe": {
+      "type": "boolean", "private": true,
+      "label": { "es": "Solo para mí", "en": "Only for me" },
+      "help": { "es": "En un tablero compartido, lo que lee lo ves tú: no enlaza, mueve ni bloquea tarjetas. Cada persona elige en su equipo.", "en": "On a shared board, you see what it reads: it does not link, move or block cards. Each person chooses on their computer." }
+    },
     "user": {
       "type": "text", "private": true,
       "label": { "es": "Tu usuario de Azure", "en": "Your Azure user" },

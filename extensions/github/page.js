@@ -41,6 +41,8 @@
   // Cómo va una pull request: tono y palabra. El color nunca va solo.
   const ci = (pr) => (pr.checks.failed.length ? ['bad', 'ciBad'] : pr.checks.pending ? ['warn', 'ciPending'] : pr.checks.ok ? ['ok', 'ciOk'] : ['', 'ciNone']);
   const state = (pr) => (pr.state === 'MERGED' ? ['accent', 'MERGED'] : pr.state === 'CLOSED' ? ['bad', 'CLOSED'] : pr.draft ? ['', 'draft'] : ['info', 'OPEN']);
+  // Las de la tarjeta y, con «Solo para mí», las que se le enlazarían solas.
+  const pullsOf = (/** @type {any} */ card, /** @type {any} */ ctx) => [...new Set([...(card.pulls ?? []), ...(ctx.view.links?.[card.id] ?? [])])];
   /** @param {import('../atalaya').PageContext} ctx @param {string[]} mark */
   const chip = (ctx, [tone, key]) => ctx.el('span', `chip${tone ? ` tone-${tone}` : ''}`, tx(ctx, key));
 
@@ -62,7 +64,7 @@
     const title = ctx.el('span', 'row');
     title.append(link(ctx, pr.url, pr.title), ...marks);
     const cards = ctx.el('span', 'row');
-    cards.append(...ctx.board.cards.filter((c) => c.id !== own && c.pulls?.includes(pr.key)).map((c) => ctx.button(c.id, () => ctx.openCard(c.id), 'chip')));
+    cards.append(...ctx.board.cards.filter((c) => c.id !== own && pullsOf(c, ctx).includes(pr.key)).map((c) => ctx.button(c.id, () => ctx.openCard(c.id), 'chip')));
     const sub = ctx.el('span', 'sub', tx(ctx, 'branches', pr.branch, pr.base));
     item.append(ctx.el('b', '', pr.key), title, cards, sub);
     if (pr.state === 'OPEN' && pr.checks.failed.length) {
@@ -153,9 +155,10 @@
   Atalaya.register('github', {
     errors: ERRORS,
     guide,
-    badges: (card, ctx) => (card.pulls ?? []).map((key) => {
+    badges: (card, ctx) => pullsOf(card, ctx).map((key) => {
       const pr = ctx.view.prs?.find((p) => p.key === key);
       if (!pr) return { text: key };
+      /** @type {any[]} */
       const [tone, word] = pr.state === 'OPEN' && !pr.draft ? ci(pr) : state(pr);
       return { text: `${key} ${tx(ctx, word)}`, title: pr.title, tone };
     }),
@@ -167,7 +170,7 @@
       return `[${key}] ${tx(ctx, PROBLEMS[code])}${names.length ? `: ${names.join(', ')}` : ''}`;
     },
     detail(card, ctx) {
-      const prs = (card.pulls ?? []).map((key) => ctx.view.prs?.find((p) => p.key === key)).filter(Boolean);
+      const prs = pullsOf(card, ctx).map((key) => ctx.view.prs?.find((p) => p.key === key)).filter(Boolean);
       if (!prs.length) return null;
       const node = ctx.el('ul', 'list');
       node.append(...prs.map((pr) => prNode(ctx, pr, card.id)));
