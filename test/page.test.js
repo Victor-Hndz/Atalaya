@@ -7,7 +7,7 @@ const path = require('node:path');
 const logic = require('../core/page/logic.js');
 const { createServer } = require('../core/server.js');
 
-const T = { priority: 'Prioridad', high: 'Alta', medium: 'Media', low: 'Baja', epic: 'Épica', blocked_: 'Bloqueada', none: '—', owners: 'Propietarios', parent: 'Subtarea de', dependsOn: 'Depende de', subtasks_: 'Subtareas', tags: 'Etiquetas', validations: 'Validaciones', copyFooter: 'Mueve {0} en «{1}».', hCreated: 'creó {0} «{1}»', sCreated: 'crear {0} «{1}»', sDeleted: 'borrar {0} «{1}»', andMore: '{0} y {1} más', hDeleted: 'borró {0} «{1}»', hMoved: 'de «{0}» a «{1}»', hReordered: 'reordenó {0}', yes: 'sí', no: 'no' };
+const T = { priority: 'Prioridad', high: 'Alta', medium: 'Media', low: 'Baja', epic: 'Épica', blocked_: 'Bloqueada', paused: 'En pausa', none: '—', owners: 'Propietarios', parent: 'Subtarea de', dependsOn: 'Depende de', subtasks_: 'Subtareas', tags: 'Etiquetas', validations: 'Validaciones', copyFooter: 'Mueve {0} en «{1}».', hCreated: 'creó {0} «{1}»', sCreated: 'crear {0} «{1}»', sDeleted: 'borrar {0} «{1}»', andMore: '{0} y {1} más', hDeleted: 'borró {0} «{1}»', hMoved: 'de «{0}» a «{1}»', hReordered: 'reordenó {0}', yes: 'sí', no: 'no' };
 const t = (key, ...args) => (T[key] ?? key).replace(/\{(\d)\}/g, (_, i) => args[i] ?? '');
 const card = (fields) => ({ id: 'T-1', title: 'Uno', description: '', column: 'todo', epic: '', group: '', parent: '', priority: 'medium', tags: [], dependsOn: [], type: '', size: '', estimateH: 0, validations: [], blocked: '', owners: [], ...fields });
 const board = {
@@ -98,6 +98,12 @@ test('the filters combine text (also extension fields), type, priority, tag, own
   assert.ok(!logic.cardMatches(c, { blocked: true }, ctx));
   assert.ok(logic.cardMatches(card({ blocked: 'esperando' }), { blocked: true }, ctx));
   assert.ok(!logic.cardMatches(card({ dependsOn: ['T-2'] }), { blocked: true }, ctx), 'an open dependency is not a block');
+  // Las pausadas: todas, sin ellas o solo ellas.
+  const [going, paused] = [card({}), card({ paused: 'la beta va antes', blocked: 'el proveedor' })];
+  for (const [value, shown] of [['', [true, true]], ['no', [true, false]], ['only', [false, true]]]) assert.deepEqual([going, paused].map((x) => logic.cardMatches(x, { paused: value }, ctx)), shown, value);
+  assert.equal(logic.countFilters({ paused: 'no' }), 1);
+  assert.equal(logic.summary([going, paused], ctx).paused, 1);
+  assert.match(logic.shortText(paused, { board: { columns: [], epics: [] }, t }), /BLOQUEADA: el proveedor · EN PAUSA: la beta va antes/);
   assert.ok(!logic.cardMatches(card({ column: 'done' }), { hideDone: true }, ctx));
   const extFilters = [{ id: 'branch', match: (x, v) => x.branch === v }];
   assert.ok(logic.cardMatches(c, { ext: { branch: 'feature/alta' } }, { ...ctx, extFilters }));
@@ -152,7 +158,7 @@ test('what a view shows: all, an epic, the loose cards; archived cards and cards
 
 test('the summary counts done, blocked (only cards with a reason) and estimated hours', () => {
   const cards = [card({ column: 'done', estimateH: 2 }), card({ blocked: 'PR', estimateH: 1.5 }), card({ dependsOn: ['T-2'] })];
-  assert.deepEqual(logic.summary(cards, ctx), { done: 1, total: 3, blocked: 1, estimate: 3.5 });
+  assert.deepEqual(logic.summary(cards, ctx), { done: 1, total: 3, blocked: 1, paused: 0, estimate: 3.5 });
 });
 
 test('the archive lists archived epics and archived cards by tab, with search', () => {

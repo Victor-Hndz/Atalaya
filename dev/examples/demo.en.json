@@ -36,7 +36,7 @@
       { "id": "T-5", "title": "Logo", "column": "done", "order": 1, "type": "improvement", "creator": "luis", "owners": ["luis"], "version": 1 },
       { "id": "T-6", "title": "Validate the email address", "column": "doing", "order": 2, "priority": "high", "type": "bug", "size": "S", "estimateH": 3, "epic": "E-1", "group": "FORM", "creator": "demo", "owners": ["demo"], "version": 1 },
       { "id": "T-7", "title": "Text of the welcome email", "column": "todo", "order": 3, "type": "task", "epic": "E-1", "group": "MAIL", "parent": "T-8", "creator": "demo", "owners": ["luis"], "version": 1 },
-      { "id": "T-8", "title": "Send the welcome email", "column": "todo", "order": 4, "type": "task", "size": "L", "estimateH": 24, "epic": "E-1", "group": "MAIL", "creator": "demo", "owners": ["demo"], "version": 1 },
+      { "id": "T-8", "title": "Send the welcome email", "column": "todo", "order": 4, "type": "task", "size": "L", "estimateH": 24, "epic": "E-1", "group": "MAIL", "paused": "We leave it until after the beta", "creator": "demo", "owners": ["demo"], "version": 1 },
       { "id": "T-9", "title": "Invite the testers", "column": "done", "order": 2, "type": "task", "epic": "E-3", "creator": "demo", "owners": ["eva"], "version": 1 },
       { "id": "T-10", "title": "Collect feedback", "column": "done", "order": 3, "type": "task", "epic": "E-3", "creator": "eva", "owners": ["eva", "demo"], "version": 1 },
       { "id": "T-11", "title": "Review the legal texts", "column": "review", "order": 2, "type": "task", "size": "S", "estimateH": 2, "creator": "luis", "owners": [], "version": 1 }

@@ -7,12 +7,12 @@
   const PRIORITIES = ['high', 'medium', 'low'];
   const COLOR = /^#[0-9a-f]{6}$/i;
   const ROLE = /^[a-z][a-z0-9-]*$/;
-  const CARD_TEXTS = ['title', 'description', 'column', 'epic', 'group', 'parent', 'type', 'size', 'blocked'];
+  const CARD_TEXTS = ['title', 'description', 'column', 'epic', 'group', 'parent', 'type', 'size', 'blocked', 'paused'];
   // owners: el primero es el principal.
   const CARD_LISTS = ['tags', 'dependsOn', 'owners'];
   const CARD_DEFAULTS = {
     title: '', description: '', column: '', order: 0, epic: '', group: '', parent: '', priority: 'medium',
-    tags: [], dependsOn: [], type: '', size: '', estimateH: 0, validations: [], blocked: '', creator: '', owners: [], archived: false, doneAt: '',
+    tags: [], dependsOn: [], type: '', size: '', estimateH: 0, validations: [], blocked: '', paused: '', creator: '', owners: [], archived: false, doneAt: '',
   };
   // Horas que una tarjeta suelta pasa en la columna done antes de archivarse sola (0: al llegar).
   const ARCHIVE_AFTER_H = 24;
@@ -104,6 +104,8 @@
       if (arrived || restored || (!done.has(card.column) && card.doneAt)) {
         touch(board, changes, 'card', card.id);
         card.doneAt = done.has(card.column) ? at : '';
+        // Terminada ya no está en pausa.
+        if (arrived) card.paused = '';
       }
       if (card.epic || card.archived || !card.doneAt) continue;
       const due = sweep ? board.archiveAfterH > 0 && Date.parse(at) - Date.parse(card.doneAt) >= board.archiveAfterH * 36e5 : arrived && board.archiveAfterH === 0;
@@ -405,7 +407,7 @@
   }
 
   // Exportar e importar. El formato Markdown está descrito en docs/ia/markdown-format.md.
-  const MD_CARD_FIELDS = ['priority', 'type', 'size', 'estimateH', 'epic', 'group', 'parent', 'dependsOn', 'tags', 'owners', 'creator', 'validations', 'blocked', 'archived'];
+  const MD_CARD_FIELDS = ['priority', 'type', 'size', 'estimateH', 'epic', 'group', 'parent', 'dependsOn', 'tags', 'owners', 'creator', 'validations', 'blocked', 'paused', 'archived'];
   // De las extensiones activas solo van al Markdown los campos de texto, lista y número que no son readOnly.
   const MD_EXT_TYPES = ['text', 'list', 'number'];
 

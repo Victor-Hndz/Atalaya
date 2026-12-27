@@ -402,6 +402,20 @@ test('a card can be blocked with a reason, and moving it to doing or further war
   assert.deepEqual(after.body.warnings, []);
 });
 
+test('a card is paused with a reason in its column, can also be blocked, and the pause goes away on reaching done', async () => {
+  const url = (id) => `/api/boards/${boardId}/cards/${id}`;
+  const made = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'En pausa', column: 'doing', paused: ' after the beta ', blocked: 'the supplier' })).body.card;
+  assert.deepEqual([made.column, made.paused, made.blocked], ['doing', 'after the beta', 'the supplier']);
+  const resumed = (await api('PATCH', url(made.id), { paused: '   ', version: made.version })).body.card;
+  assert.equal(resumed.paused, '', 'no pause without a reason');
+  const again = (await api('PATCH', url(made.id), { paused: 'other', version: resumed.version })).body.card;
+  const done = (await api('PATCH', url(made.id), { column: 'done', version: again.version })).body.card;
+  assert.deepEqual([done.paused, done.blocked], ['', 'the supplier']);
+  await api('POST', `/api/boards/${boardId}/undo`, {});
+  assert.deepEqual([(await card(made.id)).column, (await card(made.id)).paused], ['doing', 'other'], 'undo brings the pause back');
+  await api('DELETE', url(made.id));
+});
+
 test('a body in many network chunks keeps every ñ, even one split between two chunks', async () => {
   for (const padding of ['', 'x']) {
     const long = `${padding}${'ñ'.repeat(100000)}`;

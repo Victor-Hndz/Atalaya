@@ -55,6 +55,7 @@ const CARD_FIELDS = {
   estimateH: { type: 'number', minimum: 0, description: 'Hours.' },
   validations: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, ok: { type: 'boolean' } }, required: ['name'] }, description: 'Checklist. Replaces the whole list.' },
   blocked: id('Why the card is blocked, in the user\'s words, or "" to unblock it.'),
+  paused: id('Why the user leaves it for now, or "" to resume it. It stays in its column.'),
   archived: { type: 'boolean', description: 'Hidden from the board.' },
 };
 const VERSION_FIELD = { type: 'integer', description: 'The one you read. If it is not the current one: 409, with the current card or epic.' };
@@ -155,10 +156,11 @@ const TOOLS = [
       owner: id('User id, or "me".'),
       tag: id(),
       blocked: { type: 'boolean', description: 'true: only blocked cards; false: only the others.' },
+      paused: { type: 'boolean', description: 'The same, for paused cards.' },
       archived: { type: 'boolean', description: 'true: only archived cards; false: only the others (the default).' },
       includeArchived: { type: 'boolean', description: 'Archived and not archived cards.' },
     }, ['board']),
-    run: async ({ board: boardId, text, column, epic, owner, tag, blocked, archived, includeArchived }) => {
+    run: async ({ board: boardId, text, column, epic, owner, tag, blocked, paused, archived, includeArchived }) => {
       const board = await getBoard(boardId);
       const me = owner === 'me' ? (await api('GET', '/api/me')).user.id : owner;
       const archivedEpics = new Set(board.epics.filter((e) => e.archived).map((e) => e.id));
@@ -167,11 +169,12 @@ const TOOLS = [
       const cards = board.cards
         .filter((c) => (!needle || `${c.id} ${c.title} ${c.description}`.toLowerCase().includes(needle))
           && (!column || c.column === column) && (epic === undefined || c.epic === epic) && (!me || c.owners.includes(me))
-          && (!tag || c.tags.includes(tag)) && (blocked === undefined || Boolean(c.blocked) === blocked) && (includeArchived || (c.archived || archivedEpics.has(c.epic)) === (archived === true)))
+          && (!tag || c.tags.includes(tag)) && (blocked === undefined || Boolean(c.blocked) === blocked) && (paused === undefined || Boolean(c.paused) === paused) && (includeArchived || (c.archived || archivedEpics.has(c.epic)) === (archived === true)))
         .sort((a, b) => columns.indexOf(a.column) - columns.indexOf(b.column) || a.order - b.order)
-        .map(({ id: cardId, title, column: col, epic: e, group, parent, priority, owners, tags, blocked: reason, archived: a, version, conflicts }) => ({
+        .map(({ id: cardId, title, column: col, epic: e, group, parent, priority, owners, tags, blocked: reason, paused: pause, archived: a, version, conflicts }) => ({
           id: cardId, title, column: col, epic: e, group, parent, priority, owners, tags, archived: a, version,
           ...(reason && { blocked: reason }),
+          ...(pause && { paused: pause }),
           ...(Object.keys(conflicts ?? {}).length && { conflicts: Object.keys(conflicts) }),
         }));
       return { cards };

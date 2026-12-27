@@ -53,6 +53,7 @@
       done: cards.filter(ctx.isDone).length,
       total: cards.length,
       blocked: cards.filter((c) => c.blocked).length,
+      paused: cards.filter((c) => c.paused).length,
       estimate: Math.round(cards.reduce((s, c) => s + (c.estimateH || 0), 0) * 100) / 100,
     };
   }
@@ -66,7 +67,7 @@
     return [...epics, ...cards].filter((x) => !needle || `${x.item.id} ${x.item.title}`.toLowerCase().includes(needle));
   }
 
-  // filters: {text, type, priority, tag, owner ('-' = sin propietario), blocked, hideDone, ext: {id: value}}.
+  // filters: {text, type, priority, tag, owner ('-' = sin propietario), blocked, paused ('no' = sin las pausadas, 'only' = solo ellas), hideDone, ext: {id: value}}.
   // ctx: {isDone(card), extFilters: [{id, match(card, value)}]}.
   function cardMatches(card, filters, ctx) {
     const f = filters ?? {};
@@ -77,6 +78,7 @@
       && (!f.tag || card.tags.includes(f.tag))
       && (!f.owner || (f.owner === '-' ? !card.owners.length : card.owners.includes(f.owner)))
       && (!f.blocked || Boolean(card.blocked))
+      && (!f.paused || Boolean(card.paused) === (f.paused === 'only'))
       && (!f.hideDone || !ctx.isDone(card))
       && (ctx.extFilters ?? []).every((x) => !f.ext?.[x.id] || x.match(card, f.ext[x.id]));
   }
@@ -89,8 +91,8 @@
 
   // Cuántos hay puestos de los que se pliegan en una pantalla estrecha: el texto y los del menú Vista tienen su propio sitio.
   function countFilters(filters) {
-    const { type, priority, tag, owner, blocked, ext = {} } = filters ?? {};
-    return [type, priority, tag, owner, blocked, ...Object.values(ext)].filter(Boolean).length;
+    const { type, priority, tag, owner, blocked, paused, ext = {} } = filters ?? {};
+    return [type, priority, tag, owner, blocked, paused, ...Object.values(ext)].filter(Boolean).length;
   }
 
   // Columnas que se pintan y su ancho: llenan el ancho con un mínimo de 232 px; las vacías quedan en una tira de 46 px, salvo que
@@ -150,6 +152,7 @@
       epic ? `${t('epic')} «${epic.title}»${group ? ` › ${group.code} ${group.title}` : ''}` : '',
       ...(ctx.badges?.(card) ?? []),
       card.blocked ? `${t('blocked_').toUpperCase()}: ${ctx.blocked?.(card.blocked) ?? card.blocked}` : '',
+      card.paused ? `${t('paused').toUpperCase()}: ${card.paused}` : '',
     ].filter(Boolean);
     return `${card.id} · ${card.title}\n${parts.join(' · ')}`;
   }

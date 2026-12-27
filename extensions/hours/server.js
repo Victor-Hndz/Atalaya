@@ -1,7 +1,7 @@
 'use strict';
 // Horas: el reloj de una tarjeta corre mientras está en la columna con rol doing, solo dentro de la jornada (franja de cada día
-// con su pausa, jornadas especiales, sin vacaciones ni festivos) y como mucho las horas de ese día. Empleadas = reloj + adjustH.
-// Cada cambio de columna queda en card.steps; la jornada del tablero, en board.ext.hours.workday.
+// con su descanso, jornadas especiales, sin vacaciones ni festivos), como mucho las horas de ese día y no en pausa. Empleadas = reloj + adjustH.
+// Cada cambio de columna, y cada pausa (paused: true) y su final, queda en card.steps; la jornada del tablero, en board.ext.hours.workday.
 
 // Por getDay().
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -62,7 +62,7 @@ function clockHours(card, now, workday, doing, from = null) {
   const steps = stepsOf(card);
   const byDay = new Map();
   steps.forEach((step, i) => {
-    if (!doing.has(step.column)) return;
+    if (!doing.has(step.column) || step.paused) return;
     const end = new Date(Math.min(steps[i + 1] ? Date.parse(steps[i + 1].at) : +now, +now));
     const start = from && new Date(step.at) < from ? from : new Date(step.at);
     for (const day = new Date(start.getFullYear(), start.getMonth(), start.getDate()); day < end; day.setDate(day.getDate() + 1)) {
@@ -166,7 +166,8 @@ function summary(board, from, to, now, workday) {
   const cards = board.cards.map((c) => ({
     id: c.id, title: c.title, epic: c.epic, group: c.group, column: c.column,
     hours: round(clockHours(c, cut, workday, doing, start)),
-    steps: stepsOf(c).filter((s) => new Date(s.at) >= start && new Date(s.at) < end),
+    // Una pausa no es un cambio de columna.
+    steps: stepsOf(c).filter((s, i, all) => s.column !== all[i - 1]?.column && new Date(s.at) >= start && new Date(s.at) < end),
   })).filter((c) => c.hours > 0 || c.steps.length).sort((a, b) => b.hours - a.hours);
   return {
     from, to,
@@ -246,8 +247,12 @@ module.exports = {
   onChange(changes, ctx) {
     for (const change of changes.filter((c) => c.kind === 'card')) {
       const card = ctx.board.cards.find((c) => c.id === change.id);
-      if (!card || change.before?.column === card.column || card.steps?.at(-1)?.column === card.column) continue;
-      card.steps = [...(card.steps ?? []), { column: card.column, at: ctx.now().toISOString(), ...(ctx.via ? { via: ctx.via } : {}) }];
+      if (!card) continue;
+      const last = card.steps?.at(-1);
+      const moved = change.before?.column !== card.column && last?.column !== card.column;
+      // Sin ningún paso no hay reloj que parar.
+      if (!moved && (!last || Boolean(last.paused) === Boolean(card.paused))) continue;
+      card.steps = [...(card.steps ?? []), { column: card.column, at: ctx.now().toISOString(), ...(card.paused ? { paused: true } : {}), ...(ctx.via ? { via: ctx.via } : {}) }];
     }
   },
   // spentH en la entrada corrige el total: se guarda el ajuste que, sumado al reloj de ahora, da esas horas.

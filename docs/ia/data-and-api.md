@@ -46,7 +46,7 @@ Board:
   "cards": [{
     "id": "T-1", "title": "…", "description": "", "column": "todo", "order": 1,
     "epic": "", "group": "", "parent": "", "priority": "medium", "tags": [], "dependsOn": [],
-    "type": "", "size": "", "estimateH": 0, "validations": [{"name": "Probado", "ok": false}], "blocked": "",
+    "type": "", "size": "", "estimateH": 0, "validations": [{"name": "Probado", "ok": false}], "blocked": "", "paused": "",
     "archived": false, "doneAt": "", "creator": "ana", "owners": ["ana"], "createdAt": "…",
     "version": 1, "updatedAt": "…", "updatedBy": "ana"
   }]
@@ -58,6 +58,7 @@ Board:
 - `owners[0]` is the main owner. A card with `parent` is a subtask; with no `epic` given it takes its parent's epic and group. No cycles in `parent`.
 - Epic `completed` is computed on every write; never send it. When it turns true, `archived` turns true too; when it turns false again (a card goes back, or a new one is added), the epic comes out of the archive, so that nothing pending stays hidden. Its `version` goes up on every change, also on these.
 - `version`, `updatedAt`, `updatedBy`, `creator`, `createdAt` are set by the server.
+- `paused` is why the person leaves a card for now (empty: not paused): it stays in its column, can be blocked too, and reaching `done` clears it.
 - `blocked` is the reason a card is blocked (empty: not blocked). Moving a card into the `doing` column or a later one with unfinished `dependsOn` still works, and the response has `warnings: ["…"]`.
 - A card with no `epic` is a loose card. `archived` hides a card from the board; it can be set by hand on any card. A loose card that reaches the `done` column is archived on its own after `archiveAfterH` hours (board setting, default 24; `0` archives at once): the server checks every 10 minutes and writes it with `via: "auto-archive"`. `doneAt` is when the card reached `done` (server-set; restoring a done card restarts it).
 - Boards and cards saved before these fields get them on load.

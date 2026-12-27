@@ -127,6 +127,25 @@ test('each column change of a card is a step with its time, in the same write; n
   await move(created.id, 'todo', local(7, 10));
 });
 
+test('the clock stops while the card is paused, and a pause is not a column change in the summary', async () => {
+  clock = local(4, 10);
+  const { card: c } = (await call('POST', boardUrl('/cards'), { title: 'pausa' })).body;
+  let now = (await move(c.id, 'doing', local(21, 9))).body.card;
+  const pause = async (paused, at) => {
+    clock = at;
+    now = (await call('PATCH', boardUrl(`/cards/${c.id}`), { paused, version: now.version })).body.card;
+  };
+  await pause('el proveedor', local(21, 10));
+  assert.deepEqual(now.steps.at(-1), { column: 'doing', at: local(21, 10).toISOString(), paused: true });
+  await pause('otro motivo', local(21, 11));
+  assert.equal(now.steps.length, 3, 'only the reason changed');
+  await pause('', local(21, 14));
+  clock = local(21, 15);
+  const day = (await call('GET', boardUrl('/ext/hours/summary?from=2026-12-21&to=2026-12-21'))).body;
+  const mine = day.cards.find((x) => x.id === c.id);
+  assert.deepEqual([mine.hours, mine.steps.map((s) => s.column)], [2, ['doing']]);
+});
+
 test('summary of a period: clock hours of each card in those days, its steps, done and blocked cards', async () => {
   clock = local(4, 10);
   const a = (await call('POST', boardUrl('/cards'), { title: 'resumen a' })).body.card;

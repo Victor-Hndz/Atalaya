@@ -327,7 +327,7 @@ const flag = (x) => typeof x === 'boolean';
 const positive = (x) => Number.isFinite(x) && x >= 0;
 const color = (x) => x === '' || (string(x) && COLOR.test(x));
 const CARD_VALUES = {
-  title: filled, description: string, column: filled, epic: string, group: string, parent: string, type: string, size: string, blocked: string,
+  title: filled, description: string, column: filled, epic: string, group: string, parent: string, type: string, size: string, blocked: string, paused: string,
   creator: string, createdAt: string, doneAt: string, tags: strings, dependsOn: strings, owners: strings, archived: flag, estimateH: positive, order: Number.isFinite,
   priority: (x) => ['high', 'medium', 'low'].includes(x),
   validations: (x) => Array.isArray(x) && x.every((v) => isObject(v) && string(v.name) && flag(v.ok)),

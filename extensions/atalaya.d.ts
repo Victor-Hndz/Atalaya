@@ -37,6 +37,8 @@ export interface Card {
   validations: Validation[];
   /** Why it is blocked; '' when it is not. */
   blocked: string;
+  /** Why it was left for now; '' when it is not paused. Reaching done clears it. */
+  paused: string;
   creator: string;
   /** The first one is the main one. */
   owners: string[];
