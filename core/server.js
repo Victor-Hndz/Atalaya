@@ -21,7 +21,7 @@ const { HEADER, ensureKey, sameKey, proofOf, createTickets } = require('../app/k
 const { createUpdater, relaunch, clean } = require('../app/update.js');
 const { createInstaller, readOrigin, isPrivate } = require('../app/install.js');
 const { notesOf } = require('../app/releases.js');
-const { diagnose, dataOf } = require('../app/diagnose.js');
+const { diagnose, dataOf, diskOf } = require('../app/diagnose.js');
 const { createUninstaller } = require('../app/uninstall.js');
 const { CARD_DEFAULTS, FIELD_TYPES, EPIC_DEFAULTS, META, SETTING_TYPES, SYSTEM_LANG, httpError, newBoard } = require('./rules.js');
 const { createBoards } = require('./boards.js');
@@ -725,8 +725,9 @@ function createServer(dataDir, options = {}) {
     if (route === 'GET notes') return reply(res, 200, { version: VERSION, notes: notesOf(VERSION) });
     if (route === 'GET diagnosis') {
       const [ext, pkg] = [installed('extensions'), installed('packages')];
+      const [state, disk] = await Promise.all([setup(), diskOf(fs.realpathSync(dataDir), { container: Boolean(options.container) })]);
       return reply(res, 200, diagnose({
-        version: VERSION, lang: core.prefs().lang || SYSTEM_LANG, updates: core.prefs().updates ?? 'off', boards: [...boards.values()], data: dataOf(dataDir), setup: await setup(),
+        version: VERSION, lang: core.prefs().lang || SYSTEM_LANG, updates: core.prefs().updates ?? 'off', boards: [...boards.values()], data: dataOf(dataDir), setup: state, disk,
         extensions: ext.extensions, packages: pkg.packages, broken: [...ext.broken, ...pkg.broken],
         unreadable: unreadable.map(({ id: board, title }) => ({ title, file: path.join(boardsDir(dataDir), `${board}.json`), copy: copiesOf(dataDir, board).slice(-1).map((name) => path.join(copiesDir(dataDir, board), name))[0] ?? '' })),
         lost: [...boards.values()].map(({ id: board, title }) => ({ title, lines: readLines(historyFile(dataDir, board)).length - readHistory(dataDir, board).length })).filter((x) => x.lines),
