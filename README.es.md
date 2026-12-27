@@ -25,8 +25,8 @@
 - **Local.** Solo escucha en `127.0.0.1`, no pide cuenta y no sale a internet si tú no lo activas. Tus datos están en `~/.atalaya/` ([privacidad](https://victor-hndz.github.io/Atalaya/es/privacy.html)).
 - **Sin instalar nada.** Extrae la carpeta en Windows, macOS o Linux y ábrela. No hacen falta permisos de administrador.
 - **Hecho también para la IA.** Un servidor MCP da a Claude, Gemini, GitHub Copilot, Codex, Cursor y otras el mismo tablero que ves tú, y todo lo que hacen queda en el historial.
-- **Deshacer sin miedo.** Cada cambio se guarda con su autor; `Ctrl+Z` deshace los tuyos y `Ctrl+Y` los rehace.
-- **Compartido sin servidor.** Varias personas en el mismo tablero por una carpeta que todas tengáis, como una de OneDrive. El tablero va cifrado en ella: solo lo abre quien tenga tu invitación, que Atalaya redacta por ti.
+- **Deshacer sin miedo.** Cada cambio se guarda con su autor; `Ctrl+Z` deshace los tuyos, `Ctrl+Y` los rehace y, si algo sale muy mal, el tablero vuelve a como estaba en cualquier momento.
+- **Compartido sin servidor.** Varias personas en el mismo tablero por una carpeta que todas tengáis, como una de OneDrive. El tablero va cifrado en ella: solo lo abre quien tenga tu invitación, que Atalaya redacta por ti. Si quieres, decides quién lee y quién cambia.
 - **Ligera.** Sin dependencias, y cada cambio se guarda en milésimas de segundo: [las cifras, sus límites y cómo repetirlas](https://victor-hndz.github.io/Atalaya/es/performance.html).
 - **En español e inglés**, con modo claro y oscuro.
 

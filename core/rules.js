@@ -202,8 +202,10 @@
     return clean;
   }
 
-  /** @param {Board} board @param {Card} card */
-  function checkCard(board, card) {
+  // Más subtareas dentro de otras que estas no las hace nadie; sin límite, un bucle entre las de encima no acabaría nunca.
+  const MAX_LEVELS = 100;
+  /** @param {Board} board @param {Card} card @param {Map<string, Card>} [byId] las tarjetas del tablero, para quien comprueba muchas */
+  function checkCard(board, card, byId = new Map(board.cards.map((c) => [c.id, c]))) {
     if (!board.columns.some((c) => c.id === card.column)) throw httpError(`column not found: ${card.column}`);
     const epic = card.epic ? board.epics.find((e) => e.id === card.epic) : null;
     if (card.epic && !epic) throw httpError(`epic not found: ${card.epic}`);
@@ -213,11 +215,12 @@
     if (card.size && !board.catalogs.sizes.some((s) => s.id === card.size)) throw httpError(`size not in the catalog: ${card.size}`);
     for (const other of card.dependsOn) {
       if (other === card.id) throw httpError(`${card.id} cannot depend on itself`);
-      if (!board.cards.some((c) => c.id === other)) throw httpError(`card not found: ${other}`);
+      if (!byId.has(other)) throw httpError(`card not found: ${other}`);
     }
-    for (let p = /** @type {string | undefined} */ (card.parent); p; p = board.cards.find((c) => c.id === p)?.parent) {
+    for (let p = /** @type {string | undefined} */ (card.parent), level = 1; p; p = byId.get(p)?.parent, level++) {
       if (p === card.id) throw httpError(`${card.id} cannot be a subtask of itself or of its subtasks`);
-      if (!board.cards.some((c) => c.id === p)) throw httpError(`card not found: ${p}`);
+      if (!byId.has(p)) throw httpError(`card not found: ${p}`);
+      if (level > MAX_LEVELS) throw httpError(`${card.id} is inside too many subtasks`);
     }
   }
 
@@ -630,8 +633,8 @@
         };
       } else if (it.kind === 'people') {
         model.people = Object.fromEntries(it.fields.map(([id, value]) => {
-          const [, name, color] = /^(.*?)\s*(#[0-9a-f]{6})?$/i.exec(value) ?? [];
-          return [id, { name: name || id, color }];
+          const color = /#[0-9a-f]{6}$/i.exec(value)?.[0];
+          return [id, { name: value.slice(0, color ? -color.length : undefined).trim() || id, color }];
         }));
       } else if (it.kind === 'epic') {
         const [, id, title] = /^(?:(E-\d+)\s+)?(.*)$/.exec(it.heading) ?? [];
@@ -759,7 +762,7 @@
     // Los ids nuevos sin número empiezan después de todos los del fichero, para no chocar con uno que venga más abajo.
     next.next.T = Math.max(next.next.T, ...model.cards.map((c) => (IDS.card.test(c.id ?? '') ? idNumber(c.id) + 1 : 0)));
     const now = new Date().toISOString();
-    const imported = [];
+    let imported = [];
     for (const data of model.cards) {
       try {
         const clean = cleanCard(data, specs.card, model.exact);
@@ -798,36 +801,43 @@
       }
     }
 
-    // Una tarjeta que no pasa las comprobaciones vuelve a como estaba; se repasa todo porque otra podía depender de ella.
-    for (let i = 0; i < imported.length;) {
-      const { card } = imported[i];
+    // Una tarjeta que no pasa las comprobaciones vuelve a como estaba, y se repasan las que dependían de ella.
+    const byId = new Map(next.cards.map((c) => [c.id, c]));
+    const users = Map.groupBy(imported.flatMap(({ card }) => [card.parent, ...card.dependsOn].map((id) => ({ id, card }))), (x) => x.id);
+    const queue = imported.map((x) => x.card);
+    const out = new Set();
+    for (const card of queue) {
+      if (out.has(card)) continue;
       try {
-        checkCard(next, card);
+        checkCard(next, card, byId);
         validate(next, card);
-        i++;
       } catch (e) {
-        const original = board.cards.find((c) => c.id === card.id);
-        setState(next, 'card', card.id, original ? structuredClone(original) : null);
+        const original = structuredClone(board.cards.find((c) => c.id === card.id) ?? null);
+        setState(next, 'card', card.id, original);
+        if (original) byId.set(card.id, original);
+        else byId.delete(card.id);
         skip('card', card.id, card.title, e);
         seen.delete(`card ${card.id}`);
-        imported.splice(i, 1);
-        i = 0;
+        out.add(card);
+        for (const x of users.get(card.id) ?? []) queue.push(x.card);
       }
     }
+    imported = imported.filter((x) => !out.has(x.card));
 
     // Sin orden explícito, cuenta la posición en el fichero: se respeta el orden actual mientras coincida y las demás se colocan entre sus vecinas.
     const byColumn = Map.groupBy(imported.filter((x) => !x.hasOrder), (x) => x.card.column);
     for (const [column, list] of byColumn) {
       let last = -Infinity;
+      const own = new Set(list.map((x) => x.card));
+      const bottom = next.cards.reduce((max, c) => (c.column === column && !own.has(c) ? Math.max(max, c.order) : max), 0);
       list.forEach((x, i) => {
         if (x.wasIn && x.card.order > last) {
           last = x.card.order;
           return;
         }
         const after = list.slice(i + 1).find((y) => y.wasIn && y.card.order > last)?.card.order;
-        const rest = next.cards.filter((c) => c.column === column && !list.some((y) => y.card === c)).map((c) => c.order);
         if (after !== undefined) x.card.order = last === -Infinity ? after - 1 : (last + after) / 2;
-        else x.card.order = last === -Infinity ? Math.max(0, ...rest) + 1 : last + 1;
+        else x.card.order = last === -Infinity ? bottom + 1 : last + 1;
         last = x.card.order;
       });
     }

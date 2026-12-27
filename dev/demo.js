@@ -5,12 +5,16 @@
 // carpeta queda hasta la siguiente demo en ese puerto. Nunca toca ~/.atalaya, ni el escritorio, ni los ajustes de las IA de este equipo.
 //
 //   node dev/demo.js [--port 6439] [--lang es|en] [--keep] [--package <carpeta>] [--dos-usuarios] [--azure-falso]
+//   node dev/demo.js --azure https://dev.azure.com/<organización> --proyectos "A,B"
 //
 // --lang elige el idioma de los datos de ejemplo y de la página; sin él, el del sistema.
 //
 // --azure-falso cambia az por respuestas grabadas (dev/examples/azure.json): nunca llama a Azure. Crea un tablero
 // "Demo Azure" con azure-prs y dos proyectos de ejemplo, y con --package vale para los proyectos del paquete. Cada
 // proyecto recibe las mismas PRs y work items, con el número desplazado en 1000 por proyecto.
+//
+// --azure, en cambio, usa el az de este equipo con tu sesión, solo para leer: crea el tablero "Demo Azure" con esa organización y esos
+// proyectos (dev/azure-real.js; la prueba entera, en docs/ia/azure-test.md).
 //
 // --keep conserva la carpeta al cerrar. --package carga un paquete (atalaya-package.json) y crea con él un tablero
 // "Demo <paquete>" con tarjetas inventadas. --dos-usuarios levanta dos servidores, Ana en el puerto y Luis en el siguiente,
@@ -21,6 +25,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createServer } = require('../core/server.js');
+const { realAz, checkAz } = require('./azure-real.js');
 const { readExamples, demoUser, fillData, fakeHome } = require('./sample.js');
 
 const args = process.argv.slice(2);
@@ -39,6 +44,8 @@ const users = two
   : [demoUser(lang)];
 const fakeAzure = args.includes('--azure-falso') ? JSON.parse(fs.readFileSync(path.join(__dirname, 'examples', 'azure.json'), 'utf8')) : null;
 const fakeProjects = [];
+const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] ?? '' : '');
+const realAzure = args.includes('--azure') ? { organization: option('--azure'), projects: option('--proyectos').split(',').map((p) => p.trim()).filter(Boolean) } : null;
 
 // Respuestas grabadas de az para buscar y para leer una PR enlazada; lo que no se reconoce contesta vacío.
 async function fakeAz(azArgs) {
@@ -79,13 +86,16 @@ async function seedAzure(base) {
   const { board } = await call(base, 'POST', '/api/boards', { title: 'Demo Azure' });
   for (const [name, role, index] of [['En revisión', 'in-review', 2], ['Integrada', 'merged', 3]]) await call(base, 'POST', `/api/boards/${board.id}/columns`, { name, role, index });
   await call(base, 'PUT', `/api/boards/${board.id}/catalogs`, { types: ['feature', 'bug', 'task'] });
-  await call(base, 'PUT', `/api/boards/${board.id}/extensions`, { git: {}, 'azure-prs': { organization: 'https://dev.azure.com/example', projects: ['Sales', 'Support'], typeMap: { 'User Story': 'feature' } } });
+  await call(base, 'PUT', `/api/boards/${board.id}/extensions`, { git: {}, 'azure-prs': realAzure ?? { organization: 'https://dev.azure.com/example', projects: ['Sales', 'Support'], typeMap: { 'User Story': 'feature' } } });
   await call(base, 'POST', `/api/boards/${board.id}/cards`, { title: 'Carrito entre sesiones' });
-  console.log('Tablero "Demo Azure" con az falso (dev/examples/azure.json)');
+  if (!realAzure) return console.log('Tablero "Demo Azure" con az falso (dev/examples/azure.json)');
+  const { projects } = await call(base, 'GET', `/api/boards/${board.id}/ext/azure-prs/search`);
+  for (const p of projects) console.log(`${p.project}: ${p.error || `${p.prs.length} pull requests y ${p.workItems.length} work items míos`}`);
+  console.log('Tablero "Demo Azure" con tu Azure de verdad: sigue con docs/ia/azure-test.md');
 }
 
 async function call(base, method, url, body) {
-  const res = await fetch(`${base}${url}`, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const res = await fetch(`${base}${url}`, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
   const data = await res.json();
   if (!res.ok) throw new Error(`${method} ${url}: ${data.error}`);
   return data;
@@ -121,7 +131,7 @@ const computer = fakeHome(root);
 const servers = users.map((user, i) => {
   const dataDir = two ? path.join(root, user.id) : root;
   fillData(dataDir, { user, packages: pkg ? [pkg] : [], boards: i === 0 ? examples : [], prefs: { lang } });
-  return { user, dataDir, base: `http://127.0.0.1:${port + i}`, server: createServer(dataDir, { ...computer, ...(fakeAzure ? { services: { az: fakeAz } } : {}) }) };
+  return { user, dataDir, base: `http://127.0.0.1:${port + i}`, server: createServer(dataDir, { ...computer, ...(fakeAzure ? { services: { az: fakeAz } } : realAzure ? { services: { az: realAz() } } : {}) }) };
 });
 if (two) fs.mkdirSync(shared);
 
@@ -129,7 +139,8 @@ Promise.all(servers.map(({ server }, i) => new Promise((ok) => server.listen(por
   for (const s of servers) console.log(`Atalaya (demo${two ? `, ${s.user.name}` : ''}): ${s.base}/ - ${s.dataDir}`);
   try {
     if (pkg) await seedPackage(servers[0].base);
-    if (fakeAzure) await seedAzure(servers[0].base);
+    if (realAzure) for (const what of await checkAz(realAz())) throw new Error(what);
+    if (fakeAzure || realAzure) await seedAzure(servers[0].base);
     if (two) await seedSharing(servers.map((s) => s.base));
   } catch (e) {
     console.error(`No se pudo preparar la demo: ${e.message}`);

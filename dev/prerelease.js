@@ -51,6 +51,7 @@ const LANES = {
 };
 // Lo que ningún carril prueba todavía. Quitar de aquí lo que pase a tener el suyo.
 const MISSING = [
+  'Azure DevOps de verdad, si ha cambiado su extensión: node dev/demo.js --azure, con los pasos de docs/ia/azure-test.md',
   'Un iPhone y un iPad de verdad en la mano, y lo que el simulador no deja: girarlo y guardar un fichero',
   'La carpeta portátil en macOS: la prueban macos.yml y release.yml',
   'Samsung Internet y Firefox en un Android, y un teléfono de verdad en la mano',

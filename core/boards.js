@@ -248,8 +248,8 @@
     };
     // Las tarjetas que apuntan a algo que no está en el tablero: su columna, su épica, su tipo…
     /** @param {Board} board */
-    const broken = (board) => board.cards.filter((card) => {
-      try { return checkCard(board, card); } catch { return true; }
+    const broken = (board, byId = new Map(board.cards.map((c) => [c.id, c]))) => board.cards.filter((card) => {
+      try { return checkCard(board, card, byId); } catch { return true; }
     }).map((card) => card.id);
 
     // Qué cambiaría al volver a como estaba el tablero justo después de una entrada del historial, sin escribir nada. Las extensiones y

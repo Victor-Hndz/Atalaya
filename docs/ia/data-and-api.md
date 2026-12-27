@@ -55,7 +55,7 @@ Board:
 
 - Column `role` is unique per board (`[a-z][a-z0-9-]*`). The `done` role completes cards and epics.
 - `order` is fractional: to place a card between two, use the mean of their orders. The server renumbers the column when two get closer than 1e-6.
-- `owners[0]` is the main owner. A card with `parent` is a subtask; with no `epic` given it takes its parent's epic and group. No cycles in `parent`.
+- `owners[0]` is the main owner. A card with `parent` is a subtask; with no `epic` given it takes its parent's epic and group. No cycles in `parent`, and 100 levels at most.
 - Epic `completed` is computed on every write; never send it. When it turns true, `archived` turns true too; when it turns false again (a card goes back, or a new one is added), the epic comes out of the archive, so that nothing pending stays hidden. Its `version` goes up on every change, also on these.
 - `version`, `updatedAt`, `updatedBy`, `creator`, `createdAt` are set by the server.
 - `paused` is why the person leaves a card for now (empty: not paused): it stays in its column, can be blocked too, and reaching `done` clears it.
