@@ -105,7 +105,7 @@ before(async () => {
   server = createServer(dataDir, { timers: false, now: () => clock, services: { fetch: async (url) => festivos(url) } });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${server.address().port}`;
-  boardId = (await call('POST', '/api/boards', { title: 'Horas' })).body.board.id;
+  boardId = (await call('POST', '/api/boards', { title: 'Horas', lang: 'es' })).body.board.id;
   review = (await call('POST', boardUrl('/columns'), { name: 'Revisar', role: 'review', index: 2 })).body.column.id;
   assert.equal((await call('PUT', boardUrl('/extensions'), { hours: {} })).status, 200);
 });
@@ -141,6 +141,9 @@ test('the clock stops while the card is paused, and a pause is not a column chan
   assert.equal(now.steps.length, 3, 'only the reason changed');
   await pause('', local(21, 14));
   clock = local(21, 15);
+  const recap = (await call('GET', boardUrl('/recap?from=2026-12-21'))).body;
+  assert.equal(recap.extensions.hours.cards.find((x) => x.id === c.id).hours, 2, 'also in the summary of the board');
+  assert.equal(recap.cards.find((x) => x.id === c.id).to, 'En curso');
   const day = (await call('GET', boardUrl('/ext/hours/summary?from=2026-12-21&to=2026-12-21'))).body;
   const mine = day.cards.find((x) => x.id === c.id);
   assert.deepEqual([mine.hours, mine.steps.map((s) => s.column)], [2, ['doing']]);

@@ -8,7 +8,7 @@
     MODES, CARD_DEFAULTS, EPIC_DEFAULTS, SYSTEM_LANG, startTexts, httpError, newBoard, upgrade, syncCards, syncEpics,
     SETTING_TYPES, fieldDefaults, cleanColor, cleanCard, checkCard, cleanColumn, cleanEpic, cleanCatalogs, cleanRename,
     cardsToRename, setInCards, checkVersion, stamped, cardsToMove, moveIntoEpic, endOrder, stateOf, setState, sameState,
-    undoSteps, statesBefore, touch, renumber, slug, toMarkdown, parseImport, mergeImport, applyImport, dependencyWarnings,
+    undoSteps, statesBefore, dayOf, recap, touch, renumber, slug, toMarkdown, parseImport, mergeImport, applyImport, dependencyWarnings,
   } = typeof module === 'object' ? require('./rules.js') : globalThis.AtalayaRules;
 
   /**
@@ -392,6 +392,21 @@
           const limit = Number(query.get('limit')) || 200;
           const entries = store.history(ids[0]).filter((e) => !cardId || e.changes.some((c) => c.kind === 'card' && c.id === cardId));
           return { entries: entries.reverse().slice(0, limit) };
+        }
+        // Lo que se hizo entre dos días; sin fechas, el último con cambios. Cada extensión activa puede añadir lo suyo (recap).
+        case 'boards/:/recap': {
+          const board = getBoard(ids[0]);
+          const [from, to] = ['from', 'to'].map((name) => query.get(name) ?? '');
+          for (const day of [from, to]) if (day && !(/^\d{4}-\d{2}-\d{2}$/.test(day) && dayOf(`${day}T12:00:00`) === day)) throw httpError(`invalid date (${day}), use YYYY-MM-DD`);
+          if (from && to && from > to) throw httpError(`the period ends before it starts: ${from}, ${to}`);
+          const found = recap(board, store.history(board.id), { from, to, today: dayOf(now()) });
+          const extensions = {};
+          for (const ext of activeOf(board).filter((e) => e.server.recap)) {
+            try { extensions[ext.name] = ext.server.recap?.(context(board, ext, []), { from: found.from, to: found.to }); } catch (e) {
+              console.error('Atalaya: recap of %s failed on %s: %s', nameInLogs(ext), board.title, ext.private ? '' : e.message);
+            }
+          }
+          return { ...found, extensions };
         }
         case 'boards/:/export': {
           const board = getBoard(ids[0]);

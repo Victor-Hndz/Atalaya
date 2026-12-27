@@ -173,7 +173,7 @@ const SHOTS = [
       views.share = { shared: true, online: true, folder: 'C:/Users/Ana/OneDrive/Atalaya', epic: '', node: 'ana-pc', entries: 48, recent: {}, encrypted: true, private: [], presence: [{ by: 'luis', name: 'Luis', node: 'luis-pc', color: '#c2410c', card: 'T-5', field: '' }, { by: 'eva', name: 'Eva', node: 'eva-pc', color: '#15803d', card: '', field: '' }] };
       render(); [...document.querySelectorAll('#extHeader button')].at(-1).click(); await w(200); for (const d of document.querySelectorAll('#viewBody details')) d.open = d === document.querySelector('#viewBody details');` },
   { name: 'historial', es: 'Todos los cambios quedan guardados, y los tuyos se pueden deshacer.', en: 'Every change is kept, and you can undo yours.', steps: 'await openHistory();' },
-  { name: 'horas', es: 'Con la extensión de horas, sabes cuánto tiempo ha llevado cada tarjeta.', en: 'With the hours extension, you know how long each card took.', wide: true, steps: "hooks.hours.keys.r(extContext('hours')); await w(200); document.querySelector('[data-period=periodLast]').click(); await w(300);" },
+  { name: 'horas', es: 'Con la extensión de horas, sabes cuánto tiempo ha llevado cada tarjeta.', en: 'With the hours extension, you know how long each card took.', wide: true, steps: "await openRecap(); $('recap-recapLastWeek').click(); await w(300);" },
   { name: 'ia', es: 'Si quieres, conecta tu IA con un botón y desconéctala cuando te apetezca.', en: 'If you want, connect your AI with one button and disconnect it whenever you like.', steps: `await openGuide('ai'); for (const c of guideSetup.ai.clients) Object.assign(c, { file: c.file.replace(/^.*?home(?=[\\\\/])/, 'C:\\\\Users\\\\Ana'), detected: true });
       guideSetup.ai.clients[1].state = 'connected'; renderGuide();` },
   { name: 'extensiones', es: 'Añade solo lo que uses, tablero a tablero.', en: 'Add only what you use, board by board.', steps: "openExtensions('hours');" },
@@ -219,4 +219,11 @@ function sampleBoard(lang, now = new Date()) {
   };
 }
 
-module.exports = { LIMITS, LISTINGS, SUBMISSION, CHOICES, SHOTS, sampleBoard };
+// El historial de sus tarjetas, según sus pasos: el resumen sale de él.
+/** @param {ReturnType<typeof sampleBoard>} board */
+const historyOf = (board) => board.cards.flatMap((card) => card.steps.map((step, i) => {
+  const at = (/** @type {string} */ column) => ({ ...card, column, updatedAt: step.at, updatedBy: card.owners[0] });
+  return { id: `${card.id}-${i}`, at: step.at, by: card.owners[0], changes: [{ kind: 'card', id: card.id, before: at(card.steps[i - 1]?.column ?? 'todo'), after: at(step.column) }] };
+})).sort((a, b) => (a.at < b.at ? -1 : 1));
+
+module.exports = { historyOf, LIMITS, LISTINGS, SUBMISSION, CHOICES, SHOTS, sampleBoard };

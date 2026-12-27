@@ -224,7 +224,7 @@ function demo(out) {
   fs.copyFileSync(path.join(__dirname, 'demo.js'), path.join(out, 'demo', 'demo.js'));
   for (const lang of Object.keys(LANGS)) {
     const examples = JSON.parse(fs.readFileSync(path.join(ROOT, 'dev', 'examples', lang === 'es' ? 'demo.json' : 'demo.en.json'), 'utf8'));
-    fs.writeFileSync(path.join(out, 'demo', `examples.${lang}.js`), `globalThis.AtalayaExamples = ${JSON.stringify(examples)};\n`);
+    fs.writeFileSync(path.join(out, 'demo', `examples.${lang}.js`), `globalThis.AtalayaExamples = ${JSON.stringify(examples)};\n${fs.readFileSync(path.join(ROOT, 'dev', 'examples', 'yesterday.js'), 'utf8')}`);
     const data = Object.entries({ lang, version, homepage, repository: repository.url, bugs }).map(([key, value]) => `data-${key}="${escape(value)}"`).join(' ');
     const before = ['rules.js', 'boards.js', `examples.${lang}.js`].map((file) => `<script src="../../demo/${file}"></script>`);
     fs.mkdirSync(path.join(out, lang, 'demo'), { recursive: true });

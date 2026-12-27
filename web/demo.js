@@ -4,12 +4,12 @@
 // memoria de la pestaña: no sale nada de ella, y al recargar se empieza de nuevo. web/build.js la monta y pone los datos de la versión.
 (() => {
   const { lang, version, homepage, repository, bugs } = /** @type {Record<string, string>} */ (/** @type {HTMLElement} */ (document.currentScript).dataset);
-  const { AtalayaBoards, AtalayaExamples } = /** @type {any} */ (globalThis);
+  const { AtalayaBoards, AtalayaExamples, AtalayaYesterday } = /** @type {any} */ (globalThis);
   // Las preferencias de una visita anterior nombran tableros que ya no son los de ahora.
   localStorage.removeItem('atalaya.prefs');
 
   /** @type {Map<string, any[]>} */
-  const histories = new Map();
+  const histories = new Map(AtalayaExamples.map((board) => [board.id, AtalayaYesterday(board)]));
   /** @type {Set<Events>} */
   const pages = new Set();
   const core = AtalayaBoards.createBoards({

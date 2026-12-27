@@ -492,6 +492,10 @@ dialog.drawer form { height: 100%; grid-template-columns: minmax(0, 1fr); grid-t
 .figures > div { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; display: grid; }
 .figures b { font-size: 20px; font-variant-numeric: tabular-nums; }
 .figures small { color: var(--muted); }
+.recap-nav { flex-wrap: nowrap; }
+.recap-day { margin: 0; font-size: 15px; }
+.recap-day::first-letter { text-transform: uppercase; }
+#viewBody h4 { margin: 6px 0 -4px; font-size: 13px; color: var(--muted); }
 .ext-list { display: grid; gap: 6px; }
 fieldset.ext-list { border: 0; margin: 0; padding: 0; min-width: 0; }
 fieldset.ext-list > legend { padding: 0 0 6px; color: var(--muted); font-size: 12px; }
@@ -546,7 +550,7 @@ details.box[open] { display: grid; gap: 10px; }
 .total { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 12px; background: var(--surface-2); font-weight: 600; }
 .list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: baseline; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
-.list li .sub { grid-column: 2 / -1; color: var(--muted); font-size: 12px; }
+.list li .sub { grid-column: 2 / -1; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .list li span > .sub { display: block; }
 details.advanced summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 details.advanced[open] { display: grid; gap: 6px; }
@@ -681,7 +685,7 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
   .dates .rows input[type=date]:first-child + input[type=text] { flex-basis: 100%; order: 1; }
   .fill .fields { grid-template-columns: minmax(0, 1fr); }
   .list li, .archive .list li { grid-template-columns: auto minmax(0, 1fr); }
-  .list li > .row, .list li > button { grid-column: 2; justify-self: start; }
+  .list li > .row, .list li > button:not(:first-child) { grid-column: 2; justify-self: start; }
   /* Con letras anchas la etiqueta no cabe en una línea: parte su texto en vez de empujar la fila. */
   .list li > .row .chip, #guideBody .chip { white-space: normal; }
   .lane .bar { width: 48px; }
@@ -764,6 +768,7 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
       </div>
       <div class="actions">
         <span id="extHeader" class="row"></span>
+        <button type="button" id="recapBtn" data-tt="recapHint"><span class="ico" data-i="day"></span><span data-t="yesterday"></span></button>
         <button type="button" id="undoBtn" data-tt="undoHint"><span class="ico" data-i="undo"></span><span data-t="undo"></span></button>
         <button type="button" class="icon" id="redoBtn" data-i="redo" data-tl="redo" hidden></button>
         <button type="button" id="archiveEpicBtn" hidden></button>
@@ -1148,7 +1153,7 @@ const TEXTS = {
     // Lo que dice el servidor y se puede ver en la página. Lo que no esté aquí sale como llega.
     server: [
       [/^the board has changed meanwhile: look again at what would change$/, 'el tablero ha cambiado mientras lo mirabas: repasa otra vez qué cambiaría'],
-      [/^that moment is not in the history$/, 'ese momento ya no está en el historial'], [/^the board was not shared yet then$/, 'entonces el tablero aún no estaba compartido'],
+      [/^invalid date \((.*)\), use YYYY-MM-DD$/, 'la fecha $1 no vale'], [/^the period ends before it starts: .+$/, 'el periodo acaba antes de empezar'], [/^that moment is not in the history$/, 'ese momento ya no está en el historial'], [/^the board was not shared yet then$/, 'entonces el tablero aún no estaba compartido'],
       [/^that would empty the shared board for everyone$/, 'eso vaciaría el tablero compartido para todos'],
       [/^the history is not complete: (\S+) would point to something that is gone$/, 'al historial le falta algo: $1 apuntaría a algo que ya no está. Mira las copias de cada día, en la carpeta «backups» de tus datos'],
       [/^it has just been opened$/, 'se acaba de abrir: míralo en tu navegador'], [/^the settings of (.+) are only changed from its own panel$/, 'los ajustes de $1 solo se cambian desde su panel'],
@@ -1220,7 +1225,8 @@ const TEXTS = {
     hCreated: 'creó {0} «{1}»', hDeleted: 'borró {0} «{1}»', hMoved: 'de «{0}» a «{1}»', hReordered: 'reordenó {0}', hExt: 'cambió los datos de {0}', hChanged: 'cambió {0}', sCreated: 'crear {0} «{1}»', sDeleted: 'borrar {0} «{1}»', sReordered: 'reordenar {0}', sExt: 'cambiar los datos de {0}', sChanged: 'cambiar {0}',
     online: 'En marcha en este equipo', onlineDemo: 'En marcha en esta pestaña', offline: 'Sin conexión con Atalaya. Reintentando…', sourceCode: 'Código fuente',
     keys: 'Atajos de teclado', keyNew: 'Nueva tarjeta', keySearch: 'Buscar', keyCompact: 'Una línea por tarjeta', keySide: 'Mostrar u ocultar el menú', keyKeys: 'Ver estos atajos', keyUndo: 'Deshacer tu último cambio', keyRedo: 'Rehacer lo deshecho', keyMove: 'Subir o bajar la tarjeta que tiene el foco', keyColumn: 'Llevarla a otra columna', keySave: 'Guardar lo que estás editando', keyClose: 'Cerrar lo que está abierto',
-    today: 'Hoy', yesterday: 'Ayer', parentLink: '↑ Subtarea de {0} · {1}', depOpen: 'sin terminar', depDone: 'terminada',
+    today: 'Hoy', yesterday: 'Ayer', recapHint: 'Lo que se movió el último día con cambios, listo para copiar (R)', recap: 'Resumen', recapPeriod: 'Periodo', recapWeek: 'Esta semana', recapLastWeek: 'Semana pasada', recapFrom: 'Desde', recapTo: 'Hasta', recapBefore: 'El periodo anterior', recapAfter: 'El periodo siguiente',
+    recapFinished: 'terminadas', recapMoved: 'movidas', recapCreated: 'creadas', recapCounts: 'terminadas: {0} · movidas: {1} · creadas: {2}', recapNew: 'Nueva', recapDeleted: 'borrada', recapDeletedGroup: 'Borradas', recapSame: 'Sin cambiar de columna', recapChanged: 'Otras con cambios, sin moverse: {0}', recapBlocked: 'Bloqueadas ahora', recapNothing: 'No se movió ninguna tarjeta.', recapCopy: 'Copiar resumen', recapCopied: 'Resumen copiado', keyRecap: 'Resumen de ayer', parentLink: '↑ Subtarea de {0} · {1}', depOpen: 'sin terminar', depDone: 'terminada',
     validationsCount: 'Validaciones · {0}/{1}', groups: 'Grupos', order: 'Orden', mode_: 'Modo', via: 'vía {0}',
     loose: 'Sueltas', looseHint: 'Tarjetas sin épica', archive: 'Archivo', archiveHint: 'Épicas y tarjetas archivadas', archiveEpics: 'Épicas', archiveLoose: 'Sueltas', archiveAll: 'Todas',
     archiveSearch: 'Buscar en el archivo', archiveEmpty: 'Nada archivado aquí.', archiveCount: '{0} archivadas', restore: 'Restaurar', archiveIt: 'Archivar', archivedDone: '{0} archivada', restoredDone: '{0} restaurada', dragToArchive: 'Arrástrala al Archivo para archivarla', open: 'Abrir', see: 'Ver', cardsCount: '{0} tarjetas',
@@ -1292,7 +1298,8 @@ const TEXTS = {
     hCreated: 'created {0} "{1}"', hDeleted: 'deleted {0} "{1}"', hMoved: 'from "{0}" to "{1}"', hReordered: 'reordered {0}', hExt: 'changed the data of {0}', hChanged: 'changed {0}', sCreated: 'create {0} "{1}"', sDeleted: 'delete {0} "{1}"', sReordered: 'reorder {0}', sExt: 'change the data of {0}', sChanged: 'change {0}',
     online: 'Running on this computer', onlineDemo: 'Running in this tab', offline: 'No connection with Atalaya. Retrying…', sourceCode: 'Source code',
     keys: 'Keyboard shortcuts', keyNew: 'New card', keySearch: 'Search', keyCompact: 'One line per card', keySide: 'Show or hide the menu', keyKeys: 'Show these shortcuts', keyUndo: 'Undo your last change', keyRedo: 'Redo what was undone', keyMove: 'Move the focused card up or down', keyColumn: 'Take it to another column', keySave: 'Save what you are editing', keyClose: 'Close what is open',
-    today: 'Today', yesterday: 'Yesterday', parentLink: '↑ Subtask of {0} · {1}', depOpen: 'not done', depDone: 'done',
+    today: 'Today', yesterday: 'Yesterday', recapHint: 'What moved on the last day with changes, ready to copy (R)', recap: 'Summary', recapPeriod: 'Period', recapWeek: 'This week', recapLastWeek: 'Last week', recapFrom: 'From', recapTo: 'To', recapBefore: 'The period before', recapAfter: 'The period after',
+    recapFinished: 'finished', recapMoved: 'moved', recapCreated: 'created', recapCounts: 'finished: {0} · moved: {1} · created: {2}', recapNew: 'New', recapDeleted: 'deleted', recapDeletedGroup: 'Deleted', recapSame: 'Still in the same column', recapChanged: 'Others with changes, not moved: {0}', recapBlocked: 'Blocked now', recapNothing: 'No card was moved.', recapCopy: 'Copy summary', recapCopied: 'Summary copied', keyRecap: 'Summary of yesterday', parentLink: '↑ Subtask of {0} · {1}', depOpen: 'not done', depDone: 'done',
     validationsCount: 'Validations · {0}/{1}', groups: 'Groups', order: 'Order', mode_: 'Mode', via: 'via {0}',
     loose: 'Loose', looseHint: 'Cards without epic', archive: 'Archive', archiveHint: 'Archived epics and cards', archiveEpics: 'Epics', archiveLoose: 'Loose', archiveAll: 'All',
     archiveSearch: 'Search the archive', archiveEmpty: 'Nothing archived here.', archiveCount: '{0} archived', restore: 'Restore', archiveIt: 'Archive', archivedDone: '{0} archived', restoredDone: '{0} restored', dragToArchive: 'Drag it to the Archive to archive it', open: 'Open', see: 'View', cardsCount: '{0} cards',
@@ -3365,6 +3372,86 @@ async function openHistory(cardId, limit = HISTORY_PAGE) {
   openDialog($('historyDialog'), (limit > HISTORY_PAGE && firstOlder?.querySelector('button')) || $('historyDialog').querySelector('[data-close]'));
 }
 
+// ---------- Resumen ----------
+const localDay = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+const daysFrom = (day, n) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + n); return localDay(d); };
+
+// Lo que se movió unos días: el último con cambios, hoy, la semana o los que se elijan. Las extensiones activas añaden lo suyo (recap).
+async function openRecap() {
+  const today = localDay(new Date());
+  const monday = daysFrom(today, -((new Date().getDay() + 6) % 7));
+  const periods = [['yesterday', '', ''], ['today', today, today], ['recapWeek', monday, today], ['recapLastWeek', daysFrom(monday, -7), daysFrom(monday, -1)]];
+  const nameOf = (a, b) => new Intl.DateTimeFormat(lang, { ...(a === b && { weekday: 'long' }), day: 'numeric', month: 'long', year: 'numeric' }).formatRange(new Date(`${a}T12:00:00`), new Date(`${b}T12:00:00`));
+  const [from, to] = ['recapFrom', 'recapTo'].map((key) => {
+    const input = Object.assign(el('input'), { type: 'date', max: today, required: true });
+    input.setAttribute('aria-label', t(key));
+    input.addEventListener('change', () => from.value && to.value && show(from.value, to.value));
+    return input;
+  });
+  const tabs = el('div', 'segmented');
+  tabs.setAttribute('role', 'group');
+  tabs.setAttribute('aria-label', t('recapPeriod'));
+  tabs.append(...periods.map(([key, a, b]) => Object.assign(button(t(key), () => show(a, b, key)), { id: `recap-${key}` })));
+  const heading = el('h3', 'recap-day');
+  heading.setAttribute('role', 'status');
+  const step = (name, key, sign) => iconButton(name, t(key), () => {
+    const days = sign * (Math.round((Date.parse(to.value) - Date.parse(from.value)) / 864e5) + 1);
+    return show(daysFrom(from.value, days), daysFrom(to.value, days));
+  }, '');
+  const before = step('left', 'recapBefore', -1);
+  const after = step('right', 'recapAfter', 1);
+  const out = el('div', 'stack');
+  const copyBtn = button(t('recapCopy'), null, 'primary');
+  let asked = 0;
+
+  const show = (a, b, key = '') => run((async () => {
+    const mine = (asked += 1);
+    const found = await api('GET', boardUrl(`/recap?from=${a}&to=${b}`));
+    if (mine !== asked) return;
+    const added = fromHooks('recap', found.extensions).map(([, part]) => part).filter(Boolean);
+    const ctx = { t, board, person, blocked: blockedText, via: extTitle, notes: Object.assign({}, ...added.map((x) => x.cards ?? {})) };
+    const figures = added.flatMap((x) => x.figures ?? []);
+    [from.value, to.value] = [found.from, found.to];
+    const name = nameOf(found.from, found.to);
+    heading.textContent = name;
+    for (const node of tabs.children) node.setAttribute('aria-pressed', String(node.id === `recap-${key}`));
+    const focused = document.activeElement === after;
+    after.disabled = found.to >= today;
+    if (focused && after.disabled) before.focus();
+    const boxes = el('div', 'figures');
+    boxes.append(...[[found.finished, t('recapFinished')], [found.moved, t('recapMoved')], [found.created, t('recapCreated')], ...figures].map(([n, label]) => {
+      const box = el('div');
+      box.append(el('b', '', String(n)), el('small', '', label));
+      return box;
+    }));
+    const line = (x, tone, sub) => {
+      const li = el('li');
+      li.append(x.gone ? el('span', 'chip', x.id) : button(x.id, () => openCard(x.id), `chip ${tone}`), el('span', '', x.title), el('b', '', x.note ?? ''), el('span', 'sub', sub));
+      return li;
+    };
+    const group = (title, items) => {
+      const list = el('ul', 'list');
+      list.append(...items);
+      return [el('h4', '', title), list];
+    };
+    const groups = L.recapGroups(found, ctx);
+    out.replaceChildren(boxes, ...(groups.length ? [] : [el('p', 'muted', t('recapNothing'))]),
+      ...groups.flatMap((g) => group(g.title, g.items.map((x) => line(x, x.finished ? 'tone-ok' : '', x.sub)))),
+      ...(found.changed.length ? [el('p', 'muted', t('recapChanged', found.changed.length))] : []),
+      ...(found.blocked.length ? group(t('recapBlocked'), found.blocked.map((x) => line(x, 'tone-bad', `⛔ ${blockedText(x.blocked)}`))) : []));
+    copyBtn.onclick = () => copy(L.recapText(found, `${board.title} · ${name}`, ctx, figures), t('recapCopied'));
+  })());
+
+  const bar = el('div', 'row');
+  bar.append(tabs, el('span', 'spacer'), from, to);
+  const day = el('div', 'row recap-nav');
+  day.append(before, heading, after);
+  const foot = el('div', 'row');
+  foot.append(el('span', 'spacer'), copyBtn);
+  await show('', '', 'yesterday');
+  if (heading.textContent) openView(t('recap'), bar, day, out, foot);
+}
+
 // Volver a un momento del historial: primero, qué vuelve, qué se va y qué cambia; al aceptar, en una sola escritura que se puede deshacer.
 let goBack = async () => {};
 async function openBack(entry) {
@@ -3531,7 +3618,7 @@ narrowScreen.addEventListener('change', closeSide);
 
 function openKeys() {
   const list = el('dl', 'keys');
-  for (const [keys, text] of [[['N'], 'keyNew'], [['/'], 'keySearch'], [['C'], 'keyCompact'], [['M'], 'keySide'], [['?'], 'keyKeys'], [['Ctrl', 'Z'], 'keyUndo'], [['Ctrl', 'Y'], 'keyRedo'], [['Alt', '↑', '↓'], 'keyMove'], [['Alt', '←', '→'], 'keyColumn'], [['Ctrl', 'S'], 'keySave'], [['Esc'], 'keyClose']]) {
+  for (const [keys, text] of [[['N'], 'keyNew'], [['/'], 'keySearch'], [['C'], 'keyCompact'], [['R'], 'keyRecap'], [['M'], 'keySide'], [['?'], 'keyKeys'], [['Ctrl', 'Z'], 'keyUndo'], [['Ctrl', 'Y'], 'keyRedo'], [['Alt', '↑', '↓'], 'keyMove'], [['Alt', '←', '→'], 'keyColumn'], [['Ctrl', 'S'], 'keySave'], [['Esc'], 'keyClose']]) {
     const dt = el('dt');
     dt.append(keyCaps(keys));
     list.append(dt, el('dd', '', t(text)));
@@ -3595,6 +3682,7 @@ $('boardBtn').addEventListener('click', openBoard);
 $('catalogsBtn').addEventListener('click', openCatalogs);
 $('extBtn').addEventListener('click', () => { closeSide(); openExtensions(); });
 $('boardExtBtn').addEventListener('click', () => openExtensions());
+$('recapBtn').addEventListener('click', () => run(openRecap()));
 $('historyBtn').addEventListener('click', () => run(openHistory()));
 $('backApplyBtn').addEventListener('click', () => run(goBack()));
 $('meBtn').addEventListener('click', openMe);
@@ -3768,8 +3856,9 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'n') { e.preventDefault(); openCard(null); return; }
   if (e.key === 'm') { e.preventDefault(); showSide(!sideShown()); return; }
   if (e.key === '?') { e.preventDefault(); openKeys(); return; }
+  if (e.key === 'r') { e.preventDefault(); run(openRecap()); return; }
   if (e.key === 'c') { e.preventDefault(); prefs.compact = !prefs.compact; savePrefs(); renderFilters(); renderBoard(); return; }
-  // Atajos de una tecla que aportan las extensiones (p. ej. r, el resumen de hours).
+  // Atajos de una tecla que aportan las extensiones.
   for (const name of activeExtensions()) {
     const action = hooks[name]?.keys?.[e.key];
     if (typeof action === 'function') { e.preventDefault(); action(extContext(name)); return; }

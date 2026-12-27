@@ -261,6 +261,8 @@ export interface ExtensionServer {
   onCommit?(entry: Entry, ctx: ServerContext): void;
   /** What the page gets as `ctx.view`. */
   view?(ctx: ServerContext): any;
+  /** What it adds to the summary of some days (both included, `YYYY-MM-DD`): the page gets it in its `recap` and the AI as it is. */
+  recap?(ctx: ServerContext, days: { from: string; to: string }): any;
   /** `'GET summary'`, `'DELETE prs/:key'`: returns the body, or `[status, body]`. */
   routes?: Record<string, (ctx: RouteContext) => Awaitable<any>>;
   tools?: Tool[];
@@ -325,6 +327,11 @@ export interface ExtensionPage {
    * own. The board holds the reason without names or language: on a shared board, everyone reads it.
    */
   blocked?(text: string, ctx: PageContext): string;
+  /**
+   * What to show in the summary of the board from what each `recap` of a server.js returned, by extension: figures `[value, label]`, and a
+   * short text for each card. A card with text that did not move is shown too.
+   */
+  recap?(found: Record<string, any>, ctx: PageContext): { figures?: [string, string][]; cards?: Record<string, string> } | null | undefined;
   /** What to add to an entry of the history, next to who wrote it. */
   history?(entry: Entry, ctx: PageContext): Node[] | null | undefined;
   /**

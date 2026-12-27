@@ -5,6 +5,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { createServer, saveBoard } = require('../core/server.js');
+const { yesterdayOf } = require('./examples/yesterday.js');
 
 /** @param {string} lang */
 const readExamples = (lang) => JSON.parse(fs.readFileSync(path.join(__dirname, 'examples', lang === 'es' ? 'demo.json' : 'demo.en.json'), 'utf8'));
@@ -13,10 +14,14 @@ const readExamples = (lang) => JSON.parse(fs.readFileSync(path.join(__dirname, '
 /** @param {string} lang */
 const demoUser = (lang) => ({ id: 'demo', name: lang === 'es' ? 'Demo Usuaria' : 'Demo User', color: '#2f6fde' });
 
-/** @param {string} dataDir @param {{ user: object, packages?: string[], boards?: any[], prefs: object }} data */
-function fillData(dataDir, { user, packages = [], boards = [], prefs }) {
+/** @param {string} dataDir @param {{ user: object, packages?: string[], boards?: any[], history?: (board: any) => any[], prefs: object }} data */
+function fillData(dataDir, { user, packages = [], boards = [], history = yesterdayOf, prefs }) {
   fs.mkdirSync(dataDir, { recursive: true });
-  for (const board of boards) saveBoard(dataDir, board);
+  for (const board of boards) {
+    saveBoard(dataDir, board);
+    const entries = history(board);
+    if (entries.length) fs.writeFileSync(path.join(dataDir, 'boards', `${board.id}.history.jsonl`), entries.map((e) => `${JSON.stringify(e)}\n`).join(''));
+  }
   fs.writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify({ user, packages }));
   // Sin la bienvenida, para ir directo al tablero; sigue en «Guía y ayuda».
   fs.writeFileSync(path.join(dataDir, 'prefs.json'), JSON.stringify({ welcomed: true, ...prefs }));

@@ -97,6 +97,8 @@ test('the demo of the web is the page of Atalaya with the rules of the board, an
     const { body: { boards } } = await api('GET', '/api/boards');
     assert.equal(boards.length, 2);
     const url = `/api/boards/${boards[0].id}`;
+    const { body: { entries: { length: before } } } = await api('GET', `${url}/history`);
+    assert.ok((await api('GET', `${url}/recap`)).body.finished > 0, 'the summary of yesterday has something to show');
     const { status, body: { card } } = await api('POST', `${url}/cards`, { title: 'x' });
     assert.equal(status, 201);
     assert.deepEqual(JSON.parse((await told).data), { board: boards[0].id });
@@ -104,7 +106,7 @@ test('the demo of the web is the page of Atalaya with the rules of the board, an
     assert.equal((await api('PATCH', `${url}/cards/${card.id}`, { title: 'z', version: card.version })).status, 409);
     await api('POST', `${url}/undo`, {});
     assert.equal((await api('GET', url)).body.board.cards.find((c) => c.id === card.id).title, 'x');
-    assert.equal((await api('GET', `${url}/history`)).body.entries.length, 3);
+    assert.equal((await api('GET', `${url}/history`)).body.entries.length, before + 3);
     assert.equal((await api('GET', '/api/app')).body.environment.demo, true);
     assert.equal((await api('GET', '/api/app/setup')).status, 404);
   }

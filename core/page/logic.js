@@ -248,6 +248,35 @@
     return count > 1 ? t('andMore', short, count - 1) : short;
   }
 
+  // El resumen de unos días, por dónde acabó cada tarjeta. notes: lo que añade una extensión a cada una (sus horas), también a las que no
+  // cambiaron de columna.
+  function recapGroups(recap, { t, board, person, via = (/** @type {string} */ name) => name, notes = {} }) {
+    const groups = [];
+    const add = (title, item) => {
+      if (groups[groups.length - 1]?.title !== title) groups.push({ title, items: [] });
+      groups[groups.length - 1].items.push(item);
+    };
+    for (const c of recap.cards) {
+      const path = `${c.created ? t('recapNew') : c.from} → ${c.to || t('recapDeleted')}`;
+      add(c.to || t('recapDeletedGroup'), { id: c.id, title: c.title, gone: Boolean(c.gone), finished: Boolean(c.finished), note: notes[c.id] ?? '', sub: [path, [...c.by.map((id) => person(id).name), ...c.via.map(via)].join(', ')].filter(Boolean).join(' · ') });
+    }
+    const listed = new Set(recap.cards.map((c) => c.id));
+    for (const c of board.cards) if (notes[c.id] && !listed.has(c.id)) add(t('recapSame'), { id: c.id, title: c.title, gone: false, finished: false, note: notes[c.id], sub: '' });
+    return groups;
+  }
+
+  // Y como texto, para copiarlo. name: de qué días es; figures: las cifras que añaden las extensiones.
+  function recapText(recap, name, ctx, figures = []) {
+    const { t } = ctx;
+    const counts = [t('recapCounts', recap.finished, recap.moved, recap.created), ...figures.map((f) => f.join(' '))].join(' · ');
+    return [
+      `${name} · ${counts}`,
+      ...recapGroups(recap, ctx).flatMap(({ title, items }) => ['', `${title}:`, ...items.map((x) => `- ${[`${x.id} ${x.title}`, x.sub, x.note].filter(Boolean).join(' · ')}`)]),
+      ...(recap.changed.length ? ['', t('recapChanged', recap.changed.length)] : []),
+      ...(recap.blocked.length ? ['', `${t('recapBlocked')}:`, ...recap.blocked.map((c) => `- ${c.id} ${c.title} · ${ctx.blocked(c.blocked)}`)] : []),
+    ].join('\n');
+  }
+
   const reverse = (change) => ({ ...change, before: change.after, after: change.before });
 
   // Lo que está deshecho en un historial (lo más nuevo primero): manda lo último que se hizo con cada cambio.
@@ -321,7 +350,7 @@
     return { side, ring, bubble: { left: clamp(x, bubble.width, view.width), top: clamp(y, bubble.height, view.height) } };
   }
 
-  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, SWATCHES, inkFor, hexToHsl, hslToHex, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, showValue, describeChange, describeStep, reverse, undoneIds, reachable, missingFor, howBlocks, unfence, placeBubble };
+  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, SWATCHES, inkFor, hexToHsl, hslToHex, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, showValue, describeChange, describeStep, recapGroups, recapText, reverse, undoneIds, reachable, missingFor, howBlocks, unfence, placeBubble };
   if (typeof module === 'object') module.exports = api;
   else globalThis.AtalayaLogic = api;
 })();
