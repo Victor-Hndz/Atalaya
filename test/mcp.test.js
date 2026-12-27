@@ -154,6 +154,10 @@ test('a card is blocked with a reason, found by it and unblocked', async () => {
   await call('update_card', { board: boardId, card: card.id, version: blocked.version, blocked: '' });
   assert.deepEqual((await call('search_cards', { board: boardId, blocked: true })).data.cards, []);
   assert.ok((await call('search_cards', { board: boardId, blocked: false })).data.cards.every((c) => !('blocked' in c)));
+  const now = (await call('get_card', { board: boardId, card: card.id })).data.card;
+  await call('update_card', { board: boardId, card: card.id, version: now.version, paused: 'después de la beta' });
+  assert.deepEqual((await call('search_cards', { board: boardId, paused: true })).data.cards.map((c) => [c.id, c.paused]), [[card.id, 'después de la beta']]);
+  assert.ok((await call('search_cards', { board: boardId, paused: false })).data.cards.every((c) => c.id !== card.id && !('paused' in c)));
 });
 
 test('an argument the tool does not know is refused instead of being lost', async () => {

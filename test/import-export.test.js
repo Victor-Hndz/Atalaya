@@ -44,7 +44,7 @@ before(async () => {
   const e2 = (await api('POST', `${b}/epics`, { title: 'Aparcada' })).body.epic.id;
   const t1 = (await api('POST', `${b}/cards`, { title: 'Formulario', epic: e1, group: 'API', type: 'feature', size: 'XL', priority: 'high', tags: ['web', 'móvil'], owners: ['luis', 'ana'],
     description: 'Hacer el formulario.\n\n- priority: low\n  con sangría\n\nFin.' })).body.card.id;
-  const t2 = (await api('POST', `${b}/cards`, { title: 'Validar', parent: t1, dependsOn: [t1], estimateH: 1.5, column: 'doing' })).body.card.id;
+  const t2 = (await api('POST', `${b}/cards`, { title: 'Validar', parent: t1, dependsOn: [t1], estimateH: 1.5, column: 'doing', paused: 'después de la beta: en enero' })).body.card.id;
   await api('PATCH', `${b}/cards/${t2}`, { validations: [{ name: 'Tests', ok: true }, { name: 'Docs', ok: false }] });
   const t3 = (await api('POST', `${b}/cards`, { title: 'Primera en Pendiente', column: 'todo', epic: e2 })).body.card.id;
   // Un orden fraccionario: la ida y vuelta conserva la secuencia, no el número.

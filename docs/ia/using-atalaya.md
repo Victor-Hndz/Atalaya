@@ -19,7 +19,7 @@ Atalaya is the user's local Kanban board. This guide is for an agent that reads 
 
 - A **board** has columns (`{id, name, role, color}`), catalogs (card `types`, `sizes` with hours, default `validations`), people, epics and cards.
 - An **epic** (`E-n`) has `groups` (`{code, title}`). `completed` is computed by the server: when all its cards are in the `done`-role column it becomes completed and archived, and it comes back if something is pending again. `archived` can also be set by hand. Cards of archived epics are hidden in the page unless "show archived" is on.
-- A **card** (`T-n`) has `title`, `description`, `column`, `order` (fractional, use `move_card` instead of writing it), `epic`, `group`, `parent` (subtask), `priority` (`high`, `medium`, `low`), `tags`, `dependsOn`, `type`, `size`, `estimateH`, `validations` (`[{name, ok}]`), `creator`, `owners` (the first is the main owner), `blocked` (why it is blocked, empty if it is not), `archived` and `version`. The extensions of the board add theirs (for example `project`, `branch`, `commit` and `files` of `git`, `prs` and `workItems` of `azure-prs`): they are arguments of `create_card` and `update_card` like the others, and only saved on boards that have the extension enabled.
+- A **card** (`T-n`) has `title`, `description`, `column`, `order` (fractional, use `move_card` instead of writing it), `epic`, `group`, `parent` (subtask), `priority` (`high`, `medium`, `low`), `tags`, `dependsOn`, `type`, `size`, `estimateH`, `validations` (`[{name, ok}]`), `creator`, `owners` (the first is the main owner), `blocked` (why it is blocked, empty if it is not), `paused` (why the user leaves it for now, always with a reason; it can be blocked too), `archived` and `version`. The extensions of the board add theirs (for example `project`, `branch`, `commit` and `files` of `git`, `prs` and `workItems` of `azure-prs`): they are arguments of `create_card` and `update_card` like the others, and only saved on boards that have the extension enabled.
 - A card with no epic is **loose** (the page's "Loose" view). A loose card in the `done` column is archived on its own after the board's `archiveAfterH` hours (default 24). Archived cards and epics are in the page's "Archive", where they can be restored (`archived: false`).
 - Lists (`tags`, `owners`, `dependsOn`, `validations`, `groups`) are replaced whole: read, change, send the full list. To rename a type, size, validation or group, or to remove one in use, say in `rename` what its cards get (`set_catalogs`, `save_epic`).
 
@@ -31,7 +31,8 @@ Atalaya is the user's local Kanban board. This guide is for an agent that reads 
 | "Add a task for X" | `create_card {title}`; with epic, size or tags if the user said them |
 | "Start T-7" | `get_board` → column with role `doing` → `move_card {column, version}` |
 | "T-7 is waiting for X" | `update_card {blocked: "waiting for X", version}`; `blocked: ""` to unblock |
-| "What is blocked?" | `search_cards {blocked: true}` |
+| "Leave T-7 for now" | `update_card {paused: "the reason", version}`: ask for the reason if the user did not say it; `paused: ""` to resume |
+| "What is blocked?" | `search_cards {blocked: true}`; paused ones, `{paused: true}` |
 | "I committed T-7" (extension `git`) | `update_card {branch, commit, files, version}` |
 | "Put T-7 first" | `move_card {position: 0, version}` |
 | "Plan this feature" | Write an epic with groups and cards in Markdown → `import_markdown` preview → user OK → `apply: true` |
