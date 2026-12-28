@@ -17,6 +17,13 @@ module.exports = {
       if (card && change.before?.column !== card.column) card.log = [...card.log, card.column];
     }
   },
+  onTurnOff(ctx) {
+    for (const card of ctx.board.cards) {
+      ctx.touch('card', card.id);
+      card.log = [...card.log, 'off'];
+      if (card.title === 'stuck') throw ctx.error('stuck');
+    }
+  },
   onCommit(entry, ctx) {
     module.exports.api.commits.push({ board: ctx.board.id, id: entry.id, via: entry.via ?? '' });
   },

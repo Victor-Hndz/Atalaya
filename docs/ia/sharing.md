@@ -103,7 +103,7 @@ What is inside each box of a journal:
 ```
 
 - `hlc`: hybrid logical clock as sortable text, `ISO time / counter (4 digits) / node`. It is never lower than any clock the node has seen, so it orders entries even with skewed computer clocks; the node breaks ties. Unique per entry.
-- `by`, `person`: the author and how to show them. `next`: the author's next free ids. `pub`, `n`, `prev`, `sig`: [who signs it](#who-signs-what). `grant`: [a permission](#permissions). `snapshot`: the entry that dumps the state when a board or epic becomes shared. `auto`: the server wrote it on its own (a task, the auto-archive sweep: any local write with `via`).
+- `by`, `person`: the author and how to show them. `next`: the author's next free ids. `pub`, `n`, `prev`, `sig`: [who signs it](#who-signs-what). `grant`: [a permission](#permissions). `snapshot`: the entry that dumps the state when a board or epic becomes shared. `auto`: the server wrote it on its own (a task, the auto-archive sweep: any local write with `via`). `with`: the AI the author did it with, only for the history; the versions before 2.4.0 ignore it.
 - Operations, one per field:
 
 | `op` | Fields | Meaning |

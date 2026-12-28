@@ -4,4 +4,4 @@
 
 Los festivos de España se rellenan solos: elige tu municipio en la misma ventana, revísalos y guarda.
 
-Si un día no cuadra, corrige el total en la tarjeta.
+Las horas se cuentan desde que la activas: las tarjetas que ya estaban en curso empiezan en ese momento, y el rato que la tengas apagada no cuenta. Si un día no cuadra, o una tarjeta llevaba horas de antes, corrige el total en la tarjeta.

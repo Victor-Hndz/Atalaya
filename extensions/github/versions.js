@@ -177,4 +177,4 @@ function plannedIn(board, read, released) {
   return { planned, missed };
 }
 
-module.exports = { NEXT, numberOf, order, versionsOf, readVersions, releasedIn, plannedIn };
+module.exports = { NEXT, ask, numberOf, order, versionsOf, readVersions, releasedIn, plannedIn };

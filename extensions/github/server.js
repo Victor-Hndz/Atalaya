@@ -1,6 +1,6 @@
 'use strict';
 // Pull requests y CI de un repositorio de GitHub, con la sesión de gh del usuario y solo lectura: `gh pr list`, `gh run list`,
-// `gh repo view`, `gh repo list` y, para las versiones (versions.js), consultas de `gh api graphql`. Lo leído vive en memoria: en el tablero solo se escribe lo que cambia en las tarjetas.
+// `gh repo view`, `gh repo list` y, para las versiones (versions.js) y las pull requests antiguas, consultas de `gh api graphql`. Lo leído vive en memoria: en el tablero solo se escribe lo que cambia en las tarjetas.
 //
 // Una tarjeta se enlaza con una PR por su campo pulls (#5), o sola si la PR se creó después que la tarjeta y su rama es la de la
 // tarjeta (campo branch de git) o la nombra en la rama o en el título (T-12; con el prefijo ATA en los ajustes, ATA-12). Las PRs de un
@@ -15,22 +15,41 @@
 // al tablero sin nombres ni idioma, porque en uno compartido lo leen todos: page.js lo traduce y le añade qué falla.
 
 const { execFile } = require('node:child_process');
-const { NEXT, readVersions, releasedIn, plannedIn } = require('./versions.js');
+const { NEXT, ask, readVersions, releasedIn, plannedIn } = require('./versions.js');
 
 const EVERY_MINUTES = 2;
 const PRS = 50;
+// Las antiguas que se leen de una vez: lo que cabe en una consulta y en una orden de Windows.
+const OLDER = 100;
 const PR_FIELDS = 'number,title,state,isDraft,isCrossRepository,url,headRefName,baseRefName,mergeable,reviewDecision,statusCheckRollup,createdAt,mergedAt,updatedAt,author';
+// Lo mismo, con los nombres de la API: gh pr list no sabe leer unas pull requests por su número.
+const PR_QUERY = `fragment P on PullRequest{number title state isDraft isCrossRepository url headRefName baseRefName mergeable reviewDecision createdAt mergedAt updatedAt author{__typename login}
+commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{__typename ...on CheckRun{name status conclusion detailsUrl} ...on StatusContext{context state targetUrl}}}}}}}}`;
 const RUN_FIELDS = 'databaseId,workflowName,displayTitle,status,conclusion,url,createdAt';
 const BAD = ['FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE', 'ACTION_REQUIRED', 'ERROR'];
 const REPO = /^(?:https?:\/\/github\.com\/|git@github\.com:)?(\w[\w.-]*\/[\w.-]+?)(?:\.git)?\/?$/;
 const PROBLEMS = ['CI fails', 'merge conflicts', 'closed without merging'];
+const MARK = /^\[#\d+\] /;
+
+// Lo que contesta gh. Una consulta por algo que no existe la da por fallida, pero escribe lo demás, que vale.
+function answerOf(e, out, err) {
+  if (e?.code === 'ENOENT') throw new Error('gh is not installed');
+  let answer;
+  try {
+    answer = JSON.parse(out);
+  } catch {
+    if (!e) throw new Error('gh did not return JSON');
+  }
+  if (e && !(answer?.data?.repository && answer.errors?.every((x) => x.type === 'NOT_FOUND'))) {
+    throw new Error(/gh auth login|not logged/i.test(err) ? 'gh has no session' : String(err || e.message).trim().split('\n')[0]);
+  }
+  return answer;
+}
 
 function runGh(args) {
   return new Promise((ok, ko) => {
     execFile('gh', args, { windowsHide: true, maxBuffer: 32 * 1024 * 1024, timeout: 60000, env: { ...process.env, GH_PROMPT_DISABLED: '1', NO_COLOR: '1' } }, (e, out, err) => {
-      if (e?.code === 'ENOENT') return ko(new Error('gh is not installed'));
-      if (e) return ko(new Error(/gh auth login|not logged/i.test(err) ? 'gh has no session' : String(err || e.message).trim().split('\n')[0]));
-      try { ok(JSON.parse(out)); } catch { ko(new Error('gh did not return JSON')); }
+      try { ok(answerOf(e, out, err)); } catch (failure) { ko(failure); }
     });
   });
 }
@@ -53,6 +72,22 @@ const summary = (pr) => ({
   url: pr.url, branch: pr.headRefName ?? '', base: pr.baseRefName ?? '', conflicts: pr.mergeable === 'CONFLICTING', review: pr.reviewDecision ?? '',
   checks: checksOf(pr.statusCheckRollup), author: pr.author?.login ?? '', bot: pr.author?.is_bot === true, created: pr.createdAt ?? '', merged: pr.mergedAt ?? '', updated: pr.updatedAt ?? '',
 });
+
+// Las enlazadas que ya no salen entre las últimas (recent). Una fusionada no cambia más: vale lo leído. Las demás se leen aparte, si su tarjeta
+// no ha terminado o sigue bloqueada por una. waiting son las que no han cabido: las siguientes, cuando las de ahora estén fusionadas.
+async function readOlder(gh, ctx, repo, recent, known) {
+  const done = ctx.column('done')?.id;
+  const seen = new Set(recent.map((pr) => pr.key));
+  const keysOf = (cards) => new Set(cards.flatMap((c) => c.pulls).filter((key) => !seen.has(key) && /^#\d{1,9}$/.test(key)));
+  const linked = keysOf(ctx.board.cards);
+  const merged = known.filter((pr) => pr.state === 'MERGED' && linked.has(pr.key));
+  for (const pr of merged) seen.add(pr.key);
+  const numbers = [...keysOf(ctx.board.cards.filter((c) => c.column !== done || MARK.test(c.blocked)))].map((key) => Number(key.slice(1))).sort((a, b) => b - a);
+  const now = numbers.slice(0, OLDER);
+  const found = now.length ? await ask(gh, repo, `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${now.map((n) => `p${n}:pullRequest(number:${n}){...P}`).join(' ')}}} ${PR_QUERY}`) : {};
+  const read = Object.values(found).filter(Boolean).map((pr) => summary({ ...pr, author: { login: pr.author?.login, is_bot: pr.author?.__typename === 'Bot' }, statusCheckRollup: pr.commits.nodes[0]?.commit.statusCheckRollup?.contexts.nodes }));
+  return { prs: [...read, ...merged].sort((a, b) => b.number - a.number), waiting: new Set(numbers.slice(OLDER).map((n) => `#${n}`)) };
+}
 
 // Los ajustes pueden venir de un tablero importado o compartido: solo un repositorio, nunca una opción de gh, y un prefijo de letras y cifras.
 const repoOf = (config) => REPO.exec(String(config?.repo ?? ''))?.[1] ?? '';
@@ -94,18 +129,18 @@ function problemOf(prs) {
 const onlyMe = (ctx) => ctx.board.mode === 'shared' && ctx.board.extensions.github?.onlyMe === true;
 
 // Lo que ha hecho en el tablero, o null si aquí no escribe: porque la persona lo ha elegido, o porque en este tablero solo puede leer.
-function write(ctx, prs, links) {
+function write(ctx, prs, links, waiting) {
   if (onlyMe(ctx)) return null;
   try {
-    return apply(ctx, prs, links);
+    return apply(ctx, prs, links, waiting);
   } catch (e) {
     if (e.status === 403) return null;
     throw e;
   }
 }
 
-// Enlaza, mueve y bloquea las tarjetas según sus PRs. Devuelve lo que ha hecho.
-function apply(ctx, prs, links) {
+// Enlaza, mueve y bloquea las tarjetas según sus PRs; la que tiene alguna sin leer (waiting) espera. Devuelve lo que ha hecho.
+function apply(ctx, prs, links, waiting) {
   const done = [];
   const applied = { ...ctx.data().applied };
   for (const card of ctx.board.cards) {
@@ -116,7 +151,7 @@ function apply(ctx, prs, links) {
       done.push(`${card.id} · ${found.join(', ')}`);
     }
     const own = prs.filter((pr) => card.pulls.includes(pr.key));
-    if (!own.length) continue;
+    if (!own.length || card.pulls.some((key) => waiting.has(key))) continue;
     const open = own.filter((pr) => pr.state === 'OPEN');
     const merged = own.some((pr) => pr.state === 'MERGED');
     const role = open.length ? (open.every((pr) => pr.draft) ? 'doing' : 'in-review') : merged ? (ctx.column('merged') ? 'merged' : 'done') : '';
@@ -129,9 +164,9 @@ function apply(ctx, prs, links) {
       }
     }
     const problem = problemOf(own);
-    const mine = /^\[#\d+\] /.test(card.blocked);
+    const mine = MARK.test(card.blocked);
     // En un tablero compartido, el texto de una versión anterior se deja: cambiarlo sería pelearse con el equipo que la tiene.
-    const older = mine && problem && ctx.board.mode === 'shared' && !PROBLEMS.includes(card.blocked.replace(/^\[#\d+\] /, ''));
+    const older = mine && problem && ctx.board.mode === 'shared' && !PROBLEMS.includes(card.blocked.replace(MARK, ''));
     if (card.blocked !== problem && !older && (mine || (problem && !card.blocked))) {
       ctx.touch('card', card.id);
       card.blocked = problem;
@@ -159,20 +194,24 @@ function sync(ctx) {
   const job = (async () => {
     const old = memory.get(id)?.repo === repo ? memory.get(id) : { repo, me: '', base: '', url: '', release: null, prs: [], runs: [], versions: null };
     try {
-      const [prs, info, me] = await Promise.all([
+      const [list, info, me] = await Promise.all([
         gh(['pr', 'list', '--repo', repo, '--state', 'all', '--limit', String(PRS), '--json', PR_FIELDS]),
         gh(['repo', 'view', repo, '--json', 'defaultBranchRef,latestRelease,url']),
         // Se pregunta una vez, y solo si hace falta: en un tablero privado, el número no basta en las de otra persona.
         old.me || ctx.board.mode === 'shared' || prefixOf(ctx.config) ? old.me : gh(['api', 'graphql', '-f', 'query={viewer{login}}']).then((r) => r.data.viewer.login).catch(() => ''),
       ]);
       const base = info.defaultBranchRef?.name ?? '';
-      const runs = base ? await gh(['run', 'list', '--repo', repo, '--branch', base, '--limit', '20', '--json', RUN_FIELDS]) : [];
+      const recent = list.map(summary);
+      const [runs, older] = await Promise.all([
+        base ? gh(['run', 'list', '--repo', repo, '--branch', base, '--limit', '20', '--json', RUN_FIELDS]) : [],
+        readOlder(gh, ctx, repo, recent, old.prs),
+      ]);
       // Mientras se leía, el tablero ha podido cambiar de repositorio.
       if (configured(ctx) !== repo) return [];
-      const next = { repo, me, base, url: info.url ?? '', release: info.latestRelease ?? null, prs: prs.map(summary), runs: lastRuns(runs), links: {}, versions: old.versions, at: ctx.now().toISOString(), error: '' };
+      const next = { repo, me, base, url: info.url ?? '', release: info.latestRelease ?? null, prs: [...recent, ...older.prs], runs: lastRuns(runs), links: {}, versions: old.versions, at: ctx.now().toISOString(), error: '' };
       memory.set(id, next);
       const { links } = linksOf(ctx, next);
-      const done = write(ctx, next.prs, links);
+      const done = write(ctx, next.prs, links, older.waiting);
       // Lo que se enlazaría solo se le enseña a quien no lo escribe en el tablero.
       if (!done) next.links = links;
       // Si fallan, lo demás sigue valiendo.
@@ -286,5 +325,5 @@ module.exports = {
     },
   ],
   tasks: [{ minutes: EVERY_MINUTES, atStart: true, run: (ctx) => sync(ctx) }],
-  api: { checksOf, summary, named, lastRuns },
+  api: { answerOf, checksOf, summary, named, lastRuns },
 };

@@ -514,6 +514,11 @@ function lockData(dataDir) {
   return attempt(false);
 }
 
+// La IA que hace la petición, como la nombra su MCP; vacío, la página.
+function clientOf(req) {
+  try { return decodeURIComponent(req.headers['x-atalaya-client'] ?? ''); } catch { return ''; }
+}
+
 async function readJson(req, limit = 4e6) {
   if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw httpError('content-type must be application/json', 415);
   // Se juntan los bytes y se decodifica al final: una ñ puede llegar partida entre dos trozos.
@@ -620,7 +625,7 @@ function createServer(dataDir, options = {}) {
     const body = req.method === 'GET' ? {} : await readJson(req);
     const changes = [];
     try {
-      const result = await match.handler(context(board, ext, changes, { body, params: match.params, query: Object.fromEntries(url.searchParams) }));
+      const result = await match.handler(context(board, ext, changes, { with: clientOf(req), body, params: match.params, query: Object.fromEntries(url.searchParams) }));
       return Array.isArray(result) ? result : [200, result];
     } catch (e) {
       rollback(board, changes);
@@ -899,7 +904,7 @@ function createServer(dataDir, options = {}) {
       }
       if (parts[0] === 'app') return await appRoute(req, res, parts.slice(1));
       if (req.method === 'GET' && ['extensions', 'packages'].includes(parts.join('/'))) return reply(res, 200, installed(parts[0]));
-      return reply(res, ...core.handle(req.method ?? '', parts, url.searchParams, req.method === 'GET' ? {} : await readJson(req)));
+      return reply(res, ...core.handle(req.method ?? '', parts, url.searchParams, req.method === 'GET' ? {} : await readJson(req), clientOf(req)));
     } catch (e) {
       if (e instanceof URIError) Object.assign(e, { status: 400 });
       if (!e.status) console.error('Atalaya: %s %s:', req.method, req.url?.split('?')[0], e);

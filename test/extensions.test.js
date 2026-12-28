@@ -118,7 +118,10 @@ test('extension routes live under the board, write through the history and are r
   const added = await api('POST', boardUrl('/ext/sample/counter'), { by: 2 });
   assert.deepEqual(added.body, { counter: 7 });
   const [entry] = (await api('GET', boardUrl('/history?limit=1'))).body.entries;
-  assert.equal(entry.via, undefined, 'a route is the user acting');
+  assert.deepEqual([entry.via, entry.with], [undefined, undefined], 'a route is the user acting');
+  await fetch(`${base}${boardUrl('/ext/sample/counter')}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-atalaya-client': 'Codex' }, body: '{"by":0.5}' });
+  assert.equal((await api('GET', boardUrl('/history?limit=1'))).body.entries[0].with, 'Codex', 'or their AI');
+  await api('POST', boardUrl('/undo'), {});
   assert.equal(entry.changes[0].kind, 'ext:sample');
   const { card } = (await api('POST', boardUrl('/cards'), { title: 'Arrancar' })).body;
   const started = await api('POST', boardUrl(`/ext/sample/start/${card.id}`), {});
@@ -223,6 +226,26 @@ test('each extension is turned on, changed and turned off without touching the o
   for (const name of ['nope', 'constructor', '__proto__']) assert.equal((await save(name, {})).status, 400, name);
   for (const settings of [undefined, null, 'x', []]) assert.equal((await save('git', settings)).status, 400, JSON.stringify(settings));
   assert.deepEqual(await on(), { git: { otra: [1] } });
+});
+
+test('an extension that is turned off finishes what it has open, in the same write; if it fails, it is turned off all the same', async (t) => {
+  const { id } = (await api('POST', '/api/boards', { title: 'Se apaga', package: 'sample' })).body.board;
+  const off = () => api('DELETE', boardUrl('/extensions/sample', id));
+  const logs = async () => (await read(id)).board.cards.map((c) => c.log.at(-1) === 'off');
+  const { card } = (await api('POST', boardUrl('/cards', id), { title: 'una' })).body;
+  assert.equal((await off()).status, 200);
+  assert.ok((await logs()).every(Boolean));
+  const [last] = (await api('GET', boardUrl('/history', id))).body.entries;
+  assert.deepEqual([...new Set(last.changes.map((c) => c.kind))], ['extensions', 'card']);
+  assert.equal((await api('POST', boardUrl('/undo', id), {})).status, 200);
+  assert.ok((await logs()).every((x) => !x), 'undo brings both back');
+
+  const error = t.mock.method(console, 'error', () => {});
+  const { version } = (await read(id)).board.cards.find((c) => c.id === card.id);
+  await api('PATCH', boardUrl(`/cards/${card.id}`, id), { title: 'stuck', version });
+  assert.deepEqual((await off()).body.extensions?.sample, undefined);
+  assert.ok((await logs()).every((x) => !x), 'nothing is left half done');
+  assert.match(String(error.mock.calls[0].arguments[0]), /onTurnOff/);
 });
 
 test('the page gets page.js of an extension and nothing else of it', async () => {

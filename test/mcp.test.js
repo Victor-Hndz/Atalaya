@@ -2,6 +2,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const readline = require('node:readline');
@@ -36,6 +37,21 @@ async function call(name, args) {
   return { isError: result.isError === true, text: result.content[0].text, data: result.isError ? null : JSON.parse(result.content[0].text) };
 }
 
+// Otro MCP, sin saludar: lo que se le manda tal cual, y todo lo que contesta.
+function launch(url) {
+  const child = spawn(process.execPath, [path.join(__dirname, '..', 'mcp', 'atalaya-mcp.js')], { env: { ...process.env, ATALAYA_URL: url } });
+  const messages = [];
+  const waiting = [];
+  readline.createInterface({ input: child.stdout }).on('line', (line) => { messages.push(JSON.parse(line)); for (const go of waiting.splice(0)) go(); });
+  const write = (msg) => child.stdin.write(`${JSON.stringify(msg)}\n`);
+  const until = async (found) => {
+    while (!messages.some(found)) await new Promise((ok) => waiting.push(ok));
+    return messages.find(found);
+  };
+  const send = (id, method, params) => { write({ jsonrpc: '2.0', id, method, params }); return until((m) => m.id === id); };
+  return { child, messages, write, until, send };
+}
+
 before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-mcp-'));
   fs.writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify({ user: { id: 'ana', name: 'Ana', color: '#cc3333' } }));
@@ -60,7 +76,8 @@ after(() => {
 test('initialize gives the server info, the capabilities and the usage rules', async () => {
   const { result } = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
   assert.equal(result.protocolVersion, '2025-06-18');
-  assert.equal(result.serverInfo.name, 'atalaya');
+  assert.deepEqual([result.serverInfo.name, result.serverInfo.version], ['atalaya', require('../package.json').version]);
+  assert.ok(!('resultType' in result), 'what the 2026-07-28 adds is only for those who speak it');
   assert.ok(result.capabilities.tools && result.capabilities.resources);
   assert.match(result.instructions, /version/);
   mcp.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
@@ -216,6 +233,26 @@ test('history says only what changed in each write; full gives the whole states'
   assert.equal((await call('history', { board: boardId, card: card.id, full: true })).data.entries[0].changes[0].after.description, 'larga');
 });
 
+test('what is changed through the MCP says which AI it was, and undo does not touch what the user did on the page', async () => {
+  const { card } = (await call('create_card', { board: boardId, title: 'De la IA' })).data;
+  const url = `${base}/api/boards/${boardId}/cards/${card.id}`;
+  await fetch(url, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: 'De la persona', version: card.version }) });
+  const [mine, hers] = (await call('history', { board: boardId, limit: 2 })).data.entries;
+  assert.deepEqual([mine.with, hers.with], [undefined, 'test']);
+  const refused = await call('undo', { board: boardId });
+  assert.equal(refused.isError, true);
+  assert.match(refused.text, /the user on the page.*De la persona/);
+  assert.ok(refused.text.includes(`change: "${mine.id}"`));
+  assert.equal((await call('undo', { board: boardId, change: mine.id })).data.entry.undoes, mine.id);
+  assert.equal((await call('undo', { board: boardId })).data.entry.undoes, hers.id, 'its own, without asking');
+  // Cada una se presenta a su manera: el nombre que se enseña es el de «Conectar una IA», y sin nombre también se distingue.
+  for (const [clientInfo, name] of [[{ name: 'claude-ai' }, 'Claude Desktop'], [{ name: 'otra', title: 'Otra IA' }, 'Otra IA'], [undefined, 'MCP']]) {
+    await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo });
+    await call('create_card', { board: boardId, title: name });
+    assert.equal((await call('history', { board: boardId, limit: 1 })).data.entries[0].with, name);
+  }
+});
+
 test('Markdown import previews first and applies only with apply', async () => {
   const content = '## Columns\n### Pendiente\n- id: todo\n- [ ] Importada por el MCP\n';
   const preview = (await call('import_markdown', { board: boardId, content })).data;
@@ -308,15 +345,8 @@ test('started before Atalaya, the client is told to read the tools again once it
   await new Promise((ok) => probe.listen(0, '127.0.0.1', ok));
   const { port } = probe.address();
   await new Promise((ok) => probe.close(ok));
-  const other = spawn(process.execPath, [path.join(__dirname, '..', 'mcp', 'atalaya-mcp.js')], { env: { ...process.env, ATALAYA_URL: `http://127.0.0.1:${port}` } });
-  const messages = [];
-  const waiting = [];
-  readline.createInterface({ input: other.stdout }).on('line', (line) => { messages.push(JSON.parse(line)); waiting.shift()?.(); });
-  const send = async (id, method, params) => {
-    other.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
-    while (!messages.some((m) => m.id === id)) await new Promise((ok) => waiting.push(ok));
-    return messages.find((m) => m.id === id).result;
-  };
+  const { child: other, messages, ...line } = launch(`http://127.0.0.1:${port}`);
+  const send = async (...request) => (await line.send(...request)).result;
   let late;
   try {
     assert.equal((await send(1, 'initialize', {})).capabilities.tools.listChanged, true);
@@ -357,6 +387,49 @@ test('resources: the usage guide and the Markdown format', async () => {
   assert.ok((await rpc('resources/read', { uri: 'atalaya://nope' })).error);
 });
 
+test('a search with many cards comes cut, and it says how many there are and how to go on', async () => {
+  const content = `# Grande\n\n## Columns\n\n### Pendiente\n- id: todo\n\n${Array.from({ length: 130 }, (_, i) => `- [ ] T-${i + 1} Una de muchas`).join('\n')}\n`;
+  const { id } = (await (await fetch(`${base}/api/boards`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content, apply: true }) })).json()).board;
+  const search = async (args) => (await call('search_cards', { board: id, ...args })).data;
+  const first = await search({});
+  assert.deepEqual([first.cards.length, first.total], [100, 130]);
+  assert.match(first.cut, /100 of 130.*offset: 100/);
+  const rest = await search({ offset: 100 });
+  assert.deepEqual([rest.cards.length, rest.total, rest.cut], [30, 130, undefined]);
+  assert.equal(new Set([...first.cards, ...rest.cards].map((c) => c.id)).size, 130);
+  const some = await search({ text: 'muchas', limit: 3, offset: 10 });
+  assert.deepEqual([some.cards.map((c) => c.id), some.total], [['T-11', 'T-12', 'T-13'], 130]);
+  assert.match(some.cut, /offset: 13/);
+  assert.deepEqual(await search({ text: 'T-130' }), { total: 1, cards: rest.cards.slice(-1) });
+  for (const wrong of [{ limit: -1 }, { limit: 1.5 }, { offset: '10' }]) assert.match((await call('search_cards', { board: id, ...wrong })).text, /limit and offset/);
+});
+
+test('an Atalaya that takes the connection and does not answer is an error that says so; a change may have been made', async (t) => {
+  let quiet = true;
+  const stuck = http.createServer((req, res) => {
+    const known = { '/api/app': { locked: false }, '/api/extensions': { extensions: [] } }[req.url?.split('?')[0] ?? ''];
+    if (known && !quiet) return res.end(JSON.stringify(known));
+    // A medias también es no contestar: no se toma por una respuesta vacía.
+    if (req.url?.includes('half')) res.write('{"board":');
+  });
+  await new Promise((ok) => stuck.listen(0, '127.0.0.1', ok));
+  // Los plazos, cien veces más cortos.
+  const faster = "const wait = AbortSignal.timeout.bind(AbortSignal); AbortSignal.timeout = (ms) => wait(ms / 100); require(process.argv[1]);";
+  const other = spawn(process.execPath, ['-e', faster, path.join(__dirname, '..', 'mcp', 'atalaya-mcp.js')], { env: { ...process.env, ATALAYA_URL: `http://127.0.0.1:${/** @type {any} */ (stuck.address()).port}` } });
+  t.after(() => { other.kill(); stuck.closeAllConnections(); stuck.close(); });
+  const lines = readline.createInterface({ input: other.stdout });
+  const ask = async (name, args) => {
+    const line = new Promise((ok) => lines.once('line', ok));
+    other.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })}\n`);
+    const { result } = JSON.parse(await line);
+    return result.isError ? result.content[0].text : 'no error';
+  };
+  assert.match(await ask('list_boards', {}), /does not answer/);
+  quiet = false;
+  for (const board of ['x', 'half']) assert.match(await ask('get_board', { board }), /does not answer.*open it again\.$/, board);
+  assert.match(await ask('create_card', { board: 'x', title: 'y' }), /does not answer.*may have been made/);
+});
+
 test('an unreachable Atalaya is an error result, not a crash', async () => {
   const other = spawn(process.execPath, [path.join(__dirname, '..', 'mcp', 'atalaya-mcp.js')], { env: { ...process.env, ATALAYA_URL: 'http://127.0.0.1:1' } });
   const line = await new Promise((ok) => {
@@ -367,4 +440,79 @@ test('an unreachable Atalaya is an error result, not a crash', async () => {
   const { result } = JSON.parse(line);
   assert.equal(result.isError, true);
   assert.match(result.content[0].text, /Atalaya is not reachable/, 'also for the tools of the extensions, which are not known without the server');
+});
+
+test('the 2026-07-28 protocol: no greeting, each request says its version and who it is, and nothing is remembered', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-mcp-alone-'));
+  const own = createServer(dir, { timers: false });
+  await new Promise((ok) => own.listen(0, '127.0.0.1', ok));
+  const url = `http://127.0.0.1:${own.address().port}`;
+  const read = async (route) => (await fetch(`${url}/api/boards${route}`)).json();
+  const board = (await read('')).boards[0].id;
+  const { child, messages, write, until, send } = launch(url);
+  const META = 'io.modelcontextprotocol/';
+  const meta = (more = {}) => ({ _meta: { [`${META}protocolVersion`]: '2026-07-28', [`${META}clientCapabilities`]: {}, ...more } });
+  const codex = meta({ [`${META}clientInfo`]: { name: 'codex', version: '1' } });
+  const create = (title) => ({ name: 'create_card', arguments: { board, title } });
+  try {
+    const { result } = await send('a', 'server/discover', codex);
+    assert.deepEqual([result.resultType, result.supportedVersions[0], typeof result.ttlMs, result.cacheScope], ['complete', '2026-07-28', 'number', 'private']);
+    assert.ok(result.capabilities.tools && result.capabilities.resources && /version/.test(result.instructions));
+    assert.equal(result._meta[`${META}serverInfo`].name, 'atalaya');
+    const list = (await send('b', 'tools/list', codex)).result;
+    assert.deepEqual([list.resultType, typeof list.ttlMs, list.cacheScope], ['complete', 'number', 'private']);
+    assert.deepEqual(list.tools, (await send('b2', 'tools/list')).result.tools, 'the same as for the others');
+    for (const [id, params, name] of [['c', { ...codex, ...create('Una') }, 'Codex'], ['d', { ...meta(), ...create('Otra') }, 'MCP']]) {
+      const made = (await send(id, 'tools/call', params)).result;
+      assert.deepEqual([made.resultType, made.isError, 'ttlMs' in made], ['complete', undefined, false]);
+      assert.equal((await read(`/${board}/history?limit=1`)).entries[0].with, name);
+    }
+    const unknown = (await send('e', 'tools/list', meta({ [`${META}protocolVersion`]: '1900-01-01' }))).error;
+    assert.deepEqual([unknown.code, unknown.data], [-32022, { supported: result.supportedVersions, requested: '1900-01-01' }]);
+    assert.equal((await send('f', 'tools/list', { _meta: { [`${META}protocolVersion`]: '2026-07-28' } })).error.code, -32602, 'without what the client can do');
+    assert.equal((await send('g', 'server/discover')).error.code, -32602);
+    const gone = (await send('h', 'resources/read', { ...codex, uri: 'atalaya://nope' })).error;
+    assert.deepEqual([gone.code, gone.data], [-32602, { uri: 'atalaya://nope' }]);
+    // Los avisos, solo a quien los pide y mientras los quiera.
+    const enable = (id, on) => fetch(`${url}/api/boards/${board}/extensions`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(on ? { hours: {} } : {}) })
+      .then(() => send(id, 'tools/call', { ...codex, name: 'list_boards', arguments: {} }));
+    const told = () => messages.filter((m) => m.method === 'notifications/tools/list_changed');
+    await enable('i', true);
+    assert.deepEqual(told(), []);
+    write({ jsonrpc: '2.0', id: 'j', method: 'subscriptions/listen', params: { ...codex, notifications: { toolsListChanged: true, promptsListChanged: true } } });
+    const subscription = { [`${META}subscriptionId`]: 'j' };
+    assert.deepEqual((await until((m) => m.method === 'notifications/subscriptions/acknowledged')).params, { _meta: subscription, notifications: { toolsListChanged: true } });
+    await enable('k', false);
+    assert.deepEqual(told().map((m) => m.params), [{ _meta: subscription }]);
+    write({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 'j' } });
+    await enable('l', true);
+    await enable('m', false);
+    assert.equal(told().length, 1);
+    assert.ok(!messages.some((m) => m.id === 'j'), 'a cancelled request has no answer');
+  } finally {
+    child.kill();
+    own.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the earlier protocols: the version asked for, or the newest of them; several requests at once are answered together', async () => {
+  const { child, messages, write, until, send } = launch(base);
+  try {
+    for (const [id, asked, given] of [[1, '2025-11-25', '2025-11-25'], [2, '2024-11-05', '2024-11-05'], [3, '2026-07-28', '2025-11-25'], [4, '1900-01-01', '2025-11-25'], [5, '2025-03-26', '2025-03-26']]) {
+      assert.equal((await send(id, 'initialize', { protocolVersion: asked, capabilities: {}, clientInfo: { name: 'test', version: '1' } })).result.protocolVersion, given);
+    }
+    write([{ jsonrpc: '2.0', id: 6, method: 'ping' }, { jsonrpc: '2.0', method: 'notifications/initialized' }, { jsonrpc: '2.0', id: 7, method: 'nope' }]);
+    const batch = await until(Array.isArray);
+    assert.deepEqual(batch.map((m) => [m.jsonrpc, m.id, m.result ?? m.error.code]), [['2.0', 6, {}], ['2.0', 7, -32601]]);
+    // Lo que no es una petición no lo para, y lo que se cancela no se contesta.
+    for (const odd of [null, 5, [], [null], {}]) write(odd);
+    write({ jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'list_boards', arguments: {} } });
+    write({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 8 } });
+    await send(9, 'tools/call', { name: 'list_boards', arguments: {} });
+    assert.ok(!messages.some((m) => m.id === 8));
+    assert.equal(messages.length, 7);
+  } finally {
+    child.kill();
+  }
 });

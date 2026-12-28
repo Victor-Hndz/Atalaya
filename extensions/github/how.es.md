@@ -8,6 +8,8 @@ Los números se repiten de un tablero a otro. Por eso `T-12` no basta si otro de
 
 Al abrirse la pull request, la tarjeta pasa a la columna con el rol «in-review», si la hay; al fusionarse, a «hecho». Solo avanza, nunca retrocede. Si falla la CI o hay conflictos, la tarjeta se bloquea con el motivo y se desbloquea sola. Nunca escribe nada en GitHub.
 
+Cada dos minutos se leen las 50 pull requests más nuevas y, aunque sean más antiguas, las que tengas enlazadas con una tarjeta sin terminar.
+
 En **Versiones**, dentro del botón GitHub, ves qué pull requests y qué tarjetas salieron en cada etiqueta de git con un número de versión, como `v1.2.0`, y qué está sin publicar. Para preparar la próxima, pon su número como etiqueta en las tarjetas: verás cuántas faltan y, cuando salga, cuáles se quedaron fuera. Las etiquetas de prueba, como `v1.2.0-rc.1`, no cuentan.
 
 En un tablero compartido puedes marcar **Solo para mí** en sus ajustes: lo ves tú, y en las tarjetas de los demás no cambia nada.
