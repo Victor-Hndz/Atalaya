@@ -201,6 +201,11 @@ test('Markdown import previews first and applies only with apply', async () => {
   await call('import_markdown', { board: boardId, content, apply: true });
   assert.equal((await call('search_cards', { board: boardId, text: 'importada' })).data.cards.length, 1);
   assert.match((await call('export_markdown', { board: boardId })).data.content, /Importada por el MCP/);
+  // De otro tablero, como nuevo; con match, cambia la del mismo número.
+  const other = `---\nboard: otro\n---\n${content.replace('- [ ]', '- [ ] T-1')}`;
+  const plans = [];
+  for (const more of [{}, { match: true }]) plans.push((await call('import_markdown', { board: boardId, content: other, ...more })).data.plan);
+  assert.deepEqual(plans.map((plan) => [plan.create.map((x) => x.from), plan.change.map((x) => x.id)]), [[['T-1'], []], [[], ['T-1']]]);
 });
 
 test('an extension is enabled from the MCP: only then its fields and tools are listed, and the client is told', async () => {

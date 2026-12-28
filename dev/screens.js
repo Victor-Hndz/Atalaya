@@ -88,7 +88,8 @@ const GROUPS = {
     catálogos: 'openCatalogs();',
     'catálogos, quitar uno en uso': "openCatalogs(); const used = [...document.querySelectorAll('#catalogTypes li')].find((li) => board.cards.some((c) => c.type === li.querySelector('input').value)); used.querySelector('button:last-child').click(); if (!document.querySelector('.rows .gone')) throw new Error('la demo no tiene tipos en uso');",
     importar: 'openImport();',
-    'importar, lo que va a cambiar': "openImport(); $('importForm').content.value = (await api('GET', boardUrl('/export?format=json'))).content; $('importForm').requestSubmit(); while (!$('importPlan').firstChild) await w(50);",
+    'importar, lo que va a cambiar': "openImport(); const { title } = board.cards[0]; $('importForm').content.value = (await api('GET', boardUrl('/export?format=json'))).content.replace(JSON.stringify(title), JSON.stringify(title + ' (2)')); $('importForm').requestSubmit(); while (!$('importPlan').firstChild) await w(50);",
+    'importar, de otro tablero': "openImport(); $('importForm').content.value = (await api('GET', boardUrl('/export?format=md&epic=E-1'))).content.replace(/^board: .*/m, 'board: otro'); $('importForm').requestSubmit(); while (!$('importPlan').firstChild) await w(50);",
     usuario: 'openMe();',
     'usuario, otro color': "openMe(); document.querySelector('#meSwatches .other-color').click();",
   },
@@ -261,7 +262,8 @@ const BRIEFS = {
   catálogos: 'Tipos, tallas y validaciones. Añade con Intro, cambia el orden y renombra uno que esté en uso.',
   'catálogos, quitar uno en uso': 'Se ha quitado un tipo que usan varias tarjetas: pregunta a cuál cambiarlas antes de dejar guardar.',
   importar: 'Elige un fichero o pega el texto. No se aplica nada hasta ver los cambios.',
-  'importar, lo que va a cambiar': 'El resumen antes de aplicar: qué crea, qué cambia y qué deja igual.',
+  'importar, lo que va a cambiar': 'El resumen antes de aplicar: qué crea, qué cambia y qué deja igual. De una que cambia se ve también el título de antes.',
+  'importar, de otro tablero': 'Entra todo como nuevo, y cada tarjeta dice qué número tenía. Elige en Destino cambiar las del mismo número y vuelve a ver los cambios: ahora cambia las tuyas.',
   usuario: 'Tu nombre y tu color, con la vista previa del círculo que sale en las tarjetas.',
   'usuario, otro color': 'Los tres mandos y el código para un color propio. Muévelos y mira la vista previa.',
   'resumen de ayer': 'Lo que se movió el último día con cambios (botón «Ayer» o tecla R): lo terminado, delante. Cambia de periodo, ve al día de antes y al de después, abre una tarjeta y copia el resumen.',
@@ -363,6 +365,6 @@ const BRIEFS = {
 };
 
 // Las que dejan algo escrito sin guardar. Las demás se tienen que poder cerrar sin que pregunte nada: lo mira a11y.js.
-const UNSAVED = ['tarjeta, cerrar sin guardar', 'tarjeta, otra persona la cambió antes', 'catálogos, quitar uno en uso', 'importar, lo que va a cambiar', 'extensiones, festivos de tu municipio', 'extensiones, ajustes que cambian mientras escribes'];
+const UNSAVED = ['tarjeta, cerrar sin guardar', 'tarjeta, otra persona la cambió antes', 'catálogos, quitar uno en uso', 'importar, lo que va a cambiar', 'importar, de otro tablero', 'extensiones, festivos de tu municipio', 'extensiones, ajustes que cambian mientras escribes'];
 
 module.exports = { GROUPS, SCREENS, BRIEFS, UNSAVED };

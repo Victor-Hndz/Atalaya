@@ -954,7 +954,7 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
     <p class="lead"><span data-t="importLead"></span> <a class="docs" data-docs="guide#import" target="_blank" rel="noopener" data-tt="newTab" data-t="moreOnWeb"></a></p>
     <div class="file-pick"><input type="file" name="file" id="importFile" accept=".md,.markdown,.json,.txt"><label for="importFile" data-t="chooseFile"></label><span class="muted" id="importFileName"></span></div>
     <label class="wide"><span data-t="importText"></span><textarea name="content" rows="7" spellcheck="false"></textarea></label>
-    <div class="fields"><label><span data-t="importTarget"></span><select name="target"><option value="merge" data-t="importMerge"></option><option value="new" data-t="importNew"></option></select></label></div>
+    <div class="fields"><label><span data-t="importTarget"></span><select name="target"><option value="merge" data-t="importMerge"></option><option value="match" data-t="importMatch"></option><option value="new" data-t="importNew"></option></select></label></div>
     <div id="importPlan" class="plan stack"></div>
     <div class="foot">
       <button type="button" data-close data-t="close"></button>
@@ -1163,7 +1163,7 @@ const TEXTS = {
       [/^(\S+) cannot depend on itself$/, '$1 no puede depender de sí misma'],
       [/^(\S+) cannot be a subtask of itself or of its subtasks$/, '$1 no puede ser subtarea de sí misma ni de sus subtareas'],
       [/^(\S+) has subtasks: (.+)$/, '$1 tiene subtareas: $2'],
-      [/^card not found: (.+)$/, 'no existe la tarjeta $1'], [/^epic not found: (.+)$/, 'no existe la épica $1'], [/^column not found: (.+)$/, 'no existe la columna $1'],
+      [/^links to what is not in the file: (.+)$/, 'sin sus enlaces a lo que no está en el fichero: $1'], [/^card not found: (.+)$/, 'no existe la tarjeta $1'], [/^epic not found: (.+)$/, 'no existe la épica $1'], [/^column not found: (.+)$/, 'no existe la columna $1'],
       [/^epic (\S+) has (\d+) cards: move them first$/, 'la épica $1 tiene $2 tarjetas: muévelas antes'], [/^epic (\S+) has no group (.+)$/, 'la épica $1 no tiene el grupo $2'],
       [/^group (.+) is used by (.+)$/, 'el grupo $1 lo usa $2'], [/^type (.+) is used by (.+)$/, 'el tipo $1 lo usa $2'], [/^size (.+) is used by (.+)$/, 'la talla $1 la usa $2'],
       [/^type not in the catalog: (.+)$/, 'el tipo $1 no está en el catálogo'], [/^size not in the catalog: (.+)$/, 'la talla $1 no está en el catálogo'],
@@ -1205,7 +1205,8 @@ const TEXTS = {
     epicCompleted: '{0}: todas sus tareas están hechas; completada y archivada', epicReopened: '{0} vuelve a estar abierta: tiene tareas pendientes',
     exportMd: 'Exportar Markdown', exportJson: 'Exportar JSON', import: 'Importar…', importTitle: 'Importar', importLead: 'Un Markdown o un JSON exportado de Atalaya. Primero se enseña qué cambia; nada se borra.',
     chooseFile: 'Elegir fichero…', importText: 'O pega el contenido',
-    importTarget: 'Destino', importMerge: 'Fusionar en este tablero', importNew: 'Tablero nuevo', preview: 'Ver cambios', apply: 'Aplicar',
+    importTarget: 'Destino', importMerge: 'Fusionar en este tablero', importMatch: 'Fusionar, y cambiar las del mismo número', importNew: 'Tablero nuevo',
+    importFresh: 'Es de otro tablero: sus tarjetas y épicas entran como nuevas, con números libres, y las que ya tienes no cambian. Si es una copia de este, elige en Destino «Fusionar, y cambiar las del mismo número».', importFrom: '({0} en el fichero)', preview: 'Ver cambios', apply: 'Aplicar',
     plan_create: 'Crea', plan_change: 'Cambia', plan_ignore: 'Ignora', unchanged: 'sin cambios', imported: 'Importado: {0} nuevos, {1} cambiados',
     card_: 'tarjeta', column_: 'columna', epic_: 'épica', ext_: 'extensión', extension_: 'extensión', 'stays only on the original board': 'se queda solo en el tablero original', 'extension not installed': 'extensión no instalada aquí', accept: 'Aceptar', yes: 'sí', no: 'no', answer: 'Respuesta',
     conflictTitle: 'Conflicto de edición', keepMine: 'Guardar lo mío', seeTheirs: 'Ver lo nuevo', keepEditing: 'Seguir editando',
@@ -1279,7 +1280,8 @@ const TEXTS = {
     epicCompleted: '{0}: all its tasks are done; completed and archived', epicReopened: '{0} is open again: it has pending tasks',
     exportMd: 'Export Markdown', exportJson: 'Export JSON', import: 'Import…', importTitle: 'Import', importLead: 'A Markdown or JSON file exported from Atalaya. You see what changes first; nothing is deleted.',
     chooseFile: 'Choose a file…', importText: 'Or paste the content',
-    importTarget: 'Target', importMerge: 'Merge into this board', importNew: 'New board', preview: 'Show changes', apply: 'Apply',
+    importTarget: 'Target', importMerge: 'Merge into this board', importMatch: 'Merge, and change the ones with the same number', importNew: 'New board',
+    importFresh: 'It comes from another board: its cards and epics come in as new, with free numbers, and the ones you already have do not change. If it is a copy of this one, choose "Merge, and change the ones with the same number" as the target.', importFrom: '({0} in the file)', preview: 'Show changes', apply: 'Apply',
     plan_create: 'Creates', plan_change: 'Changes', plan_ignore: 'Ignores', unchanged: 'unchanged', imported: 'Imported: {0} new, {1} changed',
     card_: 'card', column_: 'column', epic_: 'epic', ext_: 'extension', extension_: 'extension', accept: 'OK', yes: 'yes', no: 'no', answer: 'Answer',
     conflictTitle: 'Edit conflict', keepMine: 'Save mine', seeTheirs: 'See theirs', keepEditing: 'Keep editing',
@@ -3612,17 +3614,19 @@ async function undo(change, kind = 'undo') {
 function importRequest(apply) {
   const form = $('importForm');
   const body = { content: L.unfence(form.content.value), apply };
-  return form.target.value === 'new' ? api('POST', '/api/boards', { ...body, lang }) : api('POST', boardUrl('/import'), body);
+  if (form.target.value === 'new') return api('POST', '/api/boards', { ...body, lang });
+  return api('POST', boardUrl('/import'), form.target.value === 'match' ? { ...body, match: true } : body);
 }
 
-function renderPlan(plan) {
+function renderPlan({ plan, match }) {
   const line = (x) => {
-    const what = [t(`${x.kind}_`), x.id, x.title === x.id ? '' : x.title].filter(Boolean).join(' ');
+    const title = x.was === undefined ? x.title : t('hMoved', x.was, x.title);
+    const what = [t(`${x.kind}_`), x.id, x.title === x.id ? '' : title, x.from && t('importFrom', x.from)].filter(Boolean).join(' ');
     if (x.fields) return `${what}: ${x.fields.map(fieldLabel).join(', ')}`;
     if (Object.keys(x.settings ?? {}).length) return `${what} · ${Object.entries(x.settings).map(([key, value]) => `${key}: ${typeof value === 'string' ? value : JSON.stringify(value)}`).join(' · ')}`;
     return x.reason ? `${what} — ${fromServer(t(x.reason))}` : what;
   };
-  $('importPlan').replaceChildren(...['create', 'change', 'ignore'].map((key) => {
+  $('importPlan').replaceChildren(...(match === false ? [el('p', '', t('importFresh'))] : []), ...['create', 'change', 'ignore'].map((key) => {
     const box = el('details');
     box.open = plan[key].some((x) => x.reason !== 'unchanged');
     const list = el('ul');
@@ -3877,9 +3881,9 @@ $('importForm').content.addEventListener('input', resetImport);
 $('importForm').target.addEventListener('change', resetImport);
 $('importForm').addEventListener('submit', (e) => {
   e.preventDefault();
-  run(importRequest(false).then(({ plan }) => {
-    renderPlan(plan);
-    $('importApplyBtn').disabled = !plan.create.length && !plan.change.length;
+  run(importRequest(false).then((found) => {
+    renderPlan(found);
+    $('importApplyBtn').disabled = !found.plan.create.length && !found.plan.change.length;
   }));
 });
 $('importApplyBtn').addEventListener('click', () => run(applyImport()));

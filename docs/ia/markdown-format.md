@@ -73,7 +73,7 @@ scope: board
 
 ## Rules
 
-- **Front matter:** `format`, `board`, `mode` (`private` or `shared`), `scope` (`board`, `epic E-1` or `card T-3`). Only `mode` is read on import, and only for a new board.
+- **Front matter:** `format`, `board`, `mode` (`private` or `shared`), `scope` (`board`, `epic E-1` or `card T-3`). On import, `mode` is read only for a new board, and `board` says where the numbers come from: with the id of another board, everything comes in as new ([below](#from-another-board)). In a file that you write yourself, leave `board` out.
 - **`# Title`:** the board title. Used only when the import creates a new board.
 - **Sections** are `##` headings: `Catalogs`, `People`, `Epics`, `Columns`, `Loose`. Objects inside are `###` headings. Any section may be left out.
 - **`## Loose`:** the cards with no epic, by column and order, with no `###` headings: each one says its column in a `- column: <id>` line. `## Columns` lists only cards with an epic.
@@ -100,3 +100,13 @@ scope: board
 - An object that fails the checks (unknown type or size, missing column, dependency or parent not found, inside more than 100 subtasks…) is listed in `ignore` with the reason, and the rest is still imported.
 - Exporting and importing back into the same board changes nothing; importing into a new board gives the same board (`test/import-export.test.js`).
 - The JSON export (`?format=json`) is the exact board; importing it uses the same merge, including `order` numbers.
+
+### From another board
+
+Every board counts from `T-1`, so the `T-1` of another board is another card. When the file says that it comes from another board (`board` in the front matter, the `id` in JSON), nothing that was here changes:
+
+- Every card and epic comes in as new, with the next free numbers, and the links between them (`epic`, `parent`, `dependsOn`) change with them. A link to something that is not in the file is left out, and the plan says it in `ignore`.
+- Columns are matched by role, then by name, then by id, and stay as they are here, like the hours of the sizes. Only what is missing is added: the columns that some card of the file needs, and the names in the catalogs.
+- The cards go after the ones of each column, in their order. The `ext` data of a JSON export does not come.
+
+`match` in the request chooses it by hand: `true` changes the ones with the same number, for a copy of this board that was worked on somewhere else; `false` brings any file in as new. In the plan, `from` is the number that a new one had in the file, and `was` the title before of one that changes.
