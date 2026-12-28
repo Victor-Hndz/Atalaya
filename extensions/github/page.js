@@ -12,6 +12,7 @@
       guideLead: 'Conecta este tablero con un repositorio. Atalaya solo lee: nunca escribe nada en GitHub.',
       first: 'Preparar', firstSteps: ['Instala «gh», la herramienta de GitHub, desde cli.github.com.', 'Inicia sesión una vez con: gh auth login', 'Elige aquí el repositorio.'],
       how: 'Cómo se enlazan y se mueven las tarjetas',
+      failing: 'falla la CI', clash: 'tiene conflictos', shut: 'cerrada sin fusionar',
     },
     en: {
       title: 'GitHub', hint: 'Pull requests and CI, read from GitHub read only', sync: 'Read now', reading: 'reading…', read: 'Read {0}', open: 'Open in GitHub', newTab: 'Opens in a new tab',
@@ -23,6 +24,7 @@
       guideLead: 'Connect this board with a repository. Atalaya only reads: it never writes anything to GitHub.',
       first: 'Get ready', firstSteps: ['Install "gh", the GitHub tool, from cli.github.com.', 'Sign in once with: gh auth login', 'Choose the repository here.'],
       how: 'How cards are linked and moved',
+      failing: 'CI fails', clash: 'has conflicts', shut: 'closed without merging',
     },
   };
   const ERRORS = {
@@ -34,13 +36,19 @@
     ],
   };
   const tx = (ctx, key, ...args) => (TEXTS[ctx.lang] ?? TEXTS.en)[key].replace(/\{(\d)\}/g, (_, i) => args[i] ?? '');
+  // Los motivos de bloqueo que escribe server.js.
+  const PROBLEMS = { 'CI fails': 'failing', 'merge conflicts': 'clash', 'closed without merging': 'shut' };
   // Cómo va una pull request: tono y palabra. El color nunca va solo.
   const ci = (pr) => (pr.checks.failed.length ? ['bad', 'ciBad'] : pr.checks.pending ? ['warn', 'ciPending'] : pr.checks.ok ? ['ok', 'ciOk'] : ['', 'ciNone']);
   const state = (pr) => (pr.state === 'MERGED' ? ['accent', 'MERGED'] : pr.state === 'CLOSED' ? ['bad', 'CLOSED'] : pr.draft ? ['', 'draft'] : ['info', 'OPEN']);
+  // Las de la tarjeta y, con «Solo para mí», las que se le enlazarían solas.
+  const pullsOf = (/** @type {any} */ card, /** @type {any} */ ctx) => [...new Set([...(card.pulls ?? []), ...(ctx.view.links?.[card.id] ?? [])])];
   /** @param {import('../atalaya').PageContext} ctx @param {string[]} mark */
   const chip = (ctx, [tone, key]) => ctx.el('span', `chip${tone ? ` tone-${tone}` : ''}`, tx(ctx, key));
 
   function link(ctx, url, text = tx(ctx, 'open')) {
+    // La dirección puede venir de otro miembro de un tablero compartido.
+    if (!/^https:/.test(url)) return ctx.el('span', '', text);
     return Object.assign(ctx.el('a', '', text), { href: url, target: '_blank', rel: 'noopener noreferrer', title: tx(ctx, 'newTab') });
   }
 
@@ -56,7 +64,7 @@
     const title = ctx.el('span', 'row');
     title.append(link(ctx, pr.url, pr.title), ...marks);
     const cards = ctx.el('span', 'row');
-    cards.append(...ctx.board.cards.filter((c) => c.id !== own && c.pulls?.includes(pr.key)).map((c) => ctx.button(c.id, () => ctx.openCard(c.id), 'chip')));
+    cards.append(...ctx.board.cards.filter((c) => c.id !== own && pullsOf(c, ctx).includes(pr.key)).map((c) => ctx.button(c.id, () => ctx.openCard(c.id), 'chip')));
     const sub = ctx.el('span', 'sub', tx(ctx, 'branches', pr.branch, pr.base));
     item.append(ctx.el('b', '', pr.key), title, cards, sub);
     if (pr.state === 'OPEN' && pr.checks.failed.length) {
@@ -147,14 +155,22 @@
   Atalaya.register('github', {
     errors: ERRORS,
     guide,
-    badges: (card, ctx) => (card.pulls ?? []).map((key) => {
+    badges: (card, ctx) => pullsOf(card, ctx).map((key) => {
       const pr = ctx.view.prs?.find((p) => p.key === key);
       if (!pr) return { text: key };
+      /** @type {any[]} */
       const [tone, word] = pr.state === 'OPEN' && !pr.draft ? ci(pr) : state(pr);
       return { text: `${key} ${tx(ctx, word)}`, title: pr.title, tone };
     }),
+    blocked(text, ctx) {
+      const [, key, code] = /^\[(#\d+)\] (.+)$/.exec(text) ?? [];
+      if (!key || !Object.hasOwn(PROBLEMS, code)) return '';
+      const pr = ctx.view.prs?.find((p) => p.key === key);
+      const names = !pr ? [] : code === 'CI fails' ? pr.checks.failed.map((c) => c.name) : code === 'merge conflicts' ? [pr.base] : [];
+      return `[${key}] ${tx(ctx, PROBLEMS[code])}${names.length ? `: ${names.join(', ')}` : ''}`;
+    },
     detail(card, ctx) {
-      const prs = (card.pulls ?? []).map((key) => ctx.view.prs?.find((p) => p.key === key)).filter(Boolean);
+      const prs = pullsOf(card, ctx).map((key) => ctx.view.prs?.find((p) => p.key === key)).filter(Boolean);
       if (!prs.length) return null;
       const node = ctx.el('ul', 'list');
       node.append(...prs.map((pr) => prNode(ctx, pr, card.id)));

@@ -27,18 +27,22 @@
 <li><strong>Prioridad, tipo y talla.</strong> Los tipos y las tallas los defines tú en <strong>Catálogos</strong>; si cambias el nombre de uno, cambia también en sus tarjetas.</li>
 <li><strong>Propietarios y etiquetas</strong>, para filtrar después.</li>
 <li><strong>Depende de</strong>: busca otra tarjeta y elígela. Verás cuáles siguen pendientes.</li>
-<li><strong>Bloqueada</strong>, con el motivo.</li>
+<li><strong>Bloqueada</strong>, con el motivo: no puedes seguir.</li>
+<li><strong>En pausa</strong>, con el motivo: la dejas por ahora. Se queda en su columna, y la pausa se quita sola al terminarla.</li>
 <li><strong>Subtareas</strong>, que son tarjetas dentro de otra.</li>
 </ul>
 <p>Para moverla, arrástrala a otra columna. Si prefieres no arrastrar, usa su menú <strong>⋯</strong> o el teclado.</p>
 <h2 id="epics">Épicas</h2>
 <p>Una épica reúne las tarjetas de un objetivo grande y enseña cuánto llevas. Dentro puedes separar las tarjetas en grupos. Cuando todas están hechas, la épica se completa y se archiva sola.</p>
 <h2 id="find">Buscar y elegir la vista</h2>
-<p>La tecla <kbd>/</kbd> lleva al buscador. Al lado puedes filtrar por tipo, prioridad, etiqueta o persona. En <strong>Vista</strong> eliges cómo se agrupan las tarjetas, si ocupan una sola línea y si se ocultan las columnas vacías o lo ya hecho.</p>
+<p>La tecla <kbd>/</kbd> lleva al buscador. Al lado puedes filtrar por tipo, prioridad, etiqueta o persona, y ver solo las bloqueadas, solo las que están en pausa o todas menos esas. En <strong>Vista</strong> eliges cómo se agrupan las tarjetas, si ocupan una sola línea y si se ocultan las columnas vacías o lo ya hecho.</p>
 <h2 id="archive">Archivo</h2>
 <p>Las tarjetas sueltas, las que no son de ninguna épica, se archivan solas un día después de hacerse. El plazo se cambia en los ajustes del tablero. En <strong>Archivo</strong> están todas, y se pueden restaurar.</p>
+<h2 id="recap">Qué se hizo ayer</h2>
+<p>El botón <strong>Ayer</strong>, arriba, o la tecla <kbd>R</kbd>: qué se terminó, qué se movió, de qué columna a cuál, y quién. Enseña el último día con cambios, así que un lunes sale el viernes. Puedes ver hoy, la semana o los días que elijas, y copiarlo como texto para tu reunión.</p>
 <h2 id="undo">Deshacer e historial</h2>
 <p><kbd>Ctrl</kbd> <kbd>Z</kbd> deshace tu último cambio y <kbd>Ctrl</kbd> <kbd>Y</kbd> lo rehace. El botón y el aviso dicen qué cambio es, y el aviso que sale al mover o borrar algo tiene su botón <strong>Deshacer</strong>. En <strong>Historial</strong> ves quién cambió qué y cuándo, también lo que hizo tu IA.</p>
+<p>Si alguien borra o estropea medio tablero, busca en <strong>Historial</strong> el último cambio bueno y pulsa <strong>Volver a este momento</strong>. Antes ves qué vuelve, qué se va y qué cambia, y se puede deshacer. En un tablero compartido vuelve para todos.</p>
 <h2 id="keys">Atajos de teclado</h2>
 <table>
 <thead><tr><th scope="col">Tecla</th><th scope="col">Qué hace</th></tr></thead>
@@ -46,6 +50,7 @@
 <tr><td><kbd>N</kbd></td><td>Nueva tarjeta</td></tr>
 <tr><td><kbd>/</kbd></td><td>Buscar</td></tr>
 <tr><td><kbd>C</kbd></td><td>Una línea por tarjeta</td></tr>
+<tr><td><kbd>R</kbd></td><td>Resumen de ayer</td></tr>
 <tr><td><kbd>M</kbd></td><td>Mostrar u ocultar el menú</td></tr>
 <tr><td><kbd>?</kbd></td><td>Ver los atajos</td></tr>
 <tr><td><kbd>Ctrl</kbd> <kbd>Z</kbd></td><td>Deshacer tu último cambio</td></tr>
@@ -74,16 +79,29 @@
 <h3 id="share-safe">Quién puede leerlo</h3>
 <p>El tablero va cifrado en la carpeta. Lo abre quien tenga las dos cosas: la invitación y acceso a la carpeta. El servicio que la sincroniza solo ve su nombre y cuándo cambia.</p>
 <p>Para que alguien deje de verlo, quítale el acceso a la carpeta. Si guardó la invitación y podría volver a verla, comparte el tablero de nuevo: tendrá otra clave. Los compartidos con versiones anteriores siguen sin cifrar; <strong>Compartido</strong>, arriba en el tablero, te dice cómo cambiarlo.</p>
+<p>Cada equipo firma lo que escribe, y en <strong>Compartido</strong> ves quién está confirmado. Quien te invitó ya lo está; a los demás, pídeles su código por teléfono o en persona y pulsa <strong>Confirmar</strong> si coincide. Si alguien escribe con el nombre de otro, sale como <strong>firma no válida</strong>, también en <strong>Historial</strong>.</p>
+<h3 id="roles">Quién puede cambiarlo</h3>
+<p>Si no dices otra cosa, todos los que entran pueden cambiarlo todo. Para decidirlo tú, marca <strong>Dar un permiso a cada persona</strong> al compartir. En un tablero que ya compartes, pulsa <strong>Compartir con permisos</strong> en <strong>Compartido</strong> y envía la invitación nueva.</p>
+<ul>
+<li><strong>Lector</strong>: solo mira. Quien entra empieza así, hasta que le das permiso.</li>
+<li><strong>Editor</strong>: crea, cambia y borra tarjetas y épicas.</li>
+<li><strong>Dueño</strong>: lo cambia todo, también las columnas y las extensiones, y da permisos. Nombra a otro por si pierdes tu equipo.</li>
+</ul>
+<p>Quien lee puede copiar lo que ve. Y si quitas un permiso, lo que esa persona hizo sin conexión y no había llegado se pierde en el tablero.</p>
 <h3>Después</h3>
 <p>Los cambios llegan cuando la carpeta se sincroniza, casi siempre en unos segundos. Arriba ves quién está conectado y, en cada tarjeta, quién la edita. También puedes trabajar sin conexión: todo se junta al volver.</p>
+<h3 id="new-computer">Si cambias de equipo</h3>
+<p>Las claves de tus tableros compartidos van protegidas con tu cuenta del equipo: quien copie tu carpeta de datos no puede usarlas. Tampoco se abren en otro equipo ni después de reinstalar el tuyo. Tus tableros siguen ahí; para volver a sincronizar uno, ábrelo, entra en <strong>Compartido</strong> y pega su invitación.</p>
+<p>En un tablero con permisos contarás como alguien nuevo, y un dueño tendrá que darte permiso otra vez. Si lo compartiste tú, llévate antes tus claves: en la carpeta de Atalaya, <code>node app/protect.js &lt;carpeta nueva&gt;</code> guarda una copia sin proteger. Ponla en la carpeta <code>.atalaya</code> del otro equipo y borra la copia. No uses las mismas claves en dos equipos a la vez: en el segundo, únete con la invitación. En la versión portátil de Windows, escribe <code>runtime\node.exe</code> en vez de <code>node</code>. Sin esa copia, deja de compartir el tablero, compártelo de nuevo y envía la invitación nueva.</p>
 <h3 id="conflicts">Si dos personas cambian lo mismo</h3>
 <p>No se pierde nada. La tarjeta se marca con ⚠, queda puesto el último valor y, al abrirla, eliges con cuál quedarte.</p>
 <h2 id="ai">Conectar tu IA</h2>
-<p>En <strong>Guía y ayuda</strong>, pestaña <strong>Conectar una IA</strong>, pulsa el botón de la tuya. Vale para Claude Code, Claude Desktop, Gemini, GitHub Copilot y Cursor. Después ciérrala y vuelve a abrirla.</p>
+<p>En <strong>Guía y ayuda</strong>, pestaña <strong>Conectar una IA</strong>, pulsa el botón de la tuya. Vale para Claude Code, Claude Desktop, Gemini, GitHub Copilot, Codex y Cursor. Después ciérrala y vuelve a abrirla. <a href="kanban-mcp.html">Qué puede hacer y qué no</a>.</p>
 <p>Ya puedes pedirle cosas como estas:</p>
 <ul>
 <li>«¿Qué tengo pendiente y qué está bloqueado?»</li>
 <li>«Crea una épica para la mudanza con sus tareas y sus dependencias.»</li>
+<li>«¿Qué hicimos ayer?»</li>
 <li>«Pasa a hecho lo que hemos terminado hoy.»</li>
 </ul>
 <p>La IA cambia el tablero igual que tú: lo ves al momento y queda en el historial. Atalaya tiene que estar en marcha.</p>
@@ -94,7 +112,9 @@
 <h2 id="import">Importar y exportar</h2>
 <p>En los ajustes del tablero, <strong>Importar y exportar</strong> ofrece dos formatos. <strong>Markdown</strong> es texto que se lee y se escribe a mano, o se lo pides a una IA. <strong>JSON</strong> es la copia exacta del tablero. Al importar ves antes qué se va a crear y a cambiar.</p>
 <h2 id="data">Tus datos</h2>
-<p>Están en la carpeta <code>.atalaya</code> de tu usuario; en <strong>Guía y ayuda</strong>, pestaña <strong>En tu equipo</strong>, puedes copiar su ruta. Para hacer una copia de seguridad, cierra Atalaya y copia esa carpeta. Para llevarla a otro equipo, ponla en el mismo sitio.</p>
+<p>Están en la carpeta <code>.atalaya</code> de tu usuario; en <strong>Guía y ayuda</strong>, pestaña <strong>En tu equipo</strong>, puedes copiar su ruta. Para llevarla a otro equipo, cierra Atalaya y pon esa carpeta en el mismo sitio.</p>
+<p>Atalaya guarda sola una copia al día de cada tablero que cambia, las siete últimas, en la carpeta <code>backups</code> que hay dentro. Para ver una, impórtala como tablero nuevo: es un fichero JSON con su fecha. Se quita en esa misma pestaña.</p>
+<p>Esas copias están en tu mismo disco. Para no perderlo todo si se rompe, cierra Atalaya de vez en cuando y copia la carpeta <code>.atalaya</code> entera a otro sitio.</p>
 <h2 id="problems">Si algo no va</h2>
 <p>Empieza por el <strong>Diagnóstico</strong>: en <strong>Guía y ayuda</strong>, pestaña <strong>En tu equipo</strong>. Revisa tus datos, la versión, las extensiones, los programas que necesitan y la conexión con tu IA, y te dice qué hacer.</p>
 <h3>La página dice que no hay conexión</h3>

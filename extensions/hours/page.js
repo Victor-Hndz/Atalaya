@@ -1,11 +1,11 @@
 'use strict';
-// Horas: gastado/estimado y barra en la tarjeta, hoy y la semana en la cabecera, la jornada y el resumen (tecla r) en vistas.
+// Horas: gastado/estimado y barra en la tarjeta, hoy y la semana en la cabecera, la jornada en una vista y lo suyo en el resumen del tablero.
 (() => {
   const TEXTS = {
     es: {
       spent: 'Horas gastadas', spentHelp: 'Corrige el total; el reloj sigue sumando dentro de la jornada mientras esté en curso.', ofEstimate: '{0} de {1} h estimadas',
       today: 'Hoy', week: 'Semana', off: 'sin jornada', holiday: 'festivo', vacation: 'vacaciones', workday: 'Jornada y vacaciones', todayHint: 'La jornada de hoy: abre Jornada y vacaciones',
-      summary: 'Resumen', summaryHint: 'Lo hecho hoy o esta semana, listo para copiar (R)', save: 'Guardar', from: 'Desde', to: 'Hasta', saved: 'Jornada guardada',
+      save: 'Guardar', from: 'Desde', to: 'Hasta', saved: 'Jornada guardada',
       day: 'Día', start: 'Entrada', end: 'Salida', break: 'Pausa (min)', hours: 'Horas', free: 'Libre', weekly: 'Total semanal', working: 'Día con jornada',
       workdayHelp: 'Las horas de cada día son la salida menos la entrada y la pausa. El reloj de una tarjeta en curso solo corre en esa franja, como mucho esas horas, y nunca en festivos, vacaciones ni días sin jornada.',
       special: 'Jornadas especiales', specialHelp: 'Se repiten cada año, por ejemplo la de verano. Pon las horas de cada día.', specialAdd: 'Añadir una jornada especial', vacations: 'Vacaciones', vacationsAdd: 'Añadir vacaciones', holidays: 'Festivos', holidaysAdd: 'Añadir un festivo',
@@ -13,14 +13,14 @@
       fill: 'Rellenar los de España', fillHelp: 'Los nacionales, autonómicos y locales de tu municipio, de hoy al final del año que viene. Se piden a {0} (CC BY 4.0), que los saca de los boletines oficiales y solo recibe el código del municipio.',
       province: 'Provincia', town: 'Municipio', choose: 'Elige…', fillGo: 'Rellenar', loading: 'Cargando los municipios…', local: 'locales', regional: 'autonómicos', national: 'nacionales',
       filled: '{0} festivos de {1}: {2}. Compáralos con tu calendario laboral y pulsa «Guardar».', noLocal: 'De {0} faltan los locales: añádelos a mano.', missing: 'Los de {0} aún no están publicados.',
-      imported: 'Importada el {0}.', periodToday: 'Hoy', periodYesterday: 'Ayer', periodWeek: 'Esta semana', periodLast: 'Semana pasada', period: 'Periodo',
-      clockH: 'de reloj', touched: 'tarjetas tocadas', done: 'terminadas', blocked: 'Bloqueadas', nothing: 'Nada que contar en este periodo.', copy: 'Copiar resumen', copied: 'Resumen copiado',
+      imported: 'Importada el {0}.',
+      clockH: 'de reloj',
       days: ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'],
     },
     en: {
       spent: 'Hours spent', spentHelp: 'Corrects the total; the clock keeps adding within the workday while it is in progress.', ofEstimate: '{0} of {1} h estimated',
       today: 'Today', week: 'Week', off: 'no workday', holiday: 'holiday', vacation: 'vacation', workday: 'Workday and vacations', todayHint: 'Today\'s workday: opens Workday and vacations',
-      summary: 'Summary', summaryHint: 'What was done today or this week, ready to copy (R)', save: 'Save', from: 'From', to: 'To', saved: 'Workday saved',
+      save: 'Save', from: 'From', to: 'To', saved: 'Workday saved',
       day: 'Day', start: 'Start', end: 'End', break: 'Break (min)', hours: 'Hours', free: 'Off', weekly: 'Weekly total', working: 'Working day',
       workdayHelp: 'The hours of each day are the end minus the start and the break. The clock of a card in progress only runs within that slot, at most those hours, and never on holidays, vacations or days off.',
       special: 'Special workdays', specialHelp: 'They repeat every year, such as summer hours. Set the hours of each day.', specialAdd: 'Add a special workday', vacations: 'Vacations', vacationsAdd: 'Add vacations', holidays: 'Holidays', holidaysAdd: 'Add a holiday',
@@ -28,8 +28,8 @@
       fill: 'Fill in those of Spain', fillHelp: 'The national, regional and local ones of your town, from today to the end of next year. They are asked to {0} (CC BY 4.0), which takes them from the official gazettes and only receives the code of the town.',
       province: 'Province', town: 'Town', choose: 'Choose…', fillGo: 'Fill in', loading: 'Loading the towns…', local: 'local', regional: 'regional', national: 'national',
       filled: '{0} holidays of {1}: {2}. Compare them with your work calendar and press "Save".', noLocal: 'The local ones of {0} are missing: add them by hand.', missing: 'Those of {0} are not published yet.',
-      imported: 'Imported on {0}.', periodToday: 'Today', periodYesterday: 'Yesterday', periodWeek: 'This week', periodLast: 'Last week', period: 'Period',
-      clockH: 'on the clock', touched: 'cards touched', done: 'done', blocked: 'Blocked', nothing: 'Nothing to report in this period.', copy: 'Copy summary', copied: 'Summary copied',
+      imported: 'Imported on {0}.',
+      clockH: 'on the clock',
       days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
     },
   };
@@ -257,78 +257,6 @@
     ctx.openView(tx(ctx, 'workday'), ctx.el('p', 'muted', tx(ctx, 'workdayHelp')), form);
   }
 
-  function summaryText(ctx, s, name) {
-    const columns = Object.fromEntries(ctx.board.columns.map((c) => [c.id, c.name]));
-    return [
-      `${name} (${s.from === s.to ? s.from : `${s.from} → ${s.to}`}) · ${hours(ctx, s.hours)} h ${tx(ctx, 'clockH')}`,
-      ...s.cards.map((c) => `- ${c.id} ${c.title}${c.hours ? ` · ${hours(ctx, c.hours)} h` : ''}${c.steps.length ? ` · ${c.steps.map((x) => columns[x.column] ?? x.column).join(' → ')}` : ''}`),
-      s.done.length ? `${tx(ctx, 'done')}: ${s.done.join(', ')}` : '',
-      s.blocked.length ? `${tx(ctx, 'blocked')}: ${s.blocked.map((b) => `${b.id} (${b.blocked})`).join('; ')}` : '',
-    ].filter(Boolean).join('\n');
-  }
-
-  function openSummary(ctx) {
-    const monday = -((new Date().getDay() + 6) % 7);
-    const periods = { periodToday: [0, 0], periodYesterday: [-1, -1], periodWeek: [monday, 0], periodLast: [monday - 7, monday - 1] };
-    const from = Object.assign(ctx.el('input'), { type: 'date' });
-    const to = Object.assign(ctx.el('input'), { type: 'date' });
-    from.setAttribute('aria-label', tx(ctx, 'from'));
-    to.setAttribute('aria-label', tx(ctx, 'to'));
-    const tabs = ctx.el('div', 'segmented');
-    tabs.setAttribute('role', 'group');
-    tabs.setAttribute('aria-label', tx(ctx, 'period'));
-    const out = ctx.el('div', 'stack');
-    const columns = Object.fromEntries(ctx.board.columns.map((c) => [c.id, c.name]));
-    let current = null;
-    let name = '';
-    const show = () => ctx.run(ctx.api('GET', ctx.url(`summary?from=${from.value}&to=${to.value}`)).then((s) => {
-      current = s;
-      const figures = ctx.el('div', 'figures');
-      figures.append(...[[`${hours(ctx, s.hours)} h`, tx(ctx, 'clockH')], [s.cards.length, tx(ctx, 'touched')], [s.done.length, tx(ctx, 'done')]].map(([n, label]) => {
-        const box = ctx.el('div');
-        box.append(ctx.el('b', '', String(n)), ctx.el('small', '', label));
-        return box;
-      }));
-      const time = (at) => new Date(at).toLocaleString(ctx.lang, { weekday: s.from === s.to ? undefined : 'short', hour: '2-digit', minute: '2-digit' });
-      const list = ctx.el('ul', 'list');
-      list.append(...s.cards.map((c) => {
-        const li = ctx.el('li');
-        li.append(ctx.button(c.id, () => ctx.openCard(c.id), `chip ${s.done.includes(c.id) ? 'tone-ok' : ''}`), ctx.el('span', '', c.title), ctx.el('b', '', c.hours ? `${hours(ctx, c.hours)} h` : ''),
-          ctx.el('span', 'sub', c.steps.map((x) => `${columns[x.column] ?? x.column} ${time(x.at)}`).join(' → ')));
-        return li;
-      }), ...s.blocked.map((b) => {
-        const li = ctx.el('li');
-        li.append(ctx.button(b.id, () => ctx.openCard(b.id), 'chip tone-bad'), ctx.el('span', '', b.title), ctx.el('span'), ctx.el('span', 'sub', `⛔ ${b.blocked}`));
-        return li;
-      }));
-      out.replaceChildren(figures, s.cards.length || s.blocked.length ? list : ctx.el('p', 'muted', tx(ctx, 'nothing')));
-    }));
-    const pick = (key) => {
-      const [a, b] = periods[key];
-      [from.value, to.value, name] = [ymd(a), ymd(b), tx(ctx, key)];
-      for (const btn of tabs.children) btn.setAttribute('aria-pressed', String(btn.dataset.period === key));
-      show();
-    };
-    for (const key of Object.keys(periods)) {
-      const btn = ctx.button(tx(ctx, key), () => pick(key));
-      btn.dataset.period = key;
-      tabs.append(btn);
-    }
-    for (const input of [from, to]) {
-      input.addEventListener('change', () => {
-        name = `${from.value} → ${to.value}`;
-        for (const btn of tabs.children) btn.setAttribute('aria-pressed', 'false');
-        show();
-      });
-    }
-    const bar = ctx.el('div', 'row');
-    bar.append(tabs, ctx.el('span', 'spacer'), from, to);
-    const foot = ctx.el('div', 'row');
-    foot.append(ctx.el('span', 'spacer'), ctx.button(tx(ctx, 'copy'), () => current && ctx.copy(summaryText(ctx, current, name), tx(ctx, 'copied')), 'primary'));
-    ctx.openView(tx(ctx, 'summary'), bar, out, foot);
-    pick('periodToday');
-  }
-
   Atalaya.register('hours', {
     errors: { es: [
       [/^spentH must be .+$/, 'las horas tienen que ser un número, 0 o más'], [/invalid time \((.*?)\).*$/, 'hora no válida ($1): escríbela como 08:30'], [/invalid date \((.*?)\).*$/, 'fecha no válida ($1)'],
@@ -352,9 +280,7 @@
       const text = day.working ? `${tx(ctx, 'today')} · ${day.start}–${day.end} · ${hours(ctx, day.hours)} h` : `${tx(ctx, 'today')} · ${tx(ctx, day.reason === 'none' ? 'off' : day.reason)}${day.note ? ` · ${day.note}` : ''}`;
       const chip = ctx.button(`${text} · ${tx(ctx, 'week')} ${hours(ctx, ctx.view.week?.clockH)} h`, () => ctx.run(openWorkday(ctx)), `chip ${day.working ? 'tone-ok' : 'tone-accent'}`);
       chip.title = tx(ctx, 'todayHint');
-      const summary = ctx.button(tx(ctx, 'summary'), () => openSummary(ctx));
-      summary.title = tx(ctx, 'summaryHint');
-      return [chip, summary];
+      return [chip];
     },
     // Las horas gastadas se corrigen escribiendo el total; el servidor guarda el ajuste.
     detail(card, ctx) {
@@ -366,6 +292,10 @@
       node.append(label);
       return { node, read: () => (Number(input.value) !== spent ? { spentH: Number(input.value) || 0 } : {}) };
     },
-    keys: { r: openSummary },
+    // Las horas de reloj, en el resumen del tablero.
+    recap(found, ctx) {
+      const mine = found.hours;
+      return mine && { figures: [[`${hours(ctx, mine.hours)} h`, tx(ctx, 'clockH')]], cards: Object.fromEntries(mine.cards.map((c) => [c.id, `${hours(ctx, c.hours)} h`])) };
+    },
   });
 })();

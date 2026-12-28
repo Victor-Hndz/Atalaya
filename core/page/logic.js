@@ -53,6 +53,7 @@
       done: cards.filter(ctx.isDone).length,
       total: cards.length,
       blocked: cards.filter((c) => c.blocked).length,
+      paused: cards.filter((c) => c.paused).length,
       estimate: Math.round(cards.reduce((s, c) => s + (c.estimateH || 0), 0) * 100) / 100,
     };
   }
@@ -66,7 +67,7 @@
     return [...epics, ...cards].filter((x) => !needle || `${x.item.id} ${x.item.title}`.toLowerCase().includes(needle));
   }
 
-  // filters: {text, type, priority, tag, owner ('-' = sin propietario), blocked, hideDone, ext: {id: value}}.
+  // filters: {text, type, priority, tag, owner ('-' = sin propietario), blocked, paused ('no' = sin las pausadas, 'only' = solo ellas), hideDone, ext: {id: value}}.
   // ctx: {isDone(card), extFilters: [{id, match(card, value)}]}.
   function cardMatches(card, filters, ctx) {
     const f = filters ?? {};
@@ -77,6 +78,7 @@
       && (!f.tag || card.tags.includes(f.tag))
       && (!f.owner || (f.owner === '-' ? !card.owners.length : card.owners.includes(f.owner)))
       && (!f.blocked || Boolean(card.blocked))
+      && (!f.paused || Boolean(card.paused) === (f.paused === 'only'))
       && (!f.hideDone || !ctx.isDone(card))
       && (ctx.extFilters ?? []).every((x) => !f.ext?.[x.id] || x.match(card, f.ext[x.id]));
   }
@@ -89,8 +91,8 @@
 
   // Cuántos hay puestos de los que se pliegan en una pantalla estrecha: el texto y los del menú Vista tienen su propio sitio.
   function countFilters(filters) {
-    const { type, priority, tag, owner, blocked, ext = {} } = filters ?? {};
-    return [type, priority, tag, owner, blocked, ...Object.values(ext)].filter(Boolean).length;
+    const { type, priority, tag, owner, blocked, paused, ext = {} } = filters ?? {};
+    return [type, priority, tag, owner, blocked, paused, ...Object.values(ext)].filter(Boolean).length;
   }
 
   // Columnas que se pintan y su ancho: llenan el ancho con un mínimo de 232 px; las vacías quedan en una tira de 46 px, salvo que
@@ -149,7 +151,8 @@
       card.estimateH ? `${card.estimateH} h` : '',
       epic ? `${t('epic')} «${epic.title}»${group ? ` › ${group.code} ${group.title}` : ''}` : '',
       ...(ctx.badges?.(card) ?? []),
-      card.blocked ? `${t('blocked_').toUpperCase()}: ${card.blocked}` : '',
+      card.blocked ? `${t('blocked_').toUpperCase()}: ${ctx.blocked?.(card.blocked) ?? card.blocked}` : '',
+      card.paused ? `${t('paused').toUpperCase()}: ${card.paused}` : '',
     ].filter(Boolean);
     return `${card.id} · ${card.title}\n${parts.join(' · ')}`;
   }
@@ -203,11 +206,12 @@
   const META = ['version', 'updatedAt', 'updatedBy', 'order'];
 
   // El valor de un campo, como se lee: en el historial y al chocar dos cambios.
-  function showValue(field, value, { t, board, person }) {
+  function showValue(field, value, { t, board, person, blocked }) {
     if (value === '' || value === null || value === undefined || (Array.isArray(value) && !value.length)) return t('none');
     if (field === 'column') return board.columns.find((c) => c.id === value)?.name ?? value;
     if (field === 'epic') return board.epics.find((e) => e.id === value)?.title ?? value;
     if (field === 'priority') return t(value);
+    if (field === 'blocked' && blocked) return blocked(value);
     if (field === 'owners' || field === 'creator') return [].concat(value).map((p) => person(p).name).join(', ');
     if (field === 'validations') return `✓ ${value.filter((v) => v.ok).length}/${value.length}`;
     if (typeof value === 'boolean') return t(value ? 'yes' : 'no');
@@ -244,6 +248,35 @@
     return count > 1 ? t('andMore', short, count - 1) : short;
   }
 
+  // El resumen de unos días, por dónde acabó cada tarjeta. notes: lo que añade una extensión a cada una (sus horas), también a las que no
+  // cambiaron de columna.
+  function recapGroups(recap, { t, board, person, via = (/** @type {string} */ name) => name, notes = {} }) {
+    const groups = [];
+    const add = (title, item) => {
+      if (groups[groups.length - 1]?.title !== title) groups.push({ title, items: [] });
+      groups[groups.length - 1].items.push(item);
+    };
+    for (const c of recap.cards) {
+      const path = `${c.created ? t('recapNew') : c.from} → ${c.to || t('recapDeleted')}`;
+      add(c.to || t('recapDeletedGroup'), { id: c.id, title: c.title, gone: Boolean(c.gone), finished: Boolean(c.finished), note: notes[c.id] ?? '', sub: [path, [...c.by.map((id) => person(id).name), ...c.via.map(via)].join(', ')].filter(Boolean).join(' · ') });
+    }
+    const listed = new Set(recap.cards.map((c) => c.id));
+    for (const c of board.cards) if (notes[c.id] && !listed.has(c.id)) add(t('recapSame'), { id: c.id, title: c.title, gone: false, finished: false, note: notes[c.id], sub: '' });
+    return groups;
+  }
+
+  // Y como texto, para copiarlo. name: de qué días es; figures: las cifras que añaden las extensiones.
+  function recapText(recap, name, ctx, figures = []) {
+    const { t } = ctx;
+    const counts = [t('recapCounts', recap.finished, recap.moved, recap.created), ...figures.map((f) => f.join(' '))].join(' · ');
+    return [
+      `${name} · ${counts}`,
+      ...recapGroups(recap, ctx).flatMap(({ title, items }) => ['', `${title}:`, ...items.map((x) => `- ${[`${x.id} ${x.title}`, x.sub, x.note].filter(Boolean).join(' · ')}`)]),
+      ...(recap.changed.length ? ['', t('recapChanged', recap.changed.length)] : []),
+      ...(recap.blocked.length ? ['', `${t('recapBlocked')}:`, ...recap.blocked.map((c) => `- ${c.id} ${c.title} · ${ctx.blocked(c.blocked)}`)] : []),
+    ].join('\n');
+  }
+
   const reverse = (change) => ({ ...change, before: change.after, after: change.before });
 
   // Lo que está deshecho en un historial (lo más nuevo primero): manda lo último que se hizo con cada cambio.
@@ -251,6 +284,12 @@
     const last = new Map();
     for (const { undoes, redoes } of [...entries].reverse()) if (undoes ?? redoes) last.set(undoes ?? redoes, Boolean(undoes));
     return new Set([...last.keys()].filter((id) => last.get(id)));
+  }
+
+  // A cuántas entradas de un historial (lo más nuevo primero) se puede volver: en un tablero compartido, hasta la que lo compartió.
+  function reachable(entries, shared) {
+    const start = shared ? entries.findIndex((e) => e.changes.some((c) => c.kind === 'board' && c.before?.mode !== c.after?.mode)) : -1;
+    return start < 0 ? entries.length : start + 1;
   }
 
   // Lo que le falta a un tablero para poder activar una extensión: roles de columna y otras extensiones.
@@ -311,7 +350,7 @@
     return { side, ring, bubble: { left: clamp(x, bubble.width, view.width), top: clamp(y, bubble.height, view.height) } };
   }
 
-  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, SWATCHES, inkFor, hexToHsl, hslToHex, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, showValue, describeChange, describeStep, reverse, undoneIds, missingFor, howBlocks, unfence, placeBubble };
+  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, SWATCHES, inkFor, hexToHsl, hslToHex, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, showValue, describeChange, describeStep, recapGroups, recapText, reverse, undoneIds, reachable, missingFor, howBlocks, unfence, placeBubble };
   if (typeof module === 'object') module.exports = api;
   else globalThis.AtalayaLogic = api;
 })();

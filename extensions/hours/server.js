@@ -1,10 +1,12 @@
 'use strict';
 // Horas: el reloj de una tarjeta corre mientras está en la columna con rol doing, solo dentro de la jornada (franja de cada día
-// con su pausa, jornadas especiales, sin vacaciones ni festivos) y como mucho las horas de ese día. Empleadas = reloj + adjustH.
-// Cada cambio de columna queda en card.steps; la jornada del tablero, en board.ext.hours.workday.
+// con su descanso, jornadas especiales, sin vacaciones ni festivos), como mucho las horas de ese día y no en pausa. Empleadas = reloj + adjustH.
+// Cada cambio de columna, y cada pausa (paused: true) y su final, queda en card.steps; la jornada del tablero, en board.ext.hours.workday.
 
 // Por getDay().
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+const FIRST_STEP = Date.parse('2000-01-01');
+const MAX_LIST = 1000;
 const NO_DAY = { start: '', end: '', breakMin: 0, hours: 0 };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const round = (n) => Math.round(n * 100) / 100;
@@ -52,15 +54,21 @@ function dayWindow(workday, day) {
   return { start: new Date(...ymd, 0, from), end: new Date(...ymd, 0, to), hours };
 }
 
+// De otro equipo puede llegar cualquier cosa: un paso sin fecha no cuenta, y uno muy antiguo recorrería siglos día a día.
+const stepsOf = (card) => (card.steps ?? []).filter((s) => Date.parse(s?.at) > FIRST_STEP);
+
 // Horas de reloj en las columnas doing (el tramo abierto, hasta now). Con from, solo lo que cae desde esa fecha.
 /** @param {import('../atalaya').Card} card @param {Date} now @param {any} workday @param {Set<string>} doing @param {Date | null} [from] */
 function clockHours(card, now, workday, doing, from = null) {
-  const steps = card.steps ?? [];
+  const steps = stepsOf(card);
   const byDay = new Map();
+  // Un paso anterior al que le precede no vuelve a contar los días ya contados: con muchos así, la cuenta no acabaría.
+  let counted = from ? +from : 0;
   steps.forEach((step, i) => {
-    if (!doing.has(step.column)) return;
+    counted = Math.max(counted, Date.parse(step.at));
+    if (!doing.has(step.column) || step.paused) return;
     const end = new Date(Math.min(steps[i + 1] ? Date.parse(steps[i + 1].at) : +now, +now));
-    const start = from && new Date(step.at) < from ? from : new Date(step.at);
+    const start = new Date(counted);
     for (const day = new Date(start.getFullYear(), start.getMonth(), start.getDate()); day < end; day.setDate(day.getDate() + 1)) {
       const w = dayWindow(workday, day);
       if (!w) continue;
@@ -92,6 +100,9 @@ function today(workday, now) {
 // de un día salen de entrada, salida y pausa; si llegan horas sin pausa, la pausa es lo que sobra de la ventana.
 function normalizeWorkday(input, current, error = (m) => Object.assign(new Error(m), { status: 400 })) {
   const workday = structuredClone(current);
+  // Se miran para cada día de cada tarjeta.
+  const long = ['vacations', 'holidays', 'special'].find((list) => input[list]?.length > MAX_LIST);
+  if (long) throw error(`${long}: at most ${MAX_LIST}`);
   const clock = (value, field) => {
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(value))) throw error(`${field}: invalid time (${value}), use HH:MM`);
     return String(value);
@@ -142,7 +153,11 @@ function normalizeWorkday(input, current, error = (m) => Object.assign(new Error
   return workday;
 }
 
-const workdayOf = (ctx) => ctx.data().workday ?? defaultWorkday();
+// Puede venir de otro miembro de un tablero compartido, sin pasar por PUT workday: si no vale, la de siempre.
+const workdayOf = (ctx) => {
+  const { workday } = ctx.data();
+  try { return workday ? normalizeWorkday(workday, defaultWorkday()) : defaultWorkday(); } catch { return defaultWorkday(); }
+};
 const doingOf = (board) => new Set(board.columns.filter((c) => c.role === 'doing').map((c) => c.id));
 
 // Lo hecho entre dos días (ambos incluidos): horas de reloj de cada tarjeta en el periodo, sus pasos, las que llegaron a la
@@ -158,7 +173,8 @@ function summary(board, from, to, now, workday) {
   const cards = board.cards.map((c) => ({
     id: c.id, title: c.title, epic: c.epic, group: c.group, column: c.column,
     hours: round(clockHours(c, cut, workday, doing, start)),
-    steps: (c.steps ?? []).filter((s) => new Date(s.at) >= start && new Date(s.at) < end),
+    // Una pausa no es un cambio de columna.
+    steps: stepsOf(c).filter((s, i, all) => s.column !== all[i - 1]?.column && new Date(s.at) >= start && new Date(s.at) < end),
   })).filter((c) => c.hours > 0 || c.steps.length).sort((a, b) => b.hours - a.hours);
   return {
     from, to,
@@ -238,8 +254,12 @@ module.exports = {
   onChange(changes, ctx) {
     for (const change of changes.filter((c) => c.kind === 'card')) {
       const card = ctx.board.cards.find((c) => c.id === change.id);
-      if (!card || change.before?.column === card.column || card.steps?.at(-1)?.column === card.column) continue;
-      card.steps = [...(card.steps ?? []), { column: card.column, at: ctx.now().toISOString(), ...(ctx.via ? { via: ctx.via } : {}) }];
+      if (!card) continue;
+      const last = card.steps?.at(-1);
+      const moved = change.before?.column !== card.column && last?.column !== card.column;
+      // Sin ningún paso no hay reloj que parar.
+      if (!moved && (!last || Boolean(last.paused) === Boolean(card.paused))) continue;
+      card.steps = [...(card.steps ?? []), { column: card.column, at: ctx.now().toISOString(), ...(card.paused ? { paused: true } : {}), ...(ctx.via ? { via: ctx.via } : {}) }];
     }
   },
   // spentH en la entrada corrige el total: se guarda el ajuste que, sumado al reloj de ahora, da esas horas.
@@ -259,6 +279,11 @@ module.exports = {
       week: { from: localDate(monday), clockH: round(ctx.board.cards.reduce((s, c) => s + clockHours(c, now, workday, doing, monday), 0)) },
       spentH: Object.fromEntries(ctx.board.cards.map((c) => [c.id, spentHours(c, now, workday, doing)])),
     };
+  },
+  // Las horas de reloj de esos días, para el resumen del tablero.
+  recap(ctx, { from, to }) {
+    const { hours, cards } = summary(ctx.board, from, to, ctx.now(), workdayOf(ctx));
+    return { hours, cards: cards.filter((c) => c.hours > 0).map((c) => ({ id: c.id, title: c.title, hours: c.hours })) };
   },
   routes: {
     'GET workday': (ctx) => ({ workday: workdayOf(ctx) }),

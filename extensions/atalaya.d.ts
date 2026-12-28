@@ -37,6 +37,8 @@ export interface Card {
   validations: Validation[];
   /** Why it is blocked; '' when it is not. */
   blocked: string;
+  /** Why it was left for now; '' when it is not paused. Reaching done clears it. */
+  paused: string;
   creator: string;
   /** The first one is the main one. */
   owners: string[];
@@ -100,8 +102,12 @@ export interface Entry {
   via?: string;
   undoes?: string;
   redoes?: string;
+  /** The entry it took the board back to. */
+  back?: string;
   /** Brought from somewhere else, such as another computer. */
   foreign?: boolean;
+  /** What the extension that brought it knows of who signed it; its `history` says it on the page. */
+  signs?: string[];
 }
 
 // ---------- extension.json ----------
@@ -144,6 +150,8 @@ export interface Manifest {
   deprecated?: string;
   uses?: ('team' | 'time' | 'code')[];
   programs?: string[];
+  /** What it uses, for whoever installs it. `programs`: those that come with the system or it can do without. Shown with what its code does. */
+  touches?: { programs?: string[]; sites?: string[]; folders?: Text };
   settings?: Record<string, SettingSpec>;
   roles?: string[];
   requires?: string[];
@@ -185,13 +193,21 @@ export interface ServerContext {
   createCard(fields: Partial<Card>): Card;
   /** `api` of another extension. */
   use(name: string): any;
+  /** What an extension lets the board hold of that data (its `keep`); the data itself if it has none. */
+  keep(name: string, data: any): any;
   unshared(): { extensions: { name: string; card: string[]; epic: string[] }[]; settings: Record<string, string[]> };
+  /** Whether another member of a shared board can turn that extension on ('free'), the person has to accept it ('ask': it declares `programs` or was installed by them) or it is not installed ('missing'). */
+  consentOf(name: string): 'free' | 'ask' | 'missing';
   /** The other boards, with their settings of this extension. */
   others(): { id: string; title: string; config: Settings }[];
   /** Its own folder; it may not exist yet. */
   dir: string;
   /** Whether it could write at once; if not, it keeps trying. */
   writeJson(file: string, value: any): boolean;
+  /** A key that must not be left readable: protected with the account of the system, if it can. `''` if the file is not there; it throws if it cannot be opened with this account. */
+  readSecret(file: string): string;
+  /** It throws if the keys cannot be opened just now. One that this account cannot open is set aside, not deleted. */
+  writeSecret(file: string, text: string): void;
   /** `line` ends in `\n`. */
   appendLine(file: string, line: string): boolean | number;
   /** Tells the open pages that the board changed, without a write. */
@@ -226,15 +242,27 @@ export interface Task {
 }
 
 export interface ExtensionServer {
+  /**
+   * What the board may hold of its data (`board.ext[name]`), which everyone on a shared board sees: a list of what stays, not of what
+   * goes. It runs when the board is opened and in every write, also with what comes from another computer. It must take anything.
+   */
+  keep?(data: any): any;
   /** After the checks of the core and before saving: throw `ctx.error()` to refuse. */
   validateCard?(card: Card, input: any, ctx: ServerContext): void;
   validateEpic?(epic: Epic, input: any, ctx: ServerContext): void;
   /** Inside every write of the board, except undo, redo and foreign ones. It may touch and change more. */
   onChange?(changes: Change[], ctx: ServerContext): void;
+  /**
+   * Before every write is saved, undo and import too: the reason why this person may not make it (403), or nothing. `share` answers here
+   * for the boards with permissions. A task that is refused stops without a line in the log.
+   */
+  refuses?(entry: Partial<Entry> & { changes: (Change & { after: any })[] }, ctx: ServerContext): string;
   /** After each saved write. */
   onCommit?(entry: Entry, ctx: ServerContext): void;
   /** What the page gets as `ctx.view`. */
   view?(ctx: ServerContext): any;
+  /** What it adds to the summary of some days (both included, `YYYY-MM-DD`): the page gets it in its `recap` and the AI as it is. */
+  recap?(ctx: ServerContext, days: { from: string; to: string }): any;
   /** `'GET summary'`, `'DELETE prs/:key'`: returns the body, or `[status, body]`. */
   routes?: Record<string, (ctx: RouteContext) => Awaitable<any>>;
   tools?: Tool[];
@@ -276,6 +304,12 @@ export interface PageContext {
   showBoard(id: string): Promise<void>;
   refresh(): Promise<void>;
   extTitle(name: string): string;
+  /** For `ask`, if the extension has the setting `onlyMe`: whether what it does on its own stays on this computer ('me') or reaches everyone ('all'). */
+  onlyMeChoices(name: string): string[][] | null;
+  /** Why a card is blocked, as its extension says it (its `blocked`), or the same text. */
+  blockedText(text: string): string;
+  /** What the active extensions say to whoever is about to share the board (their `sharing`). */
+  sharingNotes(): string[];
   homepage: string;
   docsLink(to: string, text: string): HTMLAnchorElement;
 }
@@ -288,6 +322,26 @@ export interface ExtensionPage {
   filters?(ctx: PageContext): { id: string; label: string; options: /** [value, text] */ string[][]; match(card: Card, value: string): boolean }[];
   keys?: Record<string, (ctx: PageContext) => void>;
   highlight?(card: Card, ctx: PageContext): { color: string; seconds: number; title: string } | null | undefined;
+  /**
+   * The reason of a block that its server.js wrote, in the language of the page and with what this computer knows; '' if it is not its
+   * own. The board holds the reason without names or language: on a shared board, everyone reads it.
+   */
+  blocked?(text: string, ctx: PageContext): string;
+  /**
+   * What to show in the summary of the board from what each `recap` of a server.js returned, by extension: figures `[value, label]`, and a
+   * short text for each card. A card with text that did not move is shown too.
+   */
+  recap?(found: Record<string, any>, ctx: PageContext): { figures?: [string, string][]; cards?: Record<string, string> } | null | undefined;
+  /** What to add to an entry of the history, next to who wrote it. */
+  history?(entry: Entry, ctx: PageContext): Node[] | null | undefined;
+  /**
+   * Why this person cannot change something, or '' if they can: the page turns off its buttons and shows the reason. `kind`: card, epic,
+   * board, columns, catalogs, extensions or back (to an earlier moment); `what`: which one, if it is about one. It only shows it: what
+   * refuses is `refuses` in server.js.
+   */
+  locked?(kind: string, what: any, ctx: PageContext): string;
+  /** A warning for whoever is about to share the board, or '' if there is nothing to say. */
+  sharing?(ctx: PageContext): string;
   guide?(ctx: PageContext): { title: string; nodes: Node[] } | null | undefined;
   /** [pattern of the message in English, its text], as in String.replace. */
   errors?: Partial<Record<Lang, (RegExp | string)[][]>>;

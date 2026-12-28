@@ -34,6 +34,18 @@ test('a special workday shortens the end to start + hours', () => {
   assert.equal(hours.spentHours(card([['doing', local(7, 8)]]), local(7, 20), workday, DOING), 7);
 });
 
+test('a workday or steps that come broken from another computer neither stop the board nor keep it busy for centuries', () => {
+  const started = Date.now();
+  const board = { columns: [{ id: 'd', role: 'doing' }], cards: [{ id: 'T-1', column: 'd', steps: [{}, null, { column: 'd', at: '-200000-01-01T00:00:00Z' }, { column: 'd', at: 'x' }] }] };
+  // De un lado a otro del calendario, miles de veces: cada ida son 26 años de días.
+  board.cards.push({ id: 'T-2', column: 'd', steps: Array.from({ length: 4000 }, (_, i) => ({ column: 'd', at: i % 2 ? '2026-12-21T08:00:00Z' : '2000-02-01T08:00:00Z' })) });
+  for (const workday of [{ days: null }, { days: { mon: { start: 5 } } }, 'x', { vacations: 3 }, { holidays: Array(200000).fill({ date: '2001-01-01' }) }]) {
+    const ctx = { board, config: {}, name: 'hours', user: { id: 'a' }, data: () => ({ workday }), now: () => new Date('2026-12-21T10:00:00Z') };
+    assert.ok(require('./server.js').view(ctx));
+  }
+  assert.ok(Date.now() - started < 10000);
+});
+
 test('default workday: Monday to Friday 8:00 to 17:00 with one hour of break, no weekend', () => {
   const base = hours.defaultWorkday();
   assert.deepEqual(base.days.monday, { start: '08:00', end: '17:00', breakMin: 60, hours: 8 });
@@ -95,7 +107,7 @@ before(async () => {
   server = createServer(dataDir, { timers: false, now: () => clock, services: { fetch: async (url) => festivos(url) } });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${server.address().port}`;
-  boardId = (await call('POST', '/api/boards', { title: 'Horas' })).body.board.id;
+  boardId = (await call('POST', '/api/boards', { title: 'Horas', lang: 'es' })).body.board.id;
   review = (await call('POST', boardUrl('/columns'), { name: 'Revisar', role: 'review', index: 2 })).body.column.id;
   assert.equal((await call('PUT', boardUrl('/extensions'), { hours: {} })).status, 200);
 });
@@ -115,6 +127,28 @@ test('each column change of a card is a step with its time, in the same write; n
   assert.equal(same.steps.length, 2);
   assert.equal(created.adjustH, 0);
   await move(created.id, 'todo', local(7, 10));
+});
+
+test('the clock stops while the card is paused, and a pause is not a column change in the summary', async () => {
+  clock = local(4, 10);
+  const { card: c } = (await call('POST', boardUrl('/cards'), { title: 'pausa' })).body;
+  let now = (await move(c.id, 'doing', local(21, 9))).body.card;
+  const pause = async (paused, at) => {
+    clock = at;
+    now = (await call('PATCH', boardUrl(`/cards/${c.id}`), { paused, version: now.version })).body.card;
+  };
+  await pause('el proveedor', local(21, 10));
+  assert.deepEqual(now.steps.at(-1), { column: 'doing', at: local(21, 10).toISOString(), paused: true });
+  await pause('otro motivo', local(21, 11));
+  assert.equal(now.steps.length, 3, 'only the reason changed');
+  await pause('', local(21, 14));
+  clock = local(21, 15);
+  const recap = (await call('GET', boardUrl('/recap?from=2026-12-21'))).body;
+  assert.equal(recap.extensions.hours.cards.find((x) => x.id === c.id).hours, 2, 'also in the summary of the board');
+  assert.equal(recap.cards.find((x) => x.id === c.id).to, 'En curso');
+  const day = (await call('GET', boardUrl('/ext/hours/summary?from=2026-12-21&to=2026-12-21'))).body;
+  const mine = day.cards.find((x) => x.id === c.id);
+  assert.deepEqual([mine.hours, mine.steps.map((s) => s.column)], [2, ['doing']]);
 });
 
 test('summary of a period: clock hours of each card in those days, its steps, done and blocked cards', async () => {

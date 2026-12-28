@@ -19,12 +19,17 @@ const { createConnector } = require('../app/connect.js');
 const { createDesktop } = require('../app/desktop.js');
 const { HEADER, ensureKey, sameKey, proofOf, createTickets } = require('../app/key.js');
 const { createUpdater, relaunch, clean } = require('../app/update.js');
-const { createInstaller, readOrigin, isPrivate } = require('../app/install.js');
+const { createInstaller, readOrigin, isPrivate, parseSource } = require('../app/install.js');
 const { notesOf } = require('../app/releases.js');
-const { diagnose, dataOf } = require('../app/diagnose.js');
+const { touchesOf } = require('../app/touches.js');
+const { systemStore, createVault } = require('../app/protect.js');
+const { diagnose, dataOf, diskOf } = require('../app/diagnose.js');
 const { createUninstaller } = require('../app/uninstall.js');
 const { CARD_DEFAULTS, FIELD_TYPES, EPIC_DEFAULTS, META, SETTING_TYPES, SYSTEM_LANG, httpError, newBoard } = require('./rules.js');
 const { createBoards } = require('./boards.js');
+
+// Windows busca un programa (git, gh, az) antes en la carpeta de trabajo que en el PATH: ahí puede haberlo dejado otra persona.
+process.env.NoDefaultCurrentDirectoryInExePath = '1';
 
 const DEFAULT_PORT = 6431;
 const DEFAULT_DATA = path.join(os.homedir(), '.atalaya');
@@ -37,6 +42,10 @@ const SWEEP_MINUTES = 10;
 const UPDATE_MINUTES = 10;
 // Lo mínimo entre dos ventanas abiertas desde la página sin clave: cualquiera del equipo puede pedirlas.
 const OPEN_MS = 5000;
+const PROGRAMS_MS = 60000;
+// Cada cuánto se mira si toca la copia del día, y cuántas se guardan de cada tablero.
+const COPY_MINUTES = 60;
+const COPIES = 7;
 // Un .zip de 20 MB (el límite de app/install.js) en base64.
 const UPLOAD_BYTES = 28e6;
 
@@ -86,9 +95,24 @@ function flushSave(file, budget) {
   return false;
 }
 
+function endsInNewline(file) {
+  const size = fs.statSync(file, { throwIfNoEntry: false })?.size;
+  if (!size) return true;
+  const last = Buffer.alloc(1);
+  const fd = fs.openSync(file, 'r');
+  try { fs.readSync(fd, last, 0, 1, size - 1); } finally { fs.closeSync(fd); }
+  return last[0] === 0x0a;
+}
+
 function flushLines(file, budget) {
   const lines = waitingLines.get(file);
-  if (whileLocked(() => fs.appendFileSync(file, lines.join('')), budget)) return waitingLines.delete(file);
+  try {
+    // Tras un corte puede haber quedado una línea a medias: la nueva empieza en otra, para no perderse con ella.
+    if (whileLocked(() => fs.appendFileSync(file, `${endsInNewline(file) ? '' : '\n'}${lines.join('')}`), budget)) return waitingLines.delete(file);
+  } catch (e) {
+    waitingLines.delete(file);
+    throw e;
+  }
   scheduleRetry();
   return false;
 }
@@ -107,11 +131,18 @@ function retryWaiting(budget = 0) {
   return !waitingSaves.size && !waitingLines.size;
 }
 
+const textOf = (value) => `${JSON.stringify(value, null, 2)}\n`;
+
 function writeJson(file, value) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}-${++tmpCount}.tmp`;
   // flush: el contenido está en el disco antes de sustituir al fichero, para que un corte de luz no lo deje vacío.
-  fs.writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, { flush: true });
+  try {
+    fs.writeFileSync(tmp, textOf(value), { flush: true });
+  } catch (e) {
+    fs.rmSync(tmp, { force: true });
+    throw e;
+  }
   const older = waitingSaves.get(file);
   waitingSaves.set(file, tmp);
   if (older) fs.rm(older, { force: true }, () => {});
@@ -132,7 +163,8 @@ function readLines(file) {
   return `${text}${(waitingLines.get(file) ?? []).join('')}`.split('\n').filter(Boolean);
 }
 
-// Si quedó un temporal más nuevo que el fichero (el servidor paró mientras esperaba), pasa a ser el fichero; los demás se borran.
+// Si quedó un temporal más nuevo que el fichero (el servidor paró mientras esperaba), pasa a ser el fichero; los demás se borran, salvo
+// si el fichero no se puede leer: entonces quizá sirvan.
 function recoverJson(file) {
   const dir = path.dirname(file);
   const prefix = `${path.basename(file)}.`;
@@ -148,8 +180,9 @@ function recoverJson(file) {
   });
   const newest = valid.sort((a, b) => mtime(b) - mtime(a))[0];
   if (newest && (!fs.existsSync(file) || mtime(newest) > mtime(file))) whileLocked(() => fs.renameSync(newest, file), 2000);
+  const value = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
   for (const f of tmps) fs.rmSync(f, { force: true });
-  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+  return value;
 }
 
 function boardsDir(dataDir) {
@@ -164,15 +197,85 @@ function saveBoard(dataDir, board) {
   writeJson(path.join(boardsDir(dataDir), `${board.id}.json`), board);
 }
 
-function loadBoards(dataDir) {
+const isBoard = (board) => ['columns', 'cards'].every((key) => Array.isArray(board?.[key]));
+
+// Uno que no se puede leer se aparta en unreadable y se arranca con los demás. Su fichero se queda como está.
+/** @param {string} dataDir @param {{ id: string, title: string, problem: string }[]} [unreadable] */
+function loadBoards(dataDir, unreadable = []) {
   const dir = boardsDir(dataDir);
   if (!fs.existsSync(dir)) return [];
   const ids = new Set(fs.readdirSync(dir).filter((f) => /\.json(\.[\d-]+\.tmp)?$/.test(f)).map((f) => f.slice(0, f.indexOf('.json'))));
-  return [...ids].map((id) => recoverJson(path.join(dir, `${id}.json`))).filter(Boolean);
+  return [...ids].flatMap((id) => {
+    const file = path.join(dir, `${id}.json`);
+    try {
+      const board = recoverJson(file);
+      if (board && !isBoard(board)) throw new Error('it is not a board');
+      return board ?? [];
+    } catch (e) {
+      console.error(`Atalaya: ${file} could not be read, starting without that board: ${e.message}`);
+      unreadable.push({ id, title: titleIn(file) || id, problem: e.message });
+      return [];
+    }
+  });
 }
 
+// El título de un tablero que ya no es JSON válido, si está entero al principio.
+function titleIn(file) {
+  try {
+    return JSON.parse(/"title": ("(?:[^"\\]|\\.)*")/.exec(fs.readFileSync(file, 'utf8').slice(0, 5000))?.[1] ?? '""');
+  } catch { return ''; }
+}
+
+// Una línea que no se puede leer (un corte a mitad de escritura) se salta: los demás cambios siguen ahí.
+const damaged = new Set();
 function readHistory(dataDir, id) {
-  return readLines(historyFile(dataDir, id)).map((line) => JSON.parse(line));
+  const file = historyFile(dataDir, id);
+  return readLines(file).flatMap((line) => {
+    try {
+      const entry = JSON.parse(line);
+      if (Array.isArray(entry?.changes)) return entry;
+    } catch { /* a medias */ }
+    if (!damaged.has(file)) console.error(`Atalaya: ${file} has lines that cannot be read: they are skipped`);
+    damaged.add(file);
+    return [];
+  });
+}
+
+// La copia del día: <datos>/backups/<tablero>/<AAAA-MM-DD>.json, solo si el tablero ha cambiado desde la anterior. Sirve ante un tablero
+// roto o un cambio del que arrepentirse, no ante un disco perdido: está en el mismo.
+const copiesDir = (dataDir, id) => path.join(dataDir, 'backups', id);
+function copiesOf(dataDir, id) {
+  const dir = copiesDir(dataDir, id);
+  return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).sort() : [];
+}
+
+// La última que se puede leer.
+function lastCopy(dataDir, id) {
+  for (const name of copiesOf(dataDir, id).reverse()) {
+    try {
+      const board = JSON.parse(fs.readFileSync(path.join(copiesDir(dataDir, id), name), 'utf8'));
+      if (board.id === id && isBoard(board)) return board;
+    } catch { /* la anterior */ }
+  }
+  return null;
+}
+
+/** @param {string} dataDir @param {Iterable<Record<string, any>>} boards @param {Date} now */
+function copyBoards(dataDir, boards, now) {
+  // En sueco, la fecha local es AAAA-MM-DD.
+  const today = `${now.toLocaleDateString('sv')}.json`;
+  for (const board of boards) {
+    try {
+      const dir = copiesDir(dataDir, board.id);
+      const copies = copiesOf(dataDir, board.id);
+      const last = copies.at(-1);
+      if (copies.includes(today) || (last && fs.readFileSync(path.join(dir, last), 'utf8') === textOf(board))) continue;
+      writeJson(path.join(dir, today), board);
+      for (const old of [...copies, today].sort().slice(0, -COPIES)) fs.rmSync(path.join(dir, old), { force: true });
+    } catch (e) {
+      console.error(`Atalaya: the daily copy of ${board.title} failed: ${e.message}`);
+    }
+  }
 }
 
 // Lo que createBoards necesita para guardar, en la carpeta de datos.
@@ -262,7 +365,7 @@ function readExtension(folder, extensions, pkg = '') {
   const file = (x) => (fs.existsSync(path.join(folder, x)) ? path.join(folder, x) : '');
   // Cómo se usa, en how.<idioma>.md: texto, nunca HTML (lib. de la página: logic.js, howBlocks).
   const how = Object.fromEntries(['es', 'en'].filter((lang) => file(`how.${lang}.md`)).map((lang) => [lang, fs.readFileSync(file(`how.${lang}.md`), 'utf8').slice(0, 20000)]));
-  return { name, package: pkg, folder, private: false, manifest, how, server: file('server.js') ? require(file('server.js')) : {}, pageFile: file('page.js') };
+  return { name, package: pkg, folder, private: false, manifest, how, touches: touchesOf(folder), server: file('server.js') ? require(file('server.js')) : {}, pageFile: file('page.js') };
 }
 
 const foldersWith = (dir, file) => (fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []).filter((name) => !name.startsWith('.')).map((name) => path.join(dir, name)).filter((folder) => fs.existsSync(path.join(folder, file)));
@@ -283,7 +386,7 @@ function addPackage(dir, extensions, packages, origin = null) {
     for (const name of own) extensions.delete(name);
     throw Object.assign(e, { incompatible: Boolean(e.manifest), manifest });
   }
-  packages.set(manifest.name, { name: manifest.name, dir, manifest, origin, private: isPrivate(origin), own });
+  packages.set(manifest.name, { name: manifest.name, dir, manifest, origin, private: isPrivate(origin), own, touches: touchesOf(dir) });
 }
 
 // Extensiones del repo (extensions/), de los paquetes de config.json (packages: [ruta…]) y de los instalados (<datos>/packages/), y
@@ -331,10 +434,21 @@ function matchRoute(routes, method, parts) {
   return null;
 }
 
-// Los datos son privados: dentro de un repo git solo se aceptan en una ruta ignorada.
+// La carpeta con el repositorio (.git) en el que está dir, o ''.
+/** @param {string} dir @returns {string} */
+function repoOf(dir) {
+  if (fs.existsSync(path.join(dir, '.git'))) return dir;
+  const up = path.dirname(dir);
+  return up === dir ? '' : repoOf(up);
+}
+
+// Los datos son privados: dentro de un repo git solo se aceptan en una ruta ignorada. Git ejecuta lo que diga la configuración del
+// repositorio, así que solo se le pregunta si hay uno, desde él, y sin fsmonitor. En una carpeta que escriben otros no se le pregunta
+// nunca (checkFolder, en extensions/share/server.js).
 function isVersionable(dir) {
   fs.mkdirSync(dir, { recursive: true });
-  return spawnSync('git', ['check-ignore', '-q', dir], { cwd: dir }).status === 1;
+  const repo = repoOf(fs.realpathSync(dir));
+  return repo !== '' && spawnSync('git', ['-c', 'core.fsmonitor=false', '-C', repo, 'check-ignore', '-q', fs.realpathSync(dir)], { cwd: __dirname }).status === 1;
 }
 
 // Un solo servidor por carpeta de datos: dos se pisarían los tableros. El cerrojo es una tubería con nombre (en Linux y macOS, un
@@ -397,6 +511,8 @@ function createServer(dataDir, options = {}) {
   const uninstaller = createUninstaller({ dataDir, desktop, connector, container: options.container, ...options.uninstall });
   const { key = '' } = options;
   const tickets = createTickets();
+  // Las claves de las extensiones, protegidas con la cuenta del sistema. Sin vault (tests, demo y recorrido), sin proteger.
+  const vault = options.vault ?? createVault(dataDir, { store: null });
   let openedAt = 0;
   const reply = (res, status, body) => {
     res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
@@ -405,11 +521,25 @@ function createServer(dataDir, options = {}) {
   const broadcast = (boardId) => {
     for (const c of clients) c.write(`data: ${JSON.stringify({ board: boardId })}\n\n`);
   };
+  /** @type {{ id: string, title: string, problem: string }[]} */
+  const unreadable = [];
   const core = createBoards({
-    list: loadBoards(dataDir), user: loadUser(dataDir), prefs: loadPrefs(dataDir), store: diskStore(dataDir), registry, packages, now, services: options.services, notify: broadcast,
-    forExtension: (ext) => ({ dir: path.join(dataDir, 'ext', ext.name), writeJson, appendLine }),
+    list: loadBoards(dataDir, unreadable), unreadable, user: loadUser(dataDir), prefs: loadPrefs(dataDir), store: diskStore(dataDir), registry, packages, now, services: options.services, notify: broadcast,
+    forExtension: (ext) => ({ dir: path.join(dataDir, 'ext', ext.name), writeJson, appendLine, readSecret: vault.read, writeSecret: vault.write }),
   });
   const { boards, context, rollback, getBoard, fillDefaults, activeOf, nameInLogs } = core;
+
+  // Buscar un programa mira todas las carpetas del PATH, decenas de ms, y la página y las IA piden las extensiones a cada paso: se
+  // recuerda un minuto.
+  const programs = new Map();
+  /** @param {string} name */
+  const programIsHere = (name) => {
+    const known = programs.get(name);
+    if (known && Date.now() - known.at < PROGRAMS_MS) return known.found;
+    const found = hasProgram(name);
+    programs.set(name, { found, at: Date.now() });
+    return found;
+  };
 
   // Lo instalado en este equipo, para la sección Extensiones.
   const installed = (what) => {
@@ -417,18 +547,19 @@ function createServer(dataDir, options = {}) {
       const card = ({ name, package: pkg = '', manifest, origin = null, private: hidden }) => ({
         name, package: pkg, private: hidden, version: manifest.version ?? '', description: manifest.description ?? '', about: manifest.about ?? {},
         author: manifest.author ?? '', license: manifest.license ?? '', atalaya: manifest.atalaya ?? '', deprecated: manifest.deprecated ?? '',
-        roles: manifest.roles ?? [], requires: manifest.requires ?? [], programs: (manifest.programs ?? []).map((program) => ({ name: program, found: hasProgram(program) })),
+        roles: manifest.roles ?? [], requires: manifest.requires ?? [], programs: (manifest.programs ?? []).map((program) => ({ name: program, found: programIsHere(program) })),
         settings: manifest.settings ?? {}, origin, boards: [...boards.values()].filter((b) => name in b.extensions).length,
         compatible: isCompatible(manifest.atalaya),
       });
       return {
         extensions: [...registry.values()].map((x) => ({
-          ...card(x), how: x.how, fields: x.manifest.fields ?? {}, labels: x.manifest.labels ?? {}, page: Boolean(x.pageFile),
+          ...card(x), how: x.how, touches: x.touches, fields: x.manifest.fields ?? {}, labels: x.manifest.labels ?? {}, page: Boolean(x.pageFile),
           exclusive: x.manifest.exclusive === true, active: [...boards.values()].some((b) => x.name in b.extensions),
           tools: (x.server.tools ?? []).map(({ name: tool, description, route, inputSchema }) => ({ name: tool, description, route, inputSchema })),
         })),
         // Las instaladas que no se han podido cargar, con el motivo: se ven y se pueden desinstalar.
         broken: skipped.filter((x) => x.kind === 'extension').map((x) => ({ ...card(x), problem: x.problem })),
+        others: allowsOthers(),
       };
     }
     const card = ({ name, manifest, origin, private: hidden, own = [] }) => ({
@@ -438,7 +569,7 @@ function createServer(dataDir, options = {}) {
       columns: (manifest.board?.columns ?? []).map((c) => c.name), types: manifest.board?.catalogs?.types ?? [], sizes: (manifest.board?.catalogs?.sizes ?? []).map((s) => s.id),
       validations: manifest.board?.catalogs?.validations ?? [], boards: [...boards.values()].filter((b) => b.package === name).length,
     });
-    return { packages: [...packages.values()].map(card), broken: skipped.filter((x) => x.kind === 'package').map((x) => ({ ...card(x), problem: x.problem })) };
+    return { packages: [...packages.values()].map((x) => ({ ...card(x), touches: x.touches })), broken: skipped.filter((x) => x.kind === 'package').map((x) => ({ ...card(x), problem: x.problem })) };
   };
 
   // /api/boards/<tablero>/ext/<extensión>/<ruta…>: solo si la extensión está activa en ese tablero.
@@ -467,11 +598,15 @@ function createServer(dataDir, options = {}) {
       await task.run(context(board, ext, changes, { auto: true }));
     } catch (e) {
       rollback(board, changes);
-      console.error(`Atalaya: task of ${nameInLogs(ext)} failed on ${board.title}: ${e.message}`);
+      // En un tablero en el que solo se puede mirar, lo hace el equipo de otro.
+      if (e.status !== 403) console.error(`Atalaya: task of ${nameInLogs(ext)} failed on ${board.title}: ${e.message}`);
     }
   };
-  // Sin nombre, también el barrido de las sueltas.
+  // De entrada sí; se quita en «En tu equipo».
+  const copyDay = () => { if (core.prefs().copies !== false) copyBoards(dataDir, boards.values(), now()); };
+  // Sin nombre, también la copia del día y el barrido de las sueltas.
   const runTasks = async (name) => {
+    if (!name) copyDay();
     if (!name) core.sweep();
     for (const board of [...boards.values()]) {
       for (const ext of activeOf(board).filter((e) => !name || e.name === name)) {
@@ -536,13 +671,27 @@ function createServer(dataDir, options = {}) {
   };
   // Si la publica otra persona que la que ya está: otra clave de firma (o ninguna) o, sin firma, otra cuenta de GitHub.
   const newPublisher = (old, now) => (old?.key ? old.key !== now.key : Boolean(old?.owner) && old.owner !== now.owner);
+  // De entrada solo se instala lo revisado del catálogo. Lo demás, si la persona lo ha permitido o si, sin haber dicho nada, ya tiene alguna
+  // de fuera de antes: así no se queda sin poder actualizarla.
+  const allowsOthers = () => core.prefs().otherExtensions ?? [...registry.values(), ...packages.values(), ...skipped].some((x) => (x.private || x.origin) && !x.origin?.reviewed);
+  // El commit revisado de esa dirección y el que toca bajar.
+  const pick = async ({ source, commit, file }) => {
+    const others = allowsOthers();
+    const checked = file ? '' : await installer.reviewed(source);
+    if (!others && !checked) throw httpError('only the reviewed extensions of the catalog can be installed: to install this one, turn on "Allow other extensions"', 403);
+    if (!others && commit && commit !== checked) throw httpError('it has changed since you looked at it: look at it again', 409);
+    // Quien pide una rama o un commit concretos, y puede, recibe eso.
+    const wanted = !others || (checked && parseSource(source).ref === 'HEAD') ? checked : undefined;
+    return { checked, commit: commit ?? wanted };
+  };
   // Sin commit solo enseña lo que hay; con él, lo instala.
   let installing = false;
   const installExtension = async ({ source, commit, file }) => {
     if (installing) throw httpError('another extension is being installed: try again', 409);
     installing = true;
     try {
-      const found = await installer.download(source, commit, file);
+      const { checked, commit: wanted } = await pick({ source, commit, file });
+      const found = await installer.download(source, wanted, file, checked);
       const { kind, manifest } = found;
       const { name, version = '', about = {}, title = '', description = '', author = '', atalaya = '', deprecated = '' } = manifest;
       const present = (kind === 'package' ? packages : registry).get(name) ?? skipped.find((x) => x.kind === kind && x.name === name);
@@ -555,7 +704,7 @@ function createServer(dataDir, options = {}) {
         turnOffFirst((present?.own ?? []).filter((ext) => !own.includes(ext)));
         await installer.place(found, load(kind), kind === 'package' ? unloadPackage : unloadExtension);
       }
-      return { kind, name, version, about, title, description, author, atalaya, deprecated, compatible, private: isPrivate(found.origin), own, ...found.origin, runs: found.runs, installed: present?.origin ?? null, changed: newPublisher(present?.origin, found.origin) };
+      return { kind, name, version, about, title, description, author, atalaya, deprecated, compatible, private: isPrivate(found.origin), own, ...found.origin, touches: found.touches, touched: present?.touches ?? null, installed: present?.origin ?? null, changed: newPublisher(present?.origin, found.origin) };
     } finally {
       installing = false;
       installer.clean();
@@ -575,6 +724,7 @@ function createServer(dataDir, options = {}) {
   const openNew = () => (options.relaunch ?? relaunch)({ dataDir, port: portOf() });
   if (options.timers !== false) {
     for (const ext of registry.values()) startTasks(ext);
+    timers.push(setInterval(copyDay, COPY_MINUTES * 60000), setTimeout(copyDay, 2000));
     timers.push(setInterval(core.sweep, SWEEP_MINUTES * 60000), setTimeout(core.sweep, 3000));
     if (options.onStop || options.container) timers.push(setInterval(updateTask, UPDATE_MINUTES * 60000), setTimeout(updateTask, 60000));
     for (const t of timers) t.unref();
@@ -588,7 +738,7 @@ function createServer(dataDir, options = {}) {
     const route = `${req.method} ${[what, id && ':'].filter(Boolean).join('/')}`;
     // Sin clave: que está, para el lanzador, el MCP y la página que aún no la tiene, y cómo conseguirla. dataDir: dónde leerla.
     if (!unlocked) {
-      if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, dataDir, canStop: Boolean(options.onStop), locked: true, canOpen: Boolean(options.onStop), container: options.container ?? '', proof: proofOf(key, nonce) });
+      if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, dataDir, canStop: Boolean(options.onStop), locked: true, canOpen: Boolean(options.onStop), container: options.container ?? '', proof: proofOf(key, nonce, [portOf(), options.publicPort]) });
       if (route === 'POST key') {
         if (!tickets.take((await readJson(req)).ticket)) throw httpError('that link has already been used or is too old', 403);
         return reply(res, 200, { key });
@@ -608,9 +758,12 @@ function createServer(dataDir, options = {}) {
     if (route === 'GET notes') return reply(res, 200, { version: VERSION, notes: notesOf(VERSION) });
     if (route === 'GET diagnosis') {
       const [ext, pkg] = [installed('extensions'), installed('packages')];
+      const [state, disk] = await Promise.all([setup(), diskOf(fs.realpathSync(dataDir), { container: Boolean(options.container) })]);
       return reply(res, 200, diagnose({
-        version: VERSION, lang: core.prefs().lang || SYSTEM_LANG, updates: core.prefs().updates ?? 'off', boards: [...boards.values()], data: dataOf(dataDir), setup: await setup(),
+        version: VERSION, lang: core.prefs().lang || SYSTEM_LANG, updates: core.prefs().updates ?? 'off', boards: [...boards.values()], data: dataOf(dataDir), setup: state, disk, keys: vault.status(),
         extensions: ext.extensions, packages: pkg.packages, broken: [...ext.broken, ...pkg.broken],
+        unreadable: unreadable.map(({ id: board, title }) => ({ id: board, title, file: path.join(boardsDir(dataDir), `${board}.json`), copy: Boolean(lastCopy(dataDir, board)) })),
+        lost: [...boards.values()].map(({ id: board, title }) => ({ title, lines: readLines(historyFile(dataDir, board)).length - readHistory(dataDir, board).length })).filter((x) => x.lines),
       }));
     }
     const body = req.method === 'GET' ? {} : await readJson(req, route === 'POST extensions' ? UPLOAD_BYTES : undefined);
@@ -621,6 +774,18 @@ function createServer(dataDir, options = {}) {
     if (route === 'PUT ai/:') {
       connector.set(id, body.on === true, url);
       return reply(res, 200, await setup());
+    }
+    if (route === 'POST recover/:') {
+      const copy = unreadable.some((x) => x.id === id) && lastCopy(dataDir, id);
+      if (!copy) throw httpError('there is no copy of that board to get it back from', 404);
+      // El estropeado se aparta, no se borra.
+      const deleted = path.join(dataDir, 'deleted');
+      fs.mkdirSync(deleted, { recursive: true });
+      fs.copyFileSync(path.join(boardsDir(dataDir), `${id}.json`), path.join(deleted, `${id}.damaged-${Date.now()}.json`));
+      const { title } = core.recover(copy);
+      unreadable.splice(unreadable.findIndex((x) => x.id === id), 1);
+      broadcast(id);
+      return reply(res, 200, { id, title });
     }
     if (route === 'POST ticket') return reply(res, 200, { ticket: tickets.give() });
     // Con la clave de antes todavía en el navegador, el enlace del lanzador también vale.
@@ -699,6 +864,7 @@ function createServer(dataDir, options = {}) {
       if (req.method === 'GET' && ['extensions', 'packages'].includes(parts.join('/'))) return reply(res, 200, installed(parts[0]));
       return reply(res, ...core.handle(req.method ?? '', parts, url.searchParams, req.method === 'GET' ? {} : await readJson(req)));
     } catch (e) {
+      if (e instanceof URIError) Object.assign(e, { status: 400 });
       if (!e.status) console.error('Atalaya: %s %s:', req.method, req.url?.split('?')[0], e);
       return reply(res, e.status ?? 500, { error: e.message, ...e.extra });
     }
@@ -718,7 +884,7 @@ function createServer(dataDir, options = {}) {
 }
 
 // Antes de arrancar: las extensiones que se cargan al crear el servidor piden estas funciones al núcleo.
-module.exports = { createServer, newBoard, saveBoard, loadBoards, isVersionable, httpError };
+module.exports = { createServer, newBoard, saveBoard, loadBoards, isVersionable, repoOf, httpError };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
@@ -746,7 +912,7 @@ if (require.main === module) {
     const environment = process.env.ATALAYA_ENV ? { name: process.env.ATALAYA_ENV, test: Boolean(process.env.ATALAYA_TEST) } : null;
     // En Windows, un programa (gh, az, git) se busca antes en la carpeta actual que en el PATH: aquí no.
     process.env.NoDefaultCurrentDirectoryInExePath = '1';
-    const server = createServer(dataDir, { key: ensureKey(dataDir), onStop: container ? undefined : stop, container, environment });
+    const server = createServer(dataDir, { key: ensureKey(dataDir), vault: createVault(dataDir, { store: systemStore({ container }) }), onStop: container ? undefined : stop, container, publicPort: container ? Number(process.env.ATALAYA_PORT) : 0, environment });
     server.once('error', (/** @type {NodeJS.ErrnoException} */ e) => {
       console.error(`Atalaya no arranca: ${e.code === 'EADDRINUSE' ? `el puerto ${port} está ocupado; elige otro con --port` : e.message}`);
       process.exit(1);

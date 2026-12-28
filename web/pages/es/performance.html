@@ -1,0 +1,49 @@
+<!-- Rendimiento de Atalaya Kanban | Cuánto tarda Atalaya en abrir, guardar y enseñar un cambio, cuánta memoria usa, y cómo repetir las medidas. -->
+<h1>Rendimiento</h1>
+<p class="lead">Cuánto tarda Atalaya, cuánto ocupa y qué aguanta, medido con un programa que puedes ejecutar en tu equipo.</p>
+<h2 id="speed">Según crece el tablero</h2>
+<p>Lo que tarda cada cosa con más y más tarjetas a la vista, en milésimas de segundo (ms). Por debajo de unas 100, suele parecer inmediato.</p>
+{{speed}}
+<ul>
+<li><strong>Abrir</strong>: desde que se pide la página hasta que se ven las tarjetas.</li>
+<li><strong>Ver un cambio</strong>: desde que lo hace tu IA, u otra pestaña, hasta que aparece en la tuya, sin recargar.</li>
+<li><strong>Guardar</strong>: desde que se manda un cambio hasta que está en el disco y en el historial.</li>
+</ul>
+<h3 id="archived">Lo archivado pesa poco</h3>
+<p>Las tarjetas archivadas no se dibujan. Con miles de ellas todo tarda algo más, porque el tablero ocupa más, pero mucho menos que si estuvieran a la vista.</p>
+{{archived}}
+<h2 id="ai">Lo que lee tu IA</h2>
+<p>Cuanto más texto recibe una IA, más gasta de tu plan. Atalaya le da primero un resumen, y las tarjetas enteras solo si las pide. Esto es lo que recibe, en caracteres, con un tablero de 100 tarjetas. Lo de conectarse se lee una vez en cada conversación, y crece un poco con cada extensión que uses.</p>
+{{reading}}
+<h2 id="safe">Lo que aguanta</h2>
+<p>Antes de publicar una versión, un programa intenta que se pierda algo. Con la {{measured}}:</p>
+<ul>
+<li><strong>Parada de golpe</strong>: 40 veces se corta el programa mientras guarda sin parar. No se perdió ningún cambio que ya hubiera confirmado.</li>
+<li><strong>Todos a la vez</strong>: 8 programas hacen 800 cambios en la misma tarjeta. Ninguno pisó a otro: quien llega tarde recibe un aviso y lo repite.</li>
+<li><strong>Tableros compartidos</strong>: 3000 historias al azar de tres personas que cambian y borran lo mismo. Con los cambios en cualquier orden, sale siempre el mismo tablero.</li>
+</ul>
+<p>Además, Atalaya guarda una <a href="guide.html#data">copia al día</a> de cada tablero que cambia, y si el fichero de uno se estropea, los demás siguen funcionando.</p>
+<h2 id="size">Lo que ocupa</h2>
+<ul>
+<li><strong>Memoria</strong>: {{memory}} MB en reposo, sin contar el navegador.</li>
+<li><strong>Arranque</strong>: {{start}} ms hasta que contesta.</li>
+<li><strong>Descarga</strong>: 35,5 MB la 2.2.0 para Windows, con todo lo necesario dentro.</li>
+<li><strong>Dependencias</strong>: ninguna. Solo lleva Node.js, el programa que la ejecuta.</li>
+</ul>
+<h2 id="history">Con mucho historial</h2>
+<ul>
+<li><strong>Deshacer</strong> en un tablero con 10.000 cambios apuntados: {{undo}} ms.</li>
+<li><strong>Juntar</strong> 10.000 cambios de dos personas en un tablero compartido: {{replay}} ms, sin contar lo que tarde la carpeta en sincronizarse.</li>
+</ul>
+<h2 id="limits">Límites</h2>
+<ul>
+<li>Con miles de tarjetas a la vista, cada cambio se nota: {{slowest}} ms con 3000. Las archivadas cuentan mucho menos.</li>
+<li>Cortar el programa no es lo mismo que cortar la luz: eso no lo hemos probado. Y las copias diarias están en el mismo disco, así que no te salvan si se rompe.</li>
+<li>Son medidas de un solo equipo, de sobremesa y rápido. En uno modesto tardará más, y todavía no lo hemos medido. Tampoco en macOS ni en Linux.</li>
+<li>No hemos medido cuánto tarda en llegar un cambio de un equipo a otro por una carpeta compartida: depende sobre todo de OneDrive, o de la que uses.</li>
+</ul>
+<h2 id="how">Cómo se ha medido</h2>
+<p>Con Atalaya {{measured}}, el {{date}}, en un {{cpu}} con {{system}} y Node {{node}}. El servidor y la página son los de verdad, con tarjetas inventadas y un navegador sin ventana. Cada tiempo es la mediana de varias veces.</p>
+<p>Para repetirlo, con Node 22 o posterior y Edge o Chrome, <a href="{{repo}}">descarga el código</a> y, en su carpeta, ejecuta esto. Tarda alrededor de un minuto y no toca tus tableros:</p>
+<pre><code>node dev/bench.js</code></pre>
+<p>Lo que hace cada medida está explicado en <a href="{{repo}}/blob/main/dev/bench.js">el propio programa</a>, y las pruebas de lo que aguanta, en <a href="{{repo}}/blob/main/test/safety.test.js">safety.test.js</a>.</p>

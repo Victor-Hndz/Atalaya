@@ -5,12 +5,14 @@
 //
 //   node app/sign.js <carpeta de la extensión o del paquete>
 //
-// La clave (Ed25519) se crea la primera vez en ~/.atalaya/signing-key.pem y no sale de ahí; la firma queda en atalaya-signature.json.
+// La clave (Ed25519) se crea la primera vez en ~/.atalaya/signing-key.pem, protegida con la cuenta del sistema (protect.js, que también saca
+// una copia), y no sale de ahí; la firma queda en atalaya-signature.json.
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { createVault } = require('./protect.js');
 
 const SIGNATURE = 'atalaya-signature.json';
 
@@ -26,6 +28,8 @@ function filesIn(dir, base = '') {
 function fingerprint(dir, files = filesIn(dir), read = (data) => data) {
   const hash = crypto.createHash('sha256');
   for (const name of files) {
+    // Con un salto de línea en el nombre, dos carpetas distintas darían la misma huella.
+    if (name.includes('\n')) throw Object.assign(new Error('a file has a line break in its name'), { status: 400 });
     const data = read(fs.readFileSync(path.join(dir, name)));
     hash.update(`${name}\n${data.length}\n`).update(data);
   }
@@ -48,12 +52,10 @@ function signerOf(dir) {
   throw Object.assign(new Error('its signature does not match its files: someone changed them after signing, or it was not signed again'), { status: 409 });
 }
 
-function sign(dir, keyFile) {
-  if (!fs.existsSync(keyFile)) {
-    fs.mkdirSync(path.dirname(keyFile), { recursive: true });
-    fs.writeFileSync(keyFile, crypto.generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }), { flag: 'wx', mode: 0o600 });
-  }
-  const privateKey = crypto.createPrivateKey(fs.readFileSync(keyFile));
+// Una clave que no se puede abrir es un error: con otra nueva, la siguiente versión parecería de otra persona.
+function sign(dir, keyFile, vault = createVault(path.dirname(keyFile), { store: null })) {
+  if (!fs.existsSync(keyFile)) vault.write(keyFile, String(crypto.generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' })));
+  const privateKey = crypto.createPrivateKey(vault.read(keyFile));
   const publicKey = crypto.createPublicKey(privateKey);
   const content = { key: publicKey.export({ type: 'spki', format: 'der' }).toString('base64'), signature: crypto.sign(null, signed(dir), privateKey).toString('base64') };
   fs.writeFileSync(path.join(dir, SIGNATURE), `${JSON.stringify(content, null, 2)}\n`);
@@ -70,6 +72,11 @@ if (require.main === module) {
     process.exit(1);
   }
   const fresh = !fs.existsSync(keyFile);
-  console.log(`${path.join(dir, SIGNATURE)}\nClave / Key: ${sign(dir, keyFile).slice(0, 16)}`);
-  if (fresh) console.log(`Guarda una copia de ${keyFile}: sin ella, tus próximas versiones parecerán de otra persona. No la compartas.\nKeep a copy of ${keyFile}: without it, your next versions will look like someone else's. Do not share it.`);
+  try {
+    console.log(`${path.join(dir, SIGNATURE)}\nClave / Key: ${sign(dir, keyFile, createVault(path.dirname(keyFile))).slice(0, 16)}`);
+  } catch (e) {
+    console.error(`${e.message}\nSi tienes una copia de la clave, ponla en ${keyFile}. / If you have a copy of the key, put it in ${keyFile}.`);
+    process.exit(1);
+  }
+  if (fresh) console.log(`Guarda una copia de la clave con «node app/protect.js <carpeta nueva>»: sin ella, en otro equipo o al reinstalar este, tus próximas versiones parecerán de otra persona. No la compartas.\nKeep a copy of the key with "node app/protect.js <new folder>": without it, on another computer or after reinstalling this one, your next versions will look like someone else's. Do not share it.`);
 }

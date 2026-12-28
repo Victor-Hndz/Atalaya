@@ -21,24 +21,35 @@ const GUIDE_TEXTS = {
       keep_role: 'La columna «{0}» no tiene el rol «{2}»', keep_sizes: 'Talla «{0}»: sigue con {1} h, no {2} h', keep_setting: 'Ajuste «{3}» de «{0}»: sigue con {1}, no {2}', keep_data: 'Los datos de «{0}»',
     },
     xFor: 'Para quién', xNeeds: 'Qué necesita', xNothing: 'Nada más: se activa y funciona.', xProgram: 'El programa «{0}»', xFound: 'lo tienes', xMissing: 'no está en este equipo',
+    xTouches: 'Qué toca', xTouchesHint: 'Sale de leer su código sin ejecutarlo: es una pista, no una garantía.', xTouchesRights: 'Una extensión tiene tus mismos permisos en el equipo.', xTouchesNew: 'Nuevo ·', xTouchesCare: 'Ojo:',
+    xNoCode: 'No lleva código.', xOnlyPage: 'Solo cambia la página de Atalaya.', xOnlyServer: 'Trabaja dentro de Atalaya: no se ve que ejecute programas, salga a internet ni lea otros ficheros.',
+    xPrograms: 'Ejecuta programas: {0}.', xSites: 'Se conecta a internet: {0}.', xFolders: 'Lee o escribe ficheros: {0}.',
+    xProgramsHid: 'ejecuta programas que no declara: {0}.', xSitesHid: 'se conecta a sitios que no declara: {0}.', xProgramsMute: 'ejecuta programas y no dice cuáles.', xSitesMute: 'se conecta a internet y no dice a dónde.', xFoldersMute: 'lee o escribe ficheros y no dice cuáles.', xHidden: 'tiene código que no se puede seguir sin ejecutarlo: {0}.',
     xHow: 'Cómo se usa', xNoHow: 'Quien la hizo no ha escrito cómo se usa.', xDeprecated: 'Obsoleta: {0}', xIncompatible: 'No funciona con esta versión de Atalaya ({1}): necesita {0}.', xProblem: 'No se ha podido cargar: {0}',
     xSettings: 'Ajustes en este tablero', xAdvanced: 'Avanzado', xJson: 'Todos sus ajustes, en JSON', xSave: 'Guardar los ajustes', xSaved: 'Ajustes guardados', xListHelp: 'Separados por comas.', xBadJson: 'El JSON no es válido: {0}',
     xBoardLine: 'Activas en este tablero: {0}.', xNone: 'Ninguna extensión activa en este tablero.', gExtNeeds: 'Antes hace falta: {0}', gNeedExt: 'activar «{0}»', gNeedRole: 'una columna con el rol «{0}»',
+    gOnlyMe: 'Solo para mí: lo veo yo y no cambia las tarjetas', gForAll: 'Para todos: enlaza, mueve y bloquea tarjetas', gOnTitle: 'Activar «{0}» en un tablero compartido', gOnText: 'Elige si lo que haga en las tarjetas llega a todos. Puedes cambiarlo después en sus ajustes.',
     gExtOff: 'Quitarla', gExtOffTitle: '¿Quitar «{0}» de este tablero?', gExtOffText: 'Se pierde su configuración en este tablero. Las tarjetas no se borran.',
     gComputerLead: 'Cómo se abre Atalaya en este equipo, dónde están tus datos y cómo se actualiza.',
     gDesktop: 'Acceso directo en el escritorio', gDesktopHelp: 'Un icono de Atalaya. Al hacer doble clic se pone en marcha, si no lo estaba, y se abre en el navegador.', gCreate: 'Crear acceso directo', gCreated: 'Acceso directo creado',
     gWindow: 'En su propia ventana', gWindowHelp: 'Atalaya se abre como un programa más, sin pestañas ni barra de direcciones. Usa Edge o Chrome, que ya tienes, y se nota la próxima vez que la abras.', gWindowOn: 'Abrir Atalaya en su propia ventana',
     gStartup: 'Abrir al encender el equipo', gMenu: 'En el menú de aplicaciones', gMenuHelp: 'Un icono de Atalaya entre tus programas. Al abrirlo se pone en marcha, si no lo estaba, y se abre en el navegador.', gStartupHelp: 'Atalaya arranca sola cuando entras en tu usuario, sin abrir ninguna ventana. Así tu IA la encuentra siempre en marcha.', gActivate: 'Activar', gActivated: 'Activado',
     gRemove: 'Quitar', gOldIcon: 'Tiene el logo anterior', gNewIcon: 'Poner el nuevo', gOther: 'Abre la Atalaya de otra carpeta', gUseThis: 'Que abra esta', gMove: 'Si mueves la carpeta de Atalaya a otro sitio, ábrela desde allí, vuelve aquí y pulsa «Que abra esta».',
-    gData: 'Tus datos', gDataHelp: 'Están en {0}, aparte de la carpeta de Atalaya: puedes cambiarla por una versión nueva sin perder nada.', gCopyPath: 'Copiar la ruta',
-    gInstall: 'Instalar otra', gInstallHelp: 'Sirve para extensiones y para paquetes. Verás qué es y de quién antes de que se instale nada.', gInstallFile: 'Elegir un fichero .zip', gInstallDrop: 'O suéltalo aquí', gInstallOr: 'O desde GitHub o una carpeta', gInstallNotZip: 'Elige un fichero .zip', gInstallBig: 'El fichero pasa de 20 MB', gInstallPath: 'Para copiar una ruta en Windows: clic derecho en la carpeta o el .zip y «Copiar como ruta de acceso».', gInstallPrivate: 'Un repositorio privado se lee con tu sesión de «gh», si la tienes. Atalaya no guarda ninguna clave.', gInstallList: 'Ver las publicadas', gInstallUrl: 'Dirección en GitHub o ruta', gInstallLook: 'Ver qué es', gInstallTitle: '¿Instalar «{0}»?', gInstallAgain: '¿Actualizar «{0}»?',
+    gData: 'Tus datos', gDataHelp: 'Están en {0}, aparte de la carpeta de Atalaya: puedes cambiarla por una versión nueva sin perder nada.', gCopyPath: 'Copiar la ruta', gCopies: 'Guardar una copia al día de los tableros que cambien: las 7 últimas, en «backups»',
+    gInstall: 'Instalar otra', gInstallHelp: 'Sirve para extensiones y para paquetes. Verás qué es y de quién antes de que se instale nada.', gInstallOnly: 'Pega la dirección de una del catálogo. Se instala la versión que alguien ha revisado, y verás qué es y de quién antes.', gOthers: 'Permitir otras extensiones', gOthersHelp: 'Para instalar las de cualquier repositorio, una carpeta o un .zip, como las de tu empresa. No las ha revisado nadie.', gOthersTitle: '¿Permitir otras extensiones?', gOthersText: 'Podrás instalar extensiones que no ha revisado nadie. Una extensión es un programa: puede leer y cambiar tus tableros y los ficheros de tu usuario. Antes de instalar cada una verás de quién es y qué toca.', gOthersOk: 'Permitirlas', gReviewed: 'Está en el catálogo, y alguien ha revisado esta misma versión.', gNotReviewed: 'Esta versión no la ha revisado nadie.', gInstallFile: 'Elegir un fichero .zip', gInstallDrop: 'O suéltalo aquí', gInstallOr: 'O desde GitHub o una carpeta', gInstallNotZip: 'Elige un fichero .zip', gInstallBig: 'El fichero pasa de 20 MB', gInstallPath: 'Para copiar una ruta en Windows: clic derecho en la carpeta o el .zip y «Copiar como ruta de acceso».', gInstallPrivate: 'Un repositorio privado se lee con tu sesión de «gh», si la tienes. Atalaya no guarda ninguna clave.', gInstallList: 'Ver las publicadas', gInstallUrl: 'Dirección en GitHub o ruta', gInstallLook: 'Ver qué es', gInstallTitle: '¿Instalar «{0}»?', gInstallAgain: '¿Actualizar «{0}»?',
     gInstallText: 'De {0}, versión {1}, {2}.', gCommit: 'commit {0}', gPrint: 'huella {0}', gInstallBrings: 'Trae estas extensiones: {0}.', gInstallTrust: 'Una extensión es un programa: puede leer y cambiar tus tableros y los ficheros de tu usuario. Sigue solo si te fías de quien la publica.', gInstallOther: 'Sustituye a la que tienes, que es de {0}.', gSigned: 'Firmada con la clave {0}.', gSignedSame: 'Firmada con la misma clave que la que tienes.', gPublisher: 'Cuidado: la que tienes la publicó otra persona. Puede haber cambiado de manos o que alguien se haga pasar por ella. Pregunta a quien te la dio antes de seguir.', xKey: 'Firma {0}',
     gInstallOk: 'Instalar', gInstalled: '«{0}» está instalada: actívala aquí cuando quieras.', pInstalled: '«{0}» está instalado: crea un tablero con él o añádelo a este.', gUpToDateExt: 'Ya tienes lo último de «{0}».', gFrom: 'De {0} · {1}', gFromFolder: 'Puesta a mano en la carpeta de extensiones', gExtUpdate: 'Buscar cambios', gExtRemove: 'Desinstalar', gExtRemoveTitle: '¿Desinstalar «{0}»?', gExtRemoveText: 'Lo que haya guardado en tus tableros se conserva, por si la instalas otra vez.',
     gUpdates: 'Actualizaciones', gUpdatesHelp: 'Si quieres, una vez al día pregunta a GitHub cuál es la última versión. No envía nada tuyo.', gUpdatesMode: 'Versiones nuevas', gUpdatesOff: 'No buscarlas', gUpdatesNotify: 'Avisarme', gUpdatesAuto: 'Instalarlas solas, con Atalaya cerrada en el navegador',
     gUpdatesCheck: 'Buscar ahora', gUpdatesNow: 'Actualizar ahora', gUpdatesWait: 'Actualizando: la página se recargará sola…', gUpdatesNews: 'Verla en GitHub', gNews: 'Novedades de esta versión', gNewsTitle: 'Novedades de la {0}', gNewsAll: 'Las de todas las versiones',
     dTitle: 'Diagnóstico', dHelp: 'Revisa tus datos, la versión, las extensiones, los programas que necesitan y la conexión con las IA, y te dice qué hacer. No cambia nada.', dRun: 'Revisar ahora', dOk: 'Bien', dWarn: 'Atención', dBad: 'Falla', dNone: 'Todo está bien.', dSome: 'Cosas por mirar: {0}.',
     dReport: 'Informe para avisar de un fallo', dReportHelp: 'Cópialo al avisar de un fallo. No lleva títulos de tarjetas ni de tableros, ni rutas, ni tu nombre, ni las extensiones privadas.', dCopy: 'Copiar el informe',
+    dBoard: 'El tablero «{0}» no se puede leer: su fichero está estropeado. Atalaya puede recuperarlo con su última copia y su historial.', dRecover: 'Recuperar el tablero', dRecovered: 'Tablero recuperado: {0}. El fichero estropeado queda aparte, en la carpeta «deleted» de tus datos.', dBoardAlone: 'No se puede leer el tablero «{0}» y no tiene ninguna copia aquí. Si guardaste tú una, cierra Atalaya y ponla en el lugar de {1}. No lo borres: quizá se pueda arreglar.', dHistory: 'En el historial de «{0}» no se pueden leer estas líneas: {1}, seguramente por un corte de luz. Se saltan: el tablero está bien y no tienes que hacer nada.',
     dData: 'Tus datos se leen y se escriben bien. Tableros: {0}; tarjetas: {1}.', dDataLocked: 'No se puede escribir en la carpeta de tus datos: mira sus permisos, o si otro programa la tiene bloqueada. Hasta entonces no se guarda nada.', dDataSpace: 'Quedan {0} MB libres en el disco de tus datos: libera espacio.',
+    dDisk: 'El disco de tus datos va cifrado.', dDiskUnknown: 'No se puede saber si el disco de tus datos va cifrado. Compruébalo en los ajustes de tu equipo: Atalaya guarda los tableros sin cifrar.',
+    dDiskWindows: 'El disco de tus datos no va cifrado o su protección está en pausa: quien se lleve el equipo puede leer tus tableros. Escribe en Inicio «Administrar BitLocker» o «Cifrado de dispositivo» y actívalo. Guarda la clave de recuperación fuera del equipo: sin ella puedes perderlo todo.',
+    dDiskMac: 'El disco de tus datos no va cifrado: quien se lleve el equipo puede leer tus tableros. Activa FileVault en Ajustes del Sistema, «Privacidad y seguridad». Guarda la clave de recuperación fuera del equipo: sin ella puedes perderlo todo.',
+    dDiskLinux: 'El disco de tus datos no parece cifrado: quien se lleve el equipo puede leer tus tableros. Lo normal es cifrarlo (LUKS) al instalar el sistema. Si lo haces, haz antes una copia y guarda la clave fuera del equipo: sin ella puedes perderlo todo.',
+    dKeys: 'Las claves de tus tableros compartidos están protegidas con tu cuenta del equipo: copiar la carpeta de datos no basta para usarlas.', dKeysPlain: 'Este equipo no tiene dónde proteger las claves de tus tableros compartidos: quien copie la carpeta de datos se las lleva.', dKeysClosed: 'Las claves de tus tableros compartidos no se pueden abrir con esta cuenta, como pasa al cambiar de equipo o al reinstalarlo. Tus tableros siguen aquí: para volver a sincronizar cada uno, ábrelo, entra en «Compartido» y pega su invitación.',
     dVersionStore: 'Tienes la versión {0}. Microsoft Store la actualiza.', dVersion: 'Tienes la última versión, la {0}.', dVersionUnknown: 'Tienes la versión {0}. No se ha mirado si hay otra: puedes hacerlo en «Actualizaciones».', dVersionOld: 'Tienes la {0} y ya está la {1}: actualiza en «Actualizaciones».', dUpdateError: 'La última vez no se pudo actualizar: {0}.',
     dExt: 'Las extensiones funcionan. Disponibles: {0}.', dExtBroken: '«{0}» no funciona: {1}. Busca una versión nueva o desinstálala en «Extensiones».', dExtOld: '«{0}» está obsoleta: su ficha, en «Extensiones», dice qué usar.', dExtMissing: 'Un tablero usa «{0}», que no está en este equipo: instálala, o quítala en los ajustes del tablero.',
     dProgram: 'Falta «{0}», que necesita la extensión «{1}»: instálalo y vuelve a abrir Atalaya.', dPrograms: 'Están los programas que piden tus extensiones: {0}.', dAi: 'Conectada con: {0}.', dAiNone: 'No hay ninguna IA conectada. Es opcional: se hace en «Conectar una IA».', dAiOther: '{0} usa otra copia de Atalaya. Si no ves aquí lo que hace esa IA, es por eso: cámbiala a esta en «Conectar una IA».', dAiUnreadable: 'No se entiende el fichero de configuración de {0}: añade Atalaya a mano, desde «Conectar una IA».',
@@ -47,7 +58,7 @@ const GUIDE_TEXTS = {
     uninstallApp: 'Desinstalar', uninstallAll: 'Desinstalar y borrar mis datos', uninstallLinks: 'Se quitan los accesos directos, el arranque con el equipo y la conexión con tu IA.',
     uninstallPortable: 'Se borra la carpeta {0}; si has guardado en ella algo tuyo, eso se queda.', uninstallStore: 'Después se abren los ajustes de Windows, para que termines allí.', uninstallOther: 'La carpeta {0} no se toca: bórrala tú si ya no la quieres.',
     uninstallKeep: 'Tus tableros se quedan en {0}: si vuelves a instalarla, estarán como ahora.', uninstallData: 'También se borran para siempre todos tus tableros ({0}) con su historial, las extensiones que has instalado y tus preferencias. No se puede deshacer: si quieres guardar algo, expórtalo antes.',
-    uninstallShared: 'Lo que has compartido sigue en su carpeta para los demás.', uninstallWord: 'BORRAR', uninstallType: 'Para confirmarlo, escribe {0}.', uninstallNoWord: 'No se ha borrado nada: había que escribir {0}.',
+    uninstallShared: 'Lo que has compartido sigue en su carpeta para los demás.', uninstallWord: 'BORRAR', uninstallType: 'Para confirmarlo, escribe {0}, en mayúsculas.',
     uninstalledTitle: 'Atalaya está desinstalada', uninstalledKeep: 'Tus tableros siguen en {0}.', uninstalledData: 'Tus datos se han borrado.', uninstalledPortable: 'Ya puedes cerrar esta pestaña. Si dentro de dos minutos sigue ahí la carpeta {0}, cierra tu IA y bórrala a mano.',
     uninstalledStore: 'Falta un paso: en los ajustes de Windows que se han abierto, busca «Atalaya Kanban» y desinstálala.', uninstalledOther: 'Su carpeta sigue en {0}: bórrala si ya no la quieres.', uninstalledFailed: 'No se ha podido desconectar {0}: quita a mano «atalaya» de su configuración.',
     lockedTitle: 'Falta la llave', lockedText: 'Para que nadie más llegue a tus tableros desde este equipo, Atalaya se abre con su acceso directo o con este botón. Solo hace falta una vez en cada navegador.', lockedOpen: 'Abrir Atalaya', lockedDone: 'Atalaya se ha abierto en otra pestaña. Puedes cerrar esta.', lockedDocker: 'Para que nadie más llegue a tus tableros desde este equipo, la primera vez se abre con una dirección especial. Ejecuta esta orden y abre la que escribe:',
@@ -93,24 +104,35 @@ const GUIDE_TEXTS = {
       keep_role: 'The column "{0}" does not have the role "{2}"', keep_sizes: 'Size "{0}": it stays at {1} h, not {2} h', keep_setting: 'Setting "{3}" of "{0}": it stays at {1}, not {2}', keep_data: 'The data of "{0}"',
     },
     xFor: 'Who it is for', xNeeds: 'What it needs', xNothing: 'Nothing else: turn it on and it works.', xProgram: 'The program "{0}"', xFound: 'you have it', xMissing: 'it is not on this computer',
+    xTouches: 'What it touches', xTouchesHint: 'It comes from reading its code without running it: it is a hint, not a guarantee.', xTouchesRights: 'An extension has the same permissions as you on the computer.', xTouchesNew: 'New ·', xTouchesCare: 'Careful:',
+    xNoCode: 'It has no code.', xOnlyPage: 'It only changes the page of Atalaya.', xOnlyServer: 'It works inside Atalaya: it is not seen to run programs, go to the internet or read other files.',
+    xPrograms: 'It runs programs: {0}.', xSites: 'It connects to the internet: {0}.', xFolders: 'It reads or writes files: {0}.',
+    xProgramsHid: 'it runs programs it does not declare: {0}.', xSitesHid: 'it connects to sites it does not declare: {0}.', xProgramsMute: 'it runs programs and does not say which.', xSitesMute: 'it connects to the internet and does not say where.', xFoldersMute: 'it reads or writes files and does not say which.', xHidden: 'it has code that cannot be followed without running it: {0}.',
     xHow: 'How to use it', xNoHow: 'Whoever made it has not written how to use it.', xDeprecated: 'Obsolete: {0}', xIncompatible: 'It does not work with this version of Atalaya ({1}): it needs {0}.', xProblem: 'It could not be loaded: {0}',
     xSettings: 'Settings in this board', xAdvanced: 'Advanced', xJson: 'All its settings, in JSON', xSave: 'Save the settings', xSaved: 'Settings saved', xListHelp: 'Separated by commas.', xBadJson: 'The JSON is not valid: {0}',
     xBoardLine: 'On in this board: {0}.', xNone: 'No extension is on in this board.', gExtNeeds: 'First you need: {0}', gNeedExt: 'to enable "{0}"', gNeedRole: 'a column with the role "{0}"',
+    gOnlyMe: 'Only for me: I see it and it does not change the cards', gForAll: 'For everyone: it links, moves and blocks cards', gOnTitle: 'Turn on "{0}" on a shared board', gOnText: 'Choose whether what it does on the cards reaches everyone. You can change it later in its settings.',
     gExtOff: 'Remove it', gExtOffTitle: 'Remove "{0}" from this board?', gExtOffText: 'Its settings on this board are lost. No card is deleted.',
     gComputerLead: 'How Atalaya opens on this computer, where your data is and how it is updated.',
     gDesktop: 'Desktop shortcut', gDesktopHelp: 'An Atalaya icon. A double click starts it, if it was not running, and opens it in the browser.', gCreate: 'Create shortcut', gCreated: 'Shortcut created',
     gWindow: 'In its own window', gWindowHelp: 'Atalaya opens like any other program, without tabs or an address bar. It uses Edge or Chrome, which you already have, and you will see it the next time you open Atalaya.', gWindowOn: 'Open Atalaya in its own window',
     gStartup: 'Open when the computer starts', gMenu: 'In the applications menu', gMenuHelp: 'An Atalaya icon among your programs. Opening it starts Atalaya, if it was not running, and opens it in the browser.', gStartupHelp: 'Atalaya starts when you sign in to your user, with no window. That way your AI always finds it running.', gActivate: 'Enable', gActivated: 'Enabled',
     gRemove: 'Remove', gOldIcon: 'It has the old logo', gNewIcon: 'Use the new one', gOther: 'Opens the Atalaya of another folder', gUseThis: 'Make it open this one', gMove: 'If you move the Atalaya folder somewhere else, open it from there, come back here and press "Make it open this one".',
-    gData: 'Your data', gDataHelp: 'It is in {0}, apart from the Atalaya folder: you can replace that folder with a new version and lose nothing.', gCopyPath: 'Copy the path',
-    gInstall: 'Install another', gInstallHelp: 'It works for extensions and for packages. You will see what it is and whose before anything is installed.', gInstallFile: 'Choose a .zip file', gInstallDrop: 'Or drop it here', gInstallOr: 'Or from GitHub or a folder', gInstallNotZip: 'Choose a .zip file', gInstallBig: 'The file is larger than 20 MB', gInstallPath: 'To copy a path in Windows: right click on the folder or the .zip and "Copy as path".', gInstallPrivate: 'A private repository is read with your session of "gh", if you have one. Atalaya keeps no key.', gInstallList: 'See the published ones', gInstallUrl: 'Address on GitHub or path', gInstallLook: 'See what it is', gInstallTitle: 'Install "{0}"?', gInstallAgain: 'Update "{0}"?',
+    gData: 'Your data', gDataHelp: 'It is in {0}, apart from the Atalaya folder: you can replace that folder with a new version and lose nothing.', gCopyPath: 'Copy the path', gCopies: 'Keep one copy a day of the boards that change: the last 7, in "backups"',
+    gInstall: 'Install another', gInstallHelp: 'It works for extensions and for packages. You will see what it is and whose before anything is installed.', gInstallOnly: 'Paste the address of one of the catalog. The version that somebody has reviewed is installed, and you will see what it is and whose before.', gOthers: 'Allow other extensions', gOthersHelp: 'To install those of any repository, a folder or a .zip, such as the ones of your company. Nobody has reviewed them.', gOthersTitle: 'Allow other extensions?', gOthersText: 'You will be able to install extensions that nobody has reviewed. An extension is a program: it can read and change your boards and the files of your user. Before installing each one you will see whose it is and what it touches.', gOthersOk: 'Allow them', gReviewed: 'It is in the catalog, and somebody has reviewed this very version.', gNotReviewed: 'Nobody has reviewed this version.', gInstallFile: 'Choose a .zip file', gInstallDrop: 'Or drop it here', gInstallOr: 'Or from GitHub or a folder', gInstallNotZip: 'Choose a .zip file', gInstallBig: 'The file is larger than 20 MB', gInstallPath: 'To copy a path in Windows: right click on the folder or the .zip and "Copy as path".', gInstallPrivate: 'A private repository is read with your session of "gh", if you have one. Atalaya keeps no key.', gInstallList: 'See the published ones', gInstallUrl: 'Address on GitHub or path', gInstallLook: 'See what it is', gInstallTitle: 'Install "{0}"?', gInstallAgain: 'Update "{0}"?',
     gInstallText: 'From {0}, version {1}, {2}.', gCommit: 'commit {0}', gPrint: 'fingerprint {0}', gInstallBrings: 'It brings these extensions: {0}.', gInstallTrust: 'An extension is a program: it can read and change your boards and the files of your user. Go on only if you trust whoever publishes it.', gInstallOther: 'It replaces the one you have, which is from {0}.', gSigned: 'Signed with the key {0}.', gSignedSame: 'Signed with the same key as the one you have.', gPublisher: 'Careful: the one you have was published by someone else. It may have changed hands, or someone may be posing as them. Ask whoever gave it to you before going on.', xKey: 'Signature {0}',
     gInstallOk: 'Install', gInstalled: '"{0}" is installed: turn it on here when you want.', pInstalled: '"{0}" is installed: make a board with it or add it to this one.', gUpToDateExt: 'You already have the latest of "{0}".', gFrom: 'From {0} · {1}', gFromFolder: 'Put by hand in the extensions folder', gExtUpdate: 'Look for changes', gExtRemove: 'Uninstall', gExtRemoveTitle: 'Uninstall "{0}"?', gExtRemoveText: 'What it has saved in your boards is kept, in case you install it again.',
     gUpdates: 'Updates', gUpdatesHelp: 'If you want, once a day it asks GitHub which is the latest version. It sends nothing of yours.', gUpdatesMode: 'New versions', gUpdatesOff: 'Do not look for them', gUpdatesNotify: 'Tell me', gUpdatesAuto: 'Install them on their own, while Atalaya is closed in the browser',
     gUpdatesCheck: 'Look now', gUpdatesNow: 'Update now', gUpdatesWait: 'Updating: the page will reload on its own…', gUpdatesNews: 'See it on GitHub', gNews: 'What is new in this version', gNewsTitle: 'What is new in {0}', gNewsAll: 'All the versions',
     dTitle: 'Check-up', dHelp: 'It looks at your data, the version, the extensions, the programs they need and the connection with AI apps, and tells you what to do. It changes nothing.', dRun: 'Check now', dOk: 'Fine', dWarn: 'Attention', dBad: 'Fails', dNone: 'Everything is fine.', dSome: 'Things to look at: {0}.',
     dReport: 'Report for telling us about a problem', dReportHelp: 'Copy it when you report a problem. It has no titles of cards or boards, no paths, no name of yours and no private extensions.', dCopy: 'Copy the report',
+    dBoard: 'The board "{0}" cannot be read: its file is damaged. Atalaya can get it back with its last copy and its history.', dRecover: 'Get the board back', dRecovered: 'The board is back: {0}. The damaged file is kept apart, in the "deleted" folder of your data.', dBoardAlone: 'The board "{0}" cannot be read and has no copy here. If you kept one, close Atalaya and put it in the place of {1}. Do not delete that file: perhaps it can be mended.', dHistory: 'In the history of "{0}" these lines cannot be read: {1}, probably because of a power cut. They are skipped: the board is fine and you do not have to do anything.',
     dData: 'Your data is read and written well. Boards: {0}; cards: {1}.', dDataLocked: 'The folder of your data cannot be written: look at its permissions, or whether another program has it locked. Until then nothing is saved.', dDataSpace: '{0} MB are left on the disk of your data: free some space.',
+    dDisk: 'The disk of your data is encrypted.', dDiskUnknown: 'It is not possible to know whether the disk of your data is encrypted. Check it in the settings of your computer: Atalaya keeps the boards unencrypted.',
+    dDiskWindows: 'The disk of your data is not encrypted or its protection is paused: whoever takes the computer can read your boards. Type "Manage BitLocker" or "Device encryption" in Start and turn it on. Keep the recovery key somewhere other than this computer: without it you can lose everything.',
+    dDiskMac: 'The disk of your data is not encrypted: whoever takes the computer can read your boards. Turn on FileVault in System Settings, "Privacy & Security". Keep the recovery key somewhere other than this computer: without it you can lose everything.',
+    dDiskLinux: 'The disk of your data does not seem to be encrypted: whoever takes the computer can read your boards. It is usually encrypted (LUKS) when the system is installed. If you do it, make a copy first and keep the key somewhere other than this computer: without it you can lose everything.',
+    dKeys: 'The keys of your shared boards are protected with your account of the computer: copying the data folder is not enough to use them.', dKeysPlain: 'This computer has nowhere to protect the keys of your shared boards: whoever copies the data folder takes them.', dKeysClosed: 'The keys of your shared boards cannot be opened with this account, as happens when you change computers or reinstall yours. Your boards are still here: to sync each one again, open it, go to "Shared" and paste its invitation.',
     dVersionStore: 'You have version {0}. Microsoft Store updates it.', dVersion: 'You have the latest version, {0}.', dVersionUnknown: 'You have version {0}. Nobody has looked for a newer one: you can, in "Updates".', dVersionOld: 'You have {0} and {1} is out: update in "Updates".', dUpdateError: 'The last update could not be done: {0}.',
     dExt: 'The extensions work. Available: {0}.', dExtBroken: '"{0}" does not work: {1}. Look for a newer version or uninstall it in "Extensions".', dExtOld: '"{0}" is obsolete: its page, in "Extensions", says what to use.', dExtMissing: 'A board uses "{0}", which is not on this computer: install it, or remove it in the board settings.',
     dProgram: '"{0}" is missing, and the extension "{1}" needs it: install it and open Atalaya again.', dPrograms: 'The programs your extensions ask for are here: {0}.', dAi: 'Connected with: {0}.', dAiNone: 'No AI is connected. It is optional: do it in "Connect an AI".', dAiOther: '{0} uses another copy of Atalaya. If you do not see here what that AI does, that is why: switch it to this one in "Connect an AI".', dAiUnreadable: 'The settings file of {0} cannot be understood: add Atalaya by hand, from "Connect an AI".',
@@ -119,7 +141,7 @@ const GUIDE_TEXTS = {
     uninstallApp: 'Uninstall', uninstallAll: 'Uninstall and delete my data', uninstallLinks: 'The shortcuts, the start with the computer and the connection with your AI are removed.',
     uninstallPortable: 'The folder {0} is deleted; if you saved something of yours in it, that stays.', uninstallStore: 'Then the Windows settings open, for you to finish there.', uninstallOther: 'The folder {0} is not touched: delete it yourself if you no longer want it.',
     uninstallKeep: 'Your boards stay in {0}: if you install it again, they will be as they are now.', uninstallData: 'All your boards ({0}) with their history, the extensions you installed and your preferences are also deleted for ever. It cannot be undone: if you want to keep something, export it first.',
-    uninstallShared: 'What you shared is still in its folder for the others.', uninstallWord: 'DELETE', uninstallType: 'To confirm it, type {0}.', uninstallNoWord: 'Nothing was deleted: you had to type {0}.',
+    uninstallShared: 'What you shared is still in its folder for the others.', uninstallWord: 'DELETE', uninstallType: 'To confirm it, type {0}, in capitals.',
     uninstalledTitle: 'Atalaya is uninstalled', uninstalledKeep: 'Your boards are still in {0}.', uninstalledData: 'Your data was deleted.', uninstalledPortable: 'You can close this tab now. If the folder {0} is still there in two minutes, close your AI and delete it by hand.',
     uninstalledStore: 'One step left: in the Windows settings that opened, look for "Atalaya Kanban" and uninstall it.', uninstalledOther: 'Its folder is still in {0}: delete it if you no longer want it.', uninstalledFailed: '{0} could not be disconnected: remove "atalaya" from its settings by hand.',
     lockedTitle: 'The key is missing', lockedText: 'So that nobody else gets to your boards from this computer, Atalaya is opened with its shortcut or with this button. It is only needed once in each browser.', lockedOpen: 'Open Atalaya', lockedDone: 'Atalaya has opened in another tab. You can close this one.', lockedDocker: 'So that nobody else gets to your boards from this computer, the first time it is opened with a special address. Run this command and open the one it writes:',
@@ -271,9 +293,21 @@ function extensionNeeds(x, target = board) {
   return [...requires.map((name) => t('gNeedExt', aboutExtension(catalog[name] ?? { name }).title)), ...roles.map((role) => t('gNeedRole', role))].join(' · ');
 }
 
+// En un tablero compartido, una que cambia tarjetas por su cuenta puede hacerlo para todos o solo enseñárselo a quien la enciende: lo dice su
+// ajuste onlyMe. La primera opción es la que sale marcada: la que haya ahora o, de entrada, la que no cambia nada a nadie.
+function onlyMeChoices(name) {
+  if (!catalog[name]?.settings?.onlyMe) return null;
+  const now = board.extensions[name];
+  const choices = [['me', t('gOnlyMe')], ['all', t('gForAll')]];
+  return now && !now.onlyMe ? choices.reverse() : choices;
+}
+
 async function toggleExtension(x, on) {
   const extensions = { ...board.extensions };
-  if (on) extensions[x.name] = {};
+  const choices = on && board.mode === 'shared' && onlyMeChoices(x.name);
+  const answer = choices ? await ask({ title: t('gOnTitle', aboutExtension(x).title), text: t('gOnText'), choices, ok: t('xTurnOn') }) : 'all';
+  if (!answer) return;
+  if (on) extensions[x.name] = answer === 'me' ? { onlyMe: true } : {};
   else {
     const configured = Object.keys(extensions[x.name] ?? {}).length;
     if (configured && !(await ask({ title: t('gExtOffTitle', aboutExtension(x).title), text: t('gExtOffText'), ok: t('gExtOff'), danger: true }))) return;
@@ -359,6 +393,25 @@ function bullets(items) {
   return list;
 }
 
+// Qué toca su código (app/touches.js). care: hace algo que no declara, o no se puede seguir.
+/** @returns {{ text: string, care: boolean }[]} */
+function touchLines(x) {
+  if (!x) return [];
+  const lines = [];
+  const add = (key, items, care = false) => lines.push({ text: `${care ? `${t('xTouchesCare')} ` : ''}${t(key, items.join(', '))}`, care });
+  for (const [kind, key] of [['programs', 'xPrograms'], ['sites', 'xSites'], ['folders', 'xFolders']]) {
+    if (!x[kind]) continue;
+    const { what, undeclared } = x[kind];
+    if (what.length) add(key, what.map((v) => v[lang] ?? v.en ?? v));
+    if (undeclared.length) add(undeclared[0] ? `${key}Hid` : `${key}Mute`, undeclared.filter(Boolean), true);
+  }
+  if (x.hidden.length) add('xHidden', x.hidden, true);
+  if (!lines.length) add(x.server ? 'xOnlyServer' : x.page ? 'xOnlyPage' : 'xNoCode', []);
+  return lines;
+}
+
+const touchSection = (x) => (x.touches ? [paneSection(t('xTouches'), bullets(touchLines(x.touches).map((line) => line.text)), paragraph(`${t('xTouchesHint')} ${t('xTouchesRights')}`, 'muted'))] : []);
+
 // Su ficha: qué es, si está activa aquí, qué necesita, cómo se usa y, si está activa, lo suyo y sus ajustes.
 function extensionPane(x) {
   const { title, text, for: who } = aboutExtension(x);
@@ -370,9 +423,13 @@ function extensionPane(x) {
     ...(x.boards > (here ? 1 : 0) ? [el('span', 'chip', t('xBoards', x.boards))] : []),
   ]);
   const actions = el('div', 'row');
+  // En un tablero compartido con permisos, las que viajan con él son de los dueños.
+  const fixed = lockOf('extensions', x);
+  if (fixed) head.push(paragraph(fixed, 'note tone-info'));
   if (!x.problem || here) {
     const toggle = button(t(here ? 'xTurnOff' : 'xTurnOn'), () => run(toggleExtension(x, !here)), here ? '' : 'primary');
     toggle.disabled = Boolean(needs);
+    if (fixed) lock(toggle, fixed);
     toggle.dataset.main = '';
     actions.append(toggle);
   }
@@ -385,13 +442,19 @@ function extensionPane(x) {
   ];
   const parts = [...head, actions, paragraph(text), ...(x.private ? [paragraph(t('xPrivateHelp'), 'muted')] : []), ...(who ? [paneSection(t('xFor'), paragraph(who))] : [])];
   if (!x.problem || wants.length) parts.push(paneSection(t('xNeeds'), wants.length ? bullets(wants) : paragraph(t('xNothing'), 'muted')));
+  parts.push(...touchSection(x));
   const how = x.how?.[lang] ?? x.how?.en;
   parts.push(paneSection(t('xHow'), ...(how ? howNodes(how) : [paragraph(t('xNoHow'), 'muted')])));
   if (here && !x.problem) {
     // Lo que su page.js enseña al estar activa (elegir carpeta, repositorio…).
     const own = fromHooks('guide').find(([name]) => name === x.name)?.[1];
     if (own) parts.push(paneSection(own.title, ...own.nodes));
-    parts.push(settingsForm(x));
+    const settings = settingsForm(x);
+    // Los que no salen de este equipo los elige cada persona.
+    const mine = Object.values(x.settings ?? {}).some((s) => s.private);
+    if (fixed) for (const node of settings.querySelectorAll('input, textarea, button')) node.disabled = !(mine && (node.type === 'submit' || node.closest('[data-own]')));
+    settings.classList.toggle('read-only', Boolean(fixed));
+    parts.push(settings);
   }
   return parts;
 }
@@ -412,7 +475,7 @@ function packagePane(p) {
     .filter(([, items]) => items.length).map(([key, items]) => t(key, items.join(', ')));
   return [
     ...paneHead(p, title, [el('span', 'chip tone-ok', t('pInstalledHere')), ...(p.boards ? [el('span', 'chip', t('pBoards', p.boards))] : [])]),
-    actions, paragraph(text), paragraph(t('pLead'), 'muted'), ...(brings.length ? [paneSection(t('pBrings'), bullets(brings))] : []),
+    actions, paragraph(text), paragraph(t('pLead'), 'muted'), ...(brings.length ? [paneSection(t('pBrings'), bullets(brings))] : []), ...touchSection(p),
   ];
 }
 
@@ -471,13 +534,15 @@ function settingsForm(x) {
   for (const [key, spec] of Object.entries(x.settings ?? {})) {
     const label = el('label', spec.type === 'boolean' ? 'check' : 'field');
     const value = config[key];
+    if (spec.private) label.dataset.own = '';
     const input = spec.type === 'boolean' ? Object.assign(el('input'), { type: 'checkbox', checked: value === true }) : Object.assign(el('input'), { type: spec.type === 'number' ? 'number' : 'text', value: spec.type === 'list' ? (value ?? []).join(', ') : value ?? '', placeholder: spec.placeholder ?? '', spellcheck: false });
     if (spec.type === 'number') input.step = 'any';
     inputs[key] = { input, spec };
     const name = el('span', '', spec.label?.[lang] ?? spec.label?.en ?? key);
     label.append(...(spec.type === 'boolean' ? [input, name] : [name, input]));
     const help = [spec.help?.[lang] ?? spec.help?.en, spec.type === 'list' && t('xListHelp')].filter(Boolean).join(' ');
-    if (help) label.append(el('small', 'muted', help));
+    // Junto a una casilla, la ayuda va debajo de su nombre y no en otra columna.
+    if (help) (spec.type === 'boolean' ? name : label).append(...(spec.type === 'boolean' ? [el('br')] : []), el('small', 'muted', help));
     (spec.advanced ? more : fields).append(label);
   }
   const json = Object.assign(el('textarea'), { rows: 6, spellcheck: false, value: JSON.stringify(config, null, 2) });
@@ -532,10 +597,29 @@ function installPane() {
     if (!file) return;
     run(installFile(file)).finally(() => { zip.value = ''; });
   });
+  const box = Object.assign(el('input'), { type: 'checkbox', checked: othersAllowed });
+  box.addEventListener('change', () => run(allowOthers(box.checked)));
+  const label = el('label', 'check');
+  const name = el('span', '', t('gOthers'));
+  name.append(el('br'), el('small', 'muted', t('gOthersHelp')));
+  label.append(box, name);
+  const list = docsLink('extensions#community', t('gInstallList'));
+  if (!othersAllowed) return [el('h3', '', t('gInstall')), paragraph(t('gInstallOnly')), form, list, label];
   return [
     el('h3', '', t('gInstall')), paragraph(t('gInstallHelp')), drop,
-    paneSection(t('gInstallOr'), form, paragraph(t('gInstallPath'), 'muted'), paragraph(t('gInstallPrivate'), 'muted')), docsLink('extensions#community', t('gInstallList')),
+    paneSection(t('gInstallOr'), form, paragraph(t('gInstallPath'), 'muted'), paragraph(t('gInstallPrivate'), 'muted')), list, label,
   ];
+}
+
+// Las que no ha revisado nadie: se permiten a sabiendas. Las ya instaladas siguen igual en los dos casos.
+async function allowOthers(on) {
+  if (!on || await ask({ title: t('gOthersTitle'), text: t('gOthersText'), ok: t('gOthersOk'), danger: true })) {
+    prefs.otherExtensions = on;
+    savePrefs();
+    await savingPrefs;
+  }
+  await load();
+  $('extBody').querySelector('input[type=checkbox]')?.focus();
 }
 
 async function installFile(file) {
@@ -562,9 +646,12 @@ async function installExtension(source, file) {
   const other = again && from(again) && from(again) !== from(found) ? t('gInstallOther', from(again)) : '';
   const signature = !found.key ? '' : again?.key === found.key ? t('gSignedSame') : t('gSigned', found.key.slice(0, 16));
   const brings = found.own.length ? t('gInstallBrings', found.own.join(', ')) : '';
+  const had = touchLines(found.touched).map((line) => line.text);
+  const lines = touchLines(found.touches);
+  const touches = `${t('xTouches')}:\n${lines.map((line) => `• ${again && found.touched && !had.includes(line.text) ? `${t('xTouchesNew')} ` : ''}${line.text}`).join('\n')}`;
   const ok = await ask({
-    title: t(again ? 'gInstallAgain' : 'gInstallTitle', title), ok: t(again ? 'gUpdatesNow' : 'gInstallOk'), danger: found.changed,
-    text: [found.changed && t('gPublisher'), text, [found.author && `${t('xBy', found.author)}.`, t('gInstallText', from(found), found.version || '—', t(found.repo ? 'gCommit' : 'gPrint', found.commit.slice(0, 7))), signature, brings, other].filter(Boolean).join(' '), found.deprecated && t('xDeprecated', found.deprecated), t('gInstallTrust')].filter(Boolean).join('\n\n'),
+    title: t(again ? 'gInstallAgain' : 'gInstallTitle', title), ok: t(again ? 'gUpdatesNow' : 'gInstallOk'), danger: found.changed || lines.some((line) => line.care),
+    text: [found.changed && t('gPublisher'), text, [found.author && `${t('xBy', found.author)}.`, t('gInstallText', from(found), found.version || '—', t(found.repo ? 'gCommit' : 'gPrint', found.commit.slice(0, 7))), signature, brings, other].filter(Boolean).join(' '), found.deprecated && t('xDeprecated', found.deprecated), touches, `${t('xTouchesHint')} ${t(found.reviewed ? 'gReviewed' : 'gNotReviewed')} ${t('gInstallTrust')}`].filter(Boolean).join('\n\n'),
   });
   if (!ok) return;
   await api('POST', '/api/app/extensions', { source: found.source, commit: found.commit, file });
@@ -586,11 +673,11 @@ async function removeExtension(x) {
   $('extList').querySelector('[aria-current=true]')?.focus();
 }
 
-function windowChoice() {
-  const box = Object.assign(el('input'), { type: 'checkbox', checked: Boolean(prefs.ownWindow) });
-  box.addEventListener('change', () => { prefs.ownWindow = box.checked; savePrefs(); });
+function prefChoice(name, text, checked) {
+  const box = Object.assign(el('input'), { type: 'checkbox', checked });
+  box.addEventListener('change', () => { prefs[name] = box.checked; savePrefs(); });
   const label = el('label', 'check');
-  label.append(box, el('span', '', t('gWindowOn')));
+  label.append(box, el('span', '', text));
   return label;
 }
 
@@ -615,11 +702,11 @@ function guideComputer() {
       ...(store ? [] : [guidePanel(t(place), t(`${place}Help`), ...actions('desktop', 'gCreate', 'gCreated'))]),
       guidePanel(t('gStartup'), t('gStartupHelp'), ...actions('startup', 'gActivate', 'gActivated')),
     );
-    if (guideSetup.canWindow) grid.append(guidePanel(t('gWindow'), t('gWindowHelp'), windowChoice()));
+    if (guideSetup.canWindow) grid.append(guidePanel(t('gWindow'), t('gWindowHelp'), prefChoice('ownWindow', t('gWindowOn'), Boolean(prefs.ownWindow))));
   }
   grid.append(
     updatesPanel(guideSetup.update),
-    guidePanel(t('gData'), t('gDataHelp', guideSetup.dataDir), button(t('gCopyPath'), () => copy(guideSetup.dataDir, t('gCopied')))),
+    guidePanel(t('gData'), t('gDataHelp', guideSetup.dataDir), prefChoice('copies', t('gCopies'), prefs.copies !== false), button(t('gCopyPath'), () => copy(guideSetup.dataDir, t('gCopied')))),
   );
   grid.append(guidePanel(t('dTitle'), t('dHelp'), button(t('dRun'), () => run(openDiagnosis()))));
   if (!$('closeBtn').hidden) grid.append(guidePanel(t('closeApp'), t('closeAppHelp'), button(t('closeApp'), () => run(closeApp()))),
@@ -649,12 +736,13 @@ async function openDiagnosis() {
   const { checks, report } = await api('GET', '/api/app/diagnosis');
   const tones = { ok: ['ok', '✓', 'dOk'], warn: ['warn', '!', 'dWarn'], bad: ['bad', '✕', 'dBad'] };
   const list = el('ul', 'list');
-  const line = ({ level, id, args }) => {
+  const line = ({ level, id, args, recover }) => {
     const [tone, mark, word] = tones[level];
     const item = el('li');
     // Un dato puede ser el nombre de una extensión, que se dice por su título, o un mensaje del servidor.
     const say = (x) => (catalog[x] ? aboutExtension(catalog[x]).title : fromServer(String(x)));
-    item.append(el('span', `chip tone-${tone}`, `${mark} ${t(word)}`), el('span', '', t(id, ...args.map(say))));
+    item.append(el('span', `chip tone-${tone}`, `${mark} ${t(word)}`), el('span', 'wrap', t(id, ...args.map(say))));
+    if (recover) item.append(button(t('dRecover'), () => run(recoverBoard(recover)), 'primary'));
     return item;
   };
   const order = Object.keys(tones).reverse();
@@ -670,9 +758,18 @@ async function openDiagnosis() {
   openView(t('dTitle'), body);
 }
 
+async function recoverBoard(id) {
+  const { title } = await api('POST', `/api/app/recover/${encodeURIComponent(id)}`, {});
+  prefs.board = id;
+  savePrefs();
+  await load();
+  await openDiagnosis();
+  toast(t('dRecovered', title));
+}
+
 // Las instaladas desde una dirección pueden tener cambios. Mirarlo sale a internet, así que se pide aparte.
 function newsOfExtensions() {
-  const installed = Object.values(catalog).filter((x) => x.origin?.source && x.origin.repo);
+  const installed = Object.values(catalog).filter((x) => x.origin?.source && x.origin.repo && (othersAllowed || x.origin.reviewed));
   if (!installed.length) return [];
   const result = paragraph('', 'muted');
   result.setAttribute('role', 'status');
@@ -773,9 +870,8 @@ async function uninstall(data) {
   const how = { portable: 'Portable', store: 'Store' }[setup.update.kind] ?? 'Other';
   const shared = boards.some((b) => b.mode === 'shared');
   const text = [t('uninstallLinks'), t(`uninstall${how}`, setup.folder), ...(data ? [t('uninstallData', boards.length), ...(shared ? [t('uninstallShared')] : []), t('uninstallType', t('uninstallWord'))] : [t('uninstallKeep', setup.dataDir)])];
-  const answer = await ask({ title: t(data ? 'uninstallAll' : 'uninstall'), text: text.join('\n\n'), input: data, ok: t(data ? 'uninstallAll' : 'uninstallApp'), danger: true });
+  const answer = await ask({ title: t(data ? 'uninstallAll' : 'uninstall'), text: text.join('\n\n'), input: data, word: data ? t('uninstallWord') : '', ok: t(data ? 'uninstallAll' : 'uninstallApp'), danger: true });
   if (!answer) return;
-  if (data && answer.toUpperCase() !== t('uninstallWord')) return toast(t('uninstallNoWord', t('uninstallWord')));
   await savingPrefs;
   const { failed } = await api('POST', '/api/app/uninstall', { data });
   if ($('guideDialog').open) $('guideDialog').close();

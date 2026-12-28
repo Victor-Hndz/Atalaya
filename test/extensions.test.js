@@ -258,6 +258,20 @@ test('Markdown export and import keep the text, list and number fields of active
   assert.equal((await read()).board.cards.find((c) => c.id === card.id).ref, 'R-8');
 });
 
+test('the programs an extension needs are looked for once a minute, not every time the list is asked for', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 3600000 });
+  const looked = t.mock.method(fs, 'existsSync');
+  const times = async () => {
+    looked.mock.resetCalls();
+    await api('GET', '/api/extensions');
+    return looked.mock.calls.filter(({ arguments: [file] }) => /^gh(\.\w+)?$/i.test(path.basename(String(file)))).length;
+  };
+  assert.ok(await times() > 0);
+  assert.equal(await times(), 0);
+  t.mock.timers.tick(60001);
+  assert.ok(await times() > 0, 'one installed meanwhile is found');
+});
+
 test('the list of extensions says what each one needs and how it is used, and declared settings are checked by type', async () => {
   const { body } = await api('GET', '/api/extensions');
   const github = body.extensions.find((e) => e.name === 'github');

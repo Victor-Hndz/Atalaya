@@ -18,7 +18,7 @@ What Atalaya promises, so breaking any of it is a security problem:
 - It installs an extension or a package only when you accept it, and exactly what you were shown: that commit or, from a folder or a `.zip`, those files. For a private repository it uses your own `gh` session and keeps no credentials. It warns you if the next version is published by someone else. An extension is a program with your permissions: what it does is up to whoever publishes it.
 - A shared board is encrypted in the folder: whoever sees it without the invitation cannot read it, nor write anything the others accept. Boards shared by earlier versions are not encrypted, and the page says so.
 
-Out of scope: whoever can already run programs as your user on your computer or manages it; an account of the same computer that takes the port of Atalaya before it starts and waits for you to open that address by hand in the browser; and whoever has both the invitation to a shared board and access to its folder: they can read it whole and change it, also as another person.
+Out of scope: whoever can already run programs as your user on your computer or manages it; an account of the same computer that takes the port of Atalaya before it starts and waits for you to open that address by hand in the browser; and whoever has both the invitation to a shared board and access to its folder: they can read it whole and, unless it is shared with permissions, change it. Each computer signs what it writes, so passing for someone else shows.
 
 Who takes part in Atalaya, what each one can do and which attacks have been thought of: [security.md](docs/ia/security.md).
 
@@ -40,6 +40,6 @@ Lo que Atalaya promete, así que romperlo es un problema de seguridad:
 - Solo instala una extensión o un paquete cuando lo aceptas, y justo lo que se te enseñó: ese commit o, desde una carpeta o un `.zip`, esos ficheros. Con un repositorio privado usa tu propia sesión de `gh` y no guarda credenciales. Te avisa si la siguiente versión la publica otra persona. Una extensión es un programa con tus permisos: lo que haga depende de quien la publica.
 - Un tablero compartido va cifrado en la carpeta: quien la vea sin la invitación no puede leerlo ni escribir nada que los demás acepten. Los compartidos con versiones anteriores no van cifrados, y la página lo dice.
 
-Queda fuera quien ya puede ejecutar programas con tu usuario en tu equipo o lo administra; una cuenta del mismo equipo que ocupe el puerto de Atalaya antes de que arranque y espere a que abras esa dirección a mano en el navegador; y quien tiene a la vez la invitación a un tablero compartido y acceso a su carpeta: puede leerlo entero y cambiarlo, también como si fuera otra persona.
+Queda fuera quien ya puede ejecutar programas con tu usuario en tu equipo o lo administra; una cuenta del mismo equipo que ocupe el puerto de Atalaya antes de que arranque y espere a que abras esa dirección a mano en el navegador; y quien tiene a la vez la invitación a un tablero compartido y acceso a su carpeta: puede leerlo entero y, si no se compartió con permisos, cambiarlo. Cada equipo firma lo que escribe, así que hacerse pasar por otro se nota.
 
 Quién interviene en Atalaya, qué puede hacer cada uno y qué ataques se han pensado: [security.md](docs/ia/security.md), en inglés.

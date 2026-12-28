@@ -25,8 +25,9 @@
 - **Local.** It only listens on `127.0.0.1`, needs no account and does not go out to the internet unless you turn it on. Your data is in `~/.atalaya/` ([privacy](https://victor-hndz.github.io/Atalaya/en/privacy.html)).
 - **Nothing to install.** Extract the folder on Windows, macOS or Linux and open it. No administrator rights.
 - **Made for AI too.** An MCP server gives Claude, Gemini, GitHub Copilot, Codex, Cursor and others the same board you see, and everything they do is in the history.
-- **Undo without fear.** Every change is kept with its author; `Ctrl+Z` undoes yours and `Ctrl+Y` redoes them.
-- **Shared without a server.** Several people on the same board through a folder you all have, such as OneDrive. The board is encrypted there: only whoever has your invitation, which Atalaya writes for you, can open it.
+- **Undo without fear.** Every change is kept with its author; `Ctrl+Z` undoes yours, `Ctrl+Y` redoes them and, if something goes very wrong, the board goes back to how it was at any moment.
+- **Shared without a server.** Several people on the same board through a folder you all have, such as OneDrive. The board is encrypted there: only whoever has your invitation, which Atalaya writes for you, can open it. If you want, you decide who reads and who changes it.
+- **Light.** No dependencies, and each change is saved in thousandths of a second: [the figures, their limits and how to repeat them](https://victor-hndz.github.io/Atalaya/en/performance.html).
 - **In English and Spanish**, with light and dark mode.
 
 ## Get started on Windows
@@ -34,7 +35,7 @@
 Open Terminal from the Start menu (on Windows 10, PowerShell), paste this command and press Enter. It downloads the `Atalaya` folder to your user folder and opens it in your browser:
 
 ```
-cmd /c "curl -fLo Atalaya.zip https://github.com/Victor-Hndz/Atalaya/releases/download/v2.2.1/Atalaya-2.2.1-win-x64.zip && tar -xf Atalaya.zip && del Atalaya.zip && Atalaya\Atalaya.cmd"
+cmd /c "curl -fLo Atalaya.zip https://github.com/Victor-Hndz/Atalaya/releases/download/v2.3.0/Atalaya-2.3.0-win-x64.zip && tar -xf Atalaya.zip && del Atalaya.zip && Atalaya\Atalaya.cmd"
 ```
 
 The welcome helps you with the rest: your name, a desktop shortcut, the extensions, your AI and a guided tour.
@@ -78,6 +79,7 @@ You need Node 22 or later, on Windows, macOS or Linux. There is no `npm install`
 | `npm test` | All the tests |
 | `npm run types` | Checks the types. It downloads TypeScript to `dev/types/`: Atalaya does not need it |
 | `npm run a11y` | The accessibility check, with the Edge or Chrome you have |
+| `npm run bench` | Measures how long it takes and how much room it needs, with the Edge or Chrome you have and made-up boards. About a minute |
 | `npm run prerelease` | Everything to try before a release: the page in three browsers, in Chrome on an Android (with the Android SDK) and in Safari on a Mac, iPhone and iPad (on GitHub's Macs), the portable folder on Ubuntu and Fedora (with Docker), the tests and accessibility, with one report. It downloads Playwright to `dev/prerelease/`: Atalaya does not need it |
 
 To pass options, call Node directly: `node core/server.js --port 7000`, `node dev/demo.js --lang es`.
@@ -100,7 +102,7 @@ They are chosen per board, in **Extensions**, in the menu on the left: each one 
 | GitHub | Pull requests and CI of a repository, linked to the cards, which move as they progress. Read only |
 | Azure DevOps | Pull requests and work items linked to cards. Read only |
 
-There you can also install those made by others: paste the address of their GitHub repository, or the path of a folder or `.zip` your company gives you, see what it is and whose, and accept. Packages are installed the same way: extensions, columns and settings ready for a way of working, for a new board or to add to yours. An extension is a program, so install only those of people you trust.
+There you can also install those made by others: paste the address of one in the catalog, see what it is and whose, and accept. For the rest, such as a folder or `.zip` your company gives you, tick "Allow other extensions" first. Packages are installed the same way: extensions, columns and settings ready for a way of working, for a new board or to add to yours. An extension is a program, so install only those of people you trust.
 
 You can [write your own](docs/ia/extensions.md) without touching the core.
 

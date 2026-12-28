@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createServer } = require('../core/server.js');
-const { parseSource } = require('../app/install.js');
+const { parseSource, CATALOG } = require('../app/install.js');
 const { sign, signerOf, SIGNATURE } = require('../app/sign.js');
 
 const A = 'a'.repeat(40);
@@ -20,6 +20,8 @@ let base;
 let head = A;
 let owner = 7;
 let asked = [];
+// El catálogo de las revisadas; null: no contesta.
+let reviewed = [];
 const repos = {};
 // Lo que «gh» contesta con la sesión del usuario: solo ana/privado.
 const askedGh = [];
@@ -41,6 +43,7 @@ const start = async () => {
       gh,
       request: async (url) => {
         asked.push(url);
+        if (url === CATALOG) return reviewed ? new Response(JSON.stringify(reviewed)) : Promise.reject(new Error('offline'));
         if (/\/(nadie|ana\/privado)\//.test(url)) return new Response('', { status: 404 });
         if (url.includes('/commits/')) return new Response(head);
         if (url.startsWith('https://api.github.com/')) return new Response(JSON.stringify({ owner: { id: owner } }));
@@ -70,6 +73,7 @@ before(async () => {
   publish(A, { 'extension.json': extension('1'), 'server.js': routes('uno'), 'page.js': '// página' });
   publish(B, { 'extension.json': extension('2'), 'server.js': routes('dos') });
   await start();
+  await api('PATCH', '/api/prefs', { prefs: { otherExtensions: true } });
 });
 after(() => {
   server.close();
@@ -85,7 +89,7 @@ test('the address of a repository, or of a folder in it, and nothing else', () =
 
 test('it is shown before installing, installed at that commit, and works without a restart', async () => {
   const { body: found } = await api('POST', '/api/app/extensions', { source: 'https://github.com/ana/saludo' });
-  assert.deepEqual([found.name, found.version, found.repo, found.commit, found.runs, found.installed], ['saludo', '1', 'ana/saludo', A, true, null]);
+  assert.deepEqual([found.name, found.version, found.repo, found.commit, found.touches.server, found.touched, found.installed], ['saludo', '1', 'ana/saludo', A, true, null, null]);
   assert.equal(await listed(), undefined, 'looking installs nothing');
   assert.deepEqual(fs.readdirSync(path.join(root, 'data', 'extensions')), []);
 
@@ -99,6 +103,7 @@ test('it is shown before installing, installed at that commit, and works without
 
   const again = (await api('POST', '/api/app/extensions', { source: found.source })).body;
   assert.deepEqual([again.commit, again.installed.commit], [B, A]);
+  assert.deepEqual([again.touched.page, again.touches.page], [true, false], 'what the installed one touches, to compare');
   await api('POST', '/api/app/extensions', { source: again.source, commit: again.commit });
   assert.equal((await api('GET', `/api/boards/${id}/ext/saludo/hola`)).body.text, 'dos', 'the new code, not the one in memory');
   assert.equal((await api('GET', `/api/boards/${id}`)).body.board.cards.find((c) => c.id === card.id).hola, '1', 'what the cards had is kept');
@@ -315,6 +320,11 @@ test('a signature covers every file, and says when someone else publishes the ne
   assert.equal(signerOf(dir), key);
   fs.writeFileSync(path.join(dir, 'page.js'), '// uno\r\n// dos\r\n');
   assert.equal(signerOf(dir), key, 'git may change the line endings');
+  if (process.platform !== 'win32') {
+    fs.writeFileSync(path.join(dir, 'a\n1\nb'), '');
+    assert.throws(() => sign(dir, ana), /line break/);
+    fs.rmSync(path.join(dir, 'a\n1\nb'));
+  }
 
   assert.deepEqual([(await look()).key, (await look()).changed], [key, false]);
   assert.equal((await install()).status, 200);
@@ -343,4 +353,63 @@ test('without a signature, a repository that changes hands is noticed', async ()
   owner = 7;
   assert.equal((await look(`https://github.com/ana/manos/tree/${A}`)).source, 'https://github.com/ana/manos', 'the changes are not looked for in the reviewed commit');
   await api('DELETE', '/api/app/extensions/manos', {});
+});
+
+test('by default only what is in the catalog is installed, at the commit that was reviewed', async () => {
+  server.close();
+  fs.rmSync(path.join(root, 'data'), { recursive: true, force: true });
+  await start();
+  const others = async () => (await api('GET', '/api/extensions')).body.others;
+  assert.equal(await others(), false);
+  publish(A, { 'extension.json': extension('1'), 'extra/extension.json': { name: 'extra', version: '1' } });
+  publish(B, { 'extension.json': extension('2') });
+  head = B;
+  reviewed = [{ source: `https://github.com/ana/saludo/tree/${A}` }];
+
+  // Lo que no está no se descarga ni se lee, tampoco con el commit puesto ni de otra carpeta del mismo repositorio.
+  asked = [];
+  const folder = write(path.join(root, 'mia'), { 'extension.json': { name: 'mia', version: '1' } });
+  const zip = { name: 'x.zip', data: zipOf({ 'extension.json': { name: 'mia' } }).toString('base64') };
+  for (const body of [{ source: 'ana/otra' }, { source: 'ana/otra', commit: B }, { source: `https://github.com/ana/saludo/tree/${A}/extra` }, { source: folder }, { file: zip }]) {
+    const refused = await api('POST', '/api/app/extensions', body);
+    assert.deepEqual([refused.status, /only the reviewed/.test(refused.body.error)], [403, true], JSON.stringify(body).slice(0, 80));
+  }
+  assert.deepEqual([...new Set(asked)], [CATALOG]);
+
+  // La que está, en su commit, aunque haya otro después y se pida ese.
+  for (const source of ['ana/saludo', 'https://github.com/Ana/Saludo', `https://github.com/ana/saludo/tree/${B}`, 'https://github.com/ana/saludo/tree/main']) {
+    const { body: found } = await look(source);
+    assert.deepEqual([found.version, found.commit, found.reviewed], ['1', A, true], source);
+  }
+  assert.equal((await look('ana/saludo', B)).status, 409);
+  assert.equal((await look('ana/saludo', A)).status, 200);
+  assert.deepEqual([(await listed()).version, (await listed()).origin.reviewed, await others()], ['1', true, false], 'a reviewed one does not open the door to others');
+  assert.equal((await look('https://github.com/ana/saludo')).body.commit, A, 'nothing new until it is reviewed');
+  reviewed = [{ source: `https://github.com/ana/saludo/tree/${B}` }];
+  assert.deepEqual([(await look('ana/saludo')).body.commit, (await look('ana/saludo')).body.installed.commit], [B, A]);
+  reviewed = null;
+  assert.match((await look('ana/saludo')).body.error, /catalog of reviewed extensions cannot be read/);
+  reviewed = [];
+
+  // Con lo demás permitido, la rama o el commit que se pidan, y dice que no está revisado.
+  await api('PATCH', '/api/prefs', { prefs: { otherExtensions: true } });
+  assert.deepEqual([(await look(folder)).body.reviewed, (await look('ana/saludo')).body.reviewed], [undefined, undefined]);
+  reviewed = [{ source: `https://github.com/ana/saludo/tree/${A}` }];
+  assert.deepEqual([(await look('ana/saludo')).body.commit, (await look(`https://github.com/ana/saludo/tree/${B}`)).body.commit, (await look('https://github.com/ana/saludo/tree/main')).body.commit], [A, B, B]);
+  assert.equal((await look('ana/saludo', B)).status, 200);
+  assert.equal((await listed()).origin.reviewed, undefined);
+  reviewed = [];
+});
+
+test('whoever already had one that is not in the catalog can go on until they say otherwise', async () => {
+  server.close();
+  fs.rmSync(path.join(root, 'data'), { recursive: true, force: true });
+  write(path.join(root, 'data', 'extensions', 'amano'), { 'extension.json': { name: 'amano', version: '1' } });
+  await start();
+  const others = async () => (await api('GET', '/api/extensions')).body.others;
+  assert.equal(await others(), true);
+  await api('PATCH', '/api/prefs', { prefs: { otherExtensions: false } });
+  assert.equal(await others(), false);
+  assert.equal((await look(path.join(root, 'mia'))).status, 403);
+  assert.equal((await listed('amano')).version, '1', 'the ones that were there go on working');
 });

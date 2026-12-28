@@ -17,7 +17,7 @@ const { serveWeb } = require(path.join(__dirname, '..', 'a11y.js'));
 const CHROME = 'com.android.chrome';
 const BOOT_MS = 170000;
 // Desde que empieza el carril, y menos que su límite en prerelease.js: así da tiempo a apagar el teléfono.
-const ALL_MS = 7 * 60000;
+const ALL_MS = 10 * 60000;
 const SIZES = { móvil: 'wm size reset; wm density reset', tableta: 'wm size 1600x2560; wm density 320' };
 const exe = process.platform === 'win32' ? '.exe' : '';
 const abi = process.arch === 'arm64' ? 'arm64-v8a' : 'x86_64';

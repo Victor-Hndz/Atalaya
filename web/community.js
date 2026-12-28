@@ -20,7 +20,7 @@ const LIST = path.join(__dirname, 'community.json');
 const KEPT = ['name', 'version', 'author', 'license', 'atalaya', 'uses', 'roles', 'requires', 'programs', 'about'];
 
 // Lo que se puede comprobar sin una persona: que se explique en los dos idiomas, que diga de quién es y que se pueda leer entero.
-function problemsOf({ manifest, ready, origin }) {
+function problemsOf({ manifest, ready, origin, touches }) {
   const problems = [];
   const text = (value) => typeof value === 'string' && value.trim();
   for (const lang of ['es', 'en']) for (const part of ['title', 'text']) if (!text(manifest.about?.[lang]?.[part])) problems.push(`about.${lang}.${part} is missing`);
@@ -30,6 +30,9 @@ function problemsOf({ manifest, ready, origin }) {
   if (manifest.deprecated) problems.push('it is deprecated');
   if (bundled().includes(manifest.name)) problems.push('Atalaya already has an extension with that name');
   if (origin.private) problems.push('its repository is not public');
+  // Lo que hace y no declara, o no se puede seguir, tampoco lo puede contar su ficha.
+  for (const [kind, text] of [['programs', 'runs programs'], ['sites', 'connects to the internet'], ['folders', 'reads or writes files']]) if (touches[kind]?.undeclared.length) problems.push(`it ${text} and extension.json does not say so: ${touches[kind].undeclared.filter(Boolean).join(', ') || 'say which in "touches"'}`);
+  for (const name of touches.hidden) problems.push(`${name}: code that cannot be followed without running it`);
   for (const name of filesIn(ready)) {
     const file = path.join(ready, name);
     if (/(^|\/)node_modules\//.test(name)) { problems.push('it has node_modules: an extension has no dependencies'); break; }
@@ -44,9 +47,9 @@ function problemsOf({ manifest, ready, origin }) {
 
 async function look(installer, source, commit) {
   const found = await installer.download(source, commit);
-  const { manifest, origin, kind } = found;
+  const { manifest, origin, kind, touches } = found;
   const folder = /\/tree\/[^/]+(\/.+)$/.exec(origin.source)?.[1] ?? '';
-  const entry = { kind, source: `https://github.com/${origin.repo}/tree/${origin.commit}${folder}`, ...(origin.key && { key: origin.key }), ...Object.fromEntries(KEPT.filter((k) => manifest[k] !== undefined).map((k) => [k, manifest[k]])) };
+  const entry = { kind, source: `https://github.com/${origin.repo}/tree/${origin.commit}${folder}`, ...(origin.key && { key: origin.key }), ...Object.fromEntries(KEPT.filter((k) => manifest[k] !== undefined).map((k) => [k, manifest[k]])), touches };
   return { entry, problems: problemsOf(found) };
 }
 

@@ -81,11 +81,11 @@ scope: board
 - **Fields** are `- key: value` lines right under the heading (cards: `  - key: value`, two spaces). The first blank line ends the fields.
 - **Description:** after the fields and a blank line, lines indented two spaces. Epics also accept unindented text, but it cannot contain lines that start with `#`, `##` or `###`.
 - **Lists** are comma separated (`tags`, `dependsOn`, `owners`, catalog `types` and `validations`). `owners`: the first one is the main owner; a new card without an `owners` line gets the importing user as its only owner (and as creator if there is no `creator`), and an empty `- owners:` line keeps it without owners (the export writes it). `validations`: `[x] Name` done, `[ ] Name` pending.
-- **`blocked`:** the reason the card is blocked; empty or missing means not blocked.
+- **`blocked`:** the reason the card is blocked; empty or missing means not blocked. **`paused`:** the same, for a card that was left for now.
 - **Extension fields:** the text, list and number fields of the board's active extensions that are not `readOnly` (for example `project`, `branch`, `prs`) are written and read like core fields. Fields of extensions the board does not have are ignored on import.
 - **Not in Markdown:** extension fields of type `object` or `json`, `readOnly` fields (for example the column steps of `hours`), each extension's board data (`ext`: workday, linked PRs…), the active extensions and the package. For an exact copy use the JSON export: it has all of that, and importing it gives the same board.
 - **Sizes:** `id hours` pairs, comma separated.
-- **Card line:** `- [ ] T-12 Title`. The id is optional: a card without id is new and gets the next free id. The checkbox is informative only (`[x]` when the column has the `done` role); the column is the `###` heading the card is under, or its `column` line under `## Loose`.
+- **Card line:** `- [ ] T-12 Title`. The id is `T-` and up to 8 digits, and it is optional: a card without id is new and gets the next free id. The checkbox is informative only (`[x]` when the column has the `done` role); the column is the `###` heading the card is under, or its `column` line under `## Loose`.
 - **Card order:** the order of the lines inside a column. Cards that keep their current relative order keep their position.
 - **Epic heading:** `### E-3 Title`; without id it matches an epic with the same title or creates a new one. `completed` is computed by the server and ignored on import; `archived` is `yes` or `no`. Each `group:` line is `CODE Title`.
 - **Column heading:** `### Name`, with `- id:` to match an existing column; without id it matches a column with the same name or creates one. `role` must be unique in the board.
@@ -96,6 +96,6 @@ scope: board
 - Objects are matched by id (columns also by name, epics also by title). The `epic` of a card can be its title too, also of a new epic of the same file.
 - A field that is not written keeps its current value; on a new object it gets the default. An empty value (`- tags:`) clears a list.
 - Nothing is deleted by an import: catalogs and epic groups are merged, extra columns, epics and cards stay.
-- An object that fails the checks (unknown type or size, missing column, dependency or parent not found…) is listed in `ignore` with the reason, and the rest is still imported.
+- An object that fails the checks (unknown type or size, missing column, dependency or parent not found, inside more than 100 subtasks…) is listed in `ignore` with the reason, and the rest is still imported.
 - Exporting and importing back into the same board changes nothing; importing into a new board gives the same board (`test/import-export.test.js`).
 - The JSON export (`?format=json`) is the exact board; importing it uses the same merge, including `order` numbers.

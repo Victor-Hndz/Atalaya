@@ -33,7 +33,7 @@ async function run(args, env = {}) {
   if (what === 'start') boxes.get(id).state = 'running';
   if (what === 'stop') boxes.get(id).state = 'exited';
   if (what === 'cp') fs.writeFileSync(path.join(args[2], 'config.json'), '{}');
-  if (what === 'compose' && args.includes('up')) boxes.set(args[2], { id: args[2], state: 'running', name: env.ATALAYA_ENV, port: env.ATALAYA_PORT, test: env.ATALAYA_TEST });
+  if (what === 'compose' && args.includes('up')) boxes.set(args[2], { id: args[2], state: 'running', name: env.ATALAYA_ENV, port: env.ATALAYA_PORT, test: env.ATALAYA_TEST, zone: env.TZ });
   if (what === 'compose' && args.includes('down')) boxes.delete(args[2]);
   return '';
 }
@@ -60,6 +60,7 @@ beforeEach(() => { boxes = new Map(); calls = []; failure = ''; });
 test('each environment has its own container, volume and port, and says what it is', async () => {
   const first = await ext('POST', 'environments', { name: 'pruebas', test: true });
   assert.deepEqual([first.status, first.body.id, first.body.port, first.body.test], [200, 'atalaya-pruebas', 6442, true], '6441 is taken by another program');
+  assert.equal(boxes.get('atalaya-pruebas').zone, process.env.TZ || Intl.DateTimeFormat().resolvedOptions().timeZone);
   assert.match(calls.find((c) => c.includes(' up ')), /^compose -p atalaya-pruebas -f .+compose\.yaml up -d --build --wait$/);
   await ext('POST', 'environments/atalaya-pruebas/stop', {});
   const second = await ext('POST', 'environments', { name: 'trabajo' });
@@ -136,11 +137,11 @@ test('the key of an environment is read through Docker, and its page opens with 
   const dir = path.join(root, 'con-llave');
   const { ensureKey, HEADER } = require('../../app/key.js');
   const before = other;
-  other = await serve('con-llave', { container: 'atalaya-cerrado', key: ensureKey(dir) });
   let key = 'x'.repeat(43);
   const locked = createEnvironments({ ...services.docker, run: async (args, env) => (args[0] === 'exec' ? (calls.push(args.join(' ')), `${key}\n`) : run(args, env)) });
   try {
     await locked.create({ name: 'cerrado' });
+    other = await serve('con-llave', { container: 'atalaya-cerrado', key: ensureKey(dir), publicPort: Number(boxes.get('atalaya-cerrado').port) });
     assert.deepEqual((await locked.list())[0].boards, [], 'a key that is not the one of that environment is never sent');
     key = ensureKey(dir);
     assert.equal((await locked.list())[0].boards.length, 1, 'read again');

@@ -19,12 +19,21 @@
     }
   },
   "programs": ["az"],
+  "touches": {
+    "sites": ["dev.azure.com", "visualstudio.com"],
+    "folders": { "es": "la suya, en tus datos de Atalaya, donde guarda lo que lee de Azure", "en": "its own, in your Atalaya data, where it keeps what it reads from Azure" }
+  },
   "settings": {
     "organization": { "type": "text", "label": { "es": "Organización", "en": "Organization" }, "placeholder": "https://dev.azure.com/…" },
     "projects": {
       "type": "list",
       "label": { "es": "Proyectos", "en": "Projects" },
-      "help": { "es": "Donde busca «Buscar en Azure».", "en": "Where \"Search Azure\" looks." }
+      "help": { "es": "Donde busca «Buscar en Azure». En un tablero compartido, los únicos que se leen.", "en": "Where \"Search Azure\" looks. On a shared board, the only ones that are read." }
+    },
+    "onlyMe": {
+      "type": "boolean", "private": true,
+      "label": { "es": "Solo para mí", "en": "Only for me" },
+      "help": { "es": "En un tablero compartido, lo que lee lo ves tú: no enlaza, mueve ni bloquea tarjetas. Cada persona elige en su equipo.", "en": "On a shared board, you see what it reads: it does not link, move or block cards. Each person chooses on their computer." }
     },
     "user": {
       "type": "text", "private": true,

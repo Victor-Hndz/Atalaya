@@ -36,7 +36,7 @@
       { "id": "T-5", "title": "Logotipo", "column": "done", "order": 1, "type": "mejora", "creator": "luis", "owners": ["luis"], "version": 1 },
       { "id": "T-6", "title": "Validar el correo electrónico", "column": "doing", "order": 2, "priority": "high", "type": "error", "size": "S", "estimateH": 3, "epic": "E-1", "group": "FORM", "creator": "demo", "owners": ["demo"], "version": 1 },
       { "id": "T-7", "title": "Texto del correo de bienvenida", "column": "todo", "order": 3, "type": "tarea", "epic": "E-1", "group": "MAIL", "parent": "T-8", "creator": "demo", "owners": ["luis"], "version": 1 },
-      { "id": "T-8", "title": "Enviar correo de bienvenida", "column": "todo", "order": 4, "type": "tarea", "size": "L", "estimateH": 24, "epic": "E-1", "group": "MAIL", "creator": "demo", "owners": ["demo"], "version": 1 },
+      { "id": "T-8", "title": "Enviar correo de bienvenida", "column": "todo", "order": 4, "type": "tarea", "size": "L", "estimateH": 24, "epic": "E-1", "group": "MAIL", "paused": "Lo dejamos para después de la beta", "creator": "demo", "owners": ["demo"], "version": 1 },
       { "id": "T-9", "title": "Invitar a los probadores", "column": "done", "order": 2, "type": "tarea", "epic": "E-3", "creator": "demo", "owners": ["eva"], "version": 1 },
       { "id": "T-10", "title": "Recoger opiniones", "column": "done", "order": 3, "type": "tarea", "epic": "E-3", "creator": "eva", "owners": ["eva", "demo"], "version": 1 },
       { "id": "T-11", "title": "Revisar textos legales", "column": "review", "order": 2, "type": "tarea", "size": "S", "estimateH": 2, "creator": "luis", "owners": [], "version": 1 }

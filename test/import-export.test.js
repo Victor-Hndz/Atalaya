@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createServer } = require('../core/server.js');
+const { mergeImport, newBoard, parseImport } = require('../core/rules.js');
 
 let dataDir;
 let server;
@@ -44,7 +45,7 @@ before(async () => {
   const e2 = (await api('POST', `${b}/epics`, { title: 'Aparcada' })).body.epic.id;
   const t1 = (await api('POST', `${b}/cards`, { title: 'Formulario', epic: e1, group: 'API', type: 'feature', size: 'XL', priority: 'high', tags: ['web', 'móvil'], owners: ['luis', 'ana'],
     description: 'Hacer el formulario.\n\n- priority: low\n  con sangría\n\nFin.' })).body.card.id;
-  const t2 = (await api('POST', `${b}/cards`, { title: 'Validar', parent: t1, dependsOn: [t1], estimateH: 1.5, column: 'doing' })).body.card.id;
+  const t2 = (await api('POST', `${b}/cards`, { title: 'Validar', parent: t1, dependsOn: [t1], estimateH: 1.5, column: 'doing', paused: 'después de la beta: en enero' })).body.card.id;
   await api('PATCH', `${b}/cards/${t2}`, { validations: [{ name: 'Tests', ok: true }, { name: 'Docs', ok: false }] });
   const t3 = (await api('POST', `${b}/cards`, { title: 'Primera en Pendiente', column: 'todo', epic: e2 })).body.card.id;
   // Un orden fraccionario: la ida y vuelta conserva la secuencia, no el número.
@@ -209,6 +210,39 @@ test('a new imported card without owners gets the importing user as creator and 
 
 test('a card without owners is exported with an empty owners line, so it comes back without owners', async () => {
   assert.match((await exportOf('format=md')).content, /\n- \[x\] T-4 Hecha\n  - column: done\n  - owners:\n/);
+});
+
+test('a file from someone else: an id too long would repeat the next ones, what is broken is said, and the extensions it turns on are shown with their settings', async () => {
+  const bring = (board) => api('POST', '/api/boards', { content: JSON.stringify({ title: 'De otro', columns: [{ id: 'a', name: 'A', role: 'doing' }, { id: 'b', name: 'B', role: 'done' }], ...board }), apply: true });
+  const long = (await bring({ epics: [{ id: 'E-99999999999999999999', title: 'x' }], cards: [{ id: 'T-99999999999999999999', title: 'x', column: 'a' }, { id: 'T-7', title: 'y', column: 'a' }] })).body;
+  assert.deepEqual([long.plan.ignore.map((x) => x.id), long.board.next], [['E-99999999999999999999', 'T-99999999999999999999'], { T: 8, E: 1 }]);
+  const ids = [];
+  for (const title of ['una', 'dos']) ids.push((await api('POST', `/api/boards/${long.board.id}/cards`, { title })).body.card.id);
+  assert.deepEqual(ids, ['T-8', 'T-9']);
+  for (const bad of [{ cards: [null] }, { epics: [5] }, { columns: [null] }]) assert.equal((await bring(bad)).status, 400);
+  const { plan, board } = (await bring({ extensions: { hours: {}, github: { repo: 'otro/repo' } }, cards: [{ id: 'T-1', title: 'x', column: 'a', steps: 5 }, { id: 'T-2', title: 'y', column: 'a', steps: [] }] })).body;
+  assert.deepEqual(plan.create.filter((x) => x.kind === 'extension'), [{ kind: 'extension', id: 'hours', title: 'hours', settings: {} }, { kind: 'extension', id: 'github', title: 'github', settings: { repo: 'otro/repo' } }]);
+  assert.deepEqual([plan.ignore.map((x) => x.reason), board.cards.map((c) => c.id)], [['steps must be a list'], ['T-2']]);
+  assert.equal((await api('GET', '/%E0')).status, 400);
+});
+
+test('a file made on purpose to keep Atalaya busy is answered at once: subtasks in a loop, too many levels, thousands of cards or of spaces', () => {
+  const plan = (text) => {
+    // Tiempo de procesador: en el CI, un equipo que se queda parado un rato no cuenta.
+    const started = process.cpuUsage();
+    const { plan: found, next } = mergeImport(newBoard('x', 'es'), parseImport(`# x\n\n${text}`), 'ana');
+    const { user, system } = process.cpuUsage(started);
+    assert.ok(user + system < 10e6, text.slice(0, 80));
+    return { ignored: found.ignore.filter((x) => x.kind === 'card').map((x) => x.id), next };
+  };
+  const cards = (n, line) => `## Columns\n\n### A\n- id: a\n\n${Array.from({ length: n }, (_, i) => `- [ ] T-${i + 1} x${line(i + 1)}`).join('\n')}\n`;
+  const parents = ['T-2', 'T-3', 'T-2', ''];
+  assert.deepEqual(plan(cards(4, (n) => `\n  - parent: ${parents[n - 1]}`)).ignored, ['T-1', 'T-2', 'T-3']);
+  assert.deepEqual(plan(cards(150, (n) => (n > 1 ? `\n  - parent: T-${n - 1}` : ''))).ignored.length, 49, 'one hundred levels are enough for anyone');
+  assert.equal(plan(cards(5000, () => '')).ignored.length, 0);
+  assert.equal(plan(cards(5000, (n) => `\n  - dependsOn: T-${n + 1}`)).ignored.length, 5000, 'the last one depends on nothing, and it falls one by one');
+  const { people } = plan(`## People\n- a: Ana${' '.repeat(200000)}B #AABBCC\n- b: Luis Gil#112233\n- c: #445566\n- d: Eva\n`).next;
+  assert.deepEqual([people.a.color, people.b, people.c, people.d.name], ['#AABBCC', { name: 'Luis Gil', color: '#112233' }, { name: 'c', color: '#445566' }, 'Eva']);
 });
 
 test('a new board needs columns and a broken file is refused', async () => {

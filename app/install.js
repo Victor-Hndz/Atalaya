@@ -8,9 +8,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const { extract: untar, rename } = require('./update.js');
-const { filesIn, fingerprint, signerOf } = require('./sign.js');
+const { fingerprint, signerOf } = require('./sign.js');
+const { touchesOf } = require('./touches.js');
+const { repository } = require('../package.json');
 
 const MAX_MB = 20;
+// Las extensiones de otras personas que alguien ha revisado, cada una en un commit: el fichero que enseña la web, tal como está en main.
+const CATALOG = `${String(repository?.url).replace('https://github.com/', 'https://raw.githubusercontent.com/')}/main/web/community.json`;
 const NAME = /^[a-z][a-z0-9-]{1,40}$/;
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 
@@ -92,6 +96,19 @@ function createInstaller({ dataDir, request = fetch, gh = runGh, extract = untar
     }
     return Buffer.concat(chunks);
   };
+  // El commit revisado de lo que hay en esa dirección, o '' si no está en el catálogo. Una carpeta o un .zip nunca están.
+  async function reviewed(source) {
+    const at = parseSource(source);
+    if (at.file) return '';
+    const same = (entry) => entry.repo?.toLowerCase() === at.repo?.toLowerCase() && entry.folder === at.folder;
+    try {
+      const list = JSON.parse(String(await get(CATALOG, 'application/json')));
+      return list.map((entry) => parseSource(entry.source)).find(same)?.ref ?? '';
+    } catch {
+      throw fail('the catalog of reviewed extensions cannot be read now: check the connection and try again', 502);
+    }
+  }
+
   const clean = () => fs.rmSync(staging, { recursive: true, force: true });
 
   // De GitHub: lo público, sin sesión; si no lo enseña, se prueba con la de «gh». Sin commit, el último de la rama.
@@ -133,8 +150,8 @@ function createInstaller({ dataDir, request = fetch, gh = runGh, extract = untar
   }
 
   // Deja la extensión o el paquete en una carpeta aparte, sin ejecutar nada suyo. commit: lo que el usuario ya ha visto. file: un .zip
-  // elegido en la página, {name, data} con su contenido en base64: el navegador no dice en qué carpeta está.
-  async function download(source, commit, file) {
+  // elegido en la página, {name, data} con su contenido en base64: el navegador no dice en qué carpeta está. checked: el commit revisado.
+  async function download(source, commit, file, checked = '') {
     if (file && !(typeof file.name === 'string' && typeof file.data === 'string')) throw fail('invalid file');
     const upload = path.join(staging, 'upload.zip');
     const at = file ? { file: upload } : parseSource(source);
@@ -162,10 +179,11 @@ function createInstaller({ dataDir, request = fetch, gh = runGh, extract = untar
       origin.commit = fingerprint(ready);
       if (commit && commit !== origin.commit) throw fail('it has changed since you looked at it: look at it again', 409);
     }
+    if (checked && origin.commit === checked) origin.reviewed = true;
     const key = signerOf(ready);
     if (key) origin.key = key;
     fs.writeFileSync(path.join(ready, '.origin.json'), `${JSON.stringify(origin, null, 2)}\n`);
-    return { kind, manifest, ready, origin, runs: filesIn(ready).some((name) => /(^|\/)server\.js$/.test(name)) };
+    return { kind, manifest, ready, origin, touches: touchesOf(ready) };
   }
 
   // Pone lo descargado en su sitio y lo carga; si no arranca, vuelve lo que había.
@@ -187,9 +205,9 @@ function createInstaller({ dataDir, request = fetch, gh = runGh, extract = untar
     }
   }
 
-  return { dirs, download, place, clean, remove: (kind, name) => fs.rmSync(path.join(dirs[kind], name), { recursive: true, force: true }) };
+  return { dirs, reviewed, download, place, clean, remove: (kind, name) => fs.rmSync(path.join(dirs[kind], name), { recursive: true, force: true }) };
 }
 
 const readOrigin = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir, '.origin.json'), 'utf8')); } catch { return null; } };
 
-module.exports = { createInstaller, parseSource, readOrigin, isPrivate, NAME };
+module.exports = { CATALOG, createInstaller, parseSource, readOrigin, isPrivate, NAME };

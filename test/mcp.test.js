@@ -80,6 +80,8 @@ test('tools/list has every tool with a JSON input schema', async () => {
     assert.ok(t.description, t.name);
   }
   assert.deepEqual(tools.find((t) => t.name === 'update_card').inputSchema.required, ['board', 'card', 'version']);
+  // La IA lo lee entero en cada conversación. Si pasa de aquí, que sea por algo que lo valga.
+  assert.ok(JSON.stringify(tools).length < 17000, `${JSON.stringify(tools).length} characters`);
 });
 
 test('a card is created, found, moved to a position and edited with its version', async () => {
@@ -121,6 +123,18 @@ test('an old version comes back as an error with the current version', async () 
   assert.ok(!(await call('delete_card', { board: boardId, card: card.id, version: 2 })).isError);
 });
 
+test('an id that would go up the address is refused: deleting the card ".." is not deleting the board', async () => {
+  // El último tablero no se puede borrar de ninguna forma: aquí hay dos.
+  const other = (await call('save_board', { title: 'Otro' })).data.board.id;
+  for (const id of ['..', '.', '']) {
+    for (const [tool, args] of [['delete_card', { board: other, card: id, version: 1 }], ['delete_epic', { board: other, epic: id, version: 1 }], ['delete_column', { board: other, column: id, version: 1 }], ['get_board', { board: id }]]) {
+      assert.ok((await call(tool, args)).isError, `${tool} ${id}`);
+    }
+  }
+  assert.ok(!(await call('get_board', { board: other })).isError);
+  await fetch(`${base}/api/boards/${other}`, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: '{}' });
+});
+
 test('an epic is changed and deleted with its version, like a card', async () => {
   const { epic } = (await call('save_epic', { board: boardId, title: 'Con versión' })).data;
   assert.match((await call('save_epic', { board: boardId, epic: epic.id, title: 'Sin versión' })).text, /version/);
@@ -140,6 +154,10 @@ test('a card is blocked with a reason, found by it and unblocked', async () => {
   await call('update_card', { board: boardId, card: card.id, version: blocked.version, blocked: '' });
   assert.deepEqual((await call('search_cards', { board: boardId, blocked: true })).data.cards, []);
   assert.ok((await call('search_cards', { board: boardId, blocked: false })).data.cards.every((c) => !('blocked' in c)));
+  const now = (await call('get_card', { board: boardId, card: card.id })).data.card;
+  await call('update_card', { board: boardId, card: card.id, version: now.version, paused: 'después de la beta' });
+  assert.deepEqual((await call('search_cards', { board: boardId, paused: true })).data.cards.map((c) => [c.id, c.paused]), [[card.id, 'después de la beta']]);
+  assert.ok((await call('search_cards', { board: boardId, paused: false })).data.cards.every((c) => c.id !== card.id && !('paused' in c)));
 });
 
 test('an argument the tool does not know is refused instead of being lost', async () => {
@@ -214,10 +232,12 @@ test('the tools of the extensions are listed when a board uses them and call the
   assert.deepEqual(summary.inputSchema.required, ['board']);
   assert.ok(tools.find((t) => t.name === 'azure_prs_unlink').inputSchema.required.includes('key'));
   const readOnly = tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name).sort();
-  assert.deepEqual(readOnly, ['azure_prs_list', 'azure_search', 'export_markdown', 'get_board', 'get_card', 'github_status', 'history', 'hours_summary', 'list_boards', 'search_cards']);
+  assert.deepEqual(readOnly, ['azure_prs_list', 'azure_search', 'board_recap', 'export_markdown', 'get_board', 'get_card', 'github_status', 'history', 'hours_summary', 'list_boards', 'search_cards']);
   await fetch(`${base}/api/boards/${boardId}/extensions`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ hours: {} }) });
   const workday = (await call('hours_set_workday', { board: boardId, holidays: [{ date: '2026-12-25', reason: 'Navidad' }] })).data.workday;
   assert.deepEqual(workday.holidays, [{ date: '2026-12-25', reason: 'Navidad' }]);
+  const recap = (await call('board_recap', { board: boardId, from: '2000-01-01', to: '2099-01-01' })).data;
+  assert.ok(recap.created > 0 && recap.cards.every((c) => c.id && c.to) && recap.extensions.hours, 'with the hours of the extension');
   const result = (await call('hours_summary', { board: boardId, from: '2026-12-01', to: '2026-12-02' })).data;
   assert.deepEqual([result.from, result.to], ['2026-12-01', '2026-12-02']);
   const off = await call('azure_prs_unlink', { board: boardId, key: 'PR-1' });

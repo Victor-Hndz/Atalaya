@@ -10,6 +10,10 @@
       search: 'Buscar en Azure', searchHint: 'Mis PRs activas y mis work items abiertos, en solo lectura', searchLead: 'Mis PRs activas (creador o revisor) y mis work items abiertos en {0}, leídos de Azure DevOps en solo lectura. Nada se escribe en Azure.',
       searchAgain: '↻ Buscar de nuevo', target: 'Enlazar a', pickCard: 'Elige una tarjeta…', linkTo: 'Enlazar', createCard: 'Crear tarjeta', creator: 'creador', reviewer: 'revisor',
       inCards: 'Ya en {0}', noPrs: 'Sin PRs activas.', noItems: 'Sin work items abiertos.', workItems: 'Work items', user: 'Como {0}', linkedTo: '{0} enlazado a {1}', created: 'Tarjeta {0} creada', pickFirst: 'Elige antes la tarjeta en «Enlazar a».',
+      needsProjects: 'Como este tablero se comparte, no se lee nada de Azure hasta que elijas los proyectos en los ajustes de Azure DevOps, en «Extensiones»: se lee con tu sesión lo que enlace cualquiera del tablero.', waiting: 'faltan los proyectos',
+      sharing: 'Azure DevOps no tiene proyectos en sus ajustes: mientras compartas el tablero no leerá nada, hasta que los elijas.',
+      noAccess: 'No se puede leer con tu sesión de Azure: no tienes acceso o no la has iniciado.',
+      gone: 'PR abandonada', clash: 'tiene conflictos', policy: 'falla una política', deploy: 'falló un despliegue',
       linkedPr: 'enlazada', draftPr: 'borrador',
     },
     en: {
@@ -20,11 +24,17 @@
       search: 'Search Azure', searchHint: 'My active PRs and my open work items, read only', searchLead: 'My active PRs (creator or reviewer) and my open work items in {0}, read from Azure DevOps read only. Nothing is written to Azure.',
       searchAgain: '↻ Search again', target: 'Link to', pickCard: 'Pick a card…', linkTo: 'Link', createCard: 'Create card', creator: 'creator', reviewer: 'reviewer',
       inCards: 'Already in {0}', noPrs: 'No active PRs.', noItems: 'No open work items.', workItems: 'Work items', user: 'As {0}', linkedTo: '{0} linked to {1}', created: 'Card {0} created', pickFirst: 'Pick the card in "Link to" first.',
+      needsProjects: 'As this board is shared, nothing is read from Azure until you choose the projects in the settings of Azure DevOps, in "Extensions": whatever anyone on the board links is read with your session.', waiting: 'projects missing',
+      sharing: 'Azure DevOps has no projects in its settings: while you share the board it will read nothing until you choose them.',
+      noAccess: 'It cannot be read with your Azure session: you have no access or have not signed in.',
+      gone: 'PR abandoned', clash: 'has conflicts', policy: 'a policy fails', deploy: 'a deployment failed',
       linkedPr: 'linked', draftPr: 'draft',
     },
   };
   const tx = (ctx, key, ...args) => (TEXTS[ctx.lang]?.[key] ?? TEXTS.en[key]).replace(/\{(\d)\}/g, (_, i) => args[i] ?? '');
   const STATUS = { active: 'info', completed: 'ok', abandoned: 'bad' };
+  // Los motivos de bloqueo que escribe server.js.
+  const PROBLEMS = { 'PR abandoned': 'gone', 'merge conflicts': 'clash', 'a policy fails': 'policy', 'a deployment failed': 'deploy' };
   const POLICY = { approved: 'ok', rejected: 'bad', running: 'info', queued: 'warn' };
 
   function prPanel(ctx, pr) {
@@ -57,9 +67,10 @@
     const cards = ctx.el('div', 'row');
     cards.append(ctx.el('small', 'muted', tx(ctx, 'cards', own.length)), ...own.map((c) => ctx.button(`${c.id} · ${ctx.board.columns.find((x) => x.id === c.column)?.name ?? c.column}`, () => ctx.openCard(c.id), 'chip')));
     node.append(cards);
-    if (pr.error) node.append(ctx.el('div', 'subline', tx(ctx, 'error', pr.error)));
+    if (pr.error && !pr.title) node.append(ctx.el('p', 'note tone-warn', tx(ctx, 'noAccess')));
+    if (pr.error) node.append(ctx.el('div', 'subline', tx(ctx, 'error', ctx.errorText(pr.error))));
     const foot = ctx.el('div', 'subline');
-    const read = ctx.view.syncedAt?.[pr.key];
+    const read = pr.syncedAt;
     foot.append(ctx.el('span', '', read ? tx(ctx, 'read', new Date(read).toLocaleString(ctx.lang)) : tx(ctx, 'unread')), ctx.el('span', 'spacer'), ctx.button(tx(ctx, 'unlink'), async () => {
       if (await ctx.ask({ title: tx(ctx, 'unlink'), text: tx(ctx, 'confirm', pr.key), ok: tx(ctx, 'unlink'), danger: true })) ctx.run(ctx.api('DELETE', ctx.url(`prs/${encodeURIComponent(pr.key)}`)));
     }, 'ghost danger'));
@@ -76,9 +87,10 @@
 
   function fill(ctx) {
     const syncing = Boolean(ctx.view.syncing);
-    const prs = ctx.data.prs ?? [];
+    const prs = ctx.view.prs ?? [];
     open.status.replaceChildren(...(syncing ? [ctx.el('span', 'spin', '↻'), ` ${tx(ctx, 'syncing')}`] : []));
-    open.sync.disabled = syncing;
+    open.sync.disabled = open.link.disabled = syncing || Boolean(ctx.view.needsProjects);
+    open.note.hidden = !ctx.view.needsProjects;
     open.list.replaceChildren(...(prs.length ? prs.map((pr) => prPanel(ctx, pr)) : [ctx.el('p', 'muted', tx(ctx, 'none'))]));
   }
 
@@ -99,7 +111,8 @@
       setTimeout(ctx.refresh, 300);
     });
     const status = ctx.el('span', 'muted');
-    form.append(...inputs, Object.assign(ctx.el('button', 'primary', tx(ctx, 'link')), { type: 'submit' }), sync, status);
+    const link = Object.assign(ctx.el('button', 'primary', tx(ctx, 'link')), { type: 'submit' });
+    form.append(...inputs, link, sync, status);
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const [number, project, repo] = inputs.map((i) => i.value.trim());
@@ -108,9 +121,9 @@
         for (const input of inputs) input.value = '';
       }));
     });
-    open = { list: ctx.el('div', 'panels'), status, sync };
+    open = { list: ctx.el('div', 'panels'), note: ctx.el('p', 'note tone-warn', tx(ctx, 'needsProjects')), status, sync, link };
     fill(ctx);
-    ctx.openView(tx(ctx, 'prs'), ctx.el('p', 'muted', tx(ctx, 'lead')), form, open.list);
+    ctx.openView(tx(ctx, 'prs'), ctx.el('p', 'muted', tx(ctx, 'lead')), open.note, form, open.list);
   }
 
   // Buscar en Azure: el resultado se guarda aquí y se repinta tras enlazar o crear, sin volver a leer de Azure; ctx se
@@ -221,18 +234,21 @@
     errors: { es: [
       [/^give pr or workItem$/, 'elige una pull request o un work item'], [/^set the organization and the projects of azure-prs .+$/, 'faltan la organización y los proyectos en los ajustes de la extensión Azure DevOps'],
       [/^az has no session: (.+)$/, '«az» no tiene la sesión iniciada: usa «az login» ($1)'], [/^az did not return JSON$/, '«az» ha contestado algo que no se entiende: prueba a actualizarlo'],
+      [/^the pattern takes too long: (.+)$/, 'un patrón de los ajustes de Azure DevOps tarda demasiado y se ha parado: cámbialo ($1)'],
       [/^az dropped characters while writing: .+$/, '«az» ha perdido caracteres al escribir: la respuesta tiene letras que su consola no admite'],
       [/^(\S+) is already linked from (.+)$/, '$1 ya está enlazada desde $2'], [/^(\S+) is already linked to (.+)$/, '$1 ya está enlazado con $2'], [/^(\S+) is not linked: link it first$/, '$1 no está enlazada: enlázala antes'],
+      [/^this board is shared: choose the projects of azure-prs .+$/, 'este tablero se comparte: elige antes los proyectos en los ajustes de la extensión Azure DevOps'],
+      [/^its project is not one of those in the settings of the board$/, 'su proyecto no está entre los de los ajustes de la extensión en este tablero compartido: añádelo ahí si quieres que se lea'],
       [/^PR not linked: (.+)$/, 'la pull request $1 no está enlazada'], [/^work item not linked: (.+)$/, 'el work item $1 no está enlazado'], [/^not allowed in the user, projects or doneStates: (.+)$/, 'hay caracteres que no se admiten en la configuración: $1'],
     ] },
     detail(card, ctx) {
-      const items = (card.workItems ?? []).map((key) => ctx.data.workItems?.find((w) => w.key === key) ?? { key });
+      const items = (card.workItems ?? []).map((key) => ctx.view.workItems?.find((w) => w.key === key) ?? { key });
       if (!items.length) return null;
       const node = ctx.el('div', 'stack');
       const list = ctx.el('ul', 'list');
       for (const item of items) {
         const row = ctx.el('li', 'row');
-        row.append(ctx.el('b', '', item.key), ctx.el('span', '', [item.type, item.title, item.state].filter(Boolean).join(' · ')), ctx.el('span', 'spacer'));
+        row.append(ctx.el('b', '', item.key), ctx.el('span', '', [item.type, item.title, item.state].filter(Boolean).join(' · ') || (item.error ? tx(ctx, 'noAccess') : '')), ctx.el('span', 'spacer'));
         if (/^https:/.test(item.url)) row.append(Object.assign(ctx.el('a', '', tx(ctx, 'open')), { href: item.url, target: '_blank', rel: 'noopener noreferrer' }));
         list.append(row);
       }
@@ -241,25 +257,33 @@
     },
     badges(card, ctx) {
       const items = (card.prs ?? []).map((key) => {
-        const pr = ctx.data.prs?.find((p) => p.key === key);
-        return { text: key, title: pr ? `${pr.title} · ${tx(ctx, pr.status || 'unread')}${pr.error ? ` · ${pr.error}` : ''}` : key, tone: pr?.error ? 'bad' : STATUS[pr?.status] ?? '' };
+        const pr = ctx.view.prs?.find((p) => p.key === key);
+        return { text: key, title: pr ? `${pr.title || key} · ${tx(ctx, pr.status || 'unread')}${pr.error ? ` · ${ctx.errorText(pr.error)}` : ''}` : key, tone: pr?.error ? 'bad' : STATUS[pr?.status] ?? '' };
       });
       for (const key of card.workItems ?? []) {
-        const item = ctx.data.workItems?.find((w) => w.key === key);
-        items.push({ text: key, title: item ? [item.type, item.title, item.state].filter(Boolean).join(' · ') : key, tone: 'accent' });
+        const item = ctx.view.workItems?.find((w) => w.key === key);
+        items.push({ text: key, title: [item?.type, item?.title, item?.state].filter(Boolean).join(' · ') || key, tone: 'accent' });
       }
       const pushed = ctx.view.pushed?.[card.id];
       if (pushed) items.push({ text: pushed === 'yes' ? '⇡' : '●', title: tx(ctx, pushed === 'yes' ? 'pushed' : 'notPushed'), tone: pushed === 'yes' ? 'ok' : 'accent' });
       return items;
     },
-    filters: (ctx) => [{ id: 'pr', label: tx(ctx, 'filter'), options: (ctx.data.prs ?? []).map((p) => [p.key, `${p.key} ${p.title ?? ''}`.trim()]), match: (card, value) => (card.prs ?? []).includes(value) }],
+    blocked(text, ctx) {
+      const [, key, code] = /^\[(PR-\d+)\] (.+)$/.exec(text) ?? [];
+      if (!key || !Object.hasOwn(PROBLEMS, code)) return '';
+      const pr = ctx.view.prs?.find((p) => p.key === key);
+      const names = !pr ? [] : code === 'a policy fails' ? pr.policies.filter((p) => p.blocking && p.status === 'rejected').map((p) => p.name) : code === 'a deployment failed' ? pr.failed : [];
+      return `[${key}] ${tx(ctx, PROBLEMS[code])}${names.length ? `: ${names.join(', ')}` : ''}`;
+    },
+    sharing: (ctx) => (ctx.config.projects?.length ? '' : tx(ctx, 'sharing')),
+    filters: (ctx) => [{ id: 'pr', label: tx(ctx, 'filter'), options: (ctx.view.prs ?? []).map((p) => [p.key, `${p.key} ${p.title ?? ''}`.trim()]), match: (card, value) => (card.prs ?? []).includes(value) }],
     header(ctx) {
       if (open?.list.isConnected) fill(ctx);
       if (ctx.view.syncing && !poll) poll = setTimeout(() => { poll = null; ctx.refresh(); }, 3000);
-      const count = ctx.data.prs?.length ?? 0;
+      const count = ctx.view.prs?.length ?? 0;
       const node = ctx.button('', () => openPrs(ctx));
       node.title = tx(ctx, 'prsHint');
-      node.append(ctx.el('span', ctx.view.syncing ? 'spin' : '', '↻'), ` ${tx(ctx, 'prs')}${count ? ` · ${count}` : ''}`);
+      node.append(ctx.el('span', ctx.view.syncing ? 'spin' : '', '↻'), ` ${tx(ctx, 'prs')}${count ? ` · ${count}` : ''}${ctx.view.needsProjects ? ` · ${tx(ctx, 'waiting')}` : ''}`);
       if (found?.list.isConnected) {
         found.ctx = ctx;
         paintSearch();

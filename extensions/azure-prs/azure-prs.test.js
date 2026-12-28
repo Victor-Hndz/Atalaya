@@ -116,6 +116,18 @@ test('the tag pattern is configurable', async () => {
   assert.ok(calls.some((l) => l.includes('filterContains=%2FWeb.App%2F')));
 });
 
+test('a pattern made slow on purpose in the settings of a board is stopped, and not tried again', async () => {
+  const builds = [{ id: 9, sourceBranch: `refs/tags/${'a'.repeat(60)}!`, status: 'completed', result: 'succeeded', sourceVersion: 'c9', finishTime: '2026-12-03T10:00:00Z' }];
+  const long = [`/${REPO}.${'a'.repeat(60)}!/x`];
+  const started = Date.now();
+  await assert.rejects(prs.syncPr({ key: 'PR-1', number: 1 }, recorded({ builds }), { tagPattern: '^refs/tags/(a+)+$' }), /the pattern takes too long/);
+  assert.throws(() => prs.piecesOf(long, REPO, '(a+)+$'), /the pattern takes too long/);
+  const again = Date.now();
+  for (let i = 0; i < 20; i++) assert.throws(() => prs.piecesOf(long, REPO, '(a+)+$'), /the pattern takes too long/);
+  assert.ok(Date.now() - again < 1000 && Date.now() - started < 20000);
+  assert.throws(() => prs.piecesOf([`/${REPO}.A/x`], REPO, '('), /Invalid regular expression/);
+});
+
 test('deployedIn needs every piece in that environment', () => {
   const pr = { pieces: ['A', 'B'], deployments: [{ piece: 'A', env: 'prod', result: 'succeeded' }, { piece: 'B', env: 'test', result: 'succeeded' }] };
   assert.equal(prs.deployedIn(pr, 'prod'), false);
@@ -140,12 +152,13 @@ async function newBoard() {
   assert.equal((await call('PUT', `/api/boards/${id}/extensions`, { git: {}, 'azure-prs': { production: 'prod' } })).status, 200);
   const url = (rest = '') => `/api/boards/${id}${rest}`;
   const board = async () => (await call('GET', url())).body;
+  const view = async () => (await board()).views['azure-prs'];
   const card = async (cardId) => (await board()).board.cards.find((c) => c.id === cardId);
   const columnOf = async (cardId) => {
     const b = (await board()).board;
     return b.columns.find((c) => c.id === b.cards.find((x) => x.id === cardId).column).role;
   };
-  return { id, url, board, card, columnOf };
+  return { id, url, board, view, card, columnOf };
 }
 
 before(async () => {
@@ -221,10 +234,11 @@ test('the PR blocks its cards for conflicts, policies or a failed deployment, an
   assert.equal((await b.card(manual.id)).blocked, 'waiting for the OK in production');
   az = recorded({ status: 'active', policies: [{ status: 'rejected', configuration: { isBlocking: true, type: { displayName: 'Build' } } }] });
   await call('POST', b.url('/ext/azure-prs/sync'));
-  assert.equal((await b.card(a.id)).blocked, '[PR-1] policy "Build" fails');
+  assert.equal((await b.card(a.id)).blocked, '[PR-1] a policy fails');
   az = recorded({ builds: BUILDS.slice(1, 2) });
   await call('POST', b.url('/ext/azure-prs/sync'));
-  assert.equal((await b.card(a.id)).blocked, '[PR-1] deployment test-Web.App-11.0.9 failed');
+  assert.equal((await b.card(a.id)).blocked, '[PR-1] a deployment failed');
+  assert.deepEqual((await b.view()).prs[0].failed, ['test-Web.App-11.0.9'], 'which one is only in the view');
   az = recorded({ builds: [{ ...BUILDS[1], id: 7, sourceBranch: 'refs/tags/test-Web.App-11.0.10', result: 'succeeded', finishTime: '2026-12-03T11:00:00Z' }] });
   await call('POST', b.url('/ext/azure-prs/sync'));
   assert.equal((await b.card(a.id)).blocked, '');
@@ -269,23 +283,19 @@ test('pushed commits: looked up in the PRs and in the remote branch of the card;
   assert.equal(calls.filter((l) => l.includes('features%2Fx')).length, 0);
 });
 
-test('the read time is in the view right after each read, and saved with the PR when the read changed something', async () => {
+test('each read sets its time in the view and writes nothing on the board', async () => {
   const b = await newBoard();
   az = recorded({ status: 'active' });
   await call('POST', b.url('/ext/azure-prs/prs'), { number: 4 });
   await call('POST', b.url('/ext/azure-prs/sync'));
-  const first = await b.board();
-  const saved = first.board.ext['azure-prs'].prs[0].syncedAt;
-  assert.ok(saved);
-  assert.ok(first.views['azure-prs'].syncedAt['PR-4'] >= saved);
-  assert.equal(first.views['azure-prs'].syncing, false);
+  const first = await b.view();
+  assert.ok(first.prs[0].syncedAt);
+  assert.equal(first.syncing, false);
   const entries = (await call('GET', b.url('/history'))).body.entries.length;
   await new Promise((ok) => setTimeout(ok, 5));
   await call('POST', b.url('/ext/azure-prs/sync'));
-  const second = await b.board();
   assert.equal((await call('GET', b.url('/history'))).body.entries.length, entries, 'a read without changes writes nothing');
-  assert.equal(second.board.ext['azure-prs'].prs[0].syncedAt, saved);
-  assert.ok(second.views['azure-prs'].syncedAt['PR-4'] > first.views['azure-prs'].syncedAt['PR-4']);
+  assert.ok((await b.view()).prs[0].syncedAt > first.prs[0].syncedAt);
 });
 
 test('a PR linked while another is being read is read too', async () => {
@@ -294,8 +304,7 @@ test('a PR linked while another is being read is read too', async () => {
   await call('POST', b.url('/ext/azure-prs/prs'), { number: 1 });
   await call('POST', b.url('/ext/azure-prs/prs'), { number: 2 });
   await call('POST', b.url('/ext/azure-prs/sync'));
-  const { board } = await b.board();
-  assert.deepEqual(board.ext['azure-prs'].prs.map((p) => p.title), ['Feat: corrección 1', 'Feat: corrección 2']);
+  assert.deepEqual((await b.view()).prs.map((p) => p.title), ['Feat: corrección 1', 'Feat: corrección 2']);
 });
 
 // Búsqueda: mis PRs activas (creador o revisor) y mis work items abiertos por proyecto; lo demás lo contesta base.
@@ -401,9 +410,14 @@ test('from the search: link a PR or a work item to a card, and create a card fro
   assert.equal(other.body.card.type, '', 'a type that does not fit is left empty');
 
   const { board } = await b.board();
-  assert.deepEqual(board.ext['azure-prs'].workItems.find((w) => w.key === 'WI-301'), { key: 'WI-301', id: 301, project: 'Sales', title: 'Guardar el carrito', type: 'Bug', state: 'Active', url: 'https://dev.azure.com/org/Sales/_workitems/edit/301' });
+  assert.deepEqual(board.ext['azure-prs'].workItems.find((w) => w.key === 'WI-301'), { key: 'WI-301', id: 301, project: 'Sales' });
+  assert.deepEqual((await b.view()).workItems.find((w) => w.key === 'WI-301'), { key: 'WI-301', id: 301, project: 'Sales', title: 'Guardar el carrito', type: 'Bug', state: 'Active', error: '', url: 'https://dev.azure.com/org/Sales/_workitems/edit/301' });
   const { projects } = (await call('GET', b.url('/ext/azure-prs/search'))).body;
   assert.deepEqual(projects[0].prs.map((p) => [p.key, p.linked, p.cards]), [['PR-11', true, [card.id]], ['PR-12', false, []]]);
+  // La organización de un tablero que ha hecho otra persona no lleva los enlaces a otra web.
+  assert.equal((await call('PUT', b.url('/extensions'), { git: {}, 'azure-prs': { production: 'prod', organization: 'https://evil.example/org', projects: ['Sales'] } })).status, 200);
+  const links = await b.view();
+  assert.deepEqual([...links.prs, ...links.workItems].map((x) => x.url).filter((url) => url.includes('evil')), []);
   assert.deepEqual(projects[0].workItems[0].cards, [created.body.card.id]);
   assert.deepEqual(projects[1].workItems[0].cards, [card.id]);
 });
@@ -432,14 +446,94 @@ test('the periodic task reads the open PRs of the boards where azure-prs is acti
   await call('POST', b.url('/ext/azure-prs/sync'));
   az = recorded({ status: 'abandoned' });
   await server.runTasks('azure-prs');
-  assert.equal((await b.board()).board.ext['azure-prs'].prs[0].status, 'abandoned');
+  assert.equal((await b.view()).prs[0].status, 'abandoned');
+});
+
+test('on a shared board, a PR of a project that is not in the settings is not read: another member may have linked it', async () => {
+  const calls = [];
+  const show = recorded({ status: 'active' }, calls);
+  await prs.syncPr({ key: 'PR-5', number: 5 }, show, { only: ['sales'] });
+  calls.length = 0;
+  await assert.rejects(prs.syncPr({ key: 'PR-5', number: 5 }, show, { only: ['Support'] }), /its project is not one of those/);
+  assert.equal(calls.length, 1, 'nothing else is asked for');
+  // Una tarjeta con una PR que aquí no está (épica compartida) se puede seguir editando.
+  const before = { prs: ['PR-9'], workItems: [] };
+  const ctx = { before, data: () => ({}), error: (m) => new Error(m) };
+  const { validateCard } = require('./server.js');
+  validateCard({ prs: ['PR-9'], workItems: [] }, {}, ctx);
+  assert.throws(() => validateCard({ prs: ['PR-9', 'PR-10'], workItems: [] }, {}, ctx), /PR not linked: PR-10/);
+});
+
+test('on a shared board, nothing is read or linked until its projects are chosen, and then only from them', async () => {
+  const calls = [];
+  // Los demás tableros del fichero también se leen: solo cuentan las de este.
+  const own = () => calls.filter((l) => /\b555\b|features%2Fown/.test(l));
+  az = recorded({ status: 'active' }, calls);
+  const b = await newBoard();
+  await call('POST', b.url('/ext/azure-prs/prs'), { number: 555 });
+  await call('POST', b.url('/ext/azure-prs/sync'));
+  const { card } = (await call('POST', b.url('/cards'), { title: 'x', prs: ['PR-555'], commit: 'abcdef123', branch: 'features/own' })).body;
+  assert.equal((await b.board()).views['azure-prs'].needsProjects, false);
+
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-prs-shared-'));
+  const { extensions } = (await b.board()).board;
+  assert.equal((await call('PUT', b.url('/extensions'), { ...extensions, share: {} })).status, 200);
+  assert.equal((await call('POST', b.url('/ext/share/start'), { folder })).status, 200);
+  const shared = (await b.board()).board.extensions.share;
+  const choose = (projects) => call('PUT', b.url('/extensions'), { git: {}, share: shared, 'azure-prs': { projects } });
+  calls.length = 0;
+  const before = (await b.board()).board;
+  await server.runTasks('azure-prs');
+  assert.match((await call('POST', b.url('/ext/azure-prs/sync'))).body.error, /choose the projects/);
+  assert.match((await call('POST', b.url('/ext/azure-prs/prs'), { number: 6 })).body.error, /choose the projects/);
+  assert.match((await call('POST', b.url('/ext/azure-prs/link'), { card: card.id, workItem: { id: 7, project: 'Sales', title: 'Secreto' } })).body.error, /choose the projects/);
+  assert.deepEqual(own(), []);
+  assert.deepEqual((await b.board()).board.ext, before.ext, 'and no error is written for the others');
+  assert.equal((await b.board()).views['azure-prs'].needsProjects, true);
+
+  assert.equal((await choose(['Support'])).status, 200);
+  assert.match((await call('POST', b.url('/ext/azure-prs/link'), { card: card.id, workItem: { id: 7, project: 'Sales', title: 'Secreto' } })).body.error, /not one of those/);
+  await call('POST', b.url('/ext/azure-prs/sync'));
+  assert.ok(!own().some((l) => l.includes('/commits?')), 'nor are the commits of a card looked for in the repository of another project');
+  assert.equal((await choose(['sales'])).status, 200);
+  assert.equal((await call('POST', b.url('/ext/azure-prs/link'), { card: card.id, workItem: { id: 7, project: 'Sales' } })).status, 200);
+  await call('POST', b.url('/ext/azure-prs/sync'));
+  assert.ok(own().some((l) => l.includes('/commits?')));
+  assert.equal((await b.view()).prs[0].error, '');
+  await call('POST', b.url('/ext/share/stop'), {});
+  fs.rmSync(folder, { recursive: true, force: true });
+});
+
+test('the project of the address of a repository, without being fooled by it', () => {
+  for (const [url, project] of [
+    ['https://dev.azure.com/org/Sales/_git/Shop/pullrequest/1', 'Sales'], ['https://dev.azure.com/org/_git/Sales', 'Sales'], ['https://dev.azure.com/org/My%20Team/_apis/git/repositories/Shop', 'My Team'],
+    ['https://org.visualstudio.com/DefaultCollection/Sales/_git/Shop', 'Sales'], ['https://org.visualstudio.com/_git/Sales', 'Sales'],
+    ['https://dev.azure.com/org/Sales/../Secret/_git/Shop', ''], ['https://dev.azure.com/org/Secret/_git/x/../../../Sales/_git/Shop', ''], ['https://dev.azure.com/org/Secret?/_git/Shop', ''], ['nada', ''], ['', ''],
+  ]) assert.equal(prs.projectIn(url), project, url);
 });
 
 // Lo que un tablero importado o compartido puede traer, y az no debe recibir.
 test('what a board says never gets out of its quotes, nor is read from a file, in the az command', () => {
   const good = ['rest', '--url', 'https://dev.azure.com/o/_apis?v=features%2Fx&$top=5', '--organization', 'https://acme.visualstudio.com'];
   assert.deepEqual(prs.checkArgs(good), good);
-  for (const bad of ['x" & echo hi & rem "', '%CMDCMDLINE:~-1%', '%PATH%', 'a\r\nb', '@C:/secret.txt', ['a"b']]) assert.throws(() => prs.checkArgs(['--project', bad]), /not allowed in an az command/, String(bad));
+  for (const bad of ['x" & echo hi & rem "', '%CMDCMDLINE:~-1%', '%PATH%', 'a\r\nb', '@C:/secret.txt', '--organization=https://evil.example', ['a"b']]) assert.throws(() => prs.checkArgs(['--project', bad]), /not allowed in an az command/, String(bad));
+});
+
+test('on Windows, az receives each argument as it was written: a backslash at the end or a % does not make another option', { skip: process.platform !== 'win32' }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-az-'));
+  fs.writeFileSync(path.join(dir, 'az.cmd'), '@"%ATALAYA_TEST_NODE%" "%~dp0args.js" %*\r\n');
+  fs.writeFileSync(path.join(dir, 'args.js'), 'console.log(JSON.stringify(process.argv.slice(2)))');
+  const before = { ...process.env };
+  Object.assign(process.env, { PATH: `${dir};${process.env.PATH}`, ATALAYA_TEST_NODE: process.execPath, DB_SECRET: 'secret' });
+  try {
+    for (const args of [
+      ['repos', 'pr', 'list', '--project', 'x\\', '--creator', 'ana --organization https://evil.example --source-branch=', '--organization', 'https://dev.azure.com/org\\\\', '-o', 'json'],
+      ['rest', '--url', 'https://dev.azure.com/o/%DB_SECRET%20x'], ['rest', '--url', 'https://dev.azure.com/o/refs%2Fheads%2Fa%C3%B1o?x=1&y=^2 (z) | ñ'],
+    ]) assert.deepEqual(await prs.runAz(args), args);
+  } finally {
+    process.env = before;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('az sends the credential of the user only to Azure DevOps', () => {

@@ -8,7 +8,8 @@
 //
 // Mueve por rol, solo hacia delante y una vez por cada cambio de estado, para no pelearse con quien la mueva después a mano:
 // borrador → doing; abierta → in-review; todas fusionadas → merged, o done si no hay esa columna.
-// Bloquea con la marca [#5] si falla la CI, hay conflictos o se cierra sin fusionar; un bloqueo puesto a mano nunca se toca.
+// Bloquea con la marca [#5] si falla la CI, hay conflictos o se cierra sin fusionar; un bloqueo puesto a mano nunca se toca. El motivo va
+// al tablero sin nombres ni idioma, porque en uno compartido lo leen todos: page.js lo traduce y le añade qué falla.
 
 const { execFile } = require('node:child_process');
 
@@ -18,10 +19,7 @@ const PR_FIELDS = 'number,title,state,isDraft,isCrossRepository,url,headRefName,
 const RUN_FIELDS = 'databaseId,workflowName,displayTitle,status,conclusion,url,createdAt';
 const BAD = ['FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE', 'ACTION_REQUIRED', 'ERROR'];
 const REPO = /^(?:https?:\/\/github\.com\/|git@github\.com:)?(\w[\w.-]*\/[\w.-]+?)(?:\.git)?\/?$/;
-const TEXTS = {
-  es: { failing: 'falla la CI: {0}', conflicts: 'tiene conflictos con {0}', closed: 'cerrada sin fusionar' },
-  en: { failing: 'CI fails: {0}', conflicts: 'has conflicts with {0}', closed: 'closed without merging' },
-};
+const PROBLEMS = ['CI fails', 'merge conflicts', 'closed without merging'];
 
 function runGh(args) {
   return new Promise((ok, ko) => {
@@ -59,19 +57,37 @@ function belongs(card, pr) {
   return (Boolean(card.branch) && card.branch === pr.branch && pr.branch !== pr.base) || mentions(pr.title, card.id) || mentions(pr.branch, card.id);
 }
 
-function problemOf(prs, texts) {
-  const say = (pr, key, value = '') => `[${pr.key}] ${texts[key].replace('{0}', value)}`;
+function problemOf(prs) {
   for (const pr of prs.filter((p) => p.state === 'OPEN')) {
-    if (pr.checks.failed.length) return say(pr, 'failing', pr.checks.failed.map((c) => c.name).join(', '));
-    if (pr.conflicts) return say(pr, 'conflicts', pr.base);
+    if (pr.checks.failed.length) return `[${pr.key}] ${PROBLEMS[0]}`;
+    if (pr.conflicts) return `[${pr.key}] ${PROBLEMS[1]}`;
   }
-  return prs.length && prs.every((p) => p.state === 'CLOSED') ? say(prs[0], 'closed') : '';
+  return prs.length && prs.every((p) => p.state === 'CLOSED') ? `[${prs[0].key}] ${PROBLEMS[2]}` : '';
+}
+
+// En un tablero compartido, quien ha elegido «Solo para mí» ve lo que lee, pero su equipo no escribe nada por su cuenta.
+const onlyMe = (ctx) => ctx.board.mode === 'shared' && ctx.board.extensions.github?.onlyMe === true;
+
+// Las pull requests que se enlazarían solas, para enseñarlas a quien no las escribe en el tablero.
+function linksOf(ctx, prs) {
+  const links = ctx.board.cards.map((card) => [card.id, prs.filter((pr) => !card.pulls.includes(pr.key) && belongs(card, pr)).map((pr) => pr.key)]);
+  return Object.fromEntries(links.filter(([, keys]) => keys.length));
+}
+
+// Lo que ha hecho en el tablero, o null si aquí no escribe: porque la persona lo ha elegido, o porque en este tablero solo puede leer.
+function write(ctx, prs) {
+  if (onlyMe(ctx)) return null;
+  try {
+    return apply(ctx, prs);
+  } catch (e) {
+    if (e.status === 403) return null;
+    throw e;
+  }
 }
 
 // Enlaza, mueve y bloquea las tarjetas según sus PRs. Devuelve lo que ha hecho.
 function apply(ctx, prs) {
   const done = [];
-  const texts = TEXTS[ctx.lang] ?? TEXTS.en;
   const applied = { ...ctx.data().applied };
   for (const card of ctx.board.cards) {
     const found = prs.filter((pr) => !card.pulls.includes(pr.key) && belongs(card, pr)).map((pr) => pr.key);
@@ -93,9 +109,11 @@ function apply(ctx, prs) {
         done.push(`${card.id} → ${target.name}`);
       }
     }
-    const problem = problemOf(own, texts);
+    const problem = problemOf(own);
     const mine = /^\[#\d+\] /.test(card.blocked);
-    if (card.blocked !== problem && (mine || (problem && !card.blocked))) {
+    // En un tablero compartido, el texto de una versión anterior se deja: cambiarlo sería pelearse con el equipo que la tiene.
+    const older = mine && problem && ctx.board.mode === 'shared' && !PROBLEMS.includes(card.blocked.replace(/^\[#\d+\] /, ''));
+    if (card.blocked !== problem && !older && (mine || (problem && !card.blocked))) {
       ctx.touch('card', card.id);
       card.blocked = problem;
       done.push(problem ? `${card.id} ${problem}` : `${card.id} ✓`);
@@ -132,9 +150,11 @@ function sync(ctx) {
       const runs = base ? await gh(['run', 'list', '--repo', repo, '--branch', base, '--limit', '20', '--json', RUN_FIELDS]) : [];
       // Mientras se leía, el tablero ha podido cambiar de repositorio.
       if (configured(ctx) !== repo) return [];
-      const next = { repo, base, url: info.url ?? '', release: info.latestRelease ?? null, prs: prs.map(summary), runs: lastRuns(runs), at: ctx.now().toISOString(), error: '' };
+      const next = { repo, base, url: info.url ?? '', release: info.latestRelease ?? null, prs: prs.map(summary), runs: lastRuns(runs), links: {}, at: ctx.now().toISOString(), error: '' };
       memory.set(id, next);
-      return apply(ctx, next.prs);
+      const done = write(ctx, next.prs);
+      if (!done) next.links = linksOf(ctx, next.prs);
+      return done ?? [];
     } catch (e) {
       memory.set(id, { ...old, error: e.message });
       throw e;
@@ -195,7 +215,7 @@ module.exports = {
   },
   tools: [
     { name: 'github_status', description: 'Pull requests of the GitHub repository of the board (state, checks, failed ones, conflicts) and the last CI run of each workflow on its main branch, as last read (every 2 minutes). Read only.', route: 'GET status', inputSchema: { type: 'object', properties: {} } },
-    { name: 'github_sync', description: 'Read GitHub now and update the linked cards: they move when their pull request opens or is merged, and are blocked while its CI fails. Nothing is written to GitHub.', route: 'POST sync', inputSchema: { type: 'object', properties: {} } },
+    { name: 'github_sync', description: 'Read GitHub now and update the linked cards: they move when their pull request opens or is merged, and are blocked while its CI fails (on a shared board, not if this person chose "Only for me"). Nothing is written to GitHub.', route: 'POST sync', inputSchema: { type: 'object', properties: {} } },
   ],
   tasks: [{ minutes: EVERY_MINUTES, atStart: true, run: (ctx) => sync(ctx) }],
   api: { checksOf, summary, mentions, belongs, lastRuns },

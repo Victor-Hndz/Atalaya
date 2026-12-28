@@ -19,6 +19,14 @@
     }
   },
   "programs": ["gh"],
+  "touches": { "sites": ["github.com"] },
+  "settings": {
+    "onlyMe": {
+      "type": "boolean", "private": true,
+      "label": { "es": "Solo para mí", "en": "Only for me" },
+      "help": { "es": "En un tablero compartido, lo que lee lo ves tú: no enlaza, mueve ni bloquea tarjetas. Cada persona elige en su equipo.", "en": "On a shared board, you see what it reads: it does not link, move or block cards. Each person chooses on their computer." }
+    }
+  },
   "roles": ["done"],
   "fields": { "card": { "pulls": { "type": "list" } } },
   "labels": { "es": { "pulls": "Pull requests de GitHub (#5)" }, "en": { "pulls": "GitHub pull requests (#5)" } }

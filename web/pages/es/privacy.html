@@ -5,20 +5,21 @@
 <p>Todo está en la carpeta <code>.atalaya</code> de tu usuario; con Docker, en su volumen:</p>
 <ul>
 <li>tus tableros, con su historial de cambios: quién, cuándo y qué había antes;</li>
+<li>una copia al día de cada tablero que cambie, las siete últimas; se quita en <strong>Guía y ayuda</strong>, pestaña <strong>En tu equipo</strong>;</li>
 <li>tu nombre, que al principio es el de tu usuario del equipo y puedes cambiar en <strong>Guía y ayuda</strong>;</li>
 <li>tus preferencias, con una copia en el navegador;</li>
 <li>las extensiones que hayas instalado y lo que guarde cada una;</li>
 <li>un registro del programa, para averiguar qué falló.</li>
 </ul>
 <p>Fuera de ahí solo escribe lo que le pidas: los accesos directos, su entrada en la configuración de tu IA, con una copia de cómo estaba, la carpeta de un tablero compartido y, si creas entornos en Docker, el volumen de cada uno, que Docker guarda aparte.</p>
-<p>No hay cuentas, ni publicidad, ni estadísticas de uso. En tu equipo los ficheros no van cifrados y Atalaya no pide contraseña: quien pueda entrar en tu usuario del equipo puede leerlos. Los demás usuarios del equipo, no: se lo impide una llave que está en tu carpeta de datos.</p>
+<p>No hay cuentas, ni publicidad, ni estadísticas de uso. En tu equipo los ficheros no van cifrados y Atalaya no pide contraseña: quien pueda entrar en tu usuario del equipo puede leerlos. Los demás usuarios del equipo, no: se lo impide una llave que está en tu carpeta de datos. Las claves de tus tableros compartidos sí van protegidas, con tu cuenta del equipo. Si te roban el equipo, lo que protege los ficheros es el cifrado del disco: el <strong>Diagnóstico</strong> te dice si lo tienes activado y cómo hacerlo.</p>
 <h2 id="internet">Cuándo sale a internet</h2>
 <p>De entrada, nunca. Solo si activas o usas algo de esto:</p>
 <table>
 <thead><tr><th scope="col">Si tú…</th><th scope="col">Atalaya…</th></tr></thead>
 <tbody>
 <tr><td>activas las actualizaciones, o buscas una</td><td>pregunta a GitHub por la última versión y la descarga de allí</td></tr>
-<tr><td>instalas una extensión o un paquete de GitHub, o buscas sus cambios</td><td>lo descarga de allí. Si el repositorio es privado, con tu propia sesión de <code>gh</code>; no guarda ninguna contraseña. Desde una carpeta o un <code>.zip</code> no sale a internet</td></tr>
+<tr><td>instalas una extensión o un paquete de GitHub, o buscas sus cambios</td><td>mira allí si está entre las revisadas y lo descarga. Si el repositorio es privado, con tu propia sesión de <code>gh</code>; no guarda ninguna contraseña. Desde una carpeta o un <code>.zip</code> no sale a internet</td></tr>
 <tr><td>activas la extensión de GitHub o la de Azure DevOps</td><td>les pide las pull requests, la CI o las tareas de lo que elijas, con tu propia sesión de <code>gh</code> o <code>az</code>. Solo lee</td></tr>
 <tr><td>pulsas «Rellenar los de España» en los festivos de tu jornada</td><td>pide a <a href="https://festivos.io">festivos.io</a> la lista de municipios y los festivos del que elijas. Solo le llega el código del municipio</td></tr>
 <tr><td>creas un entorno en Docker</td><td>se lo pide a Docker, que descarga de Docker Hub la imagen de Node si no la tiene</td></tr>
@@ -28,15 +29,15 @@
 <h2 id="ai">Si conectas una IA</h2>
 <p>La IA puede leer y cambiar todos tus tableros. Lo que lea llega a la empresa que la ofrece, con sus condiciones, igual que lo que le escribes. Si un tablero tiene datos que no deben salir de tu equipo, no conectes una IA. Se desconecta en <strong>Guía y ayuda</strong>, pestaña <strong>Conectar una IA</strong>.</p>
 <h2 id="share">Si compartes un tablero</h2>
-<p>Se copia cifrado a la carpeta que elijas, con los ajustes de sus extensiones, el nombre de cada persona y qué tarjeta está editando. De una extensión privada no se copia nada, ni su nombre, salvo que la marques al compartir. Los demás tableros no se comparten.</p>
+<p>Se copia cifrado a la carpeta que elijas, con los ajustes de sus extensiones, el nombre de cada persona y qué tarjeta está editando. De una extensión privada no se copia nada, ni su nombre, salvo que la marques al compartir. Lo que lees de GitHub o de Azure DevOps se queda en tu equipo: a los demás les llega qué hay enlazado y cómo avanzan o se bloquean las tarjetas. Si eliges «Solo para mí», la extensión no cambia ninguna tarjeta. Los demás tableros no se comparten.</p>
 <ul>
 <li>Lo lee entero quien tenga la invitación y acceso a la carpeta: el código que lo abre va en la invitación.</li>
 <li>Quien solo vea la carpeta, como el servicio que la sincroniza, no puede leerlo. Sí ve su nombre, que lleva el título del tablero, cuántos equipos hay y cuándo cambia algo.</li>
 <li>Si compartiste un tablero con una versión anterior, sigue sin cifrar y lleva el nombre de cada equipo. <strong>Compartido</strong>, arriba en el tablero, te lo dice y te explica cómo cifrarlo.</li>
 </ul>
 <h2 id="delete">Borrar tus datos</h2>
-<p>Un tablero borrado pasa a la carpeta <code>deleted</code>, dentro de <code>.atalaya</code>, por si lo quieres recuperar, y lo que borras de una tarjeta sigue en el historial. Para que no quede nada, <a href="start.html#remove">desinstala Atalaya</a> con <strong>Desinstalar y borrar mis datos</strong>. Las copias de una carpeta compartida se borran allí.</p>
+<p>Un tablero borrado pasa a la carpeta <code>deleted</code>, dentro de <code>.atalaya</code>, por si lo quieres recuperar, y lo que borras de una tarjeta sigue en el historial. Sus copias diarias siguen en la carpeta <code>backups</code>. Para que no quede nada, <a href="start.html#remove">desinstala Atalaya</a> con <strong>Desinstalar y borrar mis datos</strong>. Las copias de una carpeta compartida se borran allí.</p>
 <h2 id="web">Esta web</h2>
 <p>No usa cookies ni mide las visitas. Si cambias entre claro y oscuro, tu elección se queda en tu navegador y no se envía. La aloja GitHub, que <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection">guarda la dirección IP de quien entra</a> por seguridad. Lo que escribas al avisar de un fallo en GitHub es público: no pongas ahí datos de tus tableros.</p>
 <p>La <a href="demo/">demo</a> funciona entera en tu navegador: lo que escribes en ella no se envía a ningún sitio y se pierde al recargar o cerrar la pestaña. En el navegador solo quedan sus preferencias, como el tema o los filtros, hasta que vuelvas a abrirla.</p>
-<p class="muted">Texto del 24 de diciembre de 2026, sobre la versión 2.2.1. Si encuentras algo que no se cumple, <a href="{{repo}}/security/advisories/new">avisa en privado</a>.</p>
+<p class="muted">Texto del 26 de diciembre de 2026, sobre la versión 2.3.0. Si encuentras algo que no se cumple, <a href="{{repo}}/security/advisories/new">avisa en privado</a>.</p>

@@ -17,6 +17,9 @@ const { HEADER, keyOf, linkTo } = require('./key.js');
 const { newer } = require('./update.js');
 const { version } = require('../package.json');
 
+// Windows buscaría docker o explorer.exe antes en la carpeta de trabajo que en el PATH.
+process.env.NoDefaultCurrentDirectoryInExePath = '1';
+
 const SERVER = path.join(__dirname, '..', 'core', 'server.js');
 const PORTS = 5;
 const START_MS = 20000;

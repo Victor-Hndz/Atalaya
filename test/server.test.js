@@ -189,6 +189,21 @@ test('a data folder inside a git repo that does not ignore it is versionable', (
   }
 });
 
+test('asking git about the data folder does not run what the settings of that repository say', () => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-git-'));
+  const mark = path.join(repo, 'mark').replaceAll('\\', '/');
+  try {
+    spawnSync('git', ['init', '-q'], { cwd: repo });
+    fs.writeFileSync(path.join(repo, 'x'), 'x');
+    spawnSync('git', ['add', 'x'], { cwd: repo });
+    fs.appendFileSync(path.join(repo, '.git', 'config'), `[core]\n\tfsmonitor = "touch '${mark}';false"\n`);
+    assert.equal(isVersionable(path.join(repo, 'data')), true);
+    assert.equal(fs.existsSync(mark), false);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
 test('started from the command line, the extensions get the exports of the core', async () => {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-main-'));
   const { spawn } = require('node:child_process');

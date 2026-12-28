@@ -13,9 +13,14 @@ const REFS = { parent: 'card', dependsOn: 'card', epic: 'epic' };
 // Listas de objetos con clave: un elemento se añade o se sustituye entero por su clave.
 const KEYS = { validations: 'name', groups: 'code', columns: 'id', sizes: 'id' };
 const KEYED_KINDS = ['card', 'epic', 'columns', 'catalogs'];
+const LIST_OPS = ['add', 'remove', 'reorder'];
 // Tarjetas y épicas tienen id con número y se siguen por su nacimiento (born): el reloj de la entrada que las creó y el id que
 // tenían al nacer.
 const PREFIX = { card: 'T', epic: 'E' };
+// Con números más altos, un miembro dejaría a los demás sin ids que usar.
+const MAX_NEXT = 1e8;
+// Líneas de un texto por las del otro que se comparan al fusionar: la tabla ocupa eso en memoria. 2.000 contra 2.000.
+const MAX_CELLS = 4e6;
 
 // Reloj lógico híbrido como texto que se ordena tal cual: hora ISO, contador de 4 cifras y nodo (<usuario>-<equipo>).
 function formatHlc(ms, counter, node) {
@@ -33,6 +38,8 @@ function newClock() {
 // Reloj de una escritura local: nunca va hacia atrás aunque lo haga la hora del equipo.
 function tick(clock, now, node) {
   if (now > clock.t) Object.assign(clock, { t: now, c: 0 });
+  // El contador son 4 cifras: con una más, el texto dejaría de ordenarse por la hora.
+  else if (clock.c >= 9999) Object.assign(clock, { t: clock.t + 1, c: 0 });
   else clock.c++;
   return formatHlc(clock.t, clock.c, node);
 }
@@ -129,7 +136,7 @@ function objectId(state, op) {
   const taken = state.objects.get(objectKey(op.kind, op.id));
   const id = taken && taken.born !== born ? freshId(state, op.kind) : op.id;
   state.born.set(born, id);
-  state.next[PREFIX[op.kind]] = Math.max(state.next[PREFIX[op.kind]], idNumber(id) + 1);
+  if (idNumber(id) < MAX_NEXT) state.next[PREFIX[op.kind]] = Math.max(state.next[PREFIX[op.kind]], idNumber(id) + 1);
   return id;
 }
 
@@ -184,9 +191,10 @@ function clash(x, y) {
 }
 
 // Fusión a tres bandas por líneas: los cambios de los dos lados contra la base se juntan si no tocan las mismas líneas (lo
-// que los dos añaden en el mismo sitio queda entero, primero lo de ours). Devuelve undefined si chocan.
+// que los dos añaden en el mismo sitio queda entero, primero lo de ours). Devuelve undefined si chocan, o si son demasiado largos.
 function merge3(base, ours, theirs) {
   const [b, o, t] = [base, ours, theirs].map((text) => String(text ?? '').split('\n'));
+  if (b.length * Math.max(o.length, t.length) > MAX_CELLS) return undefined;
   const mine = hunks(b, o);
   const other = hunks(b, t).filter((h) => !mine.some((m) => same(m, h)));
   if (mine.some((m) => other.some((h) => clash(m, h)))) return undefined;
@@ -240,9 +248,9 @@ function applyOp(state, entry, rawOp) {
   const op = translateRefs(state, rawOp);
   const id = objectId(state, op);
   const key = objectKey(op.kind, id);
-  const object = state.objects.get(key) ?? { kind: op.kind, id, born: op.born ?? op.id ?? null, value: {}, deleted: false, clocks: {}, authors: {}, history: {}, conflicts: {}, by: '', at: '' };
+  const object = state.objects.get(key) ?? { kind: op.kind, id, born: op.born ?? op.id ?? null, value: {}, deleted: false, clocks: {}, authors: {}, history: {}, conflicts: {}, by: '', at: '', hlc: '' };
   state.objects.set(key, object);
-  Object.assign(object, { by: entry.by, at: hlcTime(entry.hlc) });
+  Object.assign(object, { by: entry.by, at: hlcTime(entry.hlc), hlc: entry.hlc });
   if (op.op === 'delete') {
     Object.assign(object, { deleted: true, deletedBy: { by: entry.by, at: hlcTime(entry.hlc) } });
     return;
@@ -256,7 +264,7 @@ function applyOp(state, entry, rawOp) {
     object.conflicts.deleted = object.deletedBy;
   }
   if (op.op === 'set') applySet(object, entry, op);
-  else {
+  else if (LIST_OPS.includes(op.op)) {
     object.clocks[op.field] = entry.hlc;
     object.authors[op.field] = entry.by;
     object.value[op.field] = applyList(op.field, Array.isArray(object.value[op.field]) ? object.value[op.field] : [], op);
@@ -267,33 +275,84 @@ function applyOp(state, entry, rawOp) {
 function applyEntry(state, entry) {
   observe(state.clock, entry.hlc);
   if (entry.person) state.people[entry.by] = entry.person;
-  for (const prefix of Object.values(PREFIX)) state.next[prefix] = Math.max(state.next[prefix], Number(entry.next?.[prefix]) || 0);
-  for (const op of entry.ops ?? []) applyOp(state, entry, op);
+  for (const prefix of Object.values(PREFIX)) {
+    const next = entry.next?.[prefix];
+    if (Number.isInteger(next) && next <= MAX_NEXT) state.next[prefix] = Math.max(state.next[prefix], next);
+  }
+  for (const op of entry.ops ?? []) if (fits(op)) applyOp(state, entry, op);
   state.last = entry.hlc;
 }
 
 // Todas las entradas conocidas, sin repetidas, en orden de reloj: gana el último cambio de cada campo.
+// Dos entradas con el mismo reloj y distinto contenido: su autor no las hace, así que una la ha escrito otro. En todos los equipos gana la
+// misma, llegue antes la que llegue: si no, sus tableros se quedarían distintos para siempre.
+function prefer(a, b) {
+  return !a || JSON.stringify(b) < JSON.stringify(a) ? b : a;
+}
+
 function replay(entries) {
   const state = { objects: new Map(), born: new Map(), next: { T: 1, E: 1 }, people: {}, clock: newClock(), last: '' };
-  const unique = [...new Map(entries.map((e) => [e.hlc, e])).values()].sort((a, b) => (a.hlc < b.hlc ? -1 : 1));
-  for (const entry of unique) applyEntry(state, entry);
+  const unique = new Map();
+  for (const entry of entries) unique.set(entry.hlc, prefer(unique.get(entry.hlc), entry));
+  for (const entry of [...unique.values()].sort((a, b) => (a.hlc < b.hlc ? -1 : 1))) applyEntry(state, entry);
   return state;
 }
 
-// El bucle de padres que dejan dos cambios simultáneos se corta en la tarjeta de menor número.
+// El bucle de padres que dejan dos cambios simultáneos se corta en la tarjeta de menor número. Cada tarjeta se recorre una vez.
 function cutParentLoops(cards) {
   const byId = new Map(cards.map((c) => [c.id, c]));
+  const seen = new Set();
   for (const card of cards) {
-    const path = [];
+    const path = new Set();
     let current = card;
-    while (current?.parent && !path.includes(current)) {
-      path.push(current);
+    while (current?.parent && !seen.has(current)) {
+      seen.add(current);
+      path.add(current);
       current = byId.get(current.parent);
     }
-    if (!current || !path.includes(current)) continue;
-    path.slice(path.indexOf(current)).sort((a, b) => idNumber(a.id) - idNumber(b.id))[0].parent = '';
+    if (!path.has(current)) continue;
+    const list = [...path];
+    list.slice(list.indexOf(current)).sort((a, b) => idNumber(a.id) - idNumber(b.id))[0].parent = '';
   }
 }
+
+// Lo que escriben otros no pasa por las comprobaciones del núcleo: aquí se dice qué puede haber en un diario y de qué tipo es cada
+// cosa. Una operación que no encaja no cambia nada, igual en todos los equipos. Los campos de las extensiones los mira el núcleo (mend, en boards.js).
+const COLOR = /^#[0-9a-f]{6}$/i;
+const isObject = (x) => typeof x === 'object' && x !== null && !Array.isArray(x);
+const string = (x) => typeof x === 'string';
+const filled = (x) => string(x) && x !== '';
+const strings = (x) => Array.isArray(x) && x.every(string);
+const flag = (x) => typeof x === 'boolean';
+const positive = (x) => Number.isFinite(x) && x >= 0;
+const color = (x) => x === '' || (string(x) && COLOR.test(x));
+const CARD_VALUES = {
+  title: filled, description: string, column: filled, epic: string, group: string, parent: string, type: string, size: string, blocked: string, paused: string,
+  creator: string, createdAt: string, doneAt: string, tags: strings, dependsOn: strings, owners: strings, archived: flag, estimateH: positive, order: Number.isFinite,
+  priority: (x) => ['high', 'medium', 'low'].includes(x),
+  validations: (x) => Array.isArray(x) && x.every((v) => isObject(v) && string(v.name) && flag(v.ok)),
+};
+const EPIC_VALUES = {
+  title: filled, description: string, color, completed: flag, archived: flag,
+  groups: (x) => Array.isArray(x) && x.every((g) => isObject(g) && string(g.code) && string(g.title)),
+};
+/** @type {Record<string, Record<string, (x: any) => boolean>>} */
+const VALUES = { card: CARD_VALUES, epic: EPIC_VALUES };
+function fits({ op, kind, field, value }) {
+  if (!Object.hasOwn(VALUES, kind) || !(op === 'set' || LIST_OPS.includes(op))) return true;
+  if (LOCAL_FIELDS.includes(field)) return false;
+  const rule = Object.hasOwn(VALUES[kind], field) ? VALUES[kind][field] : () => true;
+  if (op !== 'set') return rule(op === 'add' ? [value] : []);
+  return value === undefined ? rule !== filled : rule(value);
+}
+const cleanColumns = (list) => (Array.isArray(list) ? list : [])
+  .filter((c) => isObject(c) && string(c.id) && /^[\w-]+$/.test(c.id) && string(c.name) && c.name)
+  .map((c) => ({ ...c, role: string(c.role) && /^[a-z][a-z0-9-]*$/.test(c.role) ? c.role : '', color: color(c.color) ? c.color : '' }));
+const cleanCatalogs = ({ types, sizes, validations, ...rest }) => ({
+  ...rest, types: strings(types) ? types : [], sizes: (Array.isArray(sizes) ? sizes : []).filter((s) => isObject(s) && string(s.id) && positive(s.hours)), validations: strings(validations) ? validations : [],
+});
+const cleanPeople = (people) => Object.fromEntries(Object.entries(people).filter(([, p]) => isObject(p))
+  .map(([id, p]) => [id, { name: string(p.name) && p.name ? p.name : id, color: string(p.color) && COLOR.test(p.color) ? p.color : '#888888' }]));
 
 // Referencias que dos cambios simultáneos pueden dejar colgando (columna o épica borradas, tipo quitado del catálogo…): se
 // arreglan igual en todos los servidores para que la tarjeta se vea y se pueda editar.
@@ -329,16 +388,24 @@ function breakTies(cards, objects) {
 // el título ni el plazo de archivado), y deja fuera las tarjetas y épicas de las que aún no ha llegado la creación.
 function materialize(state) {
   /** @type {Record<string, any>} */
-  const board = { epics: [], cards: [], ext: {}, people: structuredClone(state.people), next: { ...state.next } };
+  const board = { epics: [], cards: [], ext: {}, people: cleanPeople(state.people), next: { ...state.next } };
   for (const object of state.objects.values()) {
     const value = structuredClone(object.value);
     if (object.deleted) continue;
-    if (object.kind === 'card' && 'title' in value && 'column' in value) board.cards.push({ ...value, id: object.id, conflicts: structuredClone(object.conflicts) });
-    else if (object.kind === 'epic' && 'title' in value) board.epics.push({ ...value, id: object.id });
-    else if (object.kind === 'columns') board.columns = value.columns ?? [];
-    else if (object.kind === 'board') Object.assign(board, value);
+    if (object.kind === 'card') {
+      if ('title' in value && 'column' in value) board.cards.push({ ...value, id: object.id, conflicts: structuredClone(object.conflicts) });
+    } else if (object.kind === 'epic') {
+      if ('title' in value) board.epics.push({ ...value, id: object.id });
+    } else if (object.kind === 'columns') {
+      const columns = cleanColumns(value.columns);
+      if (columns.length) board.columns = columns;
+    } else if (object.kind === 'catalogs') board.catalogs = cleanCatalogs(value);
+    else if (object.kind === 'board') {
+      if (string(value.title) && value.title) board.title = value.title;
+      if (positive(value.archiveAfterH)) board.archiveAfterH = value.archiveAfterH;
+    } else if (object.kind === 'extensions') board.extensions = Object.fromEntries(Object.entries(value).filter(([, settings]) => isObject(settings)));
     else if (object.kind.startsWith('ext:')) board.ext[object.kind.slice(4)] = value;
-    else if (!PREFIX[object.kind]) board[object.kind] = value;
+    // Cualquier otra cosa se deja fuera: un diario solo cambia lo que se comparte.
   }
   repair(board);
   breakTies(board.cards, state.objects);
@@ -346,12 +413,18 @@ function materialize(state) {
 }
 
 // Una entrada con la forma de siempre. Los nombres los escribe otra persona y acaban siendo campos de objetos: el reloj tiene que ser un
-// reloj, y ninguno puede ser de los que cambian todos los objetos del programa.
-const HLC = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z\/\d{4,}\/./;
-const UNSAFE = ['__proto__', 'constructor', 'prototype'];
-const isName = (x) => x === undefined || x === null || (typeof x === 'string' && !UNSAFE.includes(x));
-const isOp = (op) => op !== null && typeof op === 'object' && typeof op.kind === 'string' && [op.kind.replace(/^ext:/, ''), op.id, op.field].every(isName);
-const isEntry = (entry) => typeof entry?.hlc === 'string' && HLC.test(entry.hlc) && isName(entry.by) && Array.isArray(entry.ops) && entry.ops.every(isOp);
+// reloj, y ninguno puede ser de los que ya tiene cualquier objeto (toString…): se leerían como si los hubiera puesto alguien.
+const HLC = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z)\/\d{4}\/./;
+const isName = (x) => x === undefined || x === null || (typeof x === 'string' && x !== 'prototype' && !(x in Object.prototype));
+// El id de una tarjeta o una épica acaba en direcciones de la API: solo T-n y E-n.
+const ID = { card: /^T-\d{1,9}$/, epic: /^E-\d{1,9}$/ };
+// Un valor con miles de niveles agota la pila al copiarlo. Y un número que no se escribiría igual (1e999 se lee como infinito y se escribe
+// como null) valdría con la firma de otro: Atalaya nunca lo escribe.
+const isPlain = (x, left = 35) => (typeof x === 'number' ? Number.isFinite(x) && !Object.is(x, -0) : typeof x !== 'object' || x === null || (left > 0 && Object.values(x).every((v) => isPlain(v, left - 1))));
+const isOp = (op) => isObject(op) && typeof op.kind === 'string' && [op.kind.replace(/^ext:/, ''), op.id, op.field].every(isName)
+  && (Object.hasOwn(ID, op.kind) ? ID[op.kind].test(op.id) : (op.id ?? null) === null) && [op.born, op.base].every((x) => x === undefined || string(x))
+  && (op.refs === undefined || (isObject(op.refs) && Object.values(op.refs).every(string))) && (op.op !== 'reorder' || Array.isArray(op.value));
+const isEntry = (entry) => isPlain(entry) && typeof entry?.hlc === 'string' && Number.isFinite(Date.parse(HLC.exec(entry.hlc)?.[1] ?? '')) && isName(entry.by) && Array.isArray(entry.ops) && entry.ops.every(isOp);
 
 // Las líneas completas de un trozo de diario. La última sin \n se deja para la siguiente lectura (aún se está escribiendo) y
 // una línea rota en medio se salta. open descifra cada una.
@@ -372,4 +445,4 @@ function parseLines(buffer, open = (value) => value) {
   return { entries, used, broken };
 }
 
-module.exports = { FORMAT, formatHlc, hlcTime, newClock, tick, observe, diff, replay, applyEntry, materialize, parseLines, objectKey, refsOf, merge3 };
+module.exports = { FORMAT, COLOR, formatHlc, hlcTime, newClock, tick, observe, diff, replay, applyEntry, prefer, materialize, repair, parseLines, objectKey, refsOf, merge3 };

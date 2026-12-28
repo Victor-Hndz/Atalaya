@@ -8,12 +8,13 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { openInBrowser } = require('./browser.js');
+const { createVault } = require('./protect.js');
 const { kindOf } = require('./update.js');
 
 // Lo que lleva la carpeta portátil: dev/build-portable.js comprueba que no falte nada aquí. runtime va el último, que tiene el programa en marcha.
 const APP = ['app', 'core', 'docs', 'extensions', 'mcp', 'package.json', 'LICENSE', 'Dockerfile', '.dockerignore', 'compose.yaml', 'LEEME - README.txt', 'Atalaya.cmd', 'Atalaya.command', 'atalaya.sh', '.previous', 'runtime'];
 // Lo que Atalaya escribe en la carpeta de datos, con los temporales de una escritura a medias.
-const DATA = /^(boards|deleted|ext|extensions|packages|key|server\.sock|atalaya\.log|atalaya-[0-9a-f]{8}\.ico|(config|prefs)\.json(\.[\d-]+\.tmp)?)$/;
+const DATA = /^(boards|backups|deleted|ext|extensions|packages|key|server\.sock|atalaya\.log|atalaya-[0-9a-f]{8}\.ico|vault-lost-\d+\.json|(config|prefs|vault)\.json(\.[\d-]+\.tmp)?)$/;
 
 const piecesOf = (dir, mine) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter(mine).map((name) => path.join(dir, name)) : []);
 
@@ -60,10 +61,13 @@ function createUninstaller({ dataDir, desktop, connector, container, root = path
     },
     // Con el servidor ya cerrado, que es cuando nadie escribe.
     erase(data) {
+      // La clave de firmar extensiones se queda, y con ella lo que la abre.
+      const signs = fs.existsSync(path.join(dataDir, 'signing-key.pem'));
+      if (data && !signs) createVault(dataDir).forget();
       // Windows no borra la carpeta en la que está un programa.
       process.chdir(os.tmpdir());
       const left = [
-        ...(data ? erase(dataDir, piecesOf(dataDir, (name) => DATA.test(name))) : []),
+        ...(data ? erase(dataDir, piecesOf(dataDir, (name) => DATA.test(name) && !(signs && name === 'vault.json'))) : []),
         ...(kind === 'portable' ? erase(root, APP.map((name) => path.join(root, name)).filter((file) => fs.existsSync(file))) : []),
       ];
       // La de Microsoft Store solo la puede quitar Windows.

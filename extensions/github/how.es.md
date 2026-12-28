@@ -5,3 +5,5 @@
 También se enlazan solas si la rama es la que la tarjeta tiene apuntada con la extensión Git. A mano, escribe `#5` en la tarjeta: es la única vía para las pull requests de un fork.
 
 Al abrirse la pull request, la tarjeta pasa a la columna con el rol «in-review», si la hay; al fusionarse, a «hecho». Solo avanza, nunca retrocede. Si falla la CI o hay conflictos, la tarjeta se bloquea con el motivo y se desbloquea sola. Nunca escribe nada en GitHub.
+
+En un tablero compartido puedes marcar **Solo para mí** en sus ajustes: lo ves tú, y en las tarjetas de los demás no cambia nada.
