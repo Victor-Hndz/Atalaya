@@ -154,6 +154,8 @@
     const status = ctx.el('p');
     status.setAttribute('role', 'status');
     const fields = ctx.el('div', 'fields');
+    // Elegir municipio no cambia la jornada: no cuenta como cambio sin guardar.
+    fields.dataset.read = '';
     const choose = async () => {
       open.disabled = true;
       status.textContent = tx(ctx, 'loading');

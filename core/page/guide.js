@@ -26,7 +26,9 @@ const GUIDE_TEXTS = {
     xPrograms: 'Ejecuta programas: {0}.', xSites: 'Se conecta a internet: {0}.', xFolders: 'Lee o escribe ficheros: {0}.',
     xProgramsHid: 'ejecuta programas que no declara: {0}.', xSitesHid: 'se conecta a sitios que no declara: {0}.', xProgramsMute: 'ejecuta programas y no dice cuáles.', xSitesMute: 'se conecta a internet y no dice a dónde.', xFoldersMute: 'lee o escribe ficheros y no dice cuáles.', xHidden: 'tiene código que no se puede seguir sin ejecutarlo: {0}.',
     xHow: 'Cómo se usa', xNoHow: 'Quien la hizo no ha escrito cómo se usa.', xDeprecated: 'Obsoleta: {0}', xIncompatible: 'No funciona con esta versión de Atalaya ({1}): necesita {0}.', xProblem: 'No se ha podido cargar: {0}',
-    xSettings: 'Ajustes en este tablero', xAdvanced: 'Avanzado', xJson: 'Todos sus ajustes, en JSON', xSave: 'Guardar los ajustes', xSaved: 'Ajustes guardados', xListHelp: 'Separados por comas.', xBadJson: 'El JSON no es válido: {0}',
+    xSettings: 'Ajustes en este tablero', xAdvanced: 'Avanzado', xJson: 'Todos sus ajustes, en JSON', xSave: 'Guardar los ajustes', xSaved: 'Ajustes guardados', xListHelp: 'Separados por comas.',
+    xChanged: 'Los ajustes de esta extensión han cambiado mientras escribías. Si guardas, solo se cambia lo que has escrito tú.', xGone: 'Han quitado esta extensión del tablero mientras escribías: ya no hay ajustes que guardar.', xSeeNow: 'Descartar lo escrito y ver lo de ahora',
+    xBadJson: 'El JSON no es válido: {0}',
     xBoardLine: 'Activas en este tablero: {0}.', xNone: 'Ninguna extensión activa en este tablero.', gExtNeeds: 'Antes hace falta: {0}', gNeedExt: 'activar «{0}»', gNeedRole: 'una columna con el rol «{0}»',
     gOnlyMe: 'Solo para mí: lo veo yo y no cambia las tarjetas', gForAll: 'Para todos: enlaza, mueve y bloquea tarjetas', gOnTitle: 'Activar «{0}» en un tablero compartido', gOnText: 'Elige si lo que haga en las tarjetas llega a todos. Puedes cambiarlo después en sus ajustes.',
     gExtOff: 'Quitarla', gExtOffTitle: '¿Quitar «{0}» de este tablero?', gExtOffText: 'Se pierde su configuración en este tablero. Las tarjetas no se borran.',
@@ -109,7 +111,9 @@ const GUIDE_TEXTS = {
     xPrograms: 'It runs programs: {0}.', xSites: 'It connects to the internet: {0}.', xFolders: 'It reads or writes files: {0}.',
     xProgramsHid: 'it runs programs it does not declare: {0}.', xSitesHid: 'it connects to sites it does not declare: {0}.', xProgramsMute: 'it runs programs and does not say which.', xSitesMute: 'it connects to the internet and does not say where.', xFoldersMute: 'it reads or writes files and does not say which.', xHidden: 'it has code that cannot be followed without running it: {0}.',
     xHow: 'How to use it', xNoHow: 'Whoever made it has not written how to use it.', xDeprecated: 'Obsolete: {0}', xIncompatible: 'It does not work with this version of Atalaya ({1}): it needs {0}.', xProblem: 'It could not be loaded: {0}',
-    xSettings: 'Settings in this board', xAdvanced: 'Advanced', xJson: 'All its settings, in JSON', xSave: 'Save the settings', xSaved: 'Settings saved', xListHelp: 'Separated by commas.', xBadJson: 'The JSON is not valid: {0}',
+    xSettings: 'Settings in this board', xAdvanced: 'Advanced', xJson: 'All its settings, in JSON', xSave: 'Save the settings', xSaved: 'Settings saved', xListHelp: 'Separated by commas.',
+    xChanged: 'The settings of this extension have changed while you were writing. If you save, only what you wrote changes.', xGone: 'This extension was taken off the board while you were writing: there are no settings left to save.', xSeeNow: 'Discard what I wrote and see it as it is now',
+    xBadJson: 'The JSON is not valid: {0}',
     xBoardLine: 'On in this board: {0}.', xNone: 'No extension is on in this board.', gExtNeeds: 'First you need: {0}', gNeedExt: 'to enable "{0}"', gNeedRole: 'a column with the role "{0}"',
     gOnlyMe: 'Only for me: I see it and it does not change the cards', gForAll: 'For everyone: it links, moves and blocks cards', gOnTitle: 'Turn on "{0}" on a shared board', gOnText: 'Choose whether what it does on the cards reaches everyone. You can change it later in its settings.',
     gExtOff: 'Remove it', gExtOffTitle: 'Remove "{0}" from this board?', gExtOffText: 'Its settings on this board are lost. No card is deleted.',
@@ -303,16 +307,15 @@ function onlyMeChoices(name) {
 }
 
 async function toggleExtension(x, on) {
-  const extensions = { ...board.extensions };
   const choices = on && board.mode === 'shared' && onlyMeChoices(x.name);
   const answer = choices ? await ask({ title: t('gOnTitle', aboutExtension(x).title), text: t('gOnText'), choices, ok: t('xTurnOn') }) : 'all';
   if (!answer) return;
+  const lost = !on && (Object.keys(board.extensions[x.name] ?? {}).length || isDirty($('extDialog')));
+  if (lost && !(await ask({ title: t('gExtOffTitle', aboutExtension(x).title), text: t('gExtOffText'), ok: t('gExtOff'), danger: true }))) return;
+  const extensions = { ...board.extensions };
   if (on) extensions[x.name] = answer === 'me' ? { onlyMe: true } : {};
-  else {
-    const configured = Object.keys(extensions[x.name] ?? {}).length;
-    if (configured && !(await ask({ title: t('gExtOffTitle', aboutExtension(x).title), text: t('gExtOffText'), ok: t('gExtOff'), danger: true }))) return;
-    delete extensions[x.name];
-  }
+  else delete extensions[x.name];
+  markClean($('extDialog'));
   await api('PUT', boardUrl('/extensions'), extensions);
   await load();
 }
@@ -323,6 +326,8 @@ let extSelected = '';
 const INSTALL = '+';
 // Lo escrito en «Instalar otra»: se conserva aunque la sección se vuelva a pintar.
 let installSource = '';
+// El tablero y los ajustes con los que se pintó la ficha, para avisar si cambian mientras se escribe en ella. Vacío: los acaba de mandar esta página.
+let extPainted = '';
 
 function extensionList() {
   const here = (x) => x.name in (board.extensions ?? {});
@@ -330,19 +335,59 @@ function extensionList() {
   return [...Object.values(catalog), ...brokenExtensions].sort((a, b) => rank(a) - rank(b) || aboutExtension(a).title.localeCompare(aboutExtension(b).title));
 }
 
-function openExtensions(name = extSelected) {
+async function openExtensions(name = extSelected) {
+  if ($('extDialog').open && name !== extSelected && !(await leavePane())) return;
   extSelected = name;
   renderExtensions();
   if (!$('extDialog').open) openDialog($('extDialog'), $('extList').querySelector('[aria-current=true]'));
 }
 
+// Antes de cambiar la ficha por otra. Lo que se descarta se da por visto, y así se repinta.
+async function leavePane() {
+  const ok = await mayLeave($('extDialog'));
+  if (ok) markClean($('extDialog'));
+  return ok;
+}
+
+// Lo de un formulario de la ficha deja de estar a medio escribir: se ha mandado. Lo de los demás, no.
+function formSeen(form) {
+  if (!snapshots.has($('extDialog'))) return;
+  const forms = [...$('extDialog').querySelectorAll('form')];
+  const [before, now] = [snapshots.get($('extDialog')), snapshot($('extDialog'))].map((text) => JSON.parse(text));
+  before[forms.indexOf(form)] = now[forms.indexOf(form)];
+  snapshots.set($('extDialog'), JSON.stringify(before));
+}
+
+// Alguien ha cambiado, o quitado del tablero, la extensión en la que se está escribiendo.
+function warnPane() {
+  const gone = !(extSelected in board.extensions);
+  const text = t(gone ? 'xGone' : 'xChanged');
+  const note = Object.assign(el('div', 'note tone-warn row'), { id: 'extNote' });
+  note.append(el('span', '', text), button(t('xSeeNow'), () => { markClean($('extDialog')); renderExtensions(); }));
+  $('extNote')?.remove();
+  $('extBody').append(note);
+  for (const b of $('extBody').querySelectorAll('form [type=submit]')) b.disabled = gone;
+  toast(text);
+}
+
 function renderExtensions() {
+  // Con algo a medio escribir solo se repinta la lista: la ficha espera a que se guarde o se descarte.
+  const writing = isDirty($('extDialog'));
   // Los paquetes van detrás, con «@» delante de su nombre para no confundirse con una extensión.
   const list = [...extensionList(), ...packages.map((p) => ({ ...p, id: `@${p.name}` }))];
   const idOf = (x) => x.id ?? x.name;
-  if (extSelected !== INSTALL && !list.some((x) => idOf(x) === extSelected)) extSelected = list[0] ? idOf(list[0]) : INSTALL;
+  if (!writing && extSelected !== INSTALL && !list.some((x) => idOf(x) === extSelected)) extSelected = list[0] ? idOf(list[0]) : INSTALL;
+  const focusedItem = $('extList').contains(document.activeElement) ? document.activeElement.dataset.id : null;
   const item = (id, title, state) => {
-    const b = button('', () => { extSelected = id; renderExtensions(); $('extBody').scrollTop = 0; appear($('extBody')); $('extList').querySelector('[aria-current=true]').focus(); }, 'nav');
+    const b = button('', async () => {
+      if (id === extSelected || !(await leavePane())) return;
+      extSelected = id;
+      renderExtensions();
+      $('extBody').scrollTop = 0;
+      appear($('extBody'));
+      $('extList').querySelector('[aria-current=true]').focus();
+    }, 'nav');
+    b.dataset.id = id;
     b.append(el('b', '', title), ...(state ? [el('small', '', state)] : []));
     if (id === extSelected) b.setAttribute('aria-current', 'true');
     const li = el('li');
@@ -353,11 +398,21 @@ function renderExtensions() {
     ...list.map((x) => item(idOf(x), aboutExtension(x).title, x.problem ? t('xBroken') : x.id ? t('pkg') : x.name in board.extensions ? t('xHere') : '')),
     item(INSTALL, t('gInstall'), ''),
   );
+  if (focusedItem !== null) [...$('extList').querySelectorAll('button')].find((b) => b.dataset.id === focusedItem)?.focus({ preventScroll: true });
+  const before = extPainted;
+  extPainted = JSON.stringify([board.id, board.extensions[extSelected]]);
+  if (writing) {
+    if (before && before !== extPainted) warnPane();
+    return;
+  }
   const x = list.find((e) => idOf(e) === extSelected);
   const focused = $('extBody').contains(document.activeElement);
+  const submits = () => [...$('extBody').querySelectorAll('[type=submit]:not(:disabled)')];
+  const at = submits().indexOf(document.activeElement.form?.querySelector('[type=submit]'));
   $('extBody').replaceChildren(...(!x ? installPane() : x.id ? packagePane(x) : extensionPane(x)));
-  // Lo que tenía el foco se ha vuelto a pintar: pasa al botón principal de la ficha.
-  if (focused && !$('extBody').contains(document.activeElement)) ($('extBody').querySelector('[data-main]') ?? $('extList').querySelector('[aria-current=true]')).focus();
+  // Lo que tenía el foco se ha vuelto a pintar: pasa al botón de guardar de su formulario o, si no era de ninguno, al principal de la ficha.
+  if (focused && !$('extBody').contains(document.activeElement)) (submits()[at] ?? $('extBody').querySelector('[data-main]') ?? $('extList').querySelector('[aria-current=true]')).focus();
+  markClean($('extDialog'));
 }
 
 // Lo común de las fichas: título, versión, de quién, estado, avisos y botones de lo instalado.
@@ -377,7 +432,7 @@ function paneHead(x, title, chips) {
 }
 
 const manageButtons = (x) => [
-  ...(x.origin?.source ? [button(t('gExtUpdate'), () => run(installExtension(x.origin.source)))] : []),
+  ...(x.origin?.source ? [button(t('gExtUpdate'), () => run(leavePane().then((ok) => ok && installExtension(x.origin.source))))] : []),
   ...(x.origin ? [button(t('gExtRemove'), () => run(removeExtension(x)), 'ghost danger')] : []),
 ];
 
@@ -526,16 +581,17 @@ function howNodes(text, heading = 'h4') {
 
 // Los ajustes que declara en extension.json, en un formulario; lo que no declara, en el JSON de «Avanzado».
 function settingsForm(x) {
-  const config = board.extensions[x.name] ?? {};
+  // El tablero en el que se pintó, por si se borra mientras se escribe.
+  const url = boardUrl('/extensions');
+  let config = {};
   const form = el('form', 'stack');
   const fields = el('div', 'fields');
   const more = el('div', 'fields');
   const inputs = {};
   for (const [key, spec] of Object.entries(x.settings ?? {})) {
     const label = el('label', spec.type === 'boolean' ? 'check' : 'field');
-    const value = config[key];
     if (spec.private) label.dataset.own = '';
-    const input = spec.type === 'boolean' ? Object.assign(el('input'), { type: 'checkbox', checked: value === true }) : Object.assign(el('input'), { type: spec.type === 'number' ? 'number' : 'text', value: spec.type === 'list' ? (value ?? []).join(', ') : value ?? '', placeholder: spec.placeholder ?? '', spellcheck: false });
+    const input = Object.assign(el('input'), spec.type === 'boolean' ? { type: 'checkbox' } : { type: spec.type === 'number' ? 'number' : 'text', placeholder: spec.placeholder ?? '', spellcheck: false });
     if (spec.type === 'number') input.step = 'any';
     inputs[key] = { input, spec };
     const name = el('span', '', spec.label?.[lang] ?? spec.label?.en ?? key);
@@ -545,17 +601,33 @@ function settingsForm(x) {
     if (help) (spec.type === 'boolean' ? name : label).append(...(spec.type === 'boolean' ? [el('br')] : []), el('small', 'muted', help));
     (spec.advanced ? more : fields).append(label);
   }
-  const json = Object.assign(el('textarea'), { rows: 6, spellcheck: false, value: JSON.stringify(config, null, 2) });
+  const json = Object.assign(el('textarea'), { rows: 6, spellcheck: false });
+  const show = () => {
+    config = board.extensions[x.name] ?? {};
+    for (const [key, { input, spec }] of Object.entries(inputs)) {
+      if (spec.type === 'boolean') input.checked = config[key] === true;
+      else input.value = spec.type === 'list' ? (config[key] ?? []).join(', ') : config[key] ?? '';
+    }
+    json.value = JSON.stringify(config, null, 2);
+  };
+  show();
   const jsonLabel = el('label', 'field');
   jsonLabel.append(el('span', '', t('xJson')), json);
   const advanced = el('details', 'box');
   advanced.append(el('summary', '', t('xAdvanced')), ...(more.children.length ? [more] : []), jsonLabel);
   const save = Object.assign(el('button', 'primary', t('xSave')), { type: 'submit' });
+  // No se apaga el botón mientras se guarda: perdería el foco.
+  let sending = false;
   form.addEventListener('submit', (e) => {
     e.preventDefault();
+    if (sending) return;
     let next;
     if (json.value !== JSON.stringify(config, null, 2)) {
-      try { next = JSON.parse(json.value || '{}'); } catch (err) { return toast(t('xBadJson', err.message)); }
+      try { next = JSON.parse(json.value || '{}'); } catch (err) {
+        // No se manda nada: sigue a medio escribir.
+        e.stopPropagation();
+        return toast(t('xBadJson', err.message));
+      }
     } else {
       next = { ...config };
       for (const [key, { input, spec }] of Object.entries(inputs)) {
@@ -568,8 +640,18 @@ function settingsForm(x) {
         if (next[key] === undefined || next[key] === '' || (Array.isArray(next[key]) && !next[key].length) || next[key] === false) delete next[key];
       }
     }
-    save.disabled = true;
-    run(api('PUT', boardUrl('/extensions'), { ...board.extensions, [x.name]: next }).then(load).then(() => toast(t('xSaved')))).finally(() => { save.disabled = false; });
+    // Solo va lo que ha cambiado esta persona, sobre lo que haya ahora: mientras escribía, otra ha podido cambiar otros ajustes.
+    if (next?.constructor === Object) next = { ...board.extensions[x.name], ...L.changedFields({ ...Object.fromEntries(Object.keys(config).map((key) => [key, undefined])), ...next }, config) };
+    const unsaved = snapshots.get($('extDialog'));
+    sending = true;
+    run(api('PUT', url, { ...board.extensions, [x.name]: next }).catch((err) => {
+      snapshots.set($('extDialog'), unsaved);
+      throw err;
+    }).then(load).then(() => {
+      // Con otra parte de la ficha a medio escribir no se ha repintado: aquí se enseña lo que ha quedado guardado.
+      if (form.isConnected) { show(); formSeen(form); }
+      toast(t('xSaved'));
+    })).finally(() => { sending = false; });
   });
   const row = el('div', 'row');
   row.append(save);
@@ -579,6 +661,8 @@ function settingsForm(x) {
 
 function installPane() {
   const form = el('form', 'row');
+  // No se pierde al cerrar ni al repintar: installSource lo conserva.
+  form.dataset.read = '';
   const source = Object.assign(el('input'), { type: 'text', required: true, placeholder: 'https://github.com/…', autocomplete: 'off', spellcheck: false, value: installSource });
   source.addEventListener('input', () => { installSource = source.value; });
   source.setAttribute('aria-label', t('gInstallUrl'));
@@ -667,6 +751,7 @@ async function installExtension(source, file) {
 async function removeExtension(x) {
   const { title } = aboutExtension(x);
   if (!(await ask({ title: t('gExtRemoveTitle', title), text: t(x.id ? 'pRemoveText' : 'gExtRemoveText'), ok: t('gExtRemove'), danger: true }))) return;
+  markClean($('extDialog'));
   await api('DELETE', `/api/app/${x.id ? 'packages' : 'extensions'}/${x.name}`, {});
   extSelected = '';
   await load();

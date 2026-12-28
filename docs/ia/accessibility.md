@@ -5,7 +5,7 @@ Goal: [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA, in Spanish and English
 ## Check it
 
 ```
-node dev/a11y.js [--lang es|en] [--only <part of a screen's name> | --only repintar] [--port 6471] [--web]
+node dev/a11y.js [--lang es|en] [--only <part of a screen's name, or of a check of MORE>] [--port 6471] [--web]
 ```
 
 It starts its own demo and an Edge or Chrome without a window, goes through the screens and dialogs of `dev/screens.js` in 7 sizes and themes, and exits with an error if something fails. It takes about half a minute. CI runs it too (job `accessibility`, not required to merge, because a new browser version could change a measurement).
@@ -21,6 +21,7 @@ It starts its own demo and an Edge or Chrome without a window, goes through the 
 | With a Windows contrast theme: the colours to choose look different, and the focus is seen on what is already chosen | 1.4.11, 2.4.7 |
 | Saving a new card is said aloud, outside the dialog that closes | 4.1.3 |
 | When the board is redrawn, the focus and the view stay where they were, and no card is left as it was before (`--only repintar`) | 2.4.3, 3.2.2 |
+| A dialog with something written asks before it closes or shows something else, one just opened does not, and a change that comes from outside does not erase what is being written (`--only "sin guardar"`; the screens that leave something written are in `UNSAVED`, in `dev/screens.js`) | — |
 | Only with `--web`: no text over a drawing or an image, at 12 widths from 320 to 3840 px, also with more space in the text | 1.4.3 |
 
 A new dialog or view goes in `dev/screens.js`, which `dev/review.js` (every screen by hand, with next and back) uses too. When a check is wrong, fix the check: do not add exceptions by name.
