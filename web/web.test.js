@@ -190,8 +190,11 @@ test('an extension of someone else enters the catalog with its reviewed commit, 
   const good = { name: 'client', version: '1.0.0', author: 'Ana <b>', license: 'MIT', atalaya: '>=2.1.0', uses: ['team'], about: { es: { title: 'Cliente', text: 'De quién es.' }, en: { title: 'Client', text: 'Whose it is.' } } };
   const publish = (files) => {
     fs.rmSync(path.join(root, 'repo-x'), { recursive: true, force: true });
-    fs.mkdirSync(path.join(root, 'repo-x'));
-    for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(root, 'repo-x', name), typeof text === 'string' ? text : JSON.stringify(text));
+    for (const [name, text] of Object.entries(files)) {
+      const file = path.join(root, 'repo-x', name);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, typeof text === 'string' ? text : JSON.stringify(text));
+    }
     execFileSync('tar', ['-czf', 'repo.tar.gz', 'repo-x'], { cwd: root });
   };
   const request = async (url) => new Response(url.includes('/commits/') ? commit : url.startsWith('https://api.') ? '{"owner":{"id":1}}' : fs.readFileSync(path.join(root, 'repo.tar.gz')));
@@ -199,10 +202,17 @@ test('an extension of someone else enters the catalog with its reviewed commit, 
 
   publish({ 'extension.json': { name: 'client', version: '1.0.0' }, 'page.js': `${'x;'.repeat(600)}`, 'server.js': "require('fs'); eval(x)" });
   const bad = (await run(['add', 'ana/client'], { request, list })).join('\n');
-  for (const reason of [/about\.en\.title/, /author/, /license/, /atalaya must say/, /too long to be reviewed/, /reads or writes files and extension\.json does not say so/, /server\.js: code that cannot be followed/]) assert.match(bad, reason);
+  for (const reason of [/about\.en\.title/, /author/, /license/, /atalaya must say/, /too long to be reviewed/, /reads or writes files and extension\.json does not say so/, /server\.js: code that cannot be followed/, /how\.es\.md is missing/, /how\.en\.md is missing/]) assert.match(bad, reason);
   assert.equal(fs.readFileSync(list, 'utf8'), '[]');
 
-  publish({ 'extension.json': good, 'page.js': '// nada' });
+  // La guía: en los dos idiomas, sin pasarse de largo, y también la de cada extensión de un paquete.
+  const guide = { 'how.es.md': 'Elige el **cliente** en la tarjeta.\n\n- [Ayuda](https://example.com/es)\n- [No](javascript:alert(1)) <script>x</script>', 'how.en.md': 'Choose the **client** on the card.' };
+  publish({ 'extension.json': good, 'how.es.md': guide['how.es.md'], 'how.en.md': 'x'.repeat(5001) });
+  assert.deepEqual(await run(['add', 'ana/client'], { request, list }), ['client: how.en.md has 5001 characters: at most 5000']);
+  publish({ 'atalaya-package.json': good, 'extensions/client/extension.json': good, 'extensions/client/how.es.md': 'Así.', 'extensions/client/how.en.md': ' ' });
+  assert.deepEqual(await run(['add', 'ana/client'], { request, list }), ['client: extensions/client/how.en.md is missing: how it is used']);
+
+  publish({ 'extension.json': good, 'page.js': '// nada', ...guide });
   assert.deepEqual(await run(['add', 'ana/client'], { request, list }), []);
   const entries = JSON.parse(fs.readFileSync(list, 'utf8'));
   assert.equal(entries[0].source, `https://github.com/ana/client/tree/${commit}`);
@@ -210,6 +220,9 @@ test('an extension of someone else enters the catalog with its reviewed commit, 
   const page = show('es', entries);
   assert.match(page, new RegExp(`href="http://127\\.0\\.0\\.1:6431/#install=https%3A%2F%2Fgithub\\.com%2Fana%2Fclient%2Ftree%2F${commit}"`));
   assert.match(page, /data-use="team"[\s\S]*De Ana &lt;b&gt;/);
+  assert.match(page, /<details><summary>Cómo se usa[^]*Elige el <strong>cliente<\/strong>[^]*<a href="https:\/\/example\.com\/es">Ayuda<\/a>[^]*&lt;script&gt;/);
+  assert.doesNotMatch(page, /href="javascript|<script/);
+  assert.match(show('en', entries), /Choose the <strong>client<\/strong> on the card\./);
 
   fs.writeFileSync(list, JSON.stringify([{ ...entries[0], author: 'Otra' }]));
   assert.match((await run([], { request, list })).join(), /does not say the same/);

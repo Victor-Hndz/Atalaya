@@ -14,10 +14,15 @@ const os = require('node:os');
 const path = require('node:path');
 const { createInstaller } = require('../app/install.js');
 const { filesIn } = require('../app/sign.js');
-const { bundled, USES } = require('./build.js');
+const { bundled, LANGS, USES } = require('./build.js');
 
 const LIST = path.join(__dirname, 'community.json');
 const KEPT = ['name', 'version', 'author', 'license', 'atalaya', 'uses', 'roles', 'requires', 'programs', 'about'];
+// La guía entera va en la ficha, y cada Atalaya que instala algo se descarga el catálogo. La más larga de las de casa tiene unos 1700 caracteres.
+const HOW_CHARS = 5000;
+
+// Cómo se usa una extensión: how.<idioma>.md, junto a su extension.json.
+const howOf = (folder) => Object.fromEntries(Object.keys(LANGS).map((lang) => [lang, path.join(folder, `how.${lang}.md`)]).filter(([, file]) => fs.existsSync(file)).map(([lang, file]) => [lang, fs.readFileSync(file, 'utf8')]));
 
 // Lo que se puede comprobar sin una persona: que se explique en los dos idiomas, que diga de quién es y que se pueda leer entero.
 function problemsOf({ manifest, ready, origin, touches }) {
@@ -35,6 +40,14 @@ function problemsOf({ manifest, ready, origin, touches }) {
   for (const name of touches.hidden) problems.push(`${name}: code that cannot be followed without running it`);
   for (const name of filesIn(ready)) {
     const file = path.join(ready, name);
+    if (/(^|\/)extension\.json$/.test(name)) {
+      const how = howOf(path.dirname(file));
+      for (const lang of Object.keys(LANGS)) {
+        const guide = name.replace('extension.json', `how.${lang}.md`);
+        if (!text(how[lang])) problems.push(`${guide} is missing: how it is used`);
+        else if (how[lang].length > HOW_CHARS) problems.push(`${guide} has ${how[lang].length} characters: at most ${HOW_CHARS}`);
+      }
+    }
     if (/(^|\/)node_modules\//.test(name)) { problems.push('it has node_modules: an extension has no dependencies'); break; }
     if (/\.(node|exe|dll|so|dylib|wasm|sh|bat|cmd|ps1)$/i.test(name)) problems.push(`${name}: a program that cannot be reviewed`);
     if (!/\.[cm]?js$/.test(name)) continue;
@@ -49,7 +62,7 @@ async function look(installer, source, commit) {
   const found = await installer.download(source, commit);
   const { manifest, origin, kind, touches } = found;
   const folder = /\/tree\/[^/]+(\/.+)$/.exec(origin.source)?.[1] ?? '';
-  const entry = { kind, source: `https://github.com/${origin.repo}/tree/${origin.commit}${folder}`, ...(origin.key && { key: origin.key }), ...Object.fromEntries(KEPT.filter((k) => manifest[k] !== undefined).map((k) => [k, manifest[k]])), touches };
+  const entry = { kind, source: `https://github.com/${origin.repo}/tree/${origin.commit}${folder}`, ...(origin.key && { key: origin.key }), ...Object.fromEntries(KEPT.filter((k) => manifest[k] !== undefined).map((k) => [k, manifest[k]])), ...(kind === 'extension' && { how: howOf(found.ready) }), touches };
   return { entry, problems: problemsOf(found) };
 }
 

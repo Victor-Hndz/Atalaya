@@ -99,7 +99,7 @@ function community(lang, list = JSON.parse(read('community.json'))) {
   const t = T[lang];
   if (!list.length) return `<p class="empty">${t.none}</p>`;
   return list.map((data) => sheet(lang, {
-    data, touches: data.touches,
+    data, touches: data.touches, usage: how(data.how?.[lang] ?? ''),
     extra: [[t.print, data.key && `<code>${escape(data.key.slice(0, 16))}</code>`]],
     end: `<p><a class="button" href="http://127.0.0.1:6431/#install=${encodeURIComponent(data.source)}">${t.install}<span class="sr">: ${escape(about(data, lang).title)}</span></a></p>
 <p class="small">${t.installHelp} <code>${escape(data.source)}</code></p>
