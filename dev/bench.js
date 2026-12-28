@@ -56,7 +56,8 @@ function boardOf(count, archived) {
 function prepare(root, count, archived = 0) {
   const dataDir = path.join(root, `datos-${count}-${archived}`);
   const board = boardOf(count, archived);
-  fillData(dataDir, { user: demoUser('es'), boards: [board], prefs: { lang: 'es', theme: 'light', board: board.id } });
+  // Sin los movimientos de ayer de la demo: el historial es solo lo que se mide.
+  fillData(dataDir, { user: demoUser('es'), boards: [board], history: () => [], prefs: { lang: 'es', theme: 'light', board: board.id } });
   return { dataDir, board: board.id };
 }
 
