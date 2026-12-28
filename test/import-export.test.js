@@ -228,9 +228,11 @@ test('a file from someone else: an id too long would repeat the next ones, what 
 
 test('a file made on purpose to keep Atalaya busy is answered at once: subtasks in a loop, too many levels, thousands of cards or of spaces', () => {
   const plan = (text) => {
-    const started = Date.now();
+    // Tiempo de procesador: en el CI, un equipo que se queda parado un rato no cuenta.
+    const started = process.cpuUsage();
     const { plan: found, next } = mergeImport(newBoard('x', 'es'), parseImport(`# x\n\n${text}`), 'ana');
-    assert.ok(Date.now() - started < 10000, text.slice(0, 80));
+    const { user, system } = process.cpuUsage(started);
+    assert.ok(user + system < 10e6, text.slice(0, 80));
     return { ignored: found.ignore.filter((x) => x.kind === 'card').map((x) => x.id), next };
   };
   const cards = (n, line) => `## Columns\n\n### A\n- id: a\n\n${Array.from({ length: n }, (_, i) => `- [ ] T-${i + 1} x${line(i + 1)}`).join('\n')}\n`;
