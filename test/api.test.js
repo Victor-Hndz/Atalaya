@@ -641,12 +641,13 @@ test('a change made with an AI says which one, apart from who it was for; the pa
   const { card: again } = await as(undefined, 'PATCH', `/cards/${made.id}`, { title: 'Mía', version: made.version });
   assert.deepEqual(['with' in await last(), 'with' in await next()], [false, false]);
   // El nombre lo pone un programa: ni saltos, ni sin fin, ni mal escrito.
-  await as(encodeURIComponent(`  Una\n\u0000IA ${'x'.repeat(99)}`), 'PATCH', `/cards/${made.id}`, { title: 'Otra', version: again.version });
-  assert.equal((await last()).with, `Una IA ${'x'.repeat(33)}`);
+  const long = `Una IA ${'x'.repeat(32)}🙂`;
+  await as(encodeURIComponent(`  Una\n\u0000IA ${'x'.repeat(32)}🙂${'x'.repeat(99)}`), 'PATCH', `/cards/${made.id}`, { title: 'Otra', version: again.version });
+  assert.equal((await last()).with, long);
   await as('%', 'DELETE', `/cards/${made.id}`);
   assert.equal('with' in await last(), false);
   await as('Claude%20Code', 'POST', '/undo');
-  assert.deepEqual([(await last()).with, (await next()).with], ['Claude Code', `Una IA ${'x'.repeat(33)}`], 'an undo is also signed');
+  assert.deepEqual([(await last()).with, (await next()).with], ['Claude Code', long], 'an undo is also signed');
   await api('POST', `${url}/cards`, { title: 'la última, de la página' });
 });
 

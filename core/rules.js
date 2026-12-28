@@ -427,7 +427,7 @@
 
   // Con qué IA se hizo un cambio. El nombre lo pone un programa, de este equipo o de otro: en una línea y corto.
   /** @param {unknown} name */
-  const toolName = (name) => (typeof name === 'string' ? name : '').replace(/[\p{C}\p{Z}\s]+/gu, ' ').trim().slice(0, 40);
+  const toolName = (name) => [...(typeof name === 'string' ? name : '').replace(/[\p{C}\p{Z}\s]+/gu, ' ').trim()].slice(0, 40).join('');
 
   // Cómo estaba, tras las primeras entradas del historial, lo que ha cambiado en las demás (since): de cada cosa, su primer «antes».
   /** @param {Entry[]} since @returns {Change[]} */
