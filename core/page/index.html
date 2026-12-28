@@ -3984,18 +3984,19 @@ document.addEventListener('keydown', (e) => {
 });
 // Al volver a conectar (el servidor se ha reiniciado) se lee todo otra vez y se manda lo que quedó sin guardar.
 let connected = false;
+let events;
 function connect() {
-  openEvents(withKey('')).onmessage = ({ data }) => {
-    if (data === 'board') return refresh();
-    if (data === 'app') return loadApp();
-    setOnline(data === 'open');
-    if (data !== 'open') return;
+  events = openEvents(withKey(''), (what) => {
+    if (what === 'app') return loadApp();
+    setOnline(what === 'open');
+    if (what !== 'open') return;
     showClosed(false);
     // Solo se puede cerrar desde aquí la que se arranca como programa, no la demo.
     loadApp();
     if (connected) refresh();
     connected = true;
-  };
+  });
+  events.onmessage = refresh;
 }
 // Otra pestaña ha recibido la clave: esta también la tiene ya.
 window.addEventListener('storage', (e) => { if (e.key === 'atalaya.key' && e.newValue && !$('lockedNote').hidden) location.reload(); });

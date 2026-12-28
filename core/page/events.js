@@ -34,16 +34,20 @@
     });
   }
 
-  // En la página: devuelve algo a lo que ponerle onmessage. Sin SharedWorker (la demo de la web, Chrome en Android) o si no arranca, escucha
-  // cada pestaña por su cuenta.
-  /** @param {string} query */
-  const openEvents = (query) => {
+  // En la página: que ha cambiado un tablero llega al onmessage de lo que devuelve; lo demás, a tell. Sin SharedWorker (la demo de la web,
+  // Chrome en Android) o si no arranca, escucha cada pestaña por su cuenta.
+  /** @param {string} query @param {(what: string) => void} tell */
+  const openEvents = (query, tell) => {
+    const events = { onmessage: /** @type {(() => void) | null} */ (null) };
+    /** @param {string} what */
+    const hear = (what) => (what === 'board' ? events.onmessage?.() : tell(what));
+    const alone = () => listen(query, hear);
     const worker = globalThis.SharedWorker && new SharedWorker(`/events.js${query}`);
-    const page = worker?.port ?? { onmessage: null };
-    const alone = () => listen(query, (data) => page.onmessage?.(/** @type {any} */ ({ data })));
-    if (worker) worker.onerror = alone;
-    else alone();
-    return page;
+    if (worker) {
+      worker.port.onmessage = ({ data }) => hear(data);
+      worker.onerror = alone;
+    } else alone();
+    return events;
   };
   Object.assign(globalThis, { openEvents });
 })();

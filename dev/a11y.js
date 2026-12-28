@@ -245,7 +245,7 @@ async function main() {
         if (web && screen === 'menú') await page.run("{ const b = document.querySelector('.open-menu'); if (b.checkVisibility()) b.click(); }");
         // Lo que cada pantalla cambia no se guarda: savePrefs no llega al servidor.
         // Tampoco escucha lo que cambian las demás pestañas, que comparten el tablero: repintar a medias mueve el foco.
-        if (!web) await page.run(`(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); savePrefs = () => {}; refresh = () => {}; Object.assign(prefs, { board: 'demo-web', theme: '${theme}', view: {}, groupBy: {}, filters: {}, compact: false, sideHidden: false, folded: [] }); await load(); ${steps} await w(120); })()`);
+        if (!web) await page.run(`(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); savePrefs = () => {}; events.onmessage = null; Object.assign(prefs, { board: 'demo-web', theme: '${theme}', view: {}, groupBy: {}, filters: {}, compact: false, sideHidden: false, folded: [] }); await load(); ${steps} await w(120); })()`);
         note(screen, await page.run(`(${audit})(${JSON.stringify({ reflow: size.width <= 375, web })})`));
         if (!web && await page.run('stack.some(isDirty)') !== UNSAVED.includes(screen)) note(screen, [UNSAVED.includes(screen) ? 'se cierra sin preguntar y pierde lo escrito' : 'pregunta por cambios sin guardar y no se ha escrito nada']);
         const names = await page.send('Accessibility.getFullAXTree');
@@ -323,7 +323,7 @@ async function repainted(page, url) {
   await page.go(url);
   return page.run(`(async () => {
     savePrefs = () => {};
-    refresh = () => {};
+    events.onmessage = null;
     Object.assign(prefs, { board: 'demo-web', view: {}, groupBy: {}, filters: {}, folded: [] });
     await load();
     const problems = [];
@@ -395,7 +395,7 @@ async function unsaved(page, url) {
     Object.assign(prefs, { board: 'demo-web', view: {}, filters: {} });
     await load();
     // Los cambios de fuera se piden aquí, y no cuando avise el servidor: así se sabe cuándo han llegado.
-    refresh = () => {};
+    events.onmessage = null;
     await api('PUT', boardUrl('/extensions'), { git: {}, hours: {}, github: { repo: 'acme/web' } });
     // Una con ajustes de varios tipos, sin depender de las columnas que pide la de Azure.
     window.realApi = api;
@@ -572,19 +572,22 @@ async function openTab(debug, context) {
   let loaded = () => {};
   page.send = await connect(`${debug.replace('http', 'ws')}/devtools/page/${targetId}`, (method, params) => {
     if (method === 'Page.loadEventFired') loaded();
+    // La página solo dice que Atalaya no contesta: por qué, lo sabe el navegador. Sin nada aquí, pasaron los 30 segundos.
+    if (method === 'Log.entryAdded' && params.entry.source === 'network') page.lost = `${params.entry.text} ${params.entry.url}`;
     // El aviso de cambios sin guardar al recargar.
     if (method === 'Page.javascriptDialogOpening') page.send('Page.handleJavaScriptDialog', { accept: true });
     if (method === 'Runtime.exceptionThrown') page.errors.push(params.exceptionDetails.exception?.description?.split('\n')[0] ?? params.exceptionDetails.text);
   });
   page.run = async (expression) => {
     const { result, exceptionDetails } = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (exceptionDetails) throw new Error(`${exceptionDetails.exception?.description ?? exceptionDetails.text}\n${expression.slice(0, 300)}`);
+    if (exceptionDetails) throw new Error([exceptionDetails.exception?.description ?? exceptionDetails.text, page.lost, expression.slice(0, 300)].filter(Boolean).join('\n'));
     return result.value;
   };
   page.go = async (url) => {
     // Ir a otro apartado de la misma página no la carga de nuevo: se sale antes de ella.
     if (url.includes('#')) await page.go('about:blank');
     const done = new Promise((ok) => { loaded = ok; });
+    page.lost = '';
     await page.send('Page.navigate', { url });
     await done;
     for (let i = 0; !web && i < 50 && !(await page.run('typeof board === "object" && Boolean(board) && Boolean(document.querySelector("#columns > *"))')); i++) await wait(50);
@@ -592,6 +595,7 @@ async function openTab(debug, context) {
   page.key = async (key, code) => { for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code }); };
   await page.send('Page.enable');
   await page.send('Runtime.enable');
+  await page.send('Log.enable');
   // Todas las pestañas se comportan como la que está delante: sin esto no enseñan el foco.
   await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
   return page;

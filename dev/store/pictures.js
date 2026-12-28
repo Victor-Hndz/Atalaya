@@ -225,7 +225,7 @@ async function listing() {
             // Siempre 2560 × 1440.
             await page.send('Emulation.setDeviceMetricsOverride', { width: wide ? 1600 : 1280, height: wide ? 900 : 720, deviceScaleFactor: wide ? 1.6 : 2, mobile: false });
             await page.go(app.url);
-            await page.run(`(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); savePrefs = () => {}; refresh = () => {}; Object.assign(prefs, { theme: '${theme}', view: {}, groupBy: {}, filters: {}, folded: [] }); document.documentElement.dataset.theme = '${theme}'; await load(); ${steps} await w(300); document.activeElement?.blur(); await w(100); })()`);
+            await page.run(`(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); savePrefs = () => {}; events.onmessage = null; Object.assign(prefs, { theme: '${theme}', view: {}, groupBy: {}, filters: {}, folded: [] }); document.documentElement.dataset.theme = '${theme}'; await load(); ${steps} await w(300); document.activeElement?.blur(); await w(100); })()`);
             if (page.errors.length) throw new Error(`${lang}, ${name}: ${page.errors[0]}`);
             await shoot(page, path.join(out, lang, `${i + 1}-${name}.png`));
           }

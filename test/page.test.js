@@ -280,10 +280,15 @@ test('all the tabs of a browser hear the server through one connection, and each
   assert.equal(first.at(-1), 'open');
 
   const alone = [];
-  load({}).openEvents('').onmessage = ({ data }) => alone.push(data);
+  const events = load({}).openEvents('', (what) => alone.push(what));
+  events.onmessage = () => alone.push('board');
   sources[2].onopen();
   sources[2].onmessage();
-  assert.deepEqual(alone, ['open', 'board']);
+  // The checks of dev/ stop hearing the changes of the boards, and only those.
+  events.onmessage = null;
+  sources[2].onmessage();
+  sources[2].onerror();
+  assert.deepEqual(alone, ['open', 'board', 'lost']);
 });
 
 test('a dependency is found by its id or by part of its title, only when there is no doubt', () => {

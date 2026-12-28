@@ -211,7 +211,7 @@ async function runScreens(context, { size, app, shots, tabs = TABS, ms = SCREEN_
       try {
         await go();
         // Como en a11y.js: lo que elige una pantalla no se guarda, así que cada una empieza igual, ni se escucha a la otra pestaña, que comparte el tablero.
-        const open = page.evaluate(`(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); savePrefs = () => {}; refresh = () => {}; ${steps} await w(120); })()`);
+        const open = page.evaluate(`(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); savePrefs = () => {}; events.onmessage = null; ${steps} await w(120); })()`);
         await Promise.race([open, wait(ms).then(() => { throw new Error(`no se abre en ${ms / 1000} s`); })]);
         note(await page.evaluate(audit, { reflow: size === 'móvil', web: false }));
         note(errors.map((x) => `error en la página: ${x}`));
