@@ -590,7 +590,8 @@ async function openTab(debug, context) {
     page.lost = '';
     await page.send('Page.navigate', { url });
     await done;
-    for (let i = 0; !web && i < 50 && !(await page.run('typeof board === "object" && Boolean(board) && Boolean(document.querySelector("#columns > *"))')); i++) await wait(50);
+    // Que el tablero esté pintado, también el de la demo de la web. En las páginas sin tablero no hay nada que esperar.
+    for (let i = 0; i < 100 && !(await page.run('!document.getElementById("columns") || (typeof board === "object" && Boolean(board) && Boolean(document.querySelector("#columns > *")))')); i++) await wait(50);
   };
   page.key = async (key, code) => { for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code }); };
   await page.send('Page.enable');
