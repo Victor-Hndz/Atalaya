@@ -200,6 +200,31 @@ test('enabling an extension needs the column roles it declares', async () => {
   assert.match(res.body.error, /doing/);
 });
 
+test('each extension is turned on, changed and turned off without touching the others, and never over what someone else has just changed', async () => {
+  const url = `/api/boards/${(await api('POST', '/api/boards', { title: 'Por separado' })).body.board.id}`;
+  const on = async () => (await api('GET', url)).body.board.extensions;
+  const save = (name, settings, from) => api('PATCH', `${url}/extensions/${name}`, { settings, from });
+  assert.deepEqual((await save('hours', {})).body.extensions, { hours: {} });
+  await save('git', { base: 'main', corto: true });
+  await save('git', { base: 'dev', otra: [1] }, { base: 'main' });
+  const now = { base: 'dev', corto: true, otra: [1] };
+  assert.deepEqual(await on(), { hours: {}, git: now }, 'only what is sent changes');
+
+  const { status, body } = await save('git', { base: 'mía', corto: false }, { base: 'main', corto: true });
+  assert.deepEqual([status, body.settings], [409, now], 'someone else changed the same one');
+  assert.deepEqual(await on(), { hours: {}, git: now }, 'nothing is half saved');
+  assert.equal((await save('git', { base: 'dev' }, { base: 'main' })).status, 200, 'both wrote the same');
+  assert.equal((await save('git', { base: null, corto: null }, { base: 'dev', corto: true })).status, 200);
+  assert.deepEqual((await on()).git, { otra: [1] }, 'null takes it away');
+
+  assert.deepEqual((await api('DELETE', `${url}/extensions/hours`)).body.extensions, { git: { otra: [1] } });
+  const gone = await save('hours', { x: 1 }, { x: null });
+  assert.deepEqual([gone.status, gone.body.settings], [409, null], 'whoever was writing its settings does not turn it on again');
+  for (const name of ['nope', 'constructor', '__proto__']) assert.equal((await save(name, {})).status, 400, name);
+  for (const settings of [undefined, null, 'x', []]) assert.equal((await save('git', settings)).status, 400, JSON.stringify(settings));
+  assert.deepEqual(await on(), { git: { otra: [1] } });
+});
+
 test('the page gets page.js of an extension and nothing else of it', async () => {
   const page = await fetch(`${base}/ext/sample/page.js`);
   assert.equal(page.status, 200);

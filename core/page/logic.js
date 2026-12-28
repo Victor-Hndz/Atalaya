@@ -220,7 +220,8 @@
   }
 
   // Un salto de línea de Windows es el mismo salto: el campo de la descripción los devuelve todos iguales, y abrir y guardar no la cambia.
-  const written = (/** @type {unknown} */ value) => JSON.stringify(value, (_, x) => (typeof x === 'string' ? x.replaceAll('\r\n', '\n') : x));
+  // Lo que no está y lo que se quita (null) también son lo mismo.
+  const written = (/** @type {unknown} */ value) => JSON.stringify(value ?? null, (_, x) => (typeof x === 'string' ? x.replaceAll('\r\n', '\n') : x));
   const differs = (a, b) => written(a) !== written(b);
 
   // Lo que cambia un formulario respecto a la tarjeta o épica que se abrió: solo eso se envía.
@@ -250,7 +251,7 @@
     if (value === '' || value === null || value === undefined || (Array.isArray(value) && !value.length)) return t('none');
     if (field === 'column') return board.columns.find((c) => c.id === value)?.name ?? value;
     if (field === 'epic') return board.epics.find((e) => e.id === value)?.title ?? value;
-    if (field === 'priority') return t(value);
+    if (field === 'priority' || field === 'mode') return t(value);
     if (field === 'blocked' && blocked) return blocked(value);
     if (field === 'owners' || field === 'creator') return [].concat(value).map((p) => person(p).name).join(', ');
     if (field === 'validations') return `✓ ${value.filter((v) => v.ok).length}/${value.length}`;

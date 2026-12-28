@@ -62,8 +62,8 @@ after(() => {
 test('JSON export is the exact board', async () => {
   const { content: text, filename } = await exportOf('format=json');
   assert.match(filename, /\.json$/);
-  // La versión de las columnas y los catálogos no se guarda: la calcula quien lee el tablero.
-  const { columns, catalogs: { version, ...catalogs }, ...rest } = await getBoard();
+  // La versión de los ajustes, las columnas y los catálogos no se guarda: la calcula quien lee el tablero.
+  const { version: _, columns, catalogs: { version, ...catalogs }, ...rest } = await getBoard();
   assert.deepEqual(JSON.parse(text), { ...rest, catalogs, columns: columns.map(({ version: _, ...c }) => c) });
 });
 

@@ -19,7 +19,7 @@ const DOCS = path.join(__dirname, '..', 'docs', 'ia');
 const INSTRUCTIONS = [
   'Atalaya is the user\'s local Kanban board. Work only through these tools; never edit its files.',
   '- Start with list_boards, then get_board (columns, catalogs and epics, without the cards) and search_cards. Ids: boards are UUIDs, cards T-n, epics E-n, columns short ids.',
-  '- Every change to a card (update_card, move_card, delete_card), an epic (save_epic, delete_epic), a column (save_column, delete_column) or the catalogs (set_catalogs) needs its current version. If it fails with 409, someone changed it: read the current one in the error, check that your change still makes sense and retry with its version. Never retry blindly.',
+  '- Every change to a card (update_card, move_card, delete_card), an epic (save_epic, delete_epic), a column (save_column, delete_column), the catalogs (set_catalogs) or the board itself (save_board) needs its current version. If it fails with 409, someone changed it: read the current one in the error, check that your change still makes sense and retry with its version. Never retry blindly.',
   '- Columns are found by role (todo, doing, done…), not by name: names are the user\'s and can change.',
   '- A card without epic is a loose card (search_cards with epic: ""). Loose cards in done are archived by the server after the board\'s archiveAfterH hours; archived cards are left out of search_cards unless asked.',
   '- To create or change many things at once, write Markdown (resource atalaya://markdown-format) and call import_markdown: first without apply, show the plan to the user and stop there; only when they answer yes, call it again with apply: true.',
@@ -60,7 +60,9 @@ const CARD_FIELDS = {
   paused: id('Why the user leaves it for now, or "" to resume it. It stays in its column.'),
   archived: { type: 'boolean', description: 'Hidden from the board.' },
 };
-const VERSION_FIELD = { type: 'integer', description: 'The one you read. If it is not the current one: 409, with the current card or epic.' };
+const VERSION_FIELD = { type: 'integer', description: 'The one you read. If it is old: 409, with the current one.' };
+// Lo que trae un 409 además del mensaje: cómo está ahora lo que se quería cambiar.
+const CURRENT = ['card', 'epic', 'column', 'catalogs', 'board', 'settings'];
 const FULL = (description) => ({ type: 'boolean', description });
 
 // Un id «..» en una dirección es la carpeta de arriba: borrar la tarjeta «..» sería borrar el tablero.
@@ -86,7 +88,7 @@ async function api(method, url, body) {
     throw new Error(`Atalaya is not reachable at ${BASE} (${e.cause?.code ?? e.message}). Ask the user to start it: node core/server.js`);
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(`${res.status}: ${data.error ?? res.statusText}`), { card: data.card, epic: data.epic });
+  if (!res.ok) throw Object.assign(new Error(`${res.status}: ${data.error ?? res.statusText}`), { data });
   return data;
 }
 
@@ -296,10 +298,14 @@ const TOOLS = [
     name: 'save_board',
     description: 'Create a board (without board) or rename it and set how long loose cards stay in done before they are archived.',
     inputSchema: schema({
-      board: id('Board id to change. Leave it out to create one.'), title: id(), mode: { type: 'string', enum: ['private', 'shared'] },
+      board: id('Board id to change. Leave it out to create one.'), version: id('Required to change a board.'), title: id(), mode: { type: 'string', enum: ['private', 'shared'] },
       archiveAfterH: { type: 'number', minimum: 0, description: 'Hours a loose card stays in the done-role column before it is archived; 0 archives it on arrival. Default 24.' },
     }, ['title']),
-    run: async ({ board, ...fields }) => (board ? api('PATCH', `/api/boards/${enc(board)}`, fields) : api('POST', '/api/boards', fields)),
+    run: async ({ board, ...fields }) => {
+      if (!board) return api('POST', '/api/boards', fields);
+      if (fields.version === undefined) throw new Error('missing argument: version (of the board, from get_board)');
+      return api('PATCH', `/api/boards/${enc(board)}`, fields);
+    },
   },
   {
     name: 'enable_extension',
@@ -308,13 +314,11 @@ const TOOLS = [
       board: BOARD, extension: { type: 'string' },
       settings: { type: 'object', description: 'Settings to change; the others stay. Leave it out if the extension needs none.' },
     }, ['board', 'extension']),
-    // ponytail: se lee y se escribe seguido; las extensiones no llevan versión, así que otro cambio en ese mismo instante se perdería.
     run: async ({ board, extension, settings = {} }) => {
       const { extensions } = await api('GET', '/api/extensions');
       // Las exclusivas (compartir) guardan ahí la carpeta de destino: a dónde sale un tablero lo decide la persona.
       if (Object.keys(settings).length && extensions.find((e) => e.name === extension)?.exclusive) throw new Error(`the settings of ${extension} are changed by the user on the page`);
-      const active = (await api('GET', `/api/boards/${enc(board)}`)).board.extensions;
-      return api('PUT', `/api/boards/${enc(board)}/extensions`, { ...active, [extension]: { ...active[extension], ...settings } });
+      return api('PATCH', `/api/boards/${enc(board)}/extensions/${enc(extension)}`, { settings });
     },
   },
   {
@@ -462,8 +466,8 @@ async function callTool({ name, arguments: args = {} } = {}) {
     if (name === 'enable_extension') checkListed((await api('GET', '/api/extensions')).extensions);
     return { content: text(result) };
   } catch (e) {
-    const kind = ['card', 'epic'].find((k) => e[k]);
-    return { content: text(kind ? `${e.message}\nCurrent ${kind}:\n${JSON.stringify(e[kind])}` : e.message), isError: true };
+    const kind = CURRENT.find((k) => e.data?.[k]);
+    return { content: text(kind ? `${e.message}\nCurrent ${kind}:\n${JSON.stringify(e.data[kind])}` : e.message), isError: true };
   }
 }
 

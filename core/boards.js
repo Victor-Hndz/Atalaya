@@ -65,6 +65,10 @@
       }
     };
 
+    // El título, el modo y el plazo de archivado, con la marca de lo que dicen, como las columnas.
+    /** @param {Board} board */
+    const settingsOf = (board) => stamped(stateOf(board, 'board', null));
+
     // Extensiones de un tablero: todas existen y el tablero tiene las columnas con los roles que piden.
     /** @param {Board} board @param {any} map */
     const checkExtensions = (board, map) => {
@@ -72,7 +76,7 @@
       for (const [name, settings] of Object.entries(map)) {
         const ext = registry.get(name);
         // Una que ya tenía el tablero y ya no se carga (desinstalada a mano, o de otra versión de Atalaya) se queda como estaba.
-        if (!ext && name in board.extensions && JSON.stringify(settings) === JSON.stringify(board.extensions[name])) continue;
+        if (!ext && Object.hasOwn(board.extensions, name) && JSON.stringify(settings) === JSON.stringify(board.extensions[name])) continue;
         if (!ext) throw httpError(`extension not found: ${name}`);
         if (!settings || typeof settings !== 'object' || Array.isArray(settings)) throw httpError(`settings of ${name} must be an object`);
         for (const [key, spec] of Object.entries(ext.manifest.settings ?? {})) {
@@ -401,7 +405,7 @@
             }
           };
           const views = Object.fromEntries(activeOf(board).filter((e) => e.server.view).map((e) => [e.name, viewOf(e)]));
-          return { board: { ...board, columns: board.columns.map(stamped), catalogs: stamped(board.catalogs) }, views, ...nextSteps(board) };
+          return { board: { ...board, version: settingsOf(board).version, columns: board.columns.map(stamped), catalogs: stamped(board.catalogs) }, views, ...nextSteps(board) };
         }
         case 'boards/:/history': {
           getBoard(ids[0]);
@@ -514,8 +518,18 @@
       const board = getBoard(ids[0]);
       /** @type {Change[]} */
       const changes = [];
+      /** @param {any} map @returns {[status: number, result: Record<string, any>]} */
+      const saveExtensions = (map) => {
+        const extensions = checkExtensions(board, map);
+        touch(board, changes, 'extensions');
+        board.extensions = extensions;
+        fillDefaults(board);
+        commit(board, changes);
+        return [200, { extensions: board.extensions }];
+      };
       switch (route) {
         case 'PATCH boards/:': {
+          checkVersion('board', settingsOf(board), body.version);
           const title = body.title === undefined ? board.title : String(body.title).trim();
           if (!title) throw httpError('title cannot be empty');
           if (body.mode !== undefined && !MODES.includes(body.mode)) throw httpError(`mode must be one of ${MODES.join(', ')}`);
@@ -524,16 +538,25 @@
           touch(board, changes, 'board');
           Object.assign(board, { title, mode: body.mode ?? board.mode, archiveAfterH });
           commit(board, changes);
-          return [200, { board }];
+          return [200, { board: { ...board, version: settingsOf(board).version } }];
         }
-        case 'PUT boards/:/extensions': {
-          const map = checkExtensions(board, body);
-          touch(board, changes, 'extensions');
-          board.extensions = map;
-          fillDefaults(board);
-          commit(board, changes);
-          return [200, { extensions: board.extensions }];
+        case 'PUT boards/:/extensions':
+          return saveExtensions(body);
+        // Una sola, sin tocar las demás: lo que llega se junta con los ajustes que tenga, y null quita uno. from dice cómo estaban para quien
+        // escribe: si otro ha cambiado desde entonces uno de los que manda, o la ha quitado, 409 con los de ahora.
+        case 'PATCH boards/:/extensions/:': {
+          const { settings, from } = body;
+          if (!settings || typeof settings !== 'object' || Array.isArray(settings)) throw httpError(`settings of ${ids[1]} must be an object`);
+          const now = Object.hasOwn(board.extensions, ids[1]) ? board.extensions[ids[1]] : null;
+          /** @param {unknown} a @param {unknown} b */
+          const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+          if (from && (!now || Object.entries(settings).some(([key, value]) => !same(now[key], from[key]) && !same(now[key], value)))) {
+            throw httpError(`the settings of ${ids[1]} have changed`, 409, { settings: now });
+          }
+          return saveExtensions({ ...board.extensions, [ids[1]]: Object.fromEntries(Object.entries({ ...now, ...settings }).filter(([, value]) => value !== null)) });
         }
+        case 'DELETE boards/:/extensions/:':
+          return saveExtensions(Object.fromEntries(Object.entries(board.extensions).filter(([name]) => name !== ids[1])));
         // Un paquete en un tablero que ya existe: sin apply, solo dice qué añadiría, qué se queda como está y qué lo impide.
         case 'POST boards/:/package': {
           const pkg = packages.get(body.package);

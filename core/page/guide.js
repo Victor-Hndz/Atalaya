@@ -312,11 +312,8 @@ async function toggleExtension(x, on) {
   if (!answer) return;
   const lost = !on && (Object.keys(board.extensions[x.name] ?? {}).length || isDirty($('extDialog')));
   if (lost && !(await ask({ title: t('gExtOffTitle', aboutExtension(x).title), text: t('gExtOffText'), ok: t('gExtOff'), danger: true }))) return;
-  const extensions = { ...board.extensions };
-  if (on) extensions[x.name] = answer === 'me' ? { onlyMe: true } : {};
-  else delete extensions[x.name];
   markClean($('extDialog'));
-  await api('PUT', boardUrl('/extensions'), extensions);
+  await (on ? api('PATCH', boardUrl(`/extensions/${x.name}`), { settings: answer === 'me' ? { onlyMe: true } : {} }) : api('DELETE', boardUrl(`/extensions/${x.name}`)));
   await load();
 }
 
@@ -607,7 +604,7 @@ function textNodes(text, { heading = 'h4', tick, open } = {}) {
 // Los ajustes que declara en extension.json, en un formulario; lo que no declara, en el JSON de «Avanzado».
 function settingsForm(x) {
   // El tablero en el que se pintó, por si se borra mientras se escribe.
-  const url = boardUrl('/extensions');
+  const url = boardUrl(`/extensions/${x.name}`);
   let config = {};
   const form = el('form', 'stack');
   const fields = el('div', 'fields');
@@ -641,6 +638,16 @@ function settingsForm(x) {
   const advanced = el('details', 'box');
   advanced.append(el('summary', '', t('xAdvanced')), ...(more.children.length ? [more] : []), jsonLabel);
   const save = Object.assign(el('button', 'primary', t('xSave')), { type: 'submit' });
+  // Si otra persona ha cambiado lo mismo desde que se pintó, se pregunta. Devuelve null si se queda sin guardar, y 'other' si se ve lo suyo.
+  const send = async (settings, from) => {
+    try { return await api('PATCH', url, { settings, from }); } catch (err) {
+      const now = err.data?.settings;
+      if (err.status !== 409 || now === undefined) throw err;
+      if (!now) throw new Error(t('xGone'));
+      const answer = await askClash(t('someone'), L.clashingFields(settings, from, now), (key) => inputs[key]?.spec.label?.[lang] ?? inputs[key]?.spec.label?.en ?? key, now, settings);
+      return answer === true ? send(settings, now) : answer;
+    }
+  };
   // No se apaga el botón mientras se guarda: perdería el foco.
   let sending = false;
   form.addEventListener('submit', (e) => {
@@ -665,17 +672,19 @@ function settingsForm(x) {
         if (next[key] === undefined || next[key] === '' || (Array.isArray(next[key]) && !next[key].length) || next[key] === false) delete next[key];
       }
     }
-    // Solo va lo que ha cambiado esta persona, sobre lo que haya ahora: mientras escribía, otra ha podido cambiar otros ajustes.
-    if (next?.constructor === Object) next = { ...board.extensions[x.name], ...L.changedFields({ ...Object.fromEntries(Object.keys(config).map((key) => [key, undefined])), ...next }, config) };
+    // Solo va lo que ha cambiado esta persona (null es quitarlo): mientras escribía, otra ha podido cambiar otros ajustes.
+    if (next?.constructor === Object) next = L.changedFields({ ...Object.fromEntries(Object.keys(config).map((key) => [key, null])), ...next }, config);
     const unsaved = snapshots.get($('extDialog'));
     sending = true;
-    run(api('PUT', url, { ...board.extensions, [x.name]: next }).catch((err) => {
-      snapshots.set($('extDialog'), unsaved);
-      throw err;
-    }).then(load).then(() => {
+    run(send(next, config).then(async (saved) => {
+      if (!saved) return snapshots.set($('extDialog'), unsaved);
+      await load();
       // Con otra parte de la ficha a medio escribir no se ha repintado: aquí se enseña lo que ha quedado guardado.
       if (form.isConnected) { show(); formSeen(form); }
-      toast(t('xSaved'));
+      if (saved !== 'other') toast(t('xSaved'));
+    }, (err) => {
+      snapshots.set($('extDialog'), unsaved);
+      throw err;
     })).finally(() => { sending = false; });
   });
   const row = el('div', 'row');

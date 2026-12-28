@@ -1374,6 +1374,7 @@ let editingLists = {};
 let editingRows = {}; // las listas editables del diálogo de catálogos (types, sizes, validations) o de épica (groups)
 let editingDeps = [];
 let editingCatalogs = null;
+let editingBoard = null;
 let editingDetail = [];
 let showArchived = prefs.showArchived;
 // La bienvenida sale sola hasta que se cierra por primera vez (prefs.welcomed), una vez como mucho por carga de la página.
@@ -3337,7 +3338,7 @@ function readCardForm() {
 // Guarda lo cambiado de una tarjeta, una épica, una columna o los catálogos con la versión que se abrió. Si otro guardó antes, se reintenta sola cuando no tocó
 // los mismos campos; si los tocó, se pregunta. Devuelve null si no se ha guardado: se sigue editando, o se ve lo nuevo (lo enseña showTheirs).
 async function patchVersioned(kind, original, patch, showTheirs) {
-  const [method, url] = kind === 'catalogs' ? ['PUT', boardUrl('/catalogs')] : ['PATCH', boardUrl(`/${kind}s/${encodeURIComponent(original.id)}`)];
+  const [method, url] = kind === 'catalogs' ? ['PUT', boardUrl('/catalogs')] : ['PATCH', boardUrl(kind === 'board' ? '' : `/${kind}s/${encodeURIComponent(original.id)}`)];
   try {
     return await api(method, url, { ...patch, version: original.version });
   } catch (e) {
@@ -3345,11 +3346,11 @@ async function patchVersioned(kind, original, patch, showTheirs) {
     if (e.status !== 409 || !current) throw e;
     const clashes = L.clashingFields(patch, original, current);
     if (clashes.length) {
-      const list = clashes.map((k) => `${fieldLabel(k)}\n· ${t('theirs', L.showValue(k, current[k], historyCtx()))}\n· ${t('mine', L.showValue(k, patch[k], historyCtx()))}`).join('\n\n');
-      const answer = await ask({ title: t('conflictTitle'), text: `${t('conflict', current.updatedBy ? person(current.updatedBy).name : t('someone'))}\n\n${list}`, ok: t('keepMine'), other: t('seeTheirs'), cancel: t('keepEditing') });
+      const answer = await askClash(current.updatedBy ? person(current.updatedBy).name : t('someone'), clashes, fieldLabel, current, patch);
       if (!answer) return null;
       if (answer === true) return patchVersioned(kind, current, patch, showTheirs);
-      if (kind === 'catalogs') board.catalogs = current;
+      if (kind === 'board') Object.assign(board, current);
+      else if (kind === 'catalogs') board.catalogs = current;
       else board[`${kind}s`] = board[`${kind}s`].map((x) => (x.id === current.id ? current : x));
       showTheirs(current);
       return null;
@@ -3357,6 +3358,12 @@ async function patchVersioned(kind, original, patch, showTheirs) {
     // Por si alguien más guarda entre medias.
     return patchVersioned(kind, current, patch, showTheirs);
   }
+}
+
+// Qué ha puesto cada uno en lo que han cambiado los dos. Devuelve true (lo mío), 'other' (ver lo suyo) o null (seguir editando).
+function askClash(who, clashes, label, theirs, mine) {
+  const list = clashes.map((k) => `${label(k)}\n· ${t('theirs', L.showValue(k, theirs[k], historyCtx()))}\n· ${t('mine', L.showValue(k, mine[k], historyCtx()))}`).join('\n\n');
+  return ask({ title: t('conflictTitle'), text: `${t('conflict', who)}\n\n${list}`, ok: t('keepMine'), other: t('seeTheirs'), cancel: t('keepEditing') });
 }
 
 // Devuelve false para dejar el diálogo abierto con la versión nueva.
@@ -3383,6 +3390,7 @@ async function saveCard() {
 // ---------- Tablero, épicas, catálogos, usuario ----------
 function openBoard() {
   const form = $('boardForm');
+  editingBoard = { title: board.title, mode: board.mode, archiveAfterH: board.archiveAfterH, version: board.version };
   form.title.value = board.title;
   form.mode.value = board.mode;
   form.archiveAfterH.value = board.archiveAfterH;
@@ -3394,7 +3402,8 @@ function openBoard() {
 
 async function saveBoard() {
   const form = $('boardForm');
-  await api('PATCH', boardUrl(), { title: form.title.value, mode: form.mode.value, archiveAfterH: Number(form.archiveAfterH.value) });
+  const patch = L.changedFields({ title: form.title.value, mode: form.mode.value, archiveAfterH: Number(form.archiveAfterH.value) }, editingBoard);
+  if (Object.keys(patch).length && !(await patchVersioned('board', editingBoard, patch, openBoard))) return false;
   refresh();
 }
 
