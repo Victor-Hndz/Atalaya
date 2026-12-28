@@ -9,12 +9,12 @@
   "about": {
     "es": {
       "title": "GitHub",
-      "text": "Enlaza las tarjetas con las pull requests de un repositorio, enseña cómo va la CI las mueve cuando avanzan y dice qué salió en cada versión. Solo lee. Necesita la herramienta «gh» con la sesión iniciada.",
+      "text": "Enlaza las tarjetas con las pull requests de un repositorio, enseña cómo va la CI, las mueve cuando avanzan y dice qué salió en cada versión. Solo lee. Necesita la herramienta «gh» con la sesión iniciada.",
       "for": "Para quien programa y guarda su código en GitHub."
     },
     "en": {
       "title": "GitHub",
-      "text": "Links cards with the pull requests of a repository, shows how the CI is going moves them as they progress and says what came out in each version. Read only. Needs the 'gh' tool, signed in.",
+      "text": "Links cards with the pull requests of a repository, shows how the CI is going, moves them as they progress and says what came out in each version. Read only. Needs the 'gh' tool, signed in.",
       "for": "For people who write code and keep it on GitHub."
     }
   },
