@@ -75,7 +75,7 @@ Board:
 | `PATCH /api/me` | `{name?, color?}` | `{user}` (the id cannot change) |
 | `GET /api/prefs` | | `{prefs}` |
 | `PATCH /api/prefs` | `{prefs: {key: value, …}}` | `{prefs}`, merged by key |
-| `GET /api/app` | | `{name: 'atalaya', version, homepage, repository, bugs, dataDir, canStop, environment, update}`: how the launcher recognises a running Atalaya, and what the footer shows (`homepage`, `repository` and `bugs` come from `package.json`; `update` is the newer version found, or empty; `environment` is `{name, test}` in a Docker environment with a name, or `null`) |
+| `GET /api/app` | | `{name: 'atalaya', version, homepage, repository, bugs, dataDir, canStop, environment, utcOffset, update}`: how the launcher recognises a running Atalaya, and what the footer shows (`homepage`, `repository` and `bugs` come from `package.json`; `update` is the newer version found, or empty; `environment` is `{name, test}` in a Docker environment with a name, or `null`; `utcOffset`, the minutes from UTC of the container of `compose.yaml`, whose time zone is the one of that file, or `null` anywhere else: the page warns if it is not the one of the computer) |
 | `GET /api/app` without the key | | `{name, version, dataDir, canStop, locked: true, canOpen, container, proof}`. These two and the next two are the only ones that answer without it, besides the page and its scripts |
 | `POST /api/app/key` | `{ticket}` | `{key}` for the page. A ticket works once and for two minutes; 403 otherwise |
 | `POST /api/app/open` | `{}` | Opens the page with a ticket in the browser of who runs the server, and answers `{}`; 429 if it has just done it, not in a container |

@@ -4,12 +4,12 @@
 <p>¿Quieres verla antes? <a href="demo/">Pruébala en tu navegador</a>, con datos de ejemplo y sin descargar nada.</p>
 <h2 id="windows">En Windows</h2>
 <p>Abre <strong>Terminal</strong> desde el menú Inicio (en Windows 10, <strong>PowerShell</strong>), pega esta orden y pulsa Intro:</p>
-<pre><code>cmd /c "curl -fLo Atalaya.zip {{repo}}/releases/download/v{{version}}/Atalaya-{{version}}-win-x64.zip &amp;&amp; tar -xf Atalaya.zip &amp;&amp; del Atalaya.zip &amp;&amp; Atalaya\Atalaya.cmd"</code></pre>
+<pre><code>cmd /c "curl -fLo Atalaya.zip {{repo}}/releases/latest/download/Atalaya-win-x64.zip &amp;&amp; tar -xf Atalaya.zip &amp;&amp; del Atalaya.zip &amp;&amp; Atalaya\Atalaya.cmd"</code></pre>
 <p>Descarga la carpeta <code>Atalaya</code> donde estés, que al abrir Terminal es tu carpeta de usuario, y la abre en tu navegador. Para volver a abrirla, haz doble clic en <strong>Atalaya</strong>, dentro de esa carpeta. Si ya la tienes ahí, no repitas la orden: <a href="#update">actualízala</a>.</p>
 <p>La bienvenida te ayuda con lo demás: tu nombre, un acceso directo en el escritorio, las extensiones, tu IA y un tour guiado.</p>
 <h3 id="zip">Si prefieres descargar el zip</h3>
 <ol>
-<li>Descarga <a href="{{repo}}/releases/latest">el zip de la última versión</a>, <code>Atalaya-…-win-x64.zip</code>.</li>
+<li>Descarga <a href="{{repo}}/releases/latest/download/Atalaya-win-x64.zip">el zip de la última versión</a>, <code>Atalaya-win-x64.zip</code>.</li>
 <li>Haz clic derecho en el zip, <strong>Propiedades</strong>, marca <strong>Desbloquear</strong> y acepta. Así Windows no pregunta al abrirla.</li>
 <li>Extrae el zip entero donde quieras, por ejemplo en Documentos.</li>
 <li>Haz doble clic en <strong>Atalaya</strong>. Se abre en tu navegador.</li>
@@ -17,24 +17,25 @@
 <h3 id="warning">Si Windows avisa</h3>
 <p>Windows pregunta cuando abres algo descargado de internet que no lleva la firma de su autor, y Atalaya todavía no la lleva. No significa que haya encontrado nada malo. La marca de «descargado de internet» la pone el navegador: con la orden no la hay, y desbloquear el zip antes de extraerlo, como en el paso 2, la quita.</p>
 <p>Si quieres asegurarte de que el zip es el nuestro, cada versión la construye GitHub a partir del código público y lo certifica, también las de macOS y Linux. Con la herramienta <a href="https://cli.github.com">gh</a>:</p>
-<pre><code>gh attestation verify Atalaya-{{version}}-win-x64.zip --repo Victor-Hndz/Atalaya</code></pre>
+<pre><code>gh attestation verify Atalaya-win-x64.zip --repo Victor-Hndz/Atalaya</code></pre>
 <h2 id="docker">Con Docker</h2>
 <p>Descarga <a href="{{repo}}/blob/main/compose.yaml">compose.yaml</a> y, en su carpeta:</p>
 <pre><code>docker compose up -d
 docker exec atalaya node app/key.js</code></pre>
 <p>La segunda escribe la dirección que la abre, solo en tu equipo: lleva la llave para tu navegador, y después basta con <code>http://127.0.0.1:6431</code>. Los tableros quedan en un volumen y siguen ahí aunque borres el contenedor. No la publiques en la red.</p>
+<p>Va con la hora de Madrid. Si la tuya es otra, escríbela en un fichero <code>.env</code> junto a <code>compose.yaml</code>, por ejemplo <code>TZ=America/Mexico_City</code>, y repite <code>docker compose up -d</code>.</p>
 <p>Dentro de Docker no están <code>gh</code> ni <code>az</code>, tu IA se conecta copiando un texto y no hay acceso directo. Si ya usas la otra y solo quieres una Atalaya aparte para hacer pruebas, la crea la extensión <a href="extensions.html#docker">Entornos en Docker</a>.</p>
 <h2 id="macos">En macOS</h2>
 <p>Abre la aplicación <strong>Terminal</strong>, pega la orden de tu Mac y pulsa Intro. Descarga la carpeta <code>Atalaya</code> donde estés: al abrir Terminal, en tu carpeta personal.</p>
 <p>Con chip de Apple (M1 o posterior):</p>
-<pre><code>curl -L {{repo}}/releases/download/v{{version}}/Atalaya-{{version}}-mac-arm64.tar.gz | tar -xz</code></pre>
+<pre><code>curl -fL {{repo}}/releases/latest/download/Atalaya-mac-arm64.tar.gz | tar -xz</code></pre>
 <p>Con procesador Intel:</p>
-<pre><code>curl -L {{repo}}/releases/download/v{{version}}/Atalaya-{{version}}-mac-x64.tar.gz | tar -xz</code></pre>
+<pre><code>curl -fL {{repo}}/releases/latest/download/Atalaya-mac-x64.tar.gz | tar -xz</code></pre>
 <p>Después haz doble clic en <strong>Atalaya.command</strong>, dentro de esa carpeta. Hace falta macOS 13.5 o posterior.</p>
 <h3 id="gatekeeper">Por qué con una orden</h3>
 <p>macOS no deja abrir a la primera lo que descargas con el navegador si no lo firma un desarrollador con cuenta de pago de Apple, y Atalaya no la tiene. Lo descargado con <code>curl</code> no lleva esa marca. Si prefieres el navegador, al abrirla ve a <strong>Ajustes del Sistema</strong>, <strong>Privacidad y seguridad</strong>, y pulsa <strong>Abrir igualmente</strong>.</p>
 <h2 id="linux">En Linux</h2>
-<pre><code>curl -L {{repo}}/releases/download/v{{version}}/Atalaya-{{version}}-linux-x64.tar.gz | tar -xz
+<pre><code>curl -fL {{repo}}/releases/latest/download/Atalaya-linux-x64.tar.gz | tar -xz
 ./Atalaya/atalaya.sh</code></pre>
 <p>Se abre en tu navegador. En <strong>Guía y ayuda</strong>, pestaña <strong>En tu equipo</strong>, puedes añadirla al menú de aplicaciones. En un equipo con ARM, úsala con Docker o desde el código.</p>
 <p>Las carpetas de macOS y Linux son nuevas: pasan las pruebas automáticas, pero todavía las ha usado poca gente. Si algo falla, <a href="{{repo}}/issues/new/choose">cuéntanoslo</a>.</p>

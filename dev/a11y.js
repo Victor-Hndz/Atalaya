@@ -291,7 +291,10 @@ async function main() {
     browser.kill();
     demo.kill();
     await wait(500);
-    for (const folder of [profile, path.join(os.tmpdir(), `atalaya-demo-${port}`)]) try { fs.rmSync(folder, { recursive: true, force: true, maxRetries: 5 }); } catch { /* Windows puede tardar en soltarla. */ }
+    // Windows puede tardar en soltarlos, y el perfil del navegador ocupa unos 100 MB.
+    for (const folder of [profile, path.join(os.tmpdir(), `atalaya-demo-${port}`)]) {
+      await fs.promises.rm(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 }).catch((e) => console.error(`No se ha podido borrar ${folder}: ${e.code}`));
+    }
   }
 }
 

@@ -22,6 +22,8 @@ jobs:
         include:
           # La versión mínima de Node.
           - { os: ubuntu-latest, node: 22 }
+          # La que se recomienda ahora: quien usa Atalaya desde el código puede tenerla.
+          - { os: ubuntu-latest, node: 26 }
           # Los tests de ficheros bloqueados por otro proceso solo corren en Windows.
           - { os: windows-latest, node: 24 }
           # macOS va en su propio flujo, macos.yml.
@@ -36,7 +38,7 @@ jobs:
           node-version: ${{ matrix.node }}
       - uses: ./.github/test
       # Las extensiones de otras personas: cada una en el commit que se revisó.
-      - if: runner.os == 'Linux'
+      - if: matrix.node == 22
         run: node web/community.js
 
   types:

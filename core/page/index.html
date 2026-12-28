@@ -1213,6 +1213,7 @@ const TEXTS = {
       [/^only the reviewed extensions of the catalog can be installed: .+$/, 'no está entre las revisadas del catálogo. Para instalarla, marca antes «Permitir otras extensiones»'], [/^the catalog of reviewed extensions cannot be read now: .+$/, 'ahora no se puede leer el catálogo de extensiones revisadas: comprueba la conexión y vuelve a intentarlo'],
       [/^the protected keys of this computer cannot be opened now: .+$/, 'ahora no se pueden abrir las claves protegidas de este equipo: vuelve a intentarlo en un minuto'], [/^the protected keys of this computer cannot be opened with this account$/, 'las claves protegidas de este equipo no se pueden abrir con esta cuenta'],
       [/^its signature does not match its files: .+$/, 'su firma no es la de sus ficheros: alguien los ha cambiado después de firmarla, o falta firmarla otra vez. No se instala'], [/^it is larger than (.+)$/, 'ocupa más de $1'], [/^it has changed since you looked at it: .+$/, 'ha cambiado desde que lo miraste: vuelve a mirarlo'], [/^package not found: (.+)$/, 'el paquete $1 no está instalado'], [/^there is already an extension called (.+)$/, 'ya hay una extensión llamada $1'], [/^turn it off first in: (.+)$/, 'desactívala antes en: $1'],
+      [/^the folder of this extension cannot be moved \((.+?)\):.*$/, 'no se puede mover la carpeta de esta extensión ($1): cierra el programa que tenga abierto un fichero suyo y prueba otra vez'],
       [/^the extension does not start: (.+)$/, 'la extensión no arranca y no se ha instalado: $1'], [/^the repository is larger than (.+)$/, 'el repositorio ocupa más de $1'], [/^another extension is being installed: .+$/, 'ya se está instalando otra: prueba en un momento'],
       [/^GitHub does not answer: .+$/, 'GitHub no contesta: comprueba la conexión'], [/^GitHub answered (\d+): .+$/, 'GitHub ha contestado $1: prueba más tarde'], [/^the download was cut: .+$/, 'la descarga se ha cortado: prueba otra vez'],
       [/^the downloaded file is not .+$/, 'lo descargado no es la versión publicada: no se ha instalado nada'], [/^GitHub does not give the fingerprint .+$/, 'GitHub no da la huella del fichero: descárgalo a mano'], [/^an update is already in progress$/, 'ya se está actualizando'],
@@ -1224,6 +1225,7 @@ const TEXTS = {
       [/^(title|name) (is required|cannot be empty)$/, 'falta el nombre'], [/^body too large$/, 'es demasiado grande'],
     ],
     envTest: 'Entorno de pruebas «{0}»: sus datos son aparte y se pueden vaciar.', envOwn: 'Entorno «{0}»: sus datos son aparte.',
+    otherHour: 'En Docker, Atalaya no va con la hora de este equipo (hay {0} h de diferencia), y «Ayer», las horas y las copias no salen bien. Escribe TZ={1} en un fichero .env junto a compose.yaml y repite docker compose up -d.',
     envDemo: 'Demo: pruébalo todo sin miedo. Los cambios se quedan en esta pestaña y se pierden al recargar.', envGet: 'Usar Atalaya en tu equipo',
     moreOnWeb: 'Más en la web ↗', newVersion: 'Versión {0} disponible', updatedReload: 'Atalaya se ha actualizado: guarda lo que estés haciendo y recarga la página',
     cardMenu: 'Mover y más', moveTo: 'Mover {0} a', moveUp: 'Subir', moveDown: 'Bajar', movedTo: '{0} movida a «{1}»', cardCreated: '{0} creada: {1}', saved: 'Guardado', movedIn: '{0}: puesto {1} de {2}', skip: 'Ir al tablero', newTab: 'Se abre en otra pestaña',
@@ -1300,6 +1302,7 @@ const TEXTS = {
     undoes: 'undid a change', redoes: 'redid a change', wasUndone: 'undone', columns: 'Columns', catalogs_: 'the catalogs', extensions_: 'the extensions', board_: 'Board', people_: 'the people',
     blocked: 'Depends on unfinished cards', subtasks: 'subtasks', moveHint: 'Drag to move · Alt+arrows to move it with the keyboard · Enter to open',
     envTest: 'Test environment "{0}": its data is separate and can be emptied.', envOwn: 'Environment "{0}": its data is separate.',
+    otherHour: 'In Docker, Atalaya does not keep the time of this computer ({0} h apart), so "Yesterday", the hours and the copies come out wrong. Write TZ={1} in a file called .env next to compose.yaml and run docker compose up -d again.',
     envDemo: 'Demo: try everything without fear. Your changes stay in this tab and are lost when you reload.', envGet: 'Use Atalaya on your computer',
     moreOnWeb: 'More on the web ↗', newVersion: 'Version {0} available', updatedReload: 'Atalaya has been updated: save what you are doing and reload the page',
     cardMenu: 'Move and more', moveTo: 'Move {0} to', moveUp: 'Move up', moveDown: 'Move down', movedTo: '{0} moved to "{1}"', cardCreated: '{0} created: {1}', saved: 'Saved', movedIn: '{0}: place {1} of {2}', skip: 'Skip to the board', newTab: 'Opens in a new tab',
@@ -1840,7 +1843,8 @@ function loadScripts() {
     const script = el('script');
     script.src = withKey(`/ext/${encodeURIComponent(name)}/page.js`);
     script.onload = done;
-    script.onerror = done;
+    // Si no llega, se pide otra vez la próxima que se lea el tablero.
+    script.onerror = () => { loadedScripts.delete(name); script.remove(); done(); };
     document.head.append(script);
   });
   return Promise.all(activeExtensions().filter((name) => catalog[name].page).map((name) => {
@@ -4129,11 +4133,19 @@ window.addEventListener('storage', (e) => { if (e.key === 'atalaya.key' && e.new
 // La dirección con el pase, pegada en esta misma pestaña: el navegador no la recarga.
 window.addEventListener('hashchange', () => { if (location.hash.startsWith('#ticket=')) location.reload(); });
 
+// En el contenedor de compose.yaml, los minutos que lleva su hora a la universal: la zona la pone ese fichero, y puede no ser la de aquí.
+/** @type {number | null} */
+let serverOffset = null;
 // Dentro de un entorno de Docker con nombre: {name, test}. O en la demo de la web (web/demo.js): {name, demo}, sin un equipo detrás ni
 // extensiones.
 function showEnvironment(value) {
   environment = value;
-  $('envBand').hidden = !environment;
+  const apart = serverOffset === null ? 0 : Math.abs(serverOffset + new Date().getTimezoneOffset()) / 60;
+  $('envBand').hidden = !environment && !apart;
+  if (apart) {
+    $('envBand').className = 'env-band tone-warn';
+    $('envBand').textContent = t('otherHour', apart.toLocaleString(lang), Intl.DateTimeFormat().resolvedOptions().timeZone);
+  }
   if (!environment) return;
   $('envBand').className = `env-band ${environment.test ? 'tone-warn' : 'tone-info'}`;
   $('envBand').textContent = t(environment.demo ? 'envDemo' : environment.test ? 'envTest' : 'envOwn', environment.name);
@@ -4145,11 +4157,12 @@ function showEnvironment(value) {
 
 let appVersion = '';
 function loadApp() {
-  return api('GET', '/api/app').then(({ canStop, version, homepage, repository, bugs, update, environment: where, locked }) => {
+  return api('GET', '/api/app').then(({ canStop, version, homepage, repository, bugs, update, environment: where, utcOffset = null, locked }) => {
     // Se ha actualizado con la página abierta: la nueva trae la suya. Con algo a medio escribir, no se pierde.
     if (appVersion && appVersion !== version) return stack.some(isDirty) ? toast(t('updatedReload')) : location.reload();
     if (locked) return showLocked();
     appVersion = version;
+    serverOffset = utcOffset;
     showEnvironment(where);
     newsAfterUpdate(version);
     $('updateBtn').hidden = !update;

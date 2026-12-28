@@ -690,7 +690,8 @@
         continue;
       }
       if (!item) continue;
-      const field = (item.kind === 'card' ? /^ {2}- ([^:\s]+):\s?(.*)$/ : /^- ([^:\s]+):\s?(.*)$/).exec(line);
+      // El id de una persona sale de su usuario en el equipo, que en Windows puede llevar espacios.
+      const field = (item.kind === 'card' ? /^ {2}- ([^:\s]+):\s?(.*)$/ : item.kind === 'people' ? /^- ([^:]+):\s?(.*)$/ : /^- ([^:\s]+):\s?(.*)$/).exec(line);
       if (item.inFields && field) {
         item.fields.push([field[1], field[2].trim()]);
         continue;

@@ -35,17 +35,17 @@
 Open Terminal from the Start menu (on Windows 10, PowerShell), paste this command and press Enter. It downloads the `Atalaya` folder to your user folder and opens it in your browser:
 
 ```
-cmd /c "curl -fLo Atalaya.zip https://github.com/Victor-Hndz/Atalaya/releases/download/v2.4.0/Atalaya-2.4.0-win-x64.zip && tar -xf Atalaya.zip && del Atalaya.zip && Atalaya\Atalaya.cmd"
+cmd /c "curl -fLo Atalaya.zip https://github.com/Victor-Hndz/Atalaya/releases/latest/download/Atalaya-win-x64.zip && tar -xf Atalaya.zip && del Atalaya.zip && Atalaya\Atalaya.cmd"
 ```
 
 The welcome helps you with the rest: your name, a desktop shortcut, the extensions, your AI and a guided tour.
 
 Or with the zip:
 
-1. Download `Atalaya-…-win-x64.zip` from the [latest release](https://github.com/Victor-Hndz/Atalaya/releases/latest).
+1. Download [`Atalaya-win-x64.zip`](https://github.com/Victor-Hndz/Atalaya/releases/latest/download/Atalaya-win-x64.zip), from the latest release.
 2. Extract the whole zip wherever you like and double-click `Atalaya`. It opens in your browser.
 
-With the zip, Windows may ask the first time, because it comes from the internet and is not signed. So that it does not: before extracting it, right click on the zip, "Properties", tick "Unblock" and accept. Each published version is built by GitHub from this code, and anyone can check it: `gh attestation verify Atalaya-….zip --repo Victor-Hndz/Atalaya`.
+With the zip, Windows may ask the first time, because it comes from the internet and is not signed. So that it does not: before extracting it, right click on the zip, "Properties", tick "Unblock" and accept. Each published version is built by GitHub from this code, and anyone can check it: `gh attestation verify Atalaya-win-x64.zip --repo Victor-Hndz/Atalaya`.
 
 To update, choose in "Guide and help", "On your computer", whether Atalaya tells you about new versions or installs them on its own; until you do, it looks for none. By hand: close Atalaya from its menu and replace the folder with the new one. Your data is not in it.
 
@@ -63,6 +63,8 @@ docker exec atalaya node app/key.js
 ```
 
 The second one writes the address that opens it, only on your computer: it carries the key for your browser, and later http://127.0.0.1:6431 is enough. The boards stay in a volume. To update: `docker compose pull` and the same again.
+
+It keeps the time of Madrid. If yours is another, write it in a file called `.env` next to `compose.yaml`, for example `TZ=America/New_York`, and run `docker compose up -d` again.
 
 If you already use Atalaya and want another one for tests, or to keep boards apart, turn on the "Docker environments" extension: it creates them, empties them and copies boards between them without touching yours.
 

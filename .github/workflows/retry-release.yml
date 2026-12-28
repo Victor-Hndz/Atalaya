@@ -1,0 +1,29 @@
+name: Retry release
+
+# GitHub no siempre tiene un Mac libre, y cancela a los 15 minutos el trabajo que lo espera. Cuando la publicación de una versión no acaba bien,
+# dev/retry-release.js vuelve a pedir lo que se quedó sin empezar, hasta tres horas. Lo que ha fallado de verdad no lo repite: sale en rojo
+# y hay que mirarlo. Solo cuenta el primer intento: los siguientes los espera él mismo.
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  retry:
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ github.event.workflow_run.id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node dev/retry-release.js "$RUN"

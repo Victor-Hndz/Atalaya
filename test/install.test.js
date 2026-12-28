@@ -144,6 +144,32 @@ test('what is not an extension, clashes or does not start changes nothing', asyn
   assert.equal((await listed()).version, '1');
 });
 
+test('if its folder cannot be moved, because another program has a file of it open, the one that was there goes on without a restart', async () => {
+  const real = fs.renameSync;
+  // Con un código que no se espera: el de Windows, EPERM, se intenta durante tres segundos.
+  fs.renameSync = (from, to) => { if (path.basename(String(from)) === 'saludo' && !String(from).includes('.new')) throw Object.assign(new Error('EIO'), { code: 'EIO' }); return real(from, to); };
+  try {
+    for (const [method, url, body] of [['POST', '/api/app/extensions', { source: 'ana/saludo', commit: B }], ['DELETE', '/api/app/extensions/saludo', {}]]) {
+      const { status, body: { error } } = await api(method, url, body);
+      assert.deepEqual([status, error], [409, 'the folder of this extension cannot be moved (EIO): close the program that has a file of it open and try again']);
+      assert.equal((await listed()).version, '1');
+    }
+  } finally { fs.renameSync = real; }
+  assert.equal((await api('POST', '/api/app/extensions', { source: 'ana/saludo', commit: B })).status, 200);
+  assert.equal((await listed()).version, '2');
+});
+
+test('an extension can have the name of any folder used while installing, and be updated', async () => {
+  for (const name of ['old', 'all']) for (const version of ['1', '2']) {
+    fs.rmSync(path.join(root, C), { recursive: true, force: true });
+    publish(C, { 'extension.json': { name, version } });
+    const { status, body } = await api('POST', '/api/app/extensions', { source: `ana/${name}`, commit: C });
+    assert.deepEqual([status, (await listed(name))?.version], [200, version], body.error);
+  }
+  for (const name of ['old', 'all']) assert.equal((await api('DELETE', `/api/app/extensions/${name}`, {})).status, 200);
+  assert.deepEqual(fs.readdirSync(path.join(root, 'data', 'extensions')), ['saludo']);
+});
+
 test('an installed extension that is broken is left out, and Atalaya starts', async () => {
   server.close();
   fs.writeFileSync(path.join(root, 'data', 'extensions', 'saludo', 'extension.json'), '{');

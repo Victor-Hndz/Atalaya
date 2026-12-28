@@ -4,7 +4,7 @@ Four ways, with the same code and no build: the portable folder for Windows, mac
 
 ## A release
 
-Merge into `main` the pull request that raises `version` (with its `docs/releases/`), then tag that commit `v<version>` at once: the web and the README already link to the files of that version (the command for Windows of both READMEs carries the number: a test says so). `release.yml` does the rest, and what fails, fails before anybody sees the version:
+Merge into `main` the pull request that raises `version` (with its `docs/releases/`), then tag that commit `v<version>` at once: the web already tells what is new in it. Its links and those of the README go to `releases/latest/download/`, so until the release is out they give the one before. `release.yml` does the rest, and what fails, fails before anybody sees the version:
 
 | Job | What it does |
 |---|---|
@@ -12,7 +12,7 @@ Merge into `main` the pull request that raises `version` (with its `docs/release
 | `ci` | The whole `ci.yml` |
 | `build` | On each system, `.github/test/`: the tests, and the portable folder made and started. On Windows also the package for the Store, installed and tried |
 | `image`, `try-image` | The Docker image for amd64 and arm64, uploaded **without a tag** and started by its digest on both processors |
-| `publish` | Only if all of the above passed: a draft release with the four files and their lists of components, then the tags `<version>` and `latest` on the image already tried, and the draft becomes the release |
+| `publish` | Only if all of the above passed: a draft release with the four files, each one also under a name without the number, and their lists of components, then the tags `<version>` and `latest` on the image already tried, and the draft becomes the release |
 | `verify`, `verify-origin` | What was published, as a person gets it: on each system an old portable folder finds it, checks its fingerprint, updates and starts (`dev/check-release.js`); the attestations are valid; the image can be downloaded without a session. A failure here is after publishing: fix it and publish another version |
 
 - **Rehearsal:** the same workflow, without publishing anything, in each pull request that touches how it is published or raises the version, and by hand (Actions, Release, Run workflow).
@@ -22,13 +22,13 @@ Merge into `main` the pull request that raises `version` (with its `docs/release
 
 The files and the image get an attestation: `gh attestation verify <file> --repo <owner>/<repo>` proves that GitHub built it from this code. Each one says what it carries (SBOM): each folder in a `.cdx.json` with its name, next to it in the release (CycloneDX: Atalaya, Node and the libraries inside Node, from `process.versions`; `bom()` in `dev/build-portable.js`), and the image in its own attestation (`docker buildx imagetools inspect <image> --format "{{ json .SBOM }}"`).
 
-What is tried on each system is in `.github/test/`, used by `ci.yml` (Linux and Windows), `macos.yml` and `release.yml`. The workflows that make or try the folders ask `actions/setup-node` for `check-latest`: without it, it takes the Node that GitHub keeps on that machine, and the Intel Macs were months behind. `publish` stops if the folders do not have all the same Node. macOS is apart because GitHub sometimes has no Mac free and cancels the job after 15 minutes: read its annotation before looking for a bug, and run it again. It runs on each pull request, not on `main`, and on an Intel Mac: the ARM ones run out far more often, so they are kept for what needs them, the ARM folder that `release.yml` builds and tries.
+What is tried on each system is in `.github/test/`, used by `ci.yml` (Linux and Windows), `macos.yml` and `release.yml`. The workflows that make or try the folders ask `actions/setup-node` for `check-latest`: without it, it takes the Node that GitHub keeps on that machine, and the Intel Macs were months behind. `publish` stops if the folders do not have all the same Node. macOS is apart because GitHub sometimes has no Mac free and cancels the job after 15 minutes: read its annotation before looking for a bug, and run it again. When that happens in a release, `retry-release.yml` does it on its own (`dev/retry-release.js`): it asks again for up to three hours, only for what never started. What failed is not repeated. It runs on each pull request, not on `main`, and on an Intel Mac: the ARM ones run out far more often, so they are kept for what needs them, the ARM folder that `release.yml` builds and tries.
 
 The `Dockerfile` pins `node:24-alpine` by digest: a fix in that image only arrives by merging the pull request that Dependabot opens each week.
 
 `scorecard.yml` runs OpenSSF Scorecard on each push to `main` and every Monday, for internal use: the result is in Security › Code scanning and is not published. The score is not a goal: several checks ask for more than one maintainer or for months of history. It runs through an action of this repository (`.github/scorecard/`), because the official one, even pinned to a commit, downloads its program by version number; here it is pinned by digest and Dependabot raises it. Only the actions of GitHub and of this repository are allowed in its settings: one from anybody else does not start.
 
-One release with one file per system, never one release per system: Atalaya updates from `releases/latest` and takes from it its own file. `fileOf` in `app/update.js` gives the names, for who builds and for who looks for them: `Atalaya-<version>-win-x64.zip`, `-mac-arm64.tar.gz`, `-mac-x64.tar.gz` and `-linux-x64.tar.gz`. The release is made at once, when all of them are ready.
+One release with one file per system, never one release per system: Atalaya updates from `releases/latest` and takes from it its own file. `fileOf` in `app/update.js` gives the names, for who builds and for who looks for them: `Atalaya-<version>-win-x64.zip`, `-mac-arm64.tar.gz`, `-mac-x64.tar.gz` and `-linux-x64.tar.gz`. Each one also goes up without the number (`Atalaya-win-x64.zip`): it is the one that the web and the README link to. The release is made at once, when all of them are ready.
 
 ### What each version says
 
