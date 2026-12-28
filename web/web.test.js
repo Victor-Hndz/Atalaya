@@ -114,6 +114,14 @@ test('the demo of the web is the page of Atalaya with the rules of the board, an
 
 const commands = (lang) => all(html(`${lang}/start.html`), /<pre><code>([^<]*releases\/[^<]*)<\/code>/g).map((x) => x.replaceAll('&amp;', '&'));
 
+test('the performance page names no other version than the one that was measured', () => {
+  const { version: measured, node } = require('./benchmarks.json');
+  for (const lang of Object.keys(LANGS)) {
+    const [main] = /<main[\s\S]*<\/main>/.exec(html(`${lang}/performance.html`));
+    assert.deepEqual([...new Set(main.match(/\b\d+\.\d+\.\d+\b/g))].sort(), [measured, node].sort(), lang);
+  }
+});
+
 test('the commands to install download the last release that is out, whatever its number, and the README gives the same one', () => {
   const files = [['win32', 'x64'], ['darwin', 'arm64'], ['darwin', 'x64'], ['linux', 'x64']].map(([system, arch]) => `/releases/latest/download/${fileOf('', system, arch)}`);
   assert.deepEqual(commands('es'), commands('en'));

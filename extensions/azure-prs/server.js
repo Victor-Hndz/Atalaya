@@ -443,8 +443,9 @@ function sync(ctx, all) {
 const linked = (ctx, key) => (ctx.data().prs ?? []).some((p) => p.key === key);
 const orgArgs = (config) => (config.organization ? ['--organization', config.organization] : []);
 const webUrl = (config, project, rest) => (AZURE.test(config.organization) ? `${String(config.organization).replace(/\/+$/, '')}/${encodeURIComponent(project)}/${rest}` : '');
-// Van entre comillas dobles en la línea de az y entre simples en el WIQL.
-const plain = (value) => typeof value === 'string' && value.trim() !== '' && !/["'%]|^\s*[-@]/.test(value);
+// Van entre comillas dobles en la línea de az, y en el WIQL entre simples: allí, un apóstrofo se escribe dos veces.
+const plain = (value) => typeof value === 'string' && value.trim() !== '' && !/["%]|^\s*[-@]/.test(value);
+const quoted = (/** @type {string} */ value) => `'${value.replaceAll("'", "''")}'`;
 
 // El mismo número (o id) desde otro proyecto o repo es otra cosa: se rechaza en vez de mezclarlas.
 function checkSame(ctx, old, input, fields) {
@@ -522,9 +523,9 @@ async function searchProject(project, user, az, config) {
       prs.set(found.number, pr);
     }
   }
-  const states = (config.doneStates ?? DONE_STATES).map((s) => `'${s}'`).join(',');
+  const states = (config.doneStates ?? DONE_STATES).map(quoted).join(',');
   const wiql = 'SELECT [System.Id],[System.Title],[System.WorkItemType],[System.State] FROM WorkItems WHERE [System.TeamProject] = @project'
-    + ` AND [System.AssignedTo] = '${user}' AND [System.State] NOT IN (${states}) ORDER BY [System.ChangedDate] DESC`;
+    + ` AND [System.AssignedTo] = ${quoted(user)} AND [System.State] NOT IN (${states}) ORDER BY [System.ChangedDate] DESC`;
   const items = await az(['boards', 'query', '--project', project, '--wiql', wiql, '--detect', 'false', ...orgArgs(config), '--query', WI_FIELDS, '-o', 'json']);
   const workItems = (items ?? []).map((item) => ({ key: `WI-${item.id}`, id: item.id, project, ...fieldsOf(item), url: webUrl(config, project, `_workitems/edit/${item.id}`) }));
   return { project, prs: [...prs.values()], workItems, error: '' };

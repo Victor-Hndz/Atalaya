@@ -96,13 +96,17 @@ function today(workday, now) {
   return { date, working: false, reason: holiday ? 'holiday' : vacation ? 'vacation' : 'none', note: holiday?.reason ?? '' };
 }
 
+const isObject = (value) => typeof value === 'object' && value !== null;
+
 // Valida una jornada parcial y la combina con la actual; vacaciones, festivos y especiales van como listas enteras. Las horas
 // de un día salen de entrada, salida y pausa; si llegan horas sin pausa, la pausa es lo que sobra de la ventana.
 function normalizeWorkday(input, current, error = (m) => Object.assign(new Error(m), { status: 400 })) {
   const workday = structuredClone(current);
   // Se miran para cada día de cada tarjeta.
-  const long = ['vacations', 'holidays', 'special'].find((list) => input[list]?.length > MAX_LIST);
-  if (long) throw error(`${long}: at most ${MAX_LIST}`);
+  for (const list of ['vacations', 'holidays', 'special']) {
+    if (input[list]?.length > MAX_LIST) throw error(`${list}: at most ${MAX_LIST}`);
+    if (Array.isArray(input[list]) && !input[list].every(isObject)) throw error(`${list}: each one has to be an object`);
+  }
   const clock = (value, field) => {
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(value))) throw error(`${field}: invalid time (${value}), use HH:MM`);
     return String(value);
@@ -112,7 +116,7 @@ function normalizeWorkday(input, current, error = (m) => Object.assign(new Error
     return String(value);
   };
   for (const [name, day] of Object.entries(input.days ?? {})) {
-    if (!DAYS.includes(name)) throw error(`invalid day: ${name} (${DAYS.join(', ')})`);
+    if (!DAYS.includes(name) || !isObject(day)) throw error(`invalid day: ${name} (${DAYS.join(', ')})`);
     const previous = workday.days[name] ?? NO_DAY;
     const start = day.start ?? previous.start;
     const end = day.end ?? previous.end;

@@ -64,6 +64,8 @@ docker exec atalaya node app/key.js
 
 La segunda escribe la dirección que la abre, solo en tu equipo: lleva la llave para tu navegador, y después basta con http://127.0.0.1:6431. Los tableros quedan en un volumen. Para actualizar: `docker compose pull` y lo mismo otra vez.
 
+Va con la hora de Madrid. Si la tuya es otra, escríbela en un fichero `.env` junto a `compose.yaml`, por ejemplo `TZ=America/Mexico_City`, y repite `docker compose up -d`.
+
 Si ya usas Atalaya y quieres otra para hacer pruebas, o para separar tableros, activa la extensión «Entornos en Docker»: las crea, las vacía y copia tableros de una a otra sin tocar la tuya.
 
 ## Usarla desde el repo

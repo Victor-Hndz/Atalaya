@@ -23,18 +23,19 @@
 <pre><code>docker compose up -d
 docker exec atalaya node app/key.js</code></pre>
 <p>The second one writes the address that opens it, only on your computer: it carries the key for your browser, and later <code>http://127.0.0.1:6431</code> is enough. The boards stay in a volume and are kept even if you delete the container. Do not publish it on the network.</p>
+<p>It keeps the time of Madrid. If yours is another, write it in a file called <code>.env</code> next to <code>compose.yaml</code>, for example <code>TZ=America/New_York</code>, and run <code>docker compose up -d</code> again.</p>
 <p>Inside Docker there is no <code>gh</code> or <code>az</code>, your AI is connected by copying a text and there is no shortcut. If you already use the other one and only want a separate Atalaya for tests, the <a href="extensions.html#docker">Docker environments</a> extension creates it.</p>
 <h2 id="macos">On macOS</h2>
 <p>Open the <strong>Terminal</strong> app, paste the command for your Mac and press Return. It downloads the <code>Atalaya</code> folder where you are: when you open Terminal, your home folder.</p>
 <p>With an Apple chip (M1 or later):</p>
-<pre><code>curl -L {{repo}}/releases/latest/download/Atalaya-mac-arm64.tar.gz | tar -xz</code></pre>
+<pre><code>curl -fL {{repo}}/releases/latest/download/Atalaya-mac-arm64.tar.gz | tar -xz</code></pre>
 <p>With an Intel processor:</p>
-<pre><code>curl -L {{repo}}/releases/latest/download/Atalaya-mac-x64.tar.gz | tar -xz</code></pre>
+<pre><code>curl -fL {{repo}}/releases/latest/download/Atalaya-mac-x64.tar.gz | tar -xz</code></pre>
 <p>Then double-click <strong>Atalaya.command</strong>, inside that folder. It needs macOS 13.5 or later.</p>
 <h3 id="gatekeeper">Why with a command</h3>
 <p>macOS does not open at first what you download with the browser unless a developer with a paid Apple account signs it, and Atalaya does not have one. What is downloaded with <code>curl</code> does not carry that mark. If you prefer the browser, when you open it go to <strong>System Settings</strong>, <strong>Privacy &amp; Security</strong>, and press <strong>Open Anyway</strong>.</p>
 <h2 id="linux">On Linux</h2>
-<pre><code>curl -L {{repo}}/releases/latest/download/Atalaya-linux-x64.tar.gz | tar -xz
+<pre><code>curl -fL {{repo}}/releases/latest/download/Atalaya-linux-x64.tar.gz | tar -xz
 ./Atalaya/atalaya.sh</code></pre>
 <p>It opens in your browser. In <strong>Guide and help</strong>, tab <strong>On your computer</strong>, you can add it to the applications menu. On a computer with ARM, use it with Docker or from the code.</p>
 <p>The folders for macOS and Linux are new: they pass the automatic tests, but few people have used them yet. If something fails, <a href="{{repo}}/issues/new/choose">tell us</a>.</p>

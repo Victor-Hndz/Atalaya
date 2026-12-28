@@ -105,6 +105,13 @@ test('a page without the key asks for the browser of the owner, and gets nothing
   assert.equal((await fetch(`${base}/api/app/open`, { method: 'POST' })).status, 415, 'nor another web page');
 });
 
+test('without the key, only the last connections stay open', async () => {
+  const opened = [];
+  for (let i = 0; i < 21; i++) opened.push(await fetch(`${base}/api/events`));
+  const ended = (res) => Promise.race([res.text().then(() => true), new Promise((ok) => setTimeout(() => ok(false), 200))]);
+  assert.deepEqual([await ended(opened[0]), await ended(opened[1]), await ended(opened[20])], [true, false, false]);
+});
+
 test('without the key the events say nothing of the boards, but they answer, so that an older page reloads', async () => {
   const listen = async (url) => {
     const stop = new AbortController();

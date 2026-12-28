@@ -73,6 +73,8 @@ test('normalizeWorkday checks hours, breaks, dates and ranges', () => {
   assert.throws(() => hours.normalizeWorkday({ days: { holiday: {} } }, base), /day/);
   assert.throws(() => hours.normalizeWorkday({ vacations: [{ from: '2026-12-10', to: '2026-12-01' }] }, base), /vacation/);
   assert.throws(() => hours.normalizeWorkday({ holidays: [{ date: '8/12' }] }, base), /date/);
+  for (const list of ['vacations', 'holidays', 'special']) assert.throws(() => hours.normalizeWorkday({ [list]: [null] }, base), { status: 400, message: `${list}: each one has to be an object` });
+  assert.throws(() => hours.normalizeWorkday({ days: { monday: null } }, base), { status: 400 });
 });
 
 test('today says the workday of a day or why there is none', () => {

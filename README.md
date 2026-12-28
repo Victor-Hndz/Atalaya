@@ -64,6 +64,8 @@ docker exec atalaya node app/key.js
 
 The second one writes the address that opens it, only on your computer: it carries the key for your browser, and later http://127.0.0.1:6431 is enough. The boards stay in a volume. To update: `docker compose pull` and the same again.
 
+It keeps the time of Madrid. If yours is another, write it in a file called `.env` next to `compose.yaml`, for example `TZ=America/New_York`, and run `docker compose up -d` again.
+
 If you already use Atalaya and want another one for tests, or to keep boards apart, turn on the "Docker environments" extension: it creates them, empties them and copies boards between them without touching yours.
 
 ## Run it from the repo

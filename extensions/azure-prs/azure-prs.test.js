@@ -442,8 +442,13 @@ test('search: the user comes from the settings when given, a project that fails 
   assert.deepEqual(prs.parseAzOutput(Buffer.from('[1]\n')), [1]);
   const none = await searchBoard({ projects: [] });
   assert.match((await call('GET', none.url('/ext/azure-prs/search'))).body.error, /projects/);
-  const quoted = await searchBoard({ user: "o'neil@example.com" });
-  assert.equal((await call('GET', quoted.url('/ext/azure-prs/search'))).status, 400);
+  calls.length = 0;
+  const quoted = await searchBoard({ user: "o'neil@example.com", doneStates: ["Won't do"] });
+  assert.equal((await call('GET', quoted.url('/ext/azure-prs/search'))).body.user, "o'neil@example.com");
+  assert.match(calls.find((l) => l.startsWith('boards')), /= 'o''neil@example\.com' AND .* NOT IN \('Won''t do'\)/, 'an apostrophe does not close the quotes');
+  assert.ok(calls.find((l) => l.startsWith('repos')).includes("--creator o'neil@example.com"));
+  const unsafe = await searchBoard({ user: 'x" --organization' });
+  assert.equal((await call('GET', unsafe.url('/ext/azure-prs/search'))).status, 400);
 });
 
 test('from the search: link a PR or a work item to a card, and create a card from a work item only once', async () => {

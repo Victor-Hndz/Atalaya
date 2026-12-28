@@ -239,6 +239,7 @@ test('a new version takes the place of an older one that is running, with the sa
     const { port } = running;
     running = await launch(options);
     assert.deepEqual([running.version, running.port, await boards()], [read(path.join(repo, 'package.json')).version, port, before]);
+    assert.match(fs.readFileSync(path.join(options.dataDir, 'atalaya-previous.log'), 'utf8'), /^Atalaya: http/, 'what the one before wrote is kept');
     running = await older.launch(options);
     assert.notEqual(running.version, '0.9.0', 'never goes back to the older one');
   } finally {
@@ -275,6 +276,16 @@ test('when it cannot start, the launcher says why in a page', async () => {
   const file = showError(`${error.message} <b>`, () => {});
   assert.match(fs.readFileSync(file, 'utf8'), /&lt;b>/);
   fs.rmSync(path.dirname(file), { recursive: true });
+});
+
+test('the container of compose.yaml says its time, so that the page warns if it is another one; nobody else does', async () => {
+  const says = async (options) => {
+    const box = createServer(fs.mkdtempSync(path.join(root, 'hour-')), { timers: false, ...options });
+    await new Promise((ok) => box.listen(0, '127.0.0.1', ok));
+    try { return (await (await fetch(`http://127.0.0.1:${box.address().port}/api/app`)).json()).utcOffset; } finally { box.close(); }
+  };
+  assert.equal(await says({ container: 'atalaya' }), -new Date().getTimezoneOffset());
+  assert.deepEqual([await says({}), await says({ container: 'atalaya-pruebas', environment: { name: 'pruebas', test: true } })], [null, null]);
 });
 
 test('in a container the AI settings of the host are out of reach: only the text to copy, which goes through docker', () => {

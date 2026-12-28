@@ -70,5 +70,5 @@ Everything planned is built and tested:
 - The MCP can enable an installed extension, but not turn it off, install it, create a board from a package or add one to a board: that is done on the page.
 - Cards of archived epics are hidden unless "show archived" is on.
 - Only one share per board (the whole board or one epic), and a board can only join a share when it is empty (the page makes a new one). Google Drive on Windows is a drive letter and is not detected: its path is typed.
-- Work items are a copy taken when linked; they are not read again.
-- Several timings are constants, not settings: PR reading every 10 min, auto-archive sweep every 10 min, presence every 3 s with a 60 s expiry.
+- Work items are linked as a copy, and their title, type and state are read again with the pull requests, with the `az` session of each person.
+- Several timings are constants, not settings: pull requests every 10 min in Azure and every 2 in GitHub, auto-archive sweep every 10 min, presence every 3 s with a 60 s expiry.

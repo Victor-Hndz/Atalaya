@@ -216,6 +216,13 @@ test('another web page cannot show Atalaya inside a frame', async () => {
   assert.match(res.headers.get('content-security-policy'), /frame-ancestors 'self'$/);
 });
 
+test('every answer keeps other pages away, and says nothing to the ones it links to', async () => {
+  for (const url of ['/', '/logic.js', '/api/boards', '/api/nothing', '/nothing']) {
+    const { headers } = await fetch(`${base}${url}`);
+    assert.deepEqual(['x-content-type-options', 'cross-origin-resource-policy', 'referrer-policy'].map((name) => headers.get(name)), ['nosniff', 'same-origin', 'no-referrer'], url);
+  }
+});
+
 test('the page only runs its own code: neither a javascript: link nor a script written by a board', async () => {
   const res = await fetch(`${base}/`);
   const [, nonce] = /script-src 'self' 'nonce-([^']+)';/.exec(res.headers.get('content-security-policy'));
@@ -304,7 +311,7 @@ test('a second server on the same data folder does not start, and a crash does n
     second.child.kill();
     assert.equal(second.url, '', 'it does not listen');
     assert.equal(await second.exited, 1);
-    assert.match(second.stderr, /ya está en marcha/);
+    assert.match(second.stderr, /ya está en marcha .* \/ .* already running/);
     assert.equal((await fetch(`${first.url}/api/boards`, { headers: { [HEADER]: readKey(data) } })).status, 200, 'the first one goes on');
     first.child.kill('SIGKILL');
     await first.exited;
