@@ -3,7 +3,7 @@
 // Repaso de accesibilidad (WCAG 2.2 AA) de la página: abre la demo en un Edge o Chrome sin ventana, recorre sus pantallas y diálogos
 // en claro y oscuro y a varios tamaños, y mide lo que se puede medir. Termina con error si algo falla.
 //
-//   node dev/a11y.js [--port 6471] [--lang es|en] [--only <parte del nombre de una pantalla>] [--web: la web pública de web/]
+//   node dev/a11y.js [--port 6471] [--lang es|en] [--only <parte del nombre de una pantalla> | --only repintar] [--web: la web pública de web/]
 //
 // Mide: contraste del texto (1.4.3) y de los campos (1.4.11), tamaño de lo que se pulsa (2.5.8), nombres (4.1.2, 2.5.3), títulos y
 // estructura (1.3.1), que nada se salga a 320 px (1.4.10) o con más espacio en el texto (1.4.12), y con el tabulador, que el foco
@@ -277,9 +277,10 @@ async function main() {
       }
       note('consola', page.errors.map((x) => `error en la página: ${x}`));
     }));
-    if (!web && !only) {
+    if (!web && (!only || only === "repintar")) {
       const page = await openTab(debug);
       for (const x of await spokenAndForced(page, url)) found.set(x, new Set(['tema de contraste y avisos']));
+      for (const x of await repainted(page, url)) found.set(x, new Set(['al repintar']));
     }
     clearTimeout(late);
     for (const [problem, places] of [...found].sort(([a], [b]) => a.localeCompare(b))) console.log(`${problem}\n    ${[...places].slice(0, 3).join(' · ')}${places.size > 3 ? ` · y ${places.size - 3} más` : ''}`);
@@ -311,6 +312,74 @@ async function spokenAndForced(page, url) {
   const said = await page.run("$('live').closest('dialog') ? '' : $('live').textContent");
   if (!said.includes('Se dice')) problems.push(`4.1.3 al guardar una tarjeta nueva se dice: "${said}"`);
   return problems;
+}
+
+// Al repintar solo se rehacen las tarjetas que cambian (cardLook). Tras cada cambio de los que tocan lo que enseña una sin tocar la tarjeta,
+// las que se han quedado son iguales que una recién dibujada; y ni la vista ni el foco se mueven.
+async function repainted(page, url) {
+  // En una pantalla estrecha se desplaza la página, no el tablero.
+  await page.send('Emulation.setDeviceMetricsOverride', { ...SIZES[0], deviceScaleFactor: 1, mobile: false });
+  await page.go(url);
+  return page.run(`(async () => {
+    savePrefs = () => {};
+    events.onmessage = null;
+    Object.assign(prefs, { board: 'demo-web', view: {}, groupBy: {}, filters: {}, folded: [] });
+    await load();
+    const problems = [];
+    const nodes = () => [...document.querySelectorAll('#columns .card')];
+    const plain = (node) => { const copy = node.cloneNode(true); copy.classList.remove('enter', 'celebrate'); copy.style.containIntrinsicHeight = ''; if (!copy.getAttribute('style')) copy.removeAttribute('style'); return copy.outerHTML; };
+    const check = (name) => {
+      for (const node of nodes()) {
+        const card = board.cards.find((c) => c.id === node.dataset.id);
+        const fresh = plain(drawCard(cardLook(card, board.cards.filter((c) => c.parent === card.id))));
+        if (plain(node) !== fresh) return problems.push('una tarjeta se queda anticuada al cambiar ' + name + ': ' + card.id);
+      }
+    };
+    const some = (find) => board.cards.find((c) => cardNode(c.id) && find(c));
+    const changes = {
+      'el idioma': () => { lang = prefs.lang = lang === 'es' ? 'en' : 'es'; },
+      'el nombre de quien la lleva': () => { me.name = 'Otro Nombre'; },
+      'el color de otra persona': () => { for (const p of Object.values(board.people)) p.color = '#123456'; },
+      'el título de su épica': () => { for (const e of board.epics) e.title += '!'; },
+      'el color de su épica': () => { for (const e of board.epics) e.color = '#345678'; },
+      'el catálogo de tipos': () => { board.catalogs.types.reverse(); },
+      'su columna de hechas': () => { const done = board.columns.find((c) => c.role === 'done'); done.role = ''; board.columns[0].role = 'done'; },
+      'aquello de lo que depende': () => { const [a, b] = nodes().map((n) => board.cards.find((c) => c.id === n.dataset.id)); a.dependsOn = [b.id]; b.column = b.column === board.columns[0].id ? board.columns[1].id : board.columns[0].id; },
+      'una subtarea': () => { const [a, b] = nodes().slice(2).map((n) => board.cards.find((c) => c.id === n.dataset.id)); a.parent = b.id; a.column = board.columns[0].id; },
+      'el permiso': () => { hooks.prueba = { locked: () => 'No' }; board.extensions.prueba = {}; },
+      'lo que añade una extensión': () => { hooks.prueba = { badges: (c) => [{ text: c.id }], blocked: () => 'Otro motivo', highlight: () => ({ color: '#ff0000', seconds: 5, title: 'x' }) }; some(() => true).blocked = 'Algo'; },
+      'el agrupado': () => { prefs.groupBy['*'] = 'group'; },
+      'la vista': () => { delete hooks.prueba; delete board.extensions.prueba; prefs.view[board.id] = board.epics.find((e) => board.cards.some((c) => c.epic === e.id && !c.archived)).id; },
+    };
+    for (const [name, change] of Object.entries(changes)) { change(); render(); if (!nodes().length) problems.push('sin tarjetas al cambiar ' + name); check(name); }
+    prefs.view = {};
+    prefs.groupBy = {};
+    // Con muchas, para que la vista pueda moverse.
+    board.cards.push(...Array.from({ length: 300 }, (_, i) => ({ ...structuredClone(board.cards[i % 5]), id: 'T-' + (1000 + i), order: 1000 + i })));
+    render();
+    const [first, ...rest] = nodes();
+    board.cards.find((c) => c.id === first.dataset.id).title = 'Cambiada';
+    const scroller = $('scroller');
+    scroller.scrollTop = 2000;
+    await new Promise((ok) => setTimeout(ok, 300));
+    const top = scroller.scrollTop;
+    const last = rest.at(-1);
+    last.querySelector('.title').focus({ preventScroll: true });
+    render();
+    if (first.isConnected || cardNode(first.dataset.id).querySelector('.title').textContent !== 'Cambiada') problems.push('la tarjeta que cambia no se repinta');
+    if (rest.some((n) => !n.isConnected)) problems.push('se rehacen tarjetas que no han cambiado');
+    if (top < 1000 || scroller.scrollTop !== top) problems.push('la vista se mueve al repintar: de ' + top + ' a ' + scroller.scrollTop);
+    if (document.activeElement !== last.querySelector('.title')) problems.push('el foco se pierde al repintar');
+    // Lo que hace una que se ha quedado es con la tarjeta de ahora, no con la versión con la que se dibujó.
+    board = { ...board, cards: structuredClone(board.cards) };
+    render();
+    let used = null;
+    moveCard = (card) => { used = card; };
+    last.querySelector('.title').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, bubbles: true }));
+    last.querySelector('.title').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true }));
+    if (!board.cards.includes(used)) problems.push('una tarjeta que se queda actúa con la versión vieja');
+    return problems;
+  })()`);
 }
 
 // Conexión con el navegador por su protocolo de depuración, con el WebSocket de Node.

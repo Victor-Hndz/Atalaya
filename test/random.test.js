@@ -133,7 +133,7 @@ function randomHistory({ random, pick, many }) {
 
 test('shared boards at random: the same board and the same marks in any order, and one that can be used', () => {
   let marks = 0;
-  seeds(40, 1500, (seed, d) => {
+  seeds(40, 3000, (seed, d) => {
     const entries = randomHistory(d);
     const { board } = J.materialize(J.replay(entries));
     const mixed = d.shuffle(entries);

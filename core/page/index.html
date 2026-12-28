@@ -2215,6 +2215,9 @@ function renderBoard() {
   addWrap.append(lock(iconButton('plus', t('newColumn'), addColumn), lockOf('columns')));
   nodes.push(addWrap);
   const noNew = lockOf('card');
+  const drawn = new Map([...grid.querySelectorAll('.card')].map((node) => [node.dataset.id, node]));
+  const children = Map.groupBy(board.cards, (c) => c.parent);
+  const cards = new Map();
   const celebrate = lastColumns ? L.newlyDone(lastColumns, board.cards, doneColumns()) : new Set();
   const lanes = L.lanes(visible, board.epics, groupMode(), epicView(), { noGroup: t('noGroup'), noEpic: t('noEpic'), noTag: t('noTag'), noOwner: t('noOwner'), person: (id) => person(id).name });
   showFoldAll(visible.length ? lanes.filter((lane) => lane.title) : []);
@@ -2231,7 +2234,7 @@ function renderBoard() {
       cell.setAttribute('role', 'group');
       cell.setAttribute('aria-label', [column.name, lane.title].filter(Boolean).join(' · '));
       if (column.color) cell.style.setProperty('--c', column.color);
-      cell.append(...lane.cards.filter((c) => c.column === column.id).map((c) => renderCard(c, celebrate)));
+      cards.set(cell, lane.cards.filter((c) => c.column === column.id).map((c) => renderCard(c, celebrate, drawn.get(c.id), children.get(c.id))));
       const plus = button(t('quickAdd'), () => quickAdd(cell), 'quick ghost');
       plus.setAttribute('aria-label', `${t('quickAdd')}: ${column.name}`);
       if (!noNew) cell.append(plus);
@@ -2240,14 +2243,18 @@ function renderBoard() {
     nodes.push(el('div'));
   }
   if (!visible.length) nodes.push(emptyBoard());
-  // Las tarjetas son nodos nuevos: se les dice la altura que tenían, o al repintar cambiaría la de las que no se ven y la vista saltaría.
-  const heights = new Map([...grid.querySelectorAll('.card')].map((node) => [node.dataset.id, node.getBoundingClientRect().height]));
+  // A las tarjetas que se rehacen se les dice la altura que tenían, o cambiaría la de las que no se ven y la vista saltaría. Se mide antes de
+  // mover las que se quedan: con el tablero a medio vaciar, la vista subiría. También al mover la que tiene el foco, que render devuelve.
+  const redrawn = [...cards.values()].flat().filter((node) => drawn.has(node.dataset.id) && drawn.get(node.dataset.id) !== node);
+  const heights = redrawn.map((node) => drawn.get(node.dataset.id).getBoundingClientRect().height);
+  if (document.activeElement?.closest('#columns .card')) document.activeElement.blur();
+  for (const [cell, list] of cards) cell.prepend(...list);
   grid.replaceChildren(...nodes);
-  const [first] = grid.querySelectorAll('.card');
-  if (!heights.size || !first) return;
+  const [first] = redrawn;
+  if (!first) return;
   const { paddingTop, paddingBottom, borderTopWidth, borderBottomWidth } = getComputedStyle(first);
   const edge = [paddingTop, paddingBottom, borderTopWidth, borderBottomWidth].reduce((sum, x) => sum + parseFloat(x), 0);
-  for (const node of grid.querySelectorAll('.card')) if (heights.get(node.dataset.id)) node.style.containIntrinsicHeight = `auto ${heights.get(node.dataset.id) - edge}px`;
+  redrawn.forEach((node, i) => { if (heights[i]) node.style.containIntrinsicHeight = `auto ${heights[i] - edge}px`; });
 }
 
 // Sin tarjetas que enseñar: qué pasa y qué hacer. Un tablero recién creado invita a empezar.
@@ -2408,69 +2415,99 @@ function laneFields(key, card = null) {
   return card && card.epic === target.epic && card.group === target.group ? {} : target;
 }
 
-function renderCard(card, celebrate) {
-  const node = el('article', 'card');
-  node.dataset.id = card.id;
-  node.draggable = !lockOf('card', card);
-  if (node.draggable) node.title = t('moveHint');
-  node.setAttribute('aria-label', `${card.id} ${card.title}`);
+// Todo lo que enseña una tarjeta. Si es lo mismo que la última vez, su nodo se queda como está: con miles, rehacerlos todos por un cambio en
+// una se nota. drawCard solo recibe esto, no la tarjeta: lo que se añada a la cara se añade aquí (también el idioma de sus textos).
+function cardLook(card, children = []) {
+  const { id, title, archived, type, priority, size, owners, blocked, paused, group, parent, validations } = card;
   const epic = epicOf(card.epic);
-  if (epic?.color) node.style.setProperty('--epic', epic.color);
-  const deps = openDeps(card);
-  node.classList.toggle('is-blocked', Boolean(card.blocked));
-  node.classList.toggle('is-paused', Boolean(card.paused));
-  node.classList.toggle('is-done', isDone(card));
-  if (celebrate.has(card.id)) node.classList.add('celebrate');
-  else if (lastColumns && !lastColumns.has(card.id)) node.classList.add('enter');
-  const badges = badgesOf(card);
+  // Si el carril ya dice la épica, solo se pone su grupo.
+  const inLane = groupMode() === 'epic';
+  const inEpic = epic && currentView() !== epic.id && !(inLane && !group);
+  return {
+    lang, id, title, priority, size, parent, owners, people: owners.map(person), fixed: Boolean(lockOf('card', card)),
+    epicColor: epic?.color, archived, inArchive: Boolean(archived || epic?.archived), done: isDone(card), deps: openDeps(card),
+    type, tone: Math.max(0, board.catalogs.types.indexOf(type)) % 4,
+    reason: blocked && blockedText(blocked), paused,
+    epicChip: inEpic ? (inLane ? group : `${epic.title}${group ? ` › ${group}` : ''}`) : '', groupChip: !inEpic && groupMode() !== 'group' ? group : '',
+    subtasks: children.length && `${children.filter(isDone).length}/${children.length}`,
+    checks: validations.length && `${validations.filter((v) => v.ok).length}/${validations.length}`,
+    badges: badgesOf(card),
+    // Resalte que pide una extensión (p. ej. un cambio de otra persona): un borde de su color que se apaga en seconds.
+    mark: fromHooks('highlight', card).map(([, h]) => h).find((h) => h?.color),
+  };
+}
+
+// old: el nodo que ya tiene en la página. children: sus subtareas.
+function renderCard(card, celebrate, old, children) {
+  const look = cardLook(card, children);
+  // Una insignia que es un nodo suelto de una extensión no se puede comparar.
+  const key = look.badges.some((b) => b instanceof Node) ? '' : JSON.stringify(look);
+  const same = Boolean(key) && old?.look === key;
+  const node = same ? old : drawCard(look);
+  node.look = key;
+  node.classList.toggle('celebrate', celebrate.has(card.id));
+  node.classList.toggle('enter', !celebrate.has(card.id) && Boolean(lastColumns) && !lastColumns.has(card.id));
+  return node;
+}
+
+function drawCard(look) {
+  // La de ahora: el nodo puede durar más que la versión con la que se dibujó.
+  const card = () => board.cards.find((c) => c.id === look.id);
+  const node = el('article', 'card');
+  node.dataset.id = look.id;
+  node.draggable = !look.fixed;
+  if (node.draggable) node.title = t('moveHint');
+  node.setAttribute('aria-label', `${look.id} ${look.title}`);
+  if (look.epicColor) node.style.setProperty('--epic', look.epicColor);
+  node.classList.toggle('is-blocked', Boolean(look.reason));
+  node.classList.toggle('is-paused', Boolean(look.paused));
+  node.classList.toggle('is-done', look.done);
 
   const top = el('div', 'top');
-  top.append(el('span', 'id', card.id));
-  node.classList.toggle('is-archived', Boolean(card.archived || epic?.archived));
-  if (card.archived) top.append(iconText('archive', t('archivedTag'), 'chip'));
+  top.append(el('span', 'id', look.id));
+  node.classList.toggle('is-archived', look.inArchive);
+  if (look.archived) top.append(iconText('archive', t('archivedTag'), 'chip'));
   // Un tono por tipo según su sitio en el catálogo; el rojo se deja para la prioridad y los bloqueos.
-  if (card.type) top.append(el('span', `chip ${['t1', 't3', 't2', 't4'][Math.max(0, board.catalogs.types.indexOf(card.type)) % 4]}`, card.type));
-  if (card.priority !== 'medium') top.append(el('span', `chip ${card.priority === 'high' ? 't5' : ''}`, `${card.priority === 'high' ? '▲' : '▼'} ${t(card.priority)}`));
-  if (card.size) top.append(el('span', 'chip', card.size));
-  if (deps.length) top.append(Object.assign(iconText('link', deps.length, 'chip t5'), { title: `${t('blocked')}: ${deps.join(', ')}` }));
+  if (look.type) top.append(el('span', `chip ${['t1', 't3', 't2', 't4'][look.tone]}`, look.type));
+  if (look.priority !== 'medium') top.append(el('span', `chip ${look.priority === 'high' ? 't5' : ''}`, `${look.priority === 'high' ? '▲' : '▼'} ${t(look.priority)}`));
+  if (look.size) top.append(el('span', 'chip', look.size));
+  if (look.deps.length) top.append(Object.assign(iconText('link', look.deps.length, 'chip t5'), { title: `${t('blocked')}: ${look.deps.join(', ')}` }));
   // El título es lo que recibe el foco y abre la tarjeta. No es un <button> porque en Firefox no se podría arrastrar desde él.
-  const title = el('div', 'title', card.title);
+  const title = el('div', 'title', look.title);
   title.tabIndex = 0;
   title.setAttribute('role', 'button');
-  title.setAttribute('aria-label', `${card.id} ${card.title}`);
-  title.addEventListener('keydown', (e) => cardKey(e, card));
+  title.setAttribute('aria-label', `${look.id} ${look.title}`);
+  title.addEventListener('keydown', (e) => cardKey(e, card()));
   const tools = el('div', 'tools');
   tools.addEventListener('click', (e) => e.stopPropagation());
-  const copyBtn = iconButton('copy', t('copyShort'), () => copyCard(card), '');
-  copyBtn.setAttribute('aria-label', `${t('copyShort')}: ${card.id}`);
-  const moreBtn = iconButton('more', t('cardMenu'), () => { menuCard = card.id; menuOpener = moreBtn; }, 'more-btn');
-  moreBtn.setAttribute('aria-label', `${t('cardMenu')}: ${card.id}`);
+  const copyBtn = iconButton('copy', t('copyShort'), () => copyCard(card()), '');
+  copyBtn.setAttribute('aria-label', `${t('copyShort')}: ${look.id}`);
+  const moreBtn = iconButton('more', t('cardMenu'), () => { menuCard = look.id; menuOpener = moreBtn; }, 'more-btn');
+  moreBtn.setAttribute('aria-label', `${t('cardMenu')}: ${look.id}`);
   moreBtn.popoverTargetElement = $('cardMenu');
   tools.append(copyBtn, moreBtn);
   node.append(top, title, tools);
-  if (card.owners.length) node.append(Object.assign(ownerBadge(card.owners, false), { className: 'owner mini' }));
-  if (card.blocked) node.append(el('div', 'reason', `⛔ ${blockedText(card.blocked)}`));
-  if (card.paused) node.append(el('div', 'reason pause', `⏸ ${card.paused}`));
+  if (look.owners.length) node.append(Object.assign(ownerBadge(look.owners, false), { className: 'owner mini' }));
+  if (look.reason) node.append(el('div', 'reason', `⛔ ${look.reason}`));
+  if (look.paused) node.append(el('div', 'reason pause', `⏸ ${look.paused}`));
 
   const meta = el('div', 'meta');
-  // Si el carril ya dice la épica, solo se pone su grupo.
-  const inLane = groupMode() === 'epic';
-  if (epic && currentView() !== epic.id && !(inLane && !card.group)) {
-    const chip = el('span', 'chip', inLane ? card.group : `${epic.title}${card.group ? ` › ${card.group}` : ''}`);
-    chip.style.setProperty('--c', `oklch(from ${epic.color || 'var(--muted)'} clamp(var(--ink-min), l, var(--ink-max)) c h)`);
-    chip.style.setProperty('--cs', `color-mix(in srgb, ${epic.color || 'var(--muted)'} 14%, transparent)`);
+  if (look.epicChip) {
+    const chip = el('span', 'chip', look.epicChip);
+    chip.style.setProperty('--c', `oklch(from ${look.epicColor || 'var(--muted)'} clamp(var(--ink-min), l, var(--ink-max)) c h)`);
+    chip.style.setProperty('--cs', `color-mix(in srgb, ${look.epicColor || 'var(--muted)'} 14%, transparent)`);
     meta.append(chip);
-  } else if (card.group && groupMode() !== 'group') meta.append(el('span', 'chip', card.group));
-  if (card.parent) meta.append(el('span', '', `↳ ${card.parent}`));
-  const children = board.cards.filter((c) => c.parent === card.id);
-  if (children.length) meta.append(Object.assign(iconText('list', `${children.filter(isDone).length}/${children.length}`), { title: t('subtasks_') }));
-  if (card.validations.length) meta.append(Object.assign(el('span', '', `✓ ${card.validations.filter((v) => v.ok).length}/${card.validations.length}`), { title: t('validations') }));
+  }
+  if (look.groupChip) meta.append(el('span', 'chip', look.groupChip));
+  if (look.parent) meta.append(el('span', '', `↳ ${look.parent}`));
+  if (look.subtasks) meta.append(Object.assign(iconText('list', look.subtasks), { title: t('subtasks_') }));
+  if (look.checks) meta.append(Object.assign(el('span', '', `✓ ${look.checks}`), { title: t('validations') }));
   // Las etiquetas y las insignias quiet (p. ej. proyecto y rama) no van en la cara: están en el detalle, los filtros y la copia.
-  for (const item of badges.filter((b) => b.bar === undefined && !b.quiet)) meta.append(badgeNode(item));
-  if (card.owners.length) meta.append(ownerBadge(card.owners));
+  for (const item of look.badges.filter((b) => b.bar === undefined && !b.quiet)) meta.append(badgeNode(item));
+  if (look.owners.length) meta.append(ownerBadge(look.owners));
   if (meta.childNodes.length) node.append(meta);
   // Barra de horas: la aporta una extensión con {bar: gastado/estimado, title, over}.
-  for (const item of badges.filter((b) => b.bar !== undefined)) {
+  for (const item of look.badges.filter((b) => b.bar !== undefined)) {
     const bar = el('div', `card-bar${item.over ? ' over' : ''}`);
     const fill = el('span');
     fill.style.width = `${Math.min(100, Math.max(0, item.bar * 100))}%`;
@@ -2479,8 +2516,7 @@ function renderCard(card, celebrate) {
     node.append(bar);
   }
 
-  // Resalte que pide una extensión (p. ej. un cambio de otra persona): un borde de su color que se apaga en seconds.
-  const mark = fromHooks('highlight', card).map(([, h]) => h).find((h) => h?.color);
+  const { mark } = look;
   if (mark) {
     const ring = el('span', 'flash');
     ring.style.setProperty('--hl', mark.color);
@@ -2489,10 +2525,10 @@ function renderCard(card, celebrate) {
     node.append(ring);
   }
 
-  node.addEventListener('click', () => openCard(card.id));
+  node.addEventListener('click', () => openCard(look.id));
   node.addEventListener('mouseenter', () => $('scroller').classList.remove('no-tools'));
   node.addEventListener('dragstart', (e) => {
-    e.dataTransfer.setData('text/x-card', card.id);
+    e.dataTransfer.setData('text/x-card', look.id);
     e.dataTransfer.effectAllowed = 'move';
     requestAnimationFrame(() => node.classList.add('dragging'));
   });
