@@ -284,7 +284,7 @@ test('the container of compose.yaml says its time, so that the page warns if it 
     await new Promise((ok) => box.listen(0, '127.0.0.1', ok));
     try { return (await (await fetch(`http://127.0.0.1:${box.address().port}/api/app`)).json()).utcOffset; } finally { box.close(); }
   };
-  assert.equal(await says({ container: 'atalaya' }), -new Date().getTimezoneOffset());
+  assert.equal(await says({ container: 'atalaya' }), 0 - new Date().getTimezoneOffset());
   assert.deepEqual([await says({}), await says({ container: 'atalaya-pruebas', environment: { name: 'pruebas', test: true } })], [null, null]);
 });
 
