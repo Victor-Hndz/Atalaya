@@ -44,9 +44,11 @@ function ensureKey(dataDir) {
 
 const digest = (text) => crypto.createHash('sha256').update(String(text)).digest();
 const sameKey = (a, b) => crypto.timingSafeEqual(digest(a), digest(b));
-// Demuestra que se tiene la clave sin decirla. El texto fijo evita que sirva para otra cosa.
-/** @param {string} key @param {string | null} nonce */
-const proofOf = (key, nonce) => (/^[0-9a-f]{32}$/.test(nonce ?? '') ? crypto.createHmac('sha256', key).update(`atalaya ${nonce}`).digest('hex') : '');
+// Demuestra que se tiene la clave sin decirla. El texto fijo evita que sirva para otra cosa. La pregunta acaba con el puerto al que se hace
+// (nonceFor), y solo se contesta por los propios: si no, quien ocupara uno se la pasaría a la Atalaya de verdad, que estará en otro.
+const nonceFor = (port) => `${crypto.randomBytes(14).toString('hex')}${Number(port).toString(16).padStart(4, '0')}`;
+/** @param {string} key @param {string | null} nonce @param {number[]} ports */
+const proofOf = (key, nonce, ports) => (nonce && /^[0-9a-f]{32}$/.test(nonce) && ports.includes(parseInt(nonce.slice(-4), 16)) ? crypto.createHmac('sha256', key).update(`atalaya ${nonce}`).digest('hex') : '');
 
 // Los pases que da el servidor para abrir la página.
 function createTickets(now = Date.now) {
@@ -70,12 +72,13 @@ function createTickets(now = Date.now) {
 /** @param {string} url @param {{ request?: any, readFrom?: (info: any) => string | Promise<string> }} [options] */
 async function keyOf(url, { request = fetch, readFrom = (info) => readKey(info.dataDir) } = {}) {
   const base = url.replace(/\/+$/, '');
-  const nonce = crypto.randomBytes(16).toString('hex');
+  const port = Number(new URL(base).port || 80);
+  const nonce = nonceFor(port);
   const info = await (await request(`${base}/api/app?nonce=${nonce}`, { signal: AbortSignal.timeout(ANSWER_MS) })).json();
   if (!info.locked) return '';
   const key = await readFrom(info);
   if (!key) throw new Error(`the key of Atalaya cannot be read (${keyFile(String(info.dataDir))}): it is open with another account of this computer, or inside a container`);
-  if (!sameKey(proofOf(key, nonce), info.proof ?? '')) throw new Error(`what answers at ${base} is not the Atalaya of this data folder: its key was not sent`);
+  if (!sameKey(proofOf(key, nonce, [port]), info.proof ?? '')) throw new Error(`what answers at ${base} is not the Atalaya of this data folder: its key was not sent`);
   return key;
 }
 
@@ -89,7 +92,7 @@ async function linkTo(url, { request = fetch, readFrom, show = url } = {}) {
   return `${show.replace(/\/+$/, '')}/#ticket=${ticket}`;
 }
 
-module.exports = { HEADER, KEY, keyFile, readKey, ensureKey, sameKey, proofOf, createTickets, keyOf, linkTo };
+module.exports = { HEADER, KEY, keyFile, readKey, ensureKey, sameKey, proofOf, nonceFor, createTickets, keyOf, linkTo };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

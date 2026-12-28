@@ -418,12 +418,13 @@ const HLC = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z)\/\d{4}\/./;
 const isName = (x) => x === undefined || x === null || (typeof x === 'string' && x !== 'prototype' && !(x in Object.prototype));
 // El id de una tarjeta o una épica acaba en direcciones de la API: solo T-n y E-n.
 const ID = { card: /^T-\d{1,9}$/, epic: /^E-\d{1,9}$/ };
-// Un valor con miles de niveles agota la pila al copiarlo.
-const isShallow = (x, left = 32) => typeof x !== 'object' || x === null || (left > 0 && Object.values(x).every((v) => isShallow(v, left - 1)));
+// Un valor con miles de niveles agota la pila al copiarlo. Y un número que no se escribiría igual (1e999 se lee como infinito y se escribe
+// como null) valdría con la firma de otro: Atalaya nunca lo escribe.
+const isPlain = (x, left = 35) => (typeof x === 'number' ? Number.isFinite(x) && !Object.is(x, -0) : typeof x !== 'object' || x === null || (left > 0 && Object.values(x).every((v) => isPlain(v, left - 1))));
 const isOp = (op) => isObject(op) && typeof op.kind === 'string' && [op.kind.replace(/^ext:/, ''), op.id, op.field].every(isName)
   && (Object.hasOwn(ID, op.kind) ? ID[op.kind].test(op.id) : (op.id ?? null) === null) && [op.born, op.base].every((x) => x === undefined || string(x))
-  && (op.refs === undefined || (isObject(op.refs) && Object.values(op.refs).every(string))) && (op.op !== 'reorder' || Array.isArray(op.value)) && isShallow(op.value);
-const isEntry = (entry) => typeof entry?.hlc === 'string' && Number.isFinite(Date.parse(HLC.exec(entry.hlc)?.[1] ?? '')) && isName(entry.by) && Array.isArray(entry.ops) && entry.ops.every(isOp);
+  && (op.refs === undefined || (isObject(op.refs) && Object.values(op.refs).every(string))) && (op.op !== 'reorder' || Array.isArray(op.value));
+const isEntry = (entry) => isPlain(entry) && typeof entry?.hlc === 'string' && Number.isFinite(Date.parse(HLC.exec(entry.hlc)?.[1] ?? '')) && isName(entry.by) && Array.isArray(entry.ops) && entry.ops.every(isOp);
 
 // Las líneas completas de un trozo de diario. La última sin \n se deja para la siguiente lectura (aún se está escribiendo) y
 // una línea rota en medio se salta. open descifra cada una.

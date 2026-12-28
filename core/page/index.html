@@ -1651,8 +1651,9 @@ function setupDialog(dialog) {
 }
 
 // Diálogo propio en lugar de prompt y confirm: devuelve el texto escrito (o true) al aceptar y null al cancelar.
+// Con word hay que escribir justo esa palabra: hasta entonces no se puede aceptar.
 // Con choices ([[valor, texto]…]) enseña un desplegable y devuelve el valor elegido. Con other, un tercer botón, que devuelve 'other'.
-function ask({ title, text = '', input = false, choices = null, other = '', ok = t('accept'), cancel = t('cancel'), danger = false, value = '' }) {
+function ask({ title, text = '', input = false, choices = null, other = '', ok = t('accept'), cancel = t('cancel'), danger = false, value = '', word = '' }) {
   const dialog = $('askDialog');
   const answer = $('askForm').answer;
   $('askTitle').textContent = title;
@@ -1666,6 +1667,9 @@ function ask({ title, text = '', input = false, choices = null, other = '', ok =
   if (choices) options($('askChoice'), choices, choices[0]?.[0]);
   $('askOk').textContent = ok;
   $('askOk').className = danger ? 'primary danger' : 'primary';
+  const check = () => { $('askOk').disabled = Boolean(word) && answer.value.trim() !== word; };
+  answer.oninput = check;
+  check();
   $('askCancel').textContent = cancel;
   $('askOther').textContent = other;
   $('askOther').hidden = !other;

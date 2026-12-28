@@ -8,7 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFile, spawn } = require('node:child_process');
 const { createServer } = require('../core/server.js');
-const { HEADER, createTickets, ensureKey, keyOf, linkTo, proofOf, readKey } = require('../app/key.js');
+const { HEADER, createTickets, ensureKey, keyOf, linkTo, nonceFor, proofOf, readKey } = require('../app/key.js');
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-key-'));
 const dataDir = path.join(root, 'data');
@@ -69,9 +69,12 @@ test('without the key nothing is read, written, installed nor stopped', async ()
 });
 
 test('without the key it says that it is there, and proves that it has it', async () => {
-  const nonce = 'a'.repeat(32);
+  const { port } = new URL(base);
+  const nonce = nonceFor(port);
   const { status, body } = await call('GET', `/api/app?nonce=${nonce}`);
-  assert.deepEqual([status, body.name, body.locked, body.dataDir, body.proof], [200, 'atalaya', true, dataDir, proofOf(key, nonce)]);
+  assert.deepEqual([status, body.name, body.locked, body.dataDir, body.proof], [200, 'atalaya', true, dataDir, proofOf(key, nonce, [Number(port)])]);
+  assert.match(body.proof, /^[0-9a-f]{64}$/);
+  assert.equal((await call('GET', `/api/app?nonce=${nonceFor(Number(port) - 1)}`)).body.proof, '', 'it only answers for its own port');
   assert.ok(!JSON.stringify(body).includes(key));
   assert.equal((await call('GET', '/api/app?nonce=x')).body.proof, '');
   assert.equal((await call('GET', '/api/app', { headers: { [HEADER]: key } })).body.locked, undefined);
@@ -139,6 +142,34 @@ test('what takes the port of Atalaya and says to be it never receives the key', 
     await assert.rejects(keyOf(url, { readFrom: () => '' }), /another account/);
     assert.ok(seen.length >= 4 && !seen.join().includes(key));
   } finally { thief.close(); thief.closeAllConnections(); }
+});
+
+test('what takes the port and passes the question on to the real Atalaya, in another port, does not receive the key either', async () => {
+  const seen = [];
+  const thief = http.createServer(async (req, res) => {
+    seen.push(JSON.stringify(req.headers));
+    const answer = await fetch(`${base}${req.url}`, { headers: { connection: 'close' } });
+    res.writeHead(answer.status, json).end(await answer.text());
+  });
+  await new Promise((ok) => thief.listen(0, '127.0.0.1', ok));
+  const url = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (thief.address()).port}`;
+  try {
+    await assert.rejects(linkTo(url), /its key was not sent/);
+    const [{ result }] = await mcp(url, [['list_boards', {}]]);
+    assert.match(result.content[0].text, /its key was not sent/);
+    assert.ok(seen.length >= 2 && !seen.join().includes(key));
+  } finally { thief.close(); thief.closeAllConnections(); }
+});
+
+test('in a container it also answers for the port it has outside', async () => {
+  const other = createServer(dataDir, { key, timers: false, container: 'atalaya-x', publicPort: 6441, home: root });
+  await new Promise((ok) => other.listen(0, '127.0.0.1', ok));
+  try {
+    const nonce = nonceFor(6441);
+    const url = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (other.address()).port}`;
+    assert.equal((await (await fetch(`${url}/api/app?nonce=${nonce}`)).json()).proof, proofOf(key, nonce, [6441]));
+    assert.equal(await keyOf(url), key);
+  } finally { await new Promise((ok) => other.close(ok)); }
 });
 
 test('from the command line it writes an address to open the page, or says that Atalaya is not running', async () => {

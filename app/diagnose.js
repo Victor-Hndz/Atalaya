@@ -66,7 +66,7 @@ async function diskOf(dir, { platform = process.platform, container = false, rel
 
 // Lo que recibe es lo que ya enseña la página: GET /api/extensions, /api/packages y /api/app/setup, más boards, data (dataOf) y disk (diskOf) y keys (el status de app/protect.js).
 // Cada comprobación: level (ok, warn o bad), id del texto de la página (guide.js) y sus datos.
-// unreadable: los tableros que no se han podido leer (title, file y copy, su última copia); lost: las líneas ilegibles de cada historial.
+// unreadable: los tableros que no se han podido leer (id, title, file y copy, si hay una copia de la que recuperarlo); lost: las líneas ilegibles de cada historial.
 /** @param {Record<string, any>} found */
 function diagnose({ version, updates, boards, data, setup, extensions, broken, packages, lang, disk = 'unknown', keys = '', platform = process.platform, unreadable = [], lost = [] }) {
   const checks = [];
@@ -77,7 +77,8 @@ function diagnose({ version, updates, boards, data, setup, extensions, broken, p
   if (!data.writable) add('bad', 'dDataLocked');
   else if (data.free !== null && data.free < LOW_SPACE) add('warn', 'dDataSpace', mb(data.free));
   else if (!unreadable.length) add('ok', 'dData', boards.length, cards);
-  for (const x of unreadable) add('bad', x.copy ? 'dBoard' : 'dBoardAlone', x.title, x.file, x.copy);
+  // recover: el que arregla el botón de la página.
+  for (const x of unreadable) checks.push({ level: 'bad', id: x.copy ? 'dBoard' : 'dBoardAlone', args: [x.title, x.file], ...(x.copy && { recover: x.id }) });
   for (const x of lost) add('warn', 'dHistory', x.title, x.lines);
   // Solo aquí, nunca en el informe: es público.
   if (disk === 'on') add('ok', 'dDisk');
