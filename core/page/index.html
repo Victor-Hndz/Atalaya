@@ -1121,6 +1121,7 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
 <script src="/logic.js"></script>
 <script src="/icons.js"></script>
 <script src="/guide.js"></script>
+<script src="/events.js"></script>
 <script>
 'use strict';
 const TEXTS = {
@@ -1224,6 +1225,7 @@ const TEXTS = {
     themeDark: 'Pasar a modo oscuro', themeLight: 'Pasar a modo claro', menu: 'Mostrar el menú (M)', hideSide: 'Ocultar el menú (M)', language: 'Idioma', fold: 'Plegar', unfold: 'Desplegar', foldAll: 'Plegar todo', unfoldAll: 'Desplegar todo',
     newInLane: 'Nueva tarjeta en este carril', quickAdd: '＋ Añadir', quickAddLabel: 'Título de la nueva tarjeta en {0}',
     hCreated: 'creó {0} «{1}»', hDeleted: 'borró {0} «{1}»', hMoved: 'de «{0}» a «{1}»', hReordered: 'reordenó {0}', hExt: 'cambió los datos de {0}', hChanged: 'cambió {0}', sCreated: 'crear {0} «{1}»', sDeleted: 'borrar {0} «{1}»', sReordered: 'reordenar {0}', sExt: 'cambiar los datos de {0}', sChanged: 'cambiar {0}',
+    noAnswer: 'Atalaya no contesta.', notSaved: 'Atalaya no contesta y puede que no se haya guardado.',
     online: 'En marcha en este equipo', onlineDemo: 'En marcha en esta pestaña', offline: 'Sin conexión con Atalaya. Reintentando…', sourceCode: 'Código fuente',
     keys: 'Atajos de teclado', keyNew: 'Nueva tarjeta', keySearch: 'Buscar', keyCompact: 'Una línea por tarjeta', keySide: 'Mostrar u ocultar el menú', keyKeys: 'Ver estos atajos', keyUndo: 'Deshacer tu último cambio', keyRedo: 'Rehacer lo deshecho', keyMove: 'Subir o bajar la tarjeta que tiene el foco', keyColumn: 'Llevarla a otra columna', keySave: 'Guardar lo que estás editando', keyClose: 'Cerrar lo que está abierto',
     today: 'Hoy', yesterday: 'Ayer', recapHint: 'Lo que se movió el último día con cambios, listo para copiar (R)', recap: 'Resumen', recapPeriod: 'Periodo', recapWeek: 'Esta semana', recapLastWeek: 'Semana pasada', recapFrom: 'Desde', recapTo: 'Hasta', recapBefore: 'El periodo anterior', recapAfter: 'El periodo siguiente',
@@ -1297,6 +1299,7 @@ const TEXTS = {
     themeDark: 'Switch to dark mode', themeLight: 'Switch to light mode', menu: 'Show the menu (M)', hideSide: 'Hide the menu (M)', language: 'Language', fold: 'Fold', unfold: 'Unfold', foldAll: 'Fold all', unfoldAll: 'Unfold all',
     newInLane: 'New card in this lane', quickAdd: '＋ Add', quickAddLabel: 'Title of the new card in {0}',
     hCreated: 'created {0} "{1}"', hDeleted: 'deleted {0} "{1}"', hMoved: 'from "{0}" to "{1}"', hReordered: 'reordered {0}', hExt: 'changed the data of {0}', hChanged: 'changed {0}', sCreated: 'create {0} "{1}"', sDeleted: 'delete {0} "{1}"', sReordered: 'reorder {0}', sExt: 'change the data of {0}', sChanged: 'change {0}',
+    noAnswer: 'Atalaya is not answering.', notSaved: 'Atalaya is not answering, and this may not have been saved.',
     online: 'Running on this computer', onlineDemo: 'Running in this tab', offline: 'No connection with Atalaya. Retrying…', sourceCode: 'Source code',
     keys: 'Keyboard shortcuts', keyNew: 'New card', keySearch: 'Search', keyCompact: 'One line per card', keySide: 'Show or hide the menu', keyKeys: 'Show these shortcuts', keyUndo: 'Undo your last change', keyRedo: 'Redo what was undone', keyMove: 'Move the focused card up or down', keyColumn: 'Take it to another column', keySave: 'Save what you are editing', keyClose: 'Close what is open',
     today: 'Today', yesterday: 'Yesterday', recapHint: 'What moved on the last day with changes, ready to copy (R)', recap: 'Summary', recapPeriod: 'Period', recapWeek: 'This week', recapLastWeek: 'Last week', recapFrom: 'From', recapTo: 'To', recapBefore: 'The period before', recapAfter: 'The period after',
@@ -1455,10 +1458,21 @@ async function takeKey() {
 // Un script y los avisos del servidor no llevan cabeceras: la clave va en la dirección.
 const withKey = (url) => (apiKey ? `${url}?key=${apiKey}` : url);
 
+// Leer y guardar en el propio equipo es cosa de un momento: si no llega respuesta, se dice en vez de esperar sin más. Lo de la app y lo de las
+// extensiones puede esperar a gh, a az o a una descarga, y va sin límite.
+let patience = 30000;
+const SLOW = /^\/api\/(app|boards\/[^/]+\/ext)\//;
+
 async function api(method, url, body) {
   const headers = { 'content-type': 'application/json', ...(apiKey && { 'x-atalaya-key': apiKey }) };
-  const res = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-  const data = await res.json();
+  let res;
+  let data;
+  try {
+    res = await fetch(url, { method, headers, signal: SLOW.test(url) ? undefined : AbortSignal.timeout(patience), body: body === undefined ? undefined : JSON.stringify(body) });
+    data = await res.json();
+  } catch {
+    throw new Error(t(method === 'GET' ? 'noAnswer' : 'notSaved'));
+  }
   if (res.status === 401) showLocked();
   if (!res.ok) throw Object.assign(new Error(data.error), { status: res.status, data });
   return data;
@@ -2723,10 +2737,13 @@ function quickAdd(cell) {
   form.append(input);
   const plus = cell.querySelector('.quick');
   plus.replaceWith(form);
-  writing.set(input, () => {
+  const reopen = () => {
     const now = document.querySelector(`.cell[data-key="${CSS.escape(cell.dataset.key)}"]`);
+    const field = now?.querySelector('.quick-form input');
+    if (field && !field.value) return field;
     return now?.querySelector('.quick') && quickAdd(now);
-  });
+  };
+  writing.set(input, reopen);
   const cancel = () => { if (writing.delete(input)) form.replaceWith(plus); };
   input.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); cancel(); plus.focus(); } });
   input.addEventListener('blur', () => setTimeout(() => { if (!input.value.trim() && document.activeElement !== input) cancel(); }, 150));
@@ -2735,7 +2752,13 @@ function quickAdd(cell) {
     const title = input.value.trim();
     if (!title) return;
     input.value = '';
-    run(api('POST', boardUrl('/cards'), { title, column: cell.dataset.column, ...laneFields(cell.dataset.lane) }).then(sayCreated).catch((err) => { input.value = title; throw err; }));
+    run(api('POST', boardUrl('/cards'), { title, column: cell.dataset.column, ...laneFields(cell.dataset.lane) }).then(sayCreated).catch((err) => {
+      // Sin crear, lo escrito vuelve a su sitio, aunque mientras tanto se haya repintado o cerrado.
+      input.value = title;
+      writing.set(input, reopen);
+      renderBoard();
+      throw err;
+    }));
   });
   return input;
 }
@@ -3957,20 +3980,18 @@ document.addEventListener('keydown', (e) => {
 });
 // Al volver a conectar (el servidor se ha reiniciado) se lee todo otra vez y se manda lo que quedó sin guardar.
 let connected = false;
-let events;
 function connect() {
-  events = new EventSource(withKey('/api/events'));
-  events.onmessage = refresh;
-  events.onopen = () => {
+  openEvents(withKey('')).onmessage = ({ data }) => {
+    if (data === 'board') return refresh();
+    if (data === 'app') return loadApp();
+    setOnline(data === 'open');
+    if (data !== 'open') return;
     showClosed(false);
-    setOnline(true);
     // Solo se puede cerrar desde aquí la que se arranca como programa, no la demo.
     loadApp();
     if (connected) refresh();
     connected = true;
   };
-  events.addEventListener('app', loadApp);
-  events.onerror = () => setOnline(false);
 }
 // Otra pestaña ha recibido la clave: esta también la tiene ya.
 window.addEventListener('storage', (e) => { if (e.key === 'atalaya.key' && e.newValue && !$('lockedNote').hidden) location.reload(); });

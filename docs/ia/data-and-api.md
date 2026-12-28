@@ -13,7 +13,7 @@ Base URL: `http://127.0.0.1:6431` (`node core/server.js [--port 6431] [--data ~/
 - Every board write answers `change`, the id of its history entry: `POST /api/boards/:id/undo {change}` undoes that one; without it, the last own change. `POST …/redo` does again what was undone, the last one first or the one asked for (the same `change`), until there is another own change.
 - Send the `version` you read in every card, epic, column or catalogs write. Without it the server accepts the write, but you may overwrite someone else's change.
 - `rename` says what the cards get instead of something that is renamed or removed, in the same write: `{types: {"bug": "error"}, sizes: {…}, validations: {…}}` in the catalogs, `{groups: {…}}` in an epic. The new one must be in the list sent; `""` leaves the cards without one. The estimate of a card does not change with its size.
-- `GET /api/events` is a Server-Sent Events stream: one `data: {"board": "<id>"}` per write. Reload that board when it comes. An `EventSource` carries no headers, so here the key can go as `?key=`; without it the stream is empty.
+- `GET /api/events` is a Server-Sent Events stream: one `data: {"board": "<id>"}` per write. Reload that board when it comes. An `EventSource` carries no headers, so here the key can go as `?key=`; without it the stream is empty. A browser opens six connections at most to the same address, and this one never ends: with one per tab, the sixth tab leaves them all unable to read or save. The page shares one among all its tabs (`core/page/events.js`).
 
 ## Data
 

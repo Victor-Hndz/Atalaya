@@ -220,7 +220,7 @@ function demo(out) {
   if (!page.includes(first)) throw new Error('core/page/index.html: no encuentro dónde poner la demo');
   const { url: bugs } = require('../package.json').bugs;
   fs.mkdirSync(path.join(out, 'demo'), { recursive: true });
-  for (const file of ['rules.js', 'boards.js', 'page/logic.js', 'page/icons.js', 'page/guide.js']) fs.copyFileSync(path.join(ROOT, 'core', file), path.join(out, 'demo', path.basename(file)));
+  for (const file of ['rules.js', 'boards.js', 'page/logic.js', 'page/icons.js', 'page/guide.js', 'page/events.js']) fs.copyFileSync(path.join(ROOT, 'core', file), path.join(out, 'demo', path.basename(file)));
   fs.copyFileSync(path.join(__dirname, 'demo.js'), path.join(out, 'demo', 'demo.js'));
   for (const lang of Object.keys(LANGS)) {
     const examples = JSON.parse(fs.readFileSync(path.join(ROOT, 'dev', 'examples', lang === 'es' ? 'demo.json' : 'demo.en.json'), 'utf8'));
