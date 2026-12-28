@@ -23,7 +23,7 @@ node dev/demo.js --azure <address> --proyectos "A,B"   # the real `az`, only to 
 node app/launch.js [--no-open] [--port 6431] [--data <folder>]   # real use: starts it hidden if needed and opens the browser; data in ~/.atalaya
 node core/server.js [--port 6431] [--data <folder>]   # the same server in this console
 node dev/review.js [--lang es|en]               # every screen by hand, with next and back, on http://127.0.0.1:6438/review
-node dev/a11y.js [--lang es|en]                 # accessibility check in a real browser, about 30 s
+node dev/a11y.js [--lang es|en] [--only <name>]  # accessibility check in a real browser, about 2 min 30 s, or only some screens
 node dev/bench.js [--save]                      # how long it takes and what it needs, about a minute, with nothing else running
 node dev/prerelease.js [--only webkit,linux]    # everything to try before a release, with one report in dist/prerelease/
 node dev/prerelease.js --only claude,copilot,antigravity,codex   # the same report, with tasks for real AIs (they spend your plan)
