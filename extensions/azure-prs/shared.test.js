@@ -17,11 +17,13 @@ const settings = { organization: 'https://dev.azure.com/org', projects: ['Sales'
 const READ = /SECRET|5ec2e7aaaa/i;
 const WEB = 'https://dev.azure.com/org/Sales/_git/Shop';
 let policy = 'rejected';
+let status = 'active';
 async function az(args) {
   const line = args.join(' ');
+  if (status === 'down') throw new Error('no network');
   if (args[2] === 'show') {
     return {
-      pullRequestId: 7, title: 'SECRET title', status: 'active', mergeStatus: 'succeeded', isDraft: false, sourceRefName: 'refs/heads/SECRET-branch', targetRefName: 'refs/heads/SECRET-main',
+      pullRequestId: 7, title: 'SECRET title', status, mergeStatus: 'succeeded', isDraft: false, sourceRefName: 'refs/heads/SECRET-branch', targetRefName: 'refs/heads/SECRET-main',
       creationDate: '2026-12-02T10:02:25Z', closedDate: null, lastMergeCommit: null, reviewers: [], repository: { id: 'rid', name: 'Shop', project: { name: 'Sales' }, url: 'https://dev.azure.com/org/pid/_apis/git/repositories/rid', webUrl: WEB },
     };
   }
@@ -99,7 +101,7 @@ test('what one person reads from Azure stays on their computer: the others get t
   await sync('ana', 'luis');
   const read = await api('ana', 'GET', ana);
   assert.deepEqual([read.views['azure-prs'].prs[0].title, read.views['azure-prs'].workItems[0].title], ['SECRET title', 'SECRET item']);
-  assert.deepEqual(read.board.ext['azure-prs'], { prs: [{ key: 'PR-7', number: 7, project: 'Sales', repo: 'Shop' }], workItems: [{ key: 'WI-9', id: 9, project: 'Sales' }] });
+  assert.deepEqual(read.board.ext['azure-prs'], { prs: [{ key: 'PR-7', number: 7, project: 'Sales', repo: 'Shop' }], workItems: [{ key: 'WI-9', id: 9, project: 'Sales' }], applied: ['PR-7 T-1 in-review'] });
 
   // Luis no tiene acceso: ve el enlace y por qué no hay más, y su lectura fallida no cambia nada a nadie.
   const lines = inFolder(id).flat().length;
@@ -140,7 +142,7 @@ test('an earlier version that sends back what it read is not listened to nor ans
   await api('ana', 'POST', `${ana}/ext/azure-prs/sync`);
   await sync('ana');
   const { board, views } = await api('ana', 'GET', ana);
-  assert.deepEqual(board.ext['azure-prs'], { prs: [{ key: 'PR-7', number: 7, project: 'Sales', repo: 'Shop' }] });
+  assert.deepEqual(board.ext['azure-prs'], { prs: [{ key: 'PR-7', number: 7, project: 'Sales', repo: 'Shop' }], applied: ['PR-7 T-1 in-review'] });
   assert.equal(board.cards[0].blocked, '[PR-7] policy "SECRET check" fails', 'its reason stays: changing it would start a fight between the two');
   assert.equal(inFolder(id).flat().length, lines.length + 1, 'nothing is written in return');
   assert.equal(views.share.leaked, true);
@@ -187,13 +189,14 @@ test('a board of an earlier version is left with the links when it is opened, an
   board.ext['azure-prs'] = {
     prs: [{ key: 'PR-7', number: 7, project: 'Sales', repo: 'Shop', title: 'SECRET title', status: 'active', commits: ['5ec2e7aaaa'] }, { key: 'x', number: 'SECRET' }, null],
     workItems: [{ key: 'WI-9', id: 9, project: 'Sales', title: 'SECRET item' }], commits: { '5ec2e7a': true },
+    applied: ['PR-7 T-1 merged', 'PR-7 T-1 SECRET', ['PR-7 T-1 done'], null],
   };
   // En la carpeta de datos de otra persona, como si se abriera por primera vez con esta versión.
   fs.mkdirSync(path.join(root, 'eva', 'boards'), { recursive: true });
   const file = path.join(root, 'eva', 'boards', `${board.id}.json`);
   fs.writeFileSync(file, JSON.stringify(board));
   await start('eva', 'es', { az });
-  const kept = { prs: [{ key: 'PR-7', number: 7, project: 'Sales', repo: 'Shop' }], workItems: [{ key: 'WI-9', id: 9, project: 'Sales' }] };
+  const kept = { prs: [{ key: 'PR-7', number: 7, project: 'Sales', repo: 'Shop' }], workItems: [{ key: 'WI-9', id: 9, project: 'Sales' }], applied: ['PR-7 T-1 merged'] };
   const mine = `/api/boards/${board.id}`;
   assert.deepEqual((await api('eva', 'GET', mine)).board.ext['azure-prs'], kept);
   await api('eva', 'POST', `${mine}/cards`, { title: 'Nueva', prs: ['PR-7'] });
@@ -244,4 +247,46 @@ test('with "Only for me" the computer reads and shows, but writes nothing on the
   const { board, views } = await api('ana', 'GET', ana);
   assert.deepEqual([board.cards[0].pulls, board.cards[0].blocked, board.extensions.github.onlyMe, views.share.pending], [['#3'], '[#3] merge conflicts', true, []]);
   assert.doesNotMatch(JSON.stringify(inFolder(id)), /onlyMe/);
+});
+
+test('two computers that read the same pull request move its card once for each change, without clashing', async () => {
+  await new Promise((ok) => people.luis.server.close(ok));
+  await start('luis', 'en', { az });
+  const { ana, luis, id } = await sharedBoard({ 'azure-prs': settings });
+  const urls = { ana, luis };
+  const read = async (who) => (await api(who, 'POST', `${urls[who]}/ext/azure-prs/sync`)).changes;
+  const where = async () => {
+    const boards = await Promise.all(['ana', 'luis'].map(async (who) => (await api(who, 'GET', urls[who])).board));
+    assert.deepEqual(boards.map((b) => b.cards[0].conflicts), [{}, {}]);
+    return boards.map((b) => b.columns.find((c) => c.id === b.cards[0].column).role);
+  };
+  const { columns } = (await api('ana', 'GET', ana)).board;
+  const put = async (who, role) => { await api(who, 'PATCH', `${urls[who]}/cards/T-1`, { column: columns.find((c) => c.role === role).id }); await sync(who, 'ana', 'luis'); };
+  status = 'down';
+  await api('ana', 'POST', `${ana}/ext/azure-prs/link`, { card: 'T-1', pr: { number: 7, project: 'Sales', repo: 'Shop' } });
+  await read('ana');
+  await sync('ana', 'luis');
+  // Leen los dos sin haberse visto, y cada uno la mueve y la bloquea.
+  status = 'active';
+  for (const who of ['ana', 'luis']) assert.equal((await read(who)).length, 2, who);
+  await sync('ana', 'luis', 'ana');
+  assert.deepEqual(await where(), ['in-review', 'in-review']);
+  // Devuelta a mano, ni un equipo ni el otro la vuelven a mover, y no se escribe nada en la carpeta.
+  await put('ana', 'todo');
+  const lines = inFolder(id).flat().length;
+  for (const who of ['luis', 'ana', 'luis']) assert.deepEqual(await read(who), [], who);
+  await sync('luis', 'ana');
+  assert.deepEqual(await where(), ['todo', 'todo']);
+  assert.equal(inFolder(id).flat().length, lines);
+  // Al completarse la mueve el primero que lo lee. Si la devuelven antes de que lea el otro, ahí se queda.
+  status = 'completed';
+  assert.equal((await read('luis')).length, 1);
+  await sync('luis', 'ana');
+  assert.deepEqual(await where(), ['merged', 'merged']);
+  await put('ana', 'doing');
+  assert.deepEqual(await read('ana'), []);
+  assert.deepEqual(await where(), ['doing', 'doing']);
+  status = 'active';
+  assert.doesNotMatch(JSON.stringify(inFolder(id)), READ);
+  assert.equal((await api('ana', 'GET', ana)).views.share.leaked, false);
 });
