@@ -53,11 +53,11 @@ function eraseLater(files) {
 function createUninstaller({ dataDir, desktop, connector, container, root = path.join(__dirname, '..'), execPath, later = eraseLater, open = openInBrowser }) {
   const kind = kindOf(root, container, execPath);
   return {
-    // Con el servidor en marcha: los accesos y las IA que abren esta copia. Los de otra copia no se tocan. Devuelve las IA que no ha podido cambiar.
+    // Con el servidor en marcha: los accesos y las IA que abren esta copia. Los de otra copia no se tocan. Devuelve además lo que dice forget.
     async disconnect() {
       const shortcuts = await desktop.list();
       for (const [name, state] of Object.entries(shortcuts ?? {})) if (['here', 'old'].includes(state)) await desktop.set(name, false);
-      return { kind, folder: root, dataDir, failed: connector.forget() };
+      return { kind, folder: root, dataDir, ...connector.forget() };
     },
     // Con el servidor ya cerrado, que es cuando nadie escribe.
     erase(data) {
