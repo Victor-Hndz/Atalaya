@@ -50,4 +50,4 @@ Checked by hand, with keyboard and mouse. Keep it when you change the page:
 - The server speaks English. The page translates the messages of the core (`TEXTS.es.server`) and those of each extension (`errors` in its `page.js`); one without a translation is shown in English.
 - Colours that the user picks for columns and epics may have little contrast as a dot or a bar, which only repeat what is written next to them.
 - Undo, errors and other notices go away on their own (5 s or more, by length). What they say is also in the history, except errors.
-- Files written by the user in Markdown are shown as plain text, without structure.
+- A description is shown with its headings, lists and boxes, but a Markdown table in it stays as it was typed, without the structure of a table.

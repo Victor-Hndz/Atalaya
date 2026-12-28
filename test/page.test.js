@@ -298,16 +298,60 @@ test('a dependency is found by its id or by part of its title, only when there i
   assert.deepEqual(['T-2', 'form', 'nada'].map(find), [null, null, null]);
 });
 
-test('how an extension is used is read as text: paragraphs, lists, bold, code and links to the web only', () => {
+test('a text is read as text, never as HTML: paragraphs, lists, bold, code and links to the web only', () => {
   const L = logic;
-  const blocks = L.howBlocks('1. Instala **gh** con `gh auth login`.\n2. Mira [la guía](guide.html#share)\n   y sigue.\n\nOtra <b>vez</b>, [mala](javascript:alert(1)) y [buena](https://cli.github.com).\n\n- uno\n- dos');
-  assert.deepEqual(blocks.map((b) => [b.kind, b.items.length]), [['ol', 2], ['p', 1], ['ul', 2]]);
-  assert.deepEqual(blocks[0].items[0], [{ text: 'Instala ' }, { strong: 'gh' }, { text: ' con ' }, { code: 'gh auth login' }, { text: '.' }]);
-  assert.deepEqual(blocks[0].items[1], [{ text: 'Mira ' }, { text: 'la guía', href: 'guide.html#share' }, { text: ' y sigue.' }]);
-  assert.deepEqual(blocks[1].items[0].filter((x) => x.href), [{ text: 'buena', href: 'https://cli.github.com' }]);
-  assert.ok(blocks[1].items[0].some((x) => !x.href && x.text.startsWith('[mala](javascript:')));
-  assert.ok(blocks[1].items[0].some((x) => x.text?.includes('<b>vez</b>')));
-  assert.deepEqual(L.howBlocks(''), []);
+  const blocks = L.textBlocks('1. Instala **gh** con `gh auth login`.\n2. Mira [la guía](guide.html#share)\n   y sigue.\n\nOtra <b>vez</b>, [mala](javascript:alert(1)), [otra](//x.com) y [buena](https://cli.github.com).\n\n- uno\n- dos');
+  assert.deepEqual(blocks.map((b) => [b.kind, b.items?.length]), [['ol', 2], ['p', undefined], ['ul', 2]]);
+  assert.deepEqual(blocks[0].items[0].blocks, [{ kind: 'p', parts: [{ text: 'Instala ' }, { strong: [{ text: 'gh' }] }, { text: ' con ' }, { code: 'gh auth login' }, { text: '.' }] }]);
+  assert.deepEqual(blocks[0].items[1].blocks[0].parts, [{ text: 'Mira ' }, { href: 'guide.html#share', parts: [{ text: 'la guía' }] }, { text: '\ny sigue.' }]);
+  assert.deepEqual(blocks[1].parts, [{ text: 'Otra <b>vez</b>, [mala](javascript:alert(1)), [otra](//x.com) y ' }, { href: 'https://cli.github.com', parts: [{ text: 'buena' }] }, { text: '.' }]);
+  assert.deepEqual(L.textBlocks(''), []);
+});
+
+test('the description of a card: titles, lists inside lists, boxes with their line, code, tables and the cards it names', () => {
+  const L = logic;
+  const text = '## Pasos\r\nPrimero T-2,\r\nluego (E-1).\r\n- [ ] Uno\r\n  - [x] **Dos**, en `T-9`\r\n    3. Tres\r\n- Otro\r\n\r\n| a | b |\r\n|---|---|\r\n```js\r\n  - [ ] no es una casilla\r\n```\r\nfin';
+  const [title, p, list, table, code, end] = L.textBlocks(text);
+  assert.deepEqual(title, { kind: 'h', parts: [{ text: 'Pasos' }] });
+  assert.deepEqual(p.parts, [{ text: 'Primero ' }, { ref: 'T-2' }, { text: ',\nluego (' }, { ref: 'E-1' }, { text: ').' }]);
+  assert.deepEqual(list.items.map((x) => [x.done, x.line]), [[false, 3], [undefined, undefined]]);
+  const [, inner] = list.items[0].blocks;
+  assert.deepEqual([inner.kind, inner.items[0].done, inner.items[0].line], ['ul', true, 4]);
+  assert.deepEqual(inner.items[0].blocks[0].parts, [{ strong: [{ text: 'Dos' }] }, { text: ', en ' }, { code: 'T-9' }]);
+  assert.deepEqual([inner.items[0].blocks[1].kind, inner.items[0].blocks[1].start], ['ol', 3]);
+  assert.deepEqual([table, code, end], [{ kind: 'code', text: '| a | b |\n|---|---|' }, { kind: 'code', text: '  - [ ] no es una casilla' }, { kind: 'p', parts: [{ text: 'fin' }] }]);
+});
+
+test('what only looks like a mark stays as it was written', () => {
+  const plain = ['5 * 3 * 2, 2*3*4 y *.js, *.ts', 'core/**/x.js y **/*.ts', 'feat/T-12-algo, ABC-T-9, T-12a, UTF-8', 'snake_case_aqui', '#no', '-no', '** no **'];
+  for (const text of plain) assert.deepEqual(logic.textBlocks(text), [{ kind: 'p', parts: [{ text }] }], text);
+  // An address ends where it ends, not in the full stop or the bracket behind it.
+  const links = (text) => logic.textBlocks(text)[0].parts.filter((x) => x.href).map((x) => x.href);
+  assert.deepEqual(links('(https://a.com/b_(c)). «https://d.com/?e=1»… http://f.com, sin [cerrar](https://x.com'), ['https://a.com/b_(c)', 'https://d.com/?e=1', 'http://f.com', 'https://x.com']);
+});
+
+test('ticking a box changes only that box', () => {
+  const text = '- [ ] uno [ ]\n  1. [X] dos  \n\n- [x]no\n';
+  const boxes = logic.textBlocks(text)[0].items;
+  assert.equal(logic.tickLine(text, boxes[0].line, true), '- [x] uno [ ]\n  1. [X] dos  \n\n- [x]no\n');
+  assert.equal(logic.tickLine(text, boxes[0].blocks[1].items[0].line, false), '- [ ] uno [ ]\n  1. [ ] dos  \n\n- [x]no\n');
+});
+
+test('a text made to stop the page does not stop it', () => {
+  const N = 99000;
+  const texts = ['**a '.repeat(N / 4), `https://${'.'.repeat(N)}a`, '[a]('.repeat(N / 4), '`a'.repeat(N / 2), `*${'a '.repeat(N / 2)}`, Array.from({ length: 440 }, (_, i) => `${' '.repeat(i)}- a`).join('\n')];
+  const started = Date.now();
+  for (const text of texts) logic.textBlocks(text);
+  assert.ok(Date.now() - started < 5000, `${Date.now() - started} ms`);
+  // However deep the lists go, the page only puts six one inside another; and over a size there is no format at all.
+  const depth = (blocks) => 1 + Math.max(0, ...blocks.filter((b) => b.items).flatMap((b) => b.items.map((x) => depth(x.blocks))));
+  assert.equal(depth(logic.textBlocks(texts.at(-1))), 7);
+  assert.equal(logic.textBlocks('- a\n'.repeat(30000))[0].kind, 'p');
+});
+
+test('opening and saving a card written with Windows line breaks does not change it', () => {
+  assert.deepEqual(logic.changedFields({ description: 'a\nb', title: 'x' }, { description: 'a\r\nb', title: 'x' }), {});
+  assert.deepEqual(logic.changedFields({ description: 'a\nc' }, { description: 'a\r\nb' }), { description: 'a\nc' });
 });
 
 test('full heights leave out the address bar of a phone', () => {

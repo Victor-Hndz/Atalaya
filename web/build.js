@@ -11,7 +11,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { version, repository, homepage } = require('../package.json');
-const { howBlocks } = require('../core/page/logic.js');
+const { textBlocks } = require('../core/page/logic.js');
 const { versions, notesOf } = require('../app/releases.js');
 const { touchesOf } = require('../app/touches.js');
 const { land, ridge, door } = require('./drawings.js');
@@ -37,8 +37,13 @@ const bundled = () => fs.readdirSync(path.join(ROOT, 'extensions')).filter((n) =
 
 // El «cómo se usa» de una extensión, el mismo texto que enseña la aplicación, como HTML.
 function how(text, heading = 'h4') {
-  const inline = (parts) => parts.map((p) => (p.strong ? `<strong>${escape(p.strong)}</strong>` : p.code ? `<code>${escape(p.code)}</code>` : p.href ? `<a href="${escape(p.href)}">${escape(p.text)}</a>` : escape(p.text))).join('');
-  return howBlocks(text).map((b) => (b.kind === 'h' ? `<${heading}>${inline(b.items[0])}</${heading}>` : b.kind === 'p' ? `<p>${inline(b.items[0])}</p>` : `<${b.kind}>\n${b.items.map((parts) => `<li>${inline(parts)}</li>`).join('\n')}\n</${b.kind}>`)).join('\n');
+  const inline = (parts) => parts.map((p) => (p.strong ? `<strong>${inline(p.strong)}</strong>` : p.em ? `<em>${inline(p.em)}</em>` : p.code ? `<code>${escape(p.code)}</code>` : p.href ? `<a href="${escape(p.href)}">${inline(p.parts)}</a>` : escape(p.ref ?? p.text))).join('');
+  const html = (blocks) => blocks.map((b) => {
+    if (b.kind === 'code') return `<pre><code>${escape(b.text)}</code></pre>`;
+    if (b.parts) return b.kind === 'h' ? `<${heading}>${inline(b.parts)}</${heading}>` : `<p>${inline(b.parts)}</p>`;
+    return `<${b.kind}>\n${b.items.map(({ blocks: [first, ...rest] }) => `<li>${inline(first.parts)}${html(rest)}</li>`).join('\n')}\n</${b.kind}>`;
+  }).join('\n');
+  return html(textBlocks(text));
 }
 
 // Filtra sin JavaScript: el estilo esconde lo que no es del uso elegido (style.css).
