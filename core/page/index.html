@@ -1156,7 +1156,7 @@ const TEXTS = {
   es: {
     board: 'Tablero', private: 'Privado', shared: 'Compartido', error: 'Error', sideLabel: 'Épicas y ajustes',
     boardSettings: 'Ajustes del tablero', newBoard: 'Nuevo tablero', newBoardTitle: 'Título del nuevo tablero', epics: 'Épicas', catalogs: 'Catálogos',
-    history: 'Historial', undo: 'Deshacer', undoHint: 'Deshace tu último cambio en este tablero (Ctrl+Z)', undoStep: 'Deshacer: {0} (Ctrl+Z)', undone: 'Deshecho: {0}', redo: 'Rehacer', redoStep: 'Rehacer: {0} (Ctrl+Y)', redone: 'Rehecho: {0}', nothingToRedo: 'No hay nada que rehacer', andMore: '{0} y {1} más', nothingToUndo: 'No hay nada tuyo que deshacer', types: 'los tipos', sizes: 'las tallas', alreadyUndone: 'Ese cambio ya estaba deshecho', deleted: '{0} se ha borrado',
+    history: 'Historial', undo: 'Deshacer', undoHint: 'Deshace tu último cambio en este tablero (Ctrl+Z)', undoStep: 'Deshacer: {0} (Ctrl+Z)', undoAiStep: 'Deshacer lo que ha hecho {0}: {1} (Ctrl+Z)', undoAi: '¿Deshacer lo que ha hecho {0}?', withAi: 'con {0}', undone: 'Deshecho: {0}', redo: 'Rehacer', redoStep: 'Rehacer: {0} (Ctrl+Y)', redone: 'Rehecho: {0}', nothingToRedo: 'No hay nada que rehacer', andMore: '{0} y {1} más', nothingToUndo: 'No hay nada tuyo que deshacer', types: 'los tipos', sizes: 'las tallas', alreadyUndone: 'Ese cambio ya estaba deshecho', deleted: '{0} se ha borrado',
     me: 'Mi usuario', name: 'Nombre', color: 'Color', save: 'Guardar', cancel: 'Cancelar', close: 'Cerrar', delete: 'Borrar',
     title: 'Título', mode: 'Modo', modeHelp: 'Para sincronizar un tablero o una épica por una carpeta compartida, activa «Compartir tableros» y usa su botón «Compartir». Ella pone el modo; sin ella, el modo es solo una etiqueta.',
     confirmDeleteBoard: '¿Borrar el tablero «{0}»? Se mueve a la carpeta deleted de los datos.',
@@ -1274,7 +1274,7 @@ const TEXTS = {
   en: {
     board: 'Board', private: 'Private', shared: 'Shared', error: 'Error', sideLabel: 'Epics and settings',
     boardSettings: 'Board settings', newBoard: 'New board', newBoardTitle: 'Title of the new board', epics: 'Epics', catalogs: 'Catalogs',
-    history: 'History', undo: 'Undo', undoHint: 'Undo your last change on this board (Ctrl+Z)', undoStep: 'Undo: {0} (Ctrl+Z)', undone: 'Undone: {0}', redo: 'Redo', redoStep: 'Redo: {0} (Ctrl+Y)', redone: 'Redone: {0}', nothingToRedo: 'Nothing to redo', andMore: '{0} and {1} more', nothingToUndo: 'Nothing of yours to undo', types: 'the types', sizes: 'the sizes', alreadyUndone: 'That change was already undone', deleted: '{0} deleted',
+    history: 'History', undo: 'Undo', undoHint: 'Undo your last change on this board (Ctrl+Z)', undoStep: 'Undo: {0} (Ctrl+Z)', undoAiStep: 'Undo what {0} did: {1} (Ctrl+Z)', undoAi: 'Undo what {0} did?', withAi: 'with {0}', undone: 'Undone: {0}', redo: 'Redo', redoStep: 'Redo: {0} (Ctrl+Y)', redone: 'Redone: {0}', nothingToRedo: 'Nothing to redo', andMore: '{0} and {1} more', nothingToUndo: 'Nothing of yours to undo', types: 'the types', sizes: 'the sizes', alreadyUndone: 'That change was already undone', deleted: '{0} deleted',
     me: 'My user', name: 'Name', color: 'Color', save: 'Save', cancel: 'Cancel', close: 'Close', delete: 'Delete',
     title: 'Title', mode: 'Mode', modeHelp: 'To sync a board or an epic through a shared folder, enable "Share boards" and use its "Share" button. It sets the mode; without it, the mode is only a label.',
     confirmDeleteBoard: 'Delete the board "{0}"? It is moved to the deleted folder of the data.',
@@ -2207,7 +2207,7 @@ function renderHead() {
   if ($('viewDesc').dataset.text !== text) $('viewDesc').replaceChildren(...textNodes(epic?.description, { heading: 'h2', open: refButton }));
   $('viewDesc').dataset.text = text;
   $('viewDesc').hidden = !epic?.description;
-  $('undoBtn').title = steps.undo ? t('undoStep', describeStep(steps.undo)) : t('undoHint');
+  $('undoBtn').title = !steps.undo ? t('undoHint') : steps.undo.with ? t('undoAiStep', steps.undo.with, describeStep(steps.undo)) : t('undoStep', describeStep(steps.undo));
   if (steps.redo) $('redoBtn').title = t('redoStep', describeStep(steps.redo));
   else if (document.activeElement === $('redoBtn')) $('undoBtn').focus({ preventScroll: true });
   $('redoBtn').hidden = !steps.redo;
@@ -3562,6 +3562,7 @@ async function openHistory(cardId, limit = HISTORY_PAGE) {
     item.style.setProperty('--who', person(entry.by).color);
     const who = el('div', 'who');
     who.append(el('b', '', person(entry.by).name), new Date(entry.at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }));
+    if (entry.with) who.append(el('span', 'chip t1', t('withAi', entry.with)));
     if (entry.via) who.append(el('span', 'chip', entry.via === 'auto-archive' ? t('via_auto_archive') : t('via', entry.via)));
     if (entry.undoes || entry.redoes) who.append(el('span', 'chip t3', t(entry.undoes ? 'undoes' : 'redoes')));
     if (entry.back) who.append(el('span', 'chip t3', t('backChip')));
@@ -3714,6 +3715,10 @@ async function openBack(entry) {
 // Deshace (o rehace) el último cambio, o el que se pida, y dice cuál, con el botón para volver atrás.
 async function undo(change, kind = 'undo') {
   const back = kind === 'undo';
+  // El último puede ser de la IA, mientras la persona estaba a otra cosa: se dice antes de quitarlo, y se quita ese.
+  const last = back && !change && steps.undo?.with ? steps.undo : null;
+  if (last && !(await ask({ title: t('undoAi', last.with), text: describeStep(last), ok: t('undo') }))) return;
+  change ||= last?.id;
   try {
     const { entry: { changes, undoes, redoes } } = await api('POST', boardUrl(`/${kind}`), change ? { change } : {});
     toast(t(back ? 'undone' : 'redone', describeStep({ change: back ? L.reverse(changes[0]) : changes[0], count: changes.length })), undoes ?? redoes, back ? 'redo' : 'undo');

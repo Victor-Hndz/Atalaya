@@ -217,6 +217,26 @@ test('history says only what changed in each write; full gives the whole states'
   assert.equal((await call('history', { board: boardId, card: card.id, full: true })).data.entries[0].changes[0].after.description, 'larga');
 });
 
+test('what is changed through the MCP says which AI it was, and undo does not touch what the user did on the page', async () => {
+  const { card } = (await call('create_card', { board: boardId, title: 'De la IA' })).data;
+  const url = `${base}/api/boards/${boardId}/cards/${card.id}`;
+  await fetch(url, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: 'De la persona', version: card.version }) });
+  const [mine, hers] = (await call('history', { board: boardId, limit: 2 })).data.entries;
+  assert.deepEqual([mine.with, hers.with], [undefined, 'test']);
+  const refused = await call('undo', { board: boardId });
+  assert.equal(refused.isError, true);
+  assert.match(refused.text, /the user on the page.*De la persona/);
+  assert.ok(refused.text.includes(`change: "${mine.id}"`));
+  assert.equal((await call('undo', { board: boardId, change: mine.id })).data.entry.undoes, mine.id);
+  assert.equal((await call('undo', { board: boardId })).data.entry.undoes, hers.id, 'its own, without asking');
+  // Cada una se presenta a su manera: el nombre que se enseña es el de «Conectar una IA», y sin nombre también se distingue.
+  for (const [clientInfo, name] of [[{ name: 'claude-ai' }, 'Claude Desktop'], [{ name: 'otra', title: 'Otra IA' }, 'Otra IA'], [undefined, 'MCP']]) {
+    await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo });
+    await call('create_card', { board: boardId, title: name });
+    assert.equal((await call('history', { board: boardId, limit: 1 })).data.entries[0].with, name);
+  }
+});
+
 test('Markdown import previews first and applies only with apply', async () => {
   const content = '## Columns\n### Pendiente\n- id: todo\n- [ ] Importada por el MCP\n';
   const preview = (await call('import_markdown', { board: boardId, content })).data;

@@ -305,7 +305,7 @@
     };
     for (const c of recap.cards) {
       const path = `${c.created ? t('recapNew') : c.from} → ${c.to || t('recapDeleted')}`;
-      add(c.to || t('recapDeletedGroup'), { id: c.id, title: c.title, gone: Boolean(c.gone), finished: Boolean(c.finished), note: notes[c.id] ?? '', sub: [path, [...c.by.map((id) => person(id).name), ...c.via.map(via)].join(', ')].filter(Boolean).join(' · ') });
+      add(c.to || t('recapDeletedGroup'), { id: c.id, title: c.title, gone: Boolean(c.gone), finished: Boolean(c.finished), note: notes[c.id] ?? '', sub: [path, [...c.by.map((id) => person(id).name), ...(c.with ?? []).map((x) => t('withAi', x)), ...c.via.map(via)].join(', ')].filter(Boolean).join(' · ') });
     }
     const listed = new Set(recap.cards.map((c) => c.id));
     for (const c of board.cards) if (notes[c.id] && !listed.has(c.id)) add(t('recapSame'), { id: c.id, title: c.title, gone: false, finished: false, note: notes[c.id], sub: '' });

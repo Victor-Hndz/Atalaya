@@ -118,7 +118,10 @@ test('extension routes live under the board, write through the history and are r
   const added = await api('POST', boardUrl('/ext/sample/counter'), { by: 2 });
   assert.deepEqual(added.body, { counter: 7 });
   const [entry] = (await api('GET', boardUrl('/history?limit=1'))).body.entries;
-  assert.equal(entry.via, undefined, 'a route is the user acting');
+  assert.deepEqual([entry.via, entry.with], [undefined, undefined], 'a route is the user acting');
+  await fetch(`${base}${boardUrl('/ext/sample/counter')}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-atalaya-client': 'Codex' }, body: '{"by":0.5}' });
+  assert.equal((await api('GET', boardUrl('/history?limit=1'))).body.entries[0].with, 'Codex', 'or their AI');
+  await api('POST', boardUrl('/undo'), {});
   assert.equal(entry.changes[0].kind, 'ext:sample');
   const { card } = (await api('POST', boardUrl('/cards'), { title: 'Arrancar' })).body;
   const started = await api('POST', boardUrl(`/ext/sample/start/${card.id}`), {});

@@ -458,12 +458,14 @@ function apply(ctx, rt) {
   const { board: shared, objects } = J.materialize(rt.state);
   const board = ctx.board;
   const authors = [];
-  // De quién es cada cambio que entra y qué se sabe de su firma, para el historial.
+  let tool;
+  // De quién es cada cambio que entra, con qué IA lo hizo y qué se sabe de su firma, para el historial.
   const signs = new Set();
   const { marks } = writersOf(ctx, rt);
   const from = (object) => {
     if (!object) return;
     authors.push(object.by);
+    tool = rt.entries.get(object.hlc)?.with;
     const mark = marks.get(object.hlc);
     if (mark && mark !== identity(ctx).print) signs.add(mark);
   };
@@ -526,7 +528,7 @@ function apply(ctx, rt) {
   if (rt.epic || !shared.columns || !shared.catalogs || board.cards.some((c) => !items.card.has(c.id))) repairRest(ctx);
   for (const prefix of ['T', 'E']) board.next[prefix] = Math.max(board.next[prefix], shared.next[prefix]);
   Object.assign(board.people, shared.people);
-  ctx.commit({ via: 'share', foreign: true, by: authors.at(-1) ?? ctx.user.id, ...(signs.size && { signs: [...signs] }) });
+  ctx.commit({ via: 'share', foreign: true, by: authors.at(-1) ?? ctx.user.id, with: tool, ...(signs.size && { signs: [...signs] }) });
   // Lo que llega al unirse o al arrancar no se resalta: solo los cambios que llegan después.
   rt.applied = true;
 }
@@ -717,7 +719,7 @@ module.exports = {
       return back ? [...list, stamp(rt, { op: 'resolve', kind: change.kind, id: change.id, field: 'deleted' }, hlc)] : list;
     });
     // Lo que escribe el servidor solo (una tarea, el autoarchivado) va como automático: no gana a un cambio que no vio.
-    if (ops.length) record(ctx, rt, hlc, ops, entry.via ? { auto: true } : {});
+    if (ops.length) record(ctx, rt, hlc, ops, { ...(entry.via && { auto: true }), ...(entry.with && { with: entry.with }) });
   },
   view(ctx) {
     const rt = runtimeOf(ctx);

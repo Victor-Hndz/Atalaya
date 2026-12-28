@@ -102,6 +102,8 @@ export interface Entry {
   changes: (Change & { after: any })[];
   /** The extension (or `auto-archive`) that wrote it on its own: undo skips it. */
   via?: string;
+  /** The AI the person did it with, as its app calls itself; without it, they did it on the page. */
+  with?: string;
   undoes?: string;
   redoes?: string;
   /** The entry it took the board back to. */

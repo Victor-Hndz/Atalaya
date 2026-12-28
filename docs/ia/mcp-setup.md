@@ -9,7 +9,7 @@
 
 ## From the page (the easy way)
 
-"Guide and help" → "Connect an AI" lists the AI apps found on the computer and adds or removes the entry with one button. It uses the Node and the folder Atalaya runs with, touches nothing else in the file and keeps the previous one as `<file>.before-atalaya`, which uninstalling Atalaya deletes. Restart the AI app after it. The list is data, `app/ai-clients.json`: to support another app, add its settings file there.
+"Guide and help" → "Connect an AI" lists the AI apps found on the computer and adds or removes the entry with one button. It uses the Node and the folder Atalaya runs with, touches nothing else in the file and keeps the previous one as `<file>.before-atalaya`, which uninstalling Atalaya deletes. Restart the AI app after it. The list is data, `app/ai-clients.json`: to support another app, add its settings file there, and in `says` the name it gives itself on connecting, if it is not its `id`: the history shows the changes made with each AI by its name.
 
 | App | Settings file it writes |
 |---|---|

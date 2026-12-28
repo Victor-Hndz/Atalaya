@@ -10,7 +10,7 @@
     MODES, CARD_DEFAULTS, EPIC_DEFAULTS, SYSTEM_LANG, startTexts, httpError, newBoard, upgrade, syncCards, syncEpics,
     SETTING_TYPES, fieldDefaults, cleanColor, cleanCard, checkCard, cleanColumn, columnWith, cleanEpic, cleanCatalogs, cleanRename,
     cardsToRename, setInCards, checkVersion, stamped, cardsToMove, moveIntoEpic, endOrder, stateOf, setState, sameState,
-    undoSteps, statesBefore, dayOf, checkDay, recap, touch, renumber, slug, toMarkdown, parseImport, mergeImport, applyImport, arrivalWarnings,
+    undoSteps, statesBefore, toolName, dayOf, checkDay, recap, touch, renumber, slug, toMarkdown, parseImport, mergeImport, applyImport, arrivalWarnings,
   } = typeof module === 'object' ? require('./rules.js') : /** @type {any} */ (globalThis).AtalayaRules;
 
   /**
@@ -170,7 +170,7 @@
     // Lo que recibe cada gancho de una extensión. touch y commit escriben como el núcleo. Lo que escribe una tarea periódica
     // (auto) queda con via: <extensión> y no se deshace con undo; una ruta puede marcarlo igual con commit({via}).
     /** @param {Board} board @param {Extension} ext @param {Change[]} changes @param {{ auto?: boolean, [more: string]: any }} [options] @returns {any} */
-    const context = (board, ext, changes, { auto = false, ...extra } = {}) => ({
+    const context = (board, ext, changes, { auto = false, with: tool = '', ...extra } = {}) => ({
       board,
       name: ext.name,
       user,
@@ -183,7 +183,7 @@
       data: () => (board.ext[ext.name] ??= {}),
       touch: (/** @type {Kind} */ kind, /** @type {string | null} */ id = null) => touch(board, changes, kind, id),
       commit: (more = {}) => {
-        const entry = commit(board, changes, { ...(auto ? { via: ext.name } : {}), ...more });
+        const entry = commit(board, changes, { ...(auto ? { via: ext.name } : {}), ...(tool ? { with: tool } : {}), ...more });
         changes.length = 0;
         return entry;
       },
@@ -313,10 +313,12 @@
     // tarjetas conservan el autor y la hora que traen: solo sube su versión. Después de guardar, onCommit de cada extensión
     // activa recibe la entrada.
     let written = '';
+    // La IA de la petición en curso; vacío, la página.
+    let client = '';
     // Lo próximo que se puede deshacer y rehacer en cada tablero, para que la página lo diga sin leer el historial cada vez.
     const steps = new Map();
     /** @param {string} id @param {Entry} entry @param {boolean} [back] */
-    const brief = (id, { changes }, back = false) => ({ id, change: back ? { ...changes[0], before: changes[0].after, after: changes[0].before } : changes[0], count: changes.length });
+    const brief = (id, { changes, with: tool }, back = false) => ({ id, change: back ? { ...changes[0], before: changes[0].after, after: changes[0].before } : changes[0], count: changes.length, ...(tool && { with: tool }) });
     /** @param {Board} board */
     const nextSteps = (board) => {
       if (!steps.has(board.id)) {
@@ -364,8 +366,10 @@
       }
       const people = structuredClone(board.people);
       board.people[user.id] = { name: user.name, color: user.color };
+      // Con qué IA lo ha hecho la persona. Lo que se escribe solo (via) no lo hace nadie, y de lo de otro equipo lo dice quien lo trae.
+      const tool = toolName(extra.foreign ? extra.with : extra.via ? '' : extra.with ?? client);
       /** @type {Entry} */
-      const entry = { id: crypto.randomUUID(), at, by: user.id, changes: done, ...extra };
+      const entry = { id: crypto.randomUUID(), at, by: user.id, changes: done, ...extra, with: tool || undefined };
       // Si no se puede guardar, el tablero en memoria vuelve a como estaba: memoria, disco e historial siguen iguales.
       try {
         store.save(board, entry);
@@ -798,17 +802,23 @@
     };
 
     // Una petición: el método, los trozos de la dirección sin /api (boards/<id>/cards/<id> es la ruta "boards/:/cards/:"), lo que va detrás
-    // de la interrogación (URLSearchParams) y el cuerpo. Devuelve [estado, respuesta] o lanza el error con su status.
-    /** @param {string} method @param {string[]} parts @param {URLSearchParams} query @param {Record<string, any>} body @returns {[status: number, result: Record<string, any>]} */
-    const handle = (method, parts, query, body) => {
+    // de la interrogación (URLSearchParams) y el cuerpo; from es la IA que lo pide, si no es la página. Devuelve [estado, respuesta] o lanza el
+    // error con su status.
+    /** @param {string} method @param {string[]} parts @param {URLSearchParams} query @param {Record<string, any>} body @param {string} [from] @returns {[status: number, result: Record<string, any>]} */
+    const handle = (method, parts, query, body, from = '') => {
       const route = parts.map((p, i) => (i % 2 ? ':' : p)).join('/');
       const ids = parts.filter((_, i) => i % 2);
       if (method === 'GET') return [200, read(route, ids, query)];
       written = '';
-      const [status, result] = write(`${method} ${route}`, ids, body);
-      // Lo apuntado en el historial por esta escritura, para poder deshacer justo eso.
-      if (written && !result.entry) result.change = written;
-      return [status, result];
+      client = from;
+      try {
+        const [status, result] = write(`${method} ${route}`, ids, body);
+        // Lo apuntado en el historial por esta escritura, para poder deshacer justo eso.
+        if (written && !result.entry) result.change = written;
+        return [status, result];
+      } finally {
+        client = '';
+      }
     };
 
     // Un tablero que no se podía leer, desde su última copia: encima va lo último que el historial apuntó de cada cosa, así que no se pierde

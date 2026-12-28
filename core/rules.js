@@ -425,6 +425,10 @@
     return { undo, redo };
   }
 
+  // Con qué IA se hizo un cambio. El nombre lo pone un programa, de este equipo o de otro: en una línea y corto.
+  /** @param {unknown} name */
+  const toolName = (name) => (typeof name === 'string' ? name : '').replace(/[\p{C}\p{Z}\s]+/gu, ' ').trim().slice(0, 40);
+
   // Cómo estaba, tras las primeras entradas del historial, lo que ha cambiado en las demás (since): de cada cosa, su primer «antes».
   /** @param {Entry[]} since @returns {Change[]} */
   function statesBefore(since) {
@@ -472,8 +476,8 @@
     const quiet = (card) => card && { ...card, order: 0, doneAt: '' };
     const events = entries.filter((e) => !undone.has(e.id) && !e.undoes && !e.redoes && e.via !== 'auto-archive').flatMap((e) => e.changes
       .filter((c) => c.kind === 'card' && !sameState(quiet(c.before), quiet(c.after)))
-      .map(({ id, before, after }) => (e.foreign && after ? { id, before, after, day: dayOf(after.updatedAt), by: after.updatedBy, via: '' }
-        : { id, before, after, day: dayOf(e.at), by: e.by, via: e.foreign ? '' : e.via ?? '' })));
+      .map(({ id, before, after }) => (e.foreign && after ? { id, before, after, day: dayOf(after.updatedAt), by: after.updatedBy, via: '', with: after.updatedBy === e.by ? e.with : '' }
+        : { id, before, after, day: dayOf(e.at), by: e.by, via: e.foreign ? '' : e.via ?? '', with: e.with })));
     const last = () => events.reduce((day, e) => (e.day < today && e.day > day ? e.day : day), '') || dayOf(Date.parse(`${today}T12:00:00`) - 864e5);
     const start = from || to || last();
     const end = to || start;
@@ -500,10 +504,11 @@
       }
       const moves = list.filter((e) => e.before?.column !== e.after?.column);
       const now = board.cards.find((c) => c.id === id);
+      const tools = [...new Set(moves.flatMap((e) => e.with || []))];
       cards.push({
         id, title: (now ?? after ?? before).title, from: before ? names.get(before.column) ?? before.column : '', to: after ? names.get(after.column) ?? after.column : '',
         ...(after && done.has(after.column) && !done.has(before?.column) && { finished: true }), ...(created && { created: true }), ...(!now && { gone: true }),
-        by: [...new Set(moves.filter((e) => !e.via).map((e) => e.by))], via: [...new Set(moves.map((e) => e.via).filter(Boolean))],
+        by: [...new Set(moves.filter((e) => !e.via).map((e) => e.by))], via: [...new Set(moves.map((e) => e.via).filter(Boolean))], ...(tools.length && { with: tools }),
         place: after ? place(after.column) : -1,
       });
     }
@@ -1069,7 +1074,7 @@
     META, MODES, CARD_DEFAULTS, FIELD_TYPES, EPIC_DEFAULTS, SYSTEM_LANG, startTexts, httpError, newBoard, upgrade, syncCards,
     syncEpics, SETTING_TYPES, fieldDefaults, cleanColor, cleanCard, checkCard, cleanColumn, columnWith, cleanEpic, cleanCatalogs,
     cleanRename, cardsToRename, setInCards, checkVersion, stamped, cardsToMove, moveIntoEpic, endOrder, stateOf, setState,
-    sameState, undoSteps, statesBefore, dayOf, isDay, checkDay, recap, touch, renumber, slug, toMarkdown, parseImport, mergeImport, applyImport, arrivalWarnings,
+    sameState, undoSteps, statesBefore, toolName, dayOf, isDay, checkDay, recap, touch, renumber, slug, toMarkdown, parseImport, mergeImport, applyImport, arrivalWarnings,
   };
   if (typeof module === 'object') module.exports = api;
   else /** @type {any} */ (globalThis).AtalayaRules = api;

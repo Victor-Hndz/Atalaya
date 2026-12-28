@@ -9,7 +9,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const readline = require('node:readline');
 const { HEADER, keyOf } = require('../app/key.js');
-const { isDay } = require('../core/rules.js');
+const { isDay, toolName } = require('../core/rules.js');
+const { clients: CLIENTS } = require('../app/ai-clients.json');
 
 const BASE = (process.env.ATALAYA_URL || 'http://127.0.0.1:6431').replace(/\/+$/, '');
 const VERSION = '0.7.0';
@@ -75,10 +76,17 @@ const NAMES = { type: 'object', additionalProperties: { type: 'string' } };
 const pick = (args, keys) => Object.fromEntries(keys.filter((k) => args[k] !== undefined).map((k) => [k, args[k]]));
 
 let key = '';
+// La IA que habla: Atalaya lo apunta en el historial, aparte de lo que la persona hace en la página. says es como se presenta cada una.
+let client = 'MCP';
+/** @param {{ name?: string, title?: string }} [info] */
+function meet({ name = '', title = '' } = {}) {
+  client = toolName(title) || CLIENTS.find((c) => [c.id, c.says].includes(name))?.name || toolName(name) || 'MCP';
+}
+
 async function api(method, url, body) {
   // Una extensión puede leer GitHub o Azure: son varias preguntas seguidas, cada una con su minuto.
   const signal = () => AbortSignal.timeout(url.includes('/ext/') ? 300000 : 30000);
-  const ask = () => fetch(`${BASE}${url}`, { method, headers: { 'content-type': 'application/json', ...(key && { [HEADER]: key }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: signal() });
+  const ask = () => fetch(`${BASE}${url}`, { method, headers: { 'content-type': 'application/json', 'x-atalaya-client': encodeURIComponent(client), ...(key && { [HEADER]: key }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: signal() });
   let res;
   let data;
   try {
@@ -341,7 +349,7 @@ const TOOLS = [
   {
     name: 'history',
     readOnly: true,
-    description: 'Last writes of a board or of one card, newest first: who, when, and the fields that changed with their value before and after.',
+    description: 'Last writes of a board or of one card, newest first: who (with: through which AI), when, and the fields that changed with their value before and after.',
     inputSchema: schema({
       board: BOARD, card: id('Only the writes of this card.'), limit: { type: 'integer', minimum: 1, description: 'Default 20.' },
       full: FULL('The whole state before and after of everything each write touched. Long: only if the changed fields are not enough.'),
@@ -353,13 +361,21 @@ const TOOLS = [
   },
   {
     name: 'undo',
-    description: 'Undo the last own change of the board that is not undone yet. Fails with 409 if someone changed the same thing afterwards.',
-    inputSchema: schema({ board: BOARD }, ['board']),
-    run: async ({ board }) => api('POST', `/api/boards/${enc(board)}/undo`, {}),
+    description: 'Undo the last change made through you. Fails with 409 if someone changed the same thing afterwards.',
+    inputSchema: schema({ board: BOARD, change: id('Another one of history, only if the user asks.') }, ['board']),
+    run: async ({ board, change }) => {
+      const url = `/api/boards/${enc(board)}`;
+      // El último puede haberlo hecho la persona en la página: ese no se quita sin que lo pida.
+      const { undo } = change ? {} : await api('GET', url);
+      if (undo && undo.with !== client) {
+        throw new Error(`the last change was made by the user ${undo.with ? `with ${undo.with}` : 'on the page'}: ${JSON.stringify(briefChange(undo.change))}${undo.count > 1 ? ` and ${undo.count - 1} more` : ''}. Only if they ask to undo it: change: "${undo.id}". For one of yours, its id in history`);
+      }
+      return api('POST', `${url}/undo`, { change: change ?? undo?.id });
+    },
   },
   {
     name: 'redo',
-    description: 'Do again the last own change that was undone. Any other own change made since closes the way (404); fails with 409 if someone changed the same thing afterwards.',
+    description: 'Do again the last change undone. 404 if there is another own change since; 409 if someone changed the same thing afterwards.',
     inputSchema: schema({ board: BOARD }, ['board']),
     run: async ({ board }) => api('POST', `/api/boards/${enc(board)}/redo`, {}),
   },
@@ -490,7 +506,7 @@ function readResource({ uri } = {}) {
 
 async function handle(method, params) {
   switch (method) {
-    case 'initialize': return {
+    case 'initialize': meet(params?.clientInfo); return {
       protocolVersion: PROTOCOLS.includes(params?.protocolVersion) ? params.protocolVersion : PROTOCOLS[0],
       capabilities: { tools: { listChanged: true }, resources: {} },
       serverInfo: { name: 'atalaya', title: 'Atalaya Kanban', version: VERSION },

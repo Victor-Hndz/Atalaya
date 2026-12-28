@@ -175,8 +175,18 @@ test('changes travel both ways with their author, and the local copy keeps its o
   const card = board.cards.find((c) => c.id === created.id);
   assert.deepEqual([card.title, card.tags, card.updatedBy, card.version], ['Tercera (Luis)', ['api'], 'luis', created.version + 1]);
   assert.equal(views.share.recent[created.id].by, 'luis', 'changes from others are marked for a while');
-  const [entry] = (await api('ana', 'GET', `/api/boards/${anaBoard}/history?limit=1`)).body.entries;
-  assert.deepEqual([entry.via, entry.by, entry.foreign], ['share', 'luis', true]);
+  const last = async () => (await api('ana', 'GET', `/api/boards/${anaBoard}/history?limit=1`)).body.entries[0];
+  const entry = await last();
+  assert.deepEqual([entry.via, entry.by, entry.foreign, entry.with], ['share', 'luis', true, undefined]);
+  // Con qué IA lo hizo viaja también; lo que se inventara otro equipo se limpia aquí.
+  for (const [client, seenAs] of [['Claude%20Code', 'Claude Code'], ['', undefined]]) {
+    clock += 1000;
+    const { version } = (await read('luis', luisBoard)).board.cards.find((c) => c.id === created.id);
+    await fetch(`${people.luis.base}/api/boards/${luisBoard}/cards/${created.id}`, { method: 'PATCH', headers: { 'content-type': 'application/json', 'x-atalaya-client': client }, body: JSON.stringify({ priority: client ? 'high' : 'low', version }) });
+    assert.equal(entriesOf('luis', views.share.id).at(-1).with, seenAs);
+    await sync('ana');
+    assert.deepEqual([(await last()).by, (await last()).with], ['luis', seenAs]);
+  }
   assert.equal((await api('ana', 'PATCH', `/api/boards/${anaBoard}/cards/${created.id}`, { title: 'x', version: created.version })).status, 409, 'an editor with the old version gets 409 as usual');
 });
 
