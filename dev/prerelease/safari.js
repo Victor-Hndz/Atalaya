@@ -95,7 +95,7 @@ async function openSafari(wanted, { touch }) {
     const spot = (/** @type {string} */ css) => waitFor(`se puede pulsar ${css}`, () => evaluate(`(async () => {
       const n = (${PICK})(arguments[0], true);
       if (!n || n.disabled) return null;
-      if (window.__clicks === undefined) { window.__clicks = 0; addEventListener('click', () => { window.__clicks++; }, true); }
+      if (window.__clicks === undefined) { window.__clicks = window.__downs = 0; addEventListener('click', () => { window.__clicks++; }, true); addEventListener('pointerdown', () => { window.__downs++; }, true); }
       const box = () => { const r = n.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
       let [x, y] = box();
       const free = () => { const top = document.elementFromPoint(x, y); return top && (n.contains(top) || top.contains(n)); };
@@ -147,7 +147,7 @@ async function openSafari(wanted, { touch }) {
         taps.all++;
         for (let left = 2; ; left--) {
           const [x, y, leaves] = await spot(css);
-          const before = leaves ? await address() : await evaluate('window.__clicks');
+          const before = leaves ? await address() : await evaluate('[window.__clicks, window.__downs]');
           // Sin pausa entre bajar y subir, y soltando lo que quedara de antes.
           const tap = () => send('POST', '/actions', { actions: [{ type: 'pointer', id: touch ? 'dedo' : 'raton', parameters: { pointerType: touch ? 'touch' : 'mouse' }, actions: [{ type: 'pointerMove', x, y, duration: 0, origin: 'viewport' }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }] }] }, leaves ? 15000 : undefined);
           if (leaves) {
@@ -161,7 +161,14 @@ async function openSafari(wanted, { touch }) {
           } else {
             await tap();
             await send('DELETE', '/actions');
-            for (let i = 0; i < 25; i++) { if (await evaluate('window.__clicks') > before) return; await wait(100); }
+            // En el simulador el toque puede llegar tarde, y repetirlo antes serían dos: el segundo cierra el menú que abrió el primero.
+            // Se repite cuando la página ya ha visto el dedo y no lo tomó por un clic, o si en 20 segundos no ha llegado.
+            for (let i = 0, seen = 0; i < (touch ? 200 : 25) && seen < 25; i++) {
+              const [clicks, downs] = await evaluate('[window.__clicks, window.__downs]');
+              if (clicks > before[0]) return;
+              if (downs > before[1]) seen++;
+              await wait(100);
+            }
           }
           await evaluate('getSelection().removeAllRanges()');
           if (!left) break;
