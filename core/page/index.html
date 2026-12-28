@@ -61,6 +61,8 @@ a { color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* --field: borde de lo que se rellena, con contraste 3:1 sobre cualquier fondo de la página. */
 input, select, textarea { background-color: var(--surface); border: 1px solid var(--field); border-radius: 10px; padding: 7px 10px; min-width: 0; transition: border-color .15s, box-shadow .15s; }
+/* Una fecha, tan alta como los demás campos. */
+::-webkit-datetime-edit-fields-wrapper { padding: 0; }
 ::placeholder { color: var(--muted); opacity: 1; }
 input[type=checkbox], input[type=radio] { flex: none; accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
 /* Un interruptor: una casilla que se enciende y se apaga en el momento. */
@@ -806,6 +808,7 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
       <span id="extFilters" class="row"></span>
       <label class="toggle"><input type="checkbox" id="fBlocked"><span data-t="onlyBlocked"></span></label>
       <select id="fPaused" data-tl="paused"></select>
+      <select id="fDue" data-tl="due"></select>
       </div>
       <span id="filterCount" role="status"></span>
       <button type="button" class="ghost" id="clearBtn" data-t="clear"></button>
@@ -883,6 +886,7 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
           <label><span data-t="priority"></span><select name="priority"></select></label>
           <label><span data-t="size"></span><select name="size"></select></label>
           <label><span data-t="estimateH"></span><input name="estimateH" type="number" min="0" step="0.25"></label>
+          <label><span data-t="due"></span><input name="due" type="date" max="9999-12-31"></label>
         </div>
       </div>
       <div class="section"><h3 data-t="owners"></h3>
@@ -1156,7 +1160,7 @@ const TEXTS = {
     moveCardsTo: 'Para borrarla, mover sus tarjetas a', moveLeft: '← Izquierda', moveRight: 'Derecha →', columnMenu: 'Opciones de la columna', renameHint: 'Doble clic para renombrar; arrastra para reordenar',
     confirmDeleteRole: 'La columna tiene el rol «{0}», que pueden usar las extensiones. ¿Borrarla?', chooseMoveTo: 'Elige a qué columna mover sus tarjetas',
     description: 'Descripción', descEdit: 'Editar', descRead: 'Ver con formato', column: 'Columna', priority: 'Prioridad', high: 'Alta', medium: 'Media', low: 'Baja',
-    type: 'Tipo', size: 'Talla', estimateH: 'Estimación (h)', epic: 'Épica', group: 'Grupo', parent: 'Subtarea de', tags: 'Etiquetas',
+    type: 'Tipo', size: 'Talla', estimateH: 'Estimación (h)', due: 'Fecha de entrega', due_: 'vence {0}', dueOn: 'vence el {0}', dueWas: 'venció {0}', epic: 'Épica', group: 'Grupo', parent: 'Subtarea de', tags: 'Etiquetas',
     dependsOn: 'Depende de', owner: 'Propietario', validations: 'Validaciones', creator: 'Creador', addTo: 'Añadir a {0}', removeFrom: 'Quitar «{0}»', depHint: 'Escribe parte del título o su id', addDep: 'Añadir dependencia', removeDep: 'Quitar la dependencia', noSuchCard: 'Ninguna tarjeta, o más de una, coincide con «{0}»: elígela de la lista',
     none: '—', newSubtask: '＋ Subtarea', subtaskTitle: 'Título de la subtarea', confirmDeleteCard: '¿Borrar {0}? Se puede deshacer desde el historial.',
     metaLine: 'Creada por {0} el {1} · Última edición: {2} el {3} · Versión {4}',
@@ -1236,7 +1240,7 @@ const TEXTS = {
     allCards: 'Todas las tarjetas', newCardTitle: 'Nueva tarjeta', titlePlaceholder: 'Título de la tarjeta',
     search: 'Buscar…', toTop: 'Volver arriba', boards: 'Tableros', searchLabel: 'Buscar', anyType: 'Tipo: todos', anyPriority: 'Prioridad: todas', anyTag: 'Etiqueta: todas', anyOwner: 'Propietario: todos', noOwner: 'Sin propietario',
     groupBy: 'Agrupar tarjetas', groupNone: 'Sin agrupar', groupEpic: 'Por épica', groupGroup: 'Por grupo',
-    onlyBlocked: 'Bloqueadas', anyPaused: 'En pausa: todas', noPaused: 'Sin las pausadas', onlyPaused: 'Solo las pausadas', hideDone: 'Ocultar hechas', hideEmpty: 'Ocultar columnas vacías', compact: 'Una línea por tarjeta', clear: 'Quitar filtros', viewMenu: 'Vista',
+    onlyBlocked: 'Bloqueadas', anyPaused: 'En pausa: todas', noPaused: 'Sin las pausadas', onlyPaused: 'Solo las pausadas', anyDue: 'Entrega: todas', overdue: 'Vencidas', dueWeek: 'Vencen esta semana', noDue: 'Sin fecha', hideDone: 'Ocultar hechas', hideEmpty: 'Ocultar columnas vacías', compact: 'Una línea por tarjeta', clear: 'Quitar filtros', viewMenu: 'Vista',
     noGroup: 'Sin grupo', noEpic: 'Sin épica', noMatch: 'Ninguna tarjeta cumple los filtros.', noCards: 'Aquí no hay tarjetas todavía.', firstCard: 'Empieza por tu primera tarjeta', firstCardText: 'Apunta algo que tengas que hacer y muévelo de columna según avances.',
     progress: '{0}/{1} hechas', blockedCount: '{0} bloqueadas', pausedCount: '{0} en pausa', estimateTotal: '{0} h estimadas',
     copyShort: 'Copiar id, título y lo básico', copied: '{0} copiada (lo básico)', copiedFull: '{0} copiada entera', copyFull: 'Copiar tarea completa', copyFullHint: 'La tarea entera como prompt autocontenido',
@@ -1250,7 +1254,7 @@ const TEXTS = {
     online: 'En marcha en este equipo', onlineDemo: 'En marcha en esta pestaña', offline: 'Sin conexión con Atalaya. Reintentando…', sourceCode: 'Código fuente',
     keys: 'Atajos de teclado', keyNew: 'Nueva tarjeta', keySearch: 'Buscar', keyCompact: 'Una línea por tarjeta', keySide: 'Mostrar u ocultar el menú', keyKeys: 'Ver estos atajos', keyUndo: 'Deshacer tu último cambio', keyRedo: 'Rehacer lo deshecho', keyMove: 'Subir o bajar la tarjeta que tiene el foco', keyColumn: 'Llevarla a otra columna', keySave: 'Guardar lo que estás editando', keyClose: 'Cerrar lo que está abierto',
     today: 'Hoy', yesterday: 'Ayer', recapHint: 'Lo que se movió el último día con cambios, listo para copiar (R)', recap: 'Resumen', recapPeriod: 'Periodo', recapWeek: 'Esta semana', recapLastWeek: 'Semana pasada', recapFrom: 'Desde', recapTo: 'Hasta', recapBefore: 'El periodo anterior', recapAfter: 'El periodo siguiente',
-    recapFinished: 'terminadas', recapMoved: 'movidas', recapCreated: 'creadas', recapCounts: 'terminadas: {0} · movidas: {1} · creadas: {2}', recapNew: 'Nueva', recapDeleted: 'borrada', recapDeletedGroup: 'Borradas', recapSame: 'Sin cambiar de columna', recapChanged: 'Otras con cambios, sin moverse: {0}', recapBlocked: 'Bloqueadas ahora', recapNothing: 'No se movió ninguna tarjeta.', recapCopy: 'Copiar resumen', recapCopied: 'Resumen copiado', keyRecap: 'Resumen de ayer', parentLink: '↑ Subtarea de {0} · {1}', depOpen: 'sin terminar', depDone: 'terminada',
+    recapFinished: 'terminadas', recapMoved: 'movidas', recapCreated: 'creadas', recapCounts: 'terminadas: {0} · movidas: {1} · creadas: {2}', recapNew: 'Nueva', recapDeleted: 'borrada', recapDeletedGroup: 'Borradas', recapSame: 'Sin cambiar de columna', recapChanged: 'Otras con cambios, sin moverse: {0}', recapDue: 'Vencen hoy o ya vencieron', recapBlocked: 'Bloqueadas ahora', recapNothing: 'No se movió ninguna tarjeta.', recapCopy: 'Copiar resumen', recapCopied: 'Resumen copiado', keyRecap: 'Resumen de ayer', parentLink: '↑ Subtarea de {0} · {1}', depOpen: 'sin terminar', depDone: 'terminada',
     validationsCount: 'Validaciones · {0}/{1}', groups: 'Grupos', order: 'Orden', mode_: 'Modo', via: 'vía {0}',
     loose: 'Sueltas', looseHint: 'Tarjetas sin épica', archive: 'Archivo', archiveHint: 'Épicas y tarjetas archivadas', archiveEpics: 'Épicas', archiveLoose: 'Sueltas', archiveAll: 'Todas',
     archiveSearch: 'Buscar en el archivo', archiveEmpty: 'Nada archivado aquí.', archiveCount: '{0} archivadas', restore: 'Restaurar', archiveIt: 'Archivar', archivedDone: '{0} archivada', restoredDone: '{0} restaurada', dragToArchive: 'Arrástrala al Archivo para archivarla', open: 'Abrir', see: 'Ver', cardsCount: '{0} tarjetas',
@@ -1271,7 +1275,7 @@ const TEXTS = {
     moveCardsTo: 'To delete it, move its cards to', moveLeft: '← Left', moveRight: 'Right →', columnMenu: 'Column options', renameHint: 'Double-click to rename; drag to reorder',
     confirmDeleteRole: 'The column has the role "{0}", which extensions may use. Delete it?', chooseMoveTo: 'Choose where to move its cards',
     description: 'Description', descEdit: 'Edit', descRead: 'See it formatted', column: 'Column', priority: 'Priority', high: 'High', medium: 'Medium', low: 'Low',
-    type: 'Type', size: 'Size', estimateH: 'Estimate (h)', epic: 'Epic', group: 'Group', parent: 'Subtask of', tags: 'Tags',
+    type: 'Type', size: 'Size', estimateH: 'Estimate (h)', due: 'Due date', due_: 'due {0}', dueOn: 'due {0}', dueWas: 'was due {0}', epic: 'Epic', group: 'Group', parent: 'Subtask of', tags: 'Tags',
     dependsOn: 'Depends on', owner: 'Owner', validations: 'Validations', creator: 'Creator', addTo: 'Add to {0}', removeFrom: 'Remove "{0}"', depHint: 'Type part of the title or its id', addDep: 'Add dependency', removeDep: 'Remove the dependency', noSuchCard: 'No card, or more than one, matches "{0}": choose it from the list',
     none: '—', newSubtask: '＋ Subtask', subtaskTitle: 'Subtask title', confirmDeleteCard: 'Delete {0}? It can be undone from the history.',
     metaLine: 'Created by {0} on {1} · Last edit: {2} on {3} · Version {4}',
@@ -1311,7 +1315,7 @@ const TEXTS = {
     allCards: 'All cards', newCardTitle: 'New card', titlePlaceholder: 'Card title',
     search: 'Search…', toTop: 'Back to top', boards: 'Boards', searchLabel: 'Search', anyType: 'Type: all', anyPriority: 'Priority: all', anyTag: 'Tag: all', anyOwner: 'Owner: all', noOwner: 'No owner',
     groupBy: 'Group cards', groupNone: 'No grouping', groupEpic: 'By epic', groupGroup: 'By group',
-    onlyBlocked: 'Blocked', anyPaused: 'Paused: all', noPaused: 'Without the paused', onlyPaused: 'Only the paused', hideDone: 'Hide done', hideEmpty: 'Hide empty columns', compact: 'One line per card', clear: 'Clear filters', viewMenu: 'View',
+    onlyBlocked: 'Blocked', anyPaused: 'Paused: all', noPaused: 'Without the paused', onlyPaused: 'Only the paused', anyDue: 'Due date: all', overdue: 'Overdue', dueWeek: 'Due this week', noDue: 'No date', hideDone: 'Hide done', hideEmpty: 'Hide empty columns', compact: 'One line per card', clear: 'Clear filters', viewMenu: 'View',
     noGroup: 'No group', noEpic: 'No epic', noMatch: 'No card matches the filters.', noCards: 'There are no cards here yet.', firstCard: 'Start with your first card', firstCardText: 'Write down something you have to do and move it from column to column as you progress.',
     progress: '{0}/{1} done', blockedCount: '{0} blocked', pausedCount: '{0} paused', estimateTotal: '{0} h estimated',
     copyShort: 'Copy id, title and the basics', copied: '{0} copied (the basics)', copiedFull: '{0} copied in full', copyFull: 'Copy full task', copyFullHint: 'The whole task as a self-contained prompt',
@@ -1325,7 +1329,7 @@ const TEXTS = {
     online: 'Running on this computer', onlineDemo: 'Running in this tab', offline: 'No connection with Atalaya. Retrying…', sourceCode: 'Source code',
     keys: 'Keyboard shortcuts', keyNew: 'New card', keySearch: 'Search', keyCompact: 'One line per card', keySide: 'Show or hide the menu', keyKeys: 'Show these shortcuts', keyUndo: 'Undo your last change', keyRedo: 'Redo what was undone', keyMove: 'Move the focused card up or down', keyColumn: 'Take it to another column', keySave: 'Save what you are editing', keyClose: 'Close what is open',
     today: 'Today', yesterday: 'Yesterday', recapHint: 'What moved on the last day with changes, ready to copy (R)', recap: 'Summary', recapPeriod: 'Period', recapWeek: 'This week', recapLastWeek: 'Last week', recapFrom: 'From', recapTo: 'To', recapBefore: 'The period before', recapAfter: 'The period after',
-    recapFinished: 'finished', recapMoved: 'moved', recapCreated: 'created', recapCounts: 'finished: {0} · moved: {1} · created: {2}', recapNew: 'New', recapDeleted: 'deleted', recapDeletedGroup: 'Deleted', recapSame: 'Still in the same column', recapChanged: 'Others with changes, not moved: {0}', recapBlocked: 'Blocked now', recapNothing: 'No card was moved.', recapCopy: 'Copy summary', recapCopied: 'Summary copied', keyRecap: 'Summary of yesterday', parentLink: '↑ Subtask of {0} · {1}', depOpen: 'not done', depDone: 'done',
+    recapFinished: 'finished', recapMoved: 'moved', recapCreated: 'created', recapCounts: 'finished: {0} · moved: {1} · created: {2}', recapNew: 'New', recapDeleted: 'deleted', recapDeletedGroup: 'Deleted', recapSame: 'Still in the same column', recapChanged: 'Others with changes, not moved: {0}', recapDue: 'Due today or overdue', recapBlocked: 'Blocked now', recapNothing: 'No card was moved.', recapCopy: 'Copy summary', recapCopied: 'Summary copied', keyRecap: 'Summary of yesterday', parentLink: '↑ Subtask of {0} · {1}', depOpen: 'not done', depDone: 'done',
     validationsCount: 'Validations · {0}/{1}', groups: 'Groups', order: 'Order', mode_: 'Mode', via: 'via {0}',
     loose: 'Loose', looseHint: 'Cards without epic', archive: 'Archive', archiveHint: 'Archived epics and cards', archiveEpics: 'Epics', archiveLoose: 'Loose', archiveAll: 'All',
     archiveSearch: 'Search the archive', archiveEmpty: 'Nothing archived here.', archiveCount: '{0} archived', restore: 'Restore', archiveIt: 'Archive', archivedDone: '{0} archived', restoredDone: '{0} restored', dragToArchive: 'Drag it to the Archive to archive it', open: 'Open', see: 'View', cardsCount: '{0} cards',
@@ -1429,7 +1433,7 @@ function appear(node) {
   if (canMove()) node.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2, .8, .2, 1)' });
 }
 
-// Icono con su cifra, en la cara de una tarjeta.
+// Icono con su cifra o su texto, en la cara de una tarjeta.
 function iconText(name, text, className = '') {
   const node = el('span', className);
   node.append(icon(name), ` ${text}`);
@@ -1549,6 +1553,7 @@ const toList = (value) => [...new Set(String(value).split(',').map((x) => x.trim
 const epicOf = (id) => board.epics.find((e) => e.id === id);
 const doneColumns = () => new Set(board.columns.filter((c) => c.role === 'done').map((c) => c.id));
 const isDone = (card) => board.columns.find((c) => c.id === card?.column)?.role === 'done';
+const dayNow = () => L.dayOf(new Date());
 const openDeps = (card) => card.dependsOn.filter((id) => !isDone(board.cards.find((c) => c.id === id)));
 // Vista: '' (todas), el id de una épica, L.LOOSE (sueltas) o L.ARCHIVE (archivo).
 const currentView = () => {
@@ -2216,6 +2221,9 @@ function renderFilters() {
   fillFilter($('fTag'), [...new Set(board.cards.flatMap((c) => c.tags))].sort().map((x) => [x, x]), t('anyTag'), f.tag);
   fillFilter($('fOwner'), [...knownPeople().map((id) => [id, person(id).name]), ['-', t('noOwner')]], t('anyOwner'), f.owner);
   fillFilter($('fPaused'), [['no', t('noPaused')], ['only', t('onlyPaused')]], t('anyPaused'), f.paused);
+  // Un tablero sin fechas se queda como estaba.
+  $('fDue').hidden = !f.due && !board.cards.some((c) => c.due);
+  fillFilter($('fDue'), [['overdue', t('overdue')], ['week', t('dueWeek')], ['none', t('noDue')]], t('anyDue'), f.due);
   $('extFilters').replaceChildren(...extFilterList().map((x) => {
     const select = el('select');
     select.setAttribute('aria-label', x.label);
@@ -2248,8 +2256,8 @@ function renderBoard() {
   grid.classList.toggle('archive', currentView() === L.ARCHIVE);
   if (currentView() === L.ARCHIVE) return renderArchive();
   const f = prefs.filters;
-  const extFilters = extFilterList();
-  const visible = board.cards.filter((c) => inScope(c) && L.cardMatches(c, f, { isDone, extFilters })).sort((a, b) => a.order - b.order);
+  const ctx = { isDone, extFilters: extFilterList(), today: dayNow() };
+  const visible = board.cards.filter((c) => inScope(c) && L.cardMatches(c, f, ctx)).sort((a, b) => a.order - b.order);
   const counts = Object.fromEntries(board.columns.map((c) => [c.id, visible.filter((x) => x.column === c.id).length]));
   const { shown, template } = L.columnTracks(board.columns, counts, f.hideEmpty);
   grid.classList.toggle('compact', Boolean(prefs.compact));
@@ -2488,7 +2496,7 @@ function laneFields(key, card = null) {
 // Todo lo que enseña una tarjeta. Si es lo mismo que la última vez, su nodo se queda como está: con miles, rehacerlos todos por un cambio en
 // una se nota. drawCard solo recibe esto, no la tarjeta: lo que se añada a la cara se añade aquí (también el idioma de sus textos).
 function cardLook(card, children = []) {
-  const { id, title, archived, type, priority, size, owners, blocked, paused, group, parent, validations } = card;
+  const { id, title, archived, type, priority, size, owners, due, blocked, paused, group, parent, validations } = card;
   const epic = epicOf(card.epic);
   // Si el carril ya dice la épica, solo se pone su grupo.
   const inLane = groupMode() === 'epic';
@@ -2498,6 +2506,8 @@ function cardLook(card, children = []) {
     epicColor: epic?.color, archived, inArchive: Boolean(archived || epic?.archived), done: isDone(card), deps: openDeps(card),
     type, tone: Math.max(0, board.catalogs.types.indexOf(type)) % 4,
     reason: blocked && blockedText(blocked), paused,
+    // Con el día de hoy: lo que vence mañana, mañana se dibuja otra vez.
+    due: due && !isDone(card) && !archived && !epic?.archived && [due, dayNow()],
     epicChip: inEpic ? (inLane ? group : `${epic.title}${group ? ` › ${group}` : ''}`) : '', groupChip: !inEpic && groupMode() !== 'group' ? group : '',
     subtasks: children.length && `${children.filter(isDone).length}/${children.length}`,
     checks: validations.length && `${validations.filter((v) => v.ok).length}/${validations.length}`,
@@ -2562,6 +2572,10 @@ function drawCard(look) {
   if (look.paused) node.append(el('div', 'reason pause', `⏸ ${look.paused}`));
 
   const meta = el('div', 'meta');
+  if (look.due) {
+    const { text, tone } = L.dueLook(...look.due, { t, lang });
+    meta.append(iconText('day', text, `chip ${tone}`));
+  }
   if (look.epicChip) {
     const chip = el('span', 'chip', look.epicChip);
     chip.style.setProperty('--c', `oklch(from ${look.epicColor || 'var(--muted)'} clamp(var(--ink-min), l, var(--ink-max)) c h)`);
@@ -3060,7 +3074,7 @@ async function openCard(id, base = {}) {
   // Con la N, o desde una extensión.
   const why = card ? '' : lockOf('card');
   if (why) return toast(why);
-  const fresh = { id: '', title: '', description: '', column: board.columns[0].id, epic: epicView(), group: '', archived: false, parent: '', priority: 'medium', tags: [], dependsOn: [], type: '', size: '', estimateH: 0, validations: [], blocked: '', paused: '', owners: [me.id], ...base };
+  const fresh = { id: '', title: '', description: '', column: board.columns[0].id, epic: epicView(), group: '', archived: false, parent: '', priority: 'medium', tags: [], dependsOn: [], type: '', size: '', estimateH: 0, due: '', validations: [], blocked: '', paused: '', owners: [me.id], ...base };
   const values = card ?? fresh;
   editing = card ? structuredClone(card) : null;
   const form = $('cardForm');
@@ -3073,6 +3087,7 @@ async function openCard(id, base = {}) {
   options(form.type, [['', t('none')], ...board.catalogs.types.map((x) => [x, x])], values.type);
   options(form.size, [['', t('none')], ...board.catalogs.sizes.map((s) => [s.id, `${s.id} (${s.hours} h)`])], values.size);
   form.estimateH.value = values.estimateH;
+  form.due.value = values.due;
   editingOwners = [...values.owners];
   renderOwners();
   $('ownerInput').value = '';
@@ -3280,6 +3295,7 @@ function readCardForm() {
     type: form.type.value,
     size: form.size.value,
     estimateH: Number(form.estimateH.value) || 0,
+    due: form.due.value,
     owners: editingOwners,
     epic: form.epic.value,
     group: form.group.value,
@@ -3534,13 +3550,11 @@ async function openHistory(cardId, limit = HISTORY_PAGE) {
 }
 
 // ---------- Resumen ----------
-const localDay = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
-const daysFrom = (day, n) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + n); return localDay(d); };
-
 // Lo que se movió unos días: el último con cambios, hoy, la semana o los que se elijan. Las extensiones activas añaden lo suyo (recap).
 async function openRecap() {
-  const today = localDay(new Date());
-  const monday = daysFrom(today, -((new Date().getDay() + 6) % 7));
+  const { daysFrom } = L;
+  const today = dayNow();
+  const monday = L.mondayOf(today);
   const periods = [['yesterday', '', ''], ['today', today, today], ['recapWeek', monday, today], ['recapLastWeek', daysFrom(monday, -7), daysFrom(monday, -1)]];
   const nameOf = (a, b) => new Intl.DateTimeFormat(lang, { ...(a === b && { weekday: 'long' }), day: 'numeric', month: 'long', year: 'numeric' }).formatRange(new Date(`${a}T12:00:00`), new Date(`${b}T12:00:00`));
   const [from, to] = ['recapFrom', 'recapTo'].map((key) => {
@@ -3570,7 +3584,7 @@ async function openRecap() {
     const found = await api('GET', boardUrl(`/recap?from=${a}&to=${b}`));
     if (mine !== asked) return;
     const added = fromHooks('recap', found.extensions).map(([, part]) => part).filter(Boolean);
-    const ctx = { t, board, person, blocked: blockedText, via: extTitle, notes: Object.assign({}, ...added.map((x) => x.cards ?? {})) };
+    const ctx = { t, lang, board, person, blocked: blockedText, via: extTitle, notes: Object.assign({}, ...added.map((x) => x.cards ?? {})) };
     const figures = added.flatMap((x) => x.figures ?? []);
     [from.value, to.value] = [found.from, found.to];
     const name = nameOf(found.from, found.to);
@@ -3599,6 +3613,10 @@ async function openRecap() {
     out.replaceChildren(boxes, ...(groups.length ? [] : [el('p', 'muted', t('recapNothing'))]),
       ...groups.flatMap((g) => group(g.title, g.items.map((x) => line(x, x.finished ? 'tone-ok' : '', x.sub)))),
       ...(found.changed.length ? [el('p', 'muted', t('recapChanged', found.changed.length))] : []),
+      ...(found.due.length ? group(t('recapDue'), found.due.map((x) => {
+        const { text, tone } = L.dueLook(x.due, found.today, ctx);
+        return line(x, tone, text);
+      })) : []),
       ...(found.blocked.length ? group(t('recapBlocked'), found.blocked.map((x) => line(x, 'tone-bad', `⛔ ${blockedText(x.blocked)}`))) : []));
     copyBtn.onclick = () => copy(L.recapText(found, `${board.title} · ${name}`, ctx, figures), t('recapCopied'));
   })());
@@ -3884,7 +3902,7 @@ $('fText').addEventListener('input', () => {
   clearTimeout(textTimer);
   textTimer = setTimeout(() => { prefs.filters.text = $('fText').value; savePrefs(); renderBoard(); }, 150);
 });
-for (const [id, key] of [['fType', 'type'], ['fPriority', 'priority'], ['fTag', 'tag'], ['fOwner', 'owner'], ['fPaused', 'paused']]) {
+for (const [id, key] of [['fType', 'type'], ['fPriority', 'priority'], ['fTag', 'tag'], ['fOwner', 'owner'], ['fPaused', 'paused'], ['fDue', 'due']]) {
   $(id).addEventListener('change', () => { prefs.filters[key] = $(id).value; savePrefs(); render(); });
 }
 for (const [id, key] of [['fBlocked', 'blocked'], ['fHideDone', 'hideDone'], ['fHideEmpty', 'hideEmpty']]) {
@@ -4102,6 +4120,13 @@ function loadApp() {
     $('bugLink').href = link;
   }).catch(() => {});
 }
+// Lo que vence cambia con el día, aunque nadie toque el tablero.
+let shownDay = dayNow();
+setInterval(() => {
+  if (shownDay === dayNow()) return;
+  shownDay = dayNow();
+  if (board) render();
+}, 6e4);
 applyTheme();
 takeKey().then(() => { connect(); refresh(); });
 </script>

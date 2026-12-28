@@ -34,6 +34,8 @@ export interface Card {
   type: string;
   size: string;
   estimateH: number;
+  /** The day it has to be done by (`YYYY-MM-DD`), or ''. */
+  due: string;
   validations: Validation[];
   /** Why it is blocked; '' when it is not. */
   blocked: string;

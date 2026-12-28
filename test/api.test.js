@@ -402,6 +402,22 @@ test('a card can be blocked with a reason, and moving it to doing or further war
   assert.deepEqual(after.body.warnings, []);
 });
 
+test('a due date is a day that exists, with no hour, and can be taken away', async () => {
+  const url = (id) => `/api/boards/${boardId}/cards/${id}`;
+  const plain = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'Sin fecha' })).body.card;
+  assert.equal(plain.due, '');
+  const made = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'Con fecha', due: ' 2028-02-29 ' })).body.card;
+  assert.equal(made.due, '2028-02-29');
+  for (const due of ['mañana', '2027-02-29', '2027-1-4', '14/01/2027', '2027-01-14T10:00', 20270114, true, { day: 14 }]) {
+    const { status, body } = await api('PATCH', url(made.id), { due, version: made.version });
+    assert.equal(status, 400, JSON.stringify(due));
+    assert.match(body.error, /^invalid date \(.+\), use YYYY-MM-DD$/);
+  }
+  const none = (await api('PATCH', url(made.id), { due: null, version: made.version })).body.card;
+  assert.deepEqual([none.due, none.version], ['', made.version + 1]);
+  for (const id of [plain.id, made.id]) await api('DELETE', url(id));
+});
+
 test('a card is paused with a reason in its column, can also be blocked, and the pause goes away on reaching done', async () => {
   const url = (id) => `/api/boards/${boardId}/cards/${id}`;
   const made = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'En pausa', column: 'doing', paused: ' after the beta ', blocked: 'the supplier' })).body.card;

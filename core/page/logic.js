@@ -29,6 +29,26 @@
     return `#${part(0)}${part(8)}${part(4)}`;
   }
 
+  // Días sueltos (AAAA-MM-DD), a mediodía: un cambio de hora no salta de día.
+  const dayOf = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+  const noon = (day) => new Date(`${day}T12:00:00`);
+  const daysFrom = (day, n) => { const d = noon(day); d.setDate(d.getDate() + n); return dayOf(d); };
+  const mondayOf = (day) => daysFrom(day, -((noon(day).getDay() + 6) % 7));
+
+  // Lo que se dice de una fecha de entrega: en palabras si ya pasó o es hoy o mañana, y si no el día. tone: el de su etiqueta.
+  const formats = {};
+  function dueLook(due, today, { t, lang }) {
+    /** @type {Intl.DateTimeFormatOptions} */
+    const day = { day: 'numeric', month: 'short' };
+    formats[lang] ??= { near: new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }), day: new Intl.DateTimeFormat(lang, day), year: new Intl.DateTimeFormat(lang, { ...day, year: 'numeric' }) };
+    const days = Math.round((Date.parse(due) - Date.parse(today)) / 864e5);
+    // La que dejó de otra forma una extensión con un campo del mismo nombre: tal cual, sin que se caiga el tablero.
+    if (Number.isNaN(days)) return { text: String(due), tone: '' };
+    if (days < 0) return { text: t('dueWas', formats[lang].near.format(days, 'day')), tone: 't5' };
+    if (days < 2) return { text: t('due_', formats[lang].near.format(days, 'day')), tone: 't3' };
+    return { text: t('dueOn', formats[lang][due.slice(0, 4) === today.slice(0, 4) ? 'day' : 'year'].format(noon(due))), tone: '' };
+  }
+
   // Todo el texto de la tarjeta, también el de los campos de las extensiones, para la búsqueda.
   function searchable(card) {
     return Object.values(card).flatMap((v) => (typeof v === 'string' ? [v] : Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [])).join(' ').toLowerCase();
@@ -67,8 +87,17 @@
     return [...epics, ...cards].filter((x) => !needle || `${x.item.id} ${x.item.title}`.toLowerCase().includes(needle));
   }
 
-  // filters: {text, type, priority, tag, owner ('-' = sin propietario), blocked, paused ('no' = sin las pausadas, 'only' = solo ellas), hideDone, ext: {id: value}}.
-  // ctx: {isDone(card), extFilters: [{id, match(card, value)}]}.
+  // due: 'overdue' = vencidas y sin hacer, 'week' = las de esta semana, de lunes a domingo, 'none' = sin fecha.
+  function dueMatches(card, due, { today, isDone }) {
+    if (due === 'none') return !card.due;
+    if (due === 'overdue') return Boolean(card.due) && card.due < today && !isDone(card);
+    const monday = mondayOf(today);
+    return card.due >= monday && card.due <= daysFrom(monday, 6);
+  }
+
+  // filters: {text, type, priority, tag, owner ('-' = sin propietario), blocked, paused ('no' = sin las pausadas, 'only' = solo ellas),
+  // due, hideDone, ext: {id: value}}.
+  // ctx: {isDone(card), today, extFilters: [{id, match(card, value)}]}.
   function cardMatches(card, filters, ctx) {
     const f = filters ?? {};
     const text = String(f.text ?? '').trim().toLowerCase();
@@ -79,6 +108,7 @@
       && (!f.owner || (f.owner === '-' ? !card.owners.length : card.owners.includes(f.owner)))
       && (!f.blocked || Boolean(card.blocked))
       && (!f.paused || Boolean(card.paused) === (f.paused === 'only'))
+      && (!f.due || dueMatches(card, f.due, ctx))
       && (!f.hideDone || !ctx.isDone(card))
       && (ctx.extFilters ?? []).every((x) => !f.ext?.[x.id] || x.match(card, f.ext[x.id]));
   }
@@ -91,8 +121,8 @@
 
   // Cuántos hay puestos de los que se pliegan en una pantalla estrecha: el texto y los del menú Vista tienen su propio sitio.
   function countFilters(filters) {
-    const { type, priority, tag, owner, blocked, paused, ext = {} } = filters ?? {};
-    return [type, priority, tag, owner, blocked, paused, ...Object.values(ext)].filter(Boolean).length;
+    const { type, priority, tag, owner, blocked, paused, due, ext = {} } = filters ?? {};
+    return [type, priority, tag, owner, blocked, paused, due, ...Object.values(ext)].filter(Boolean).length;
   }
 
   // Columnas que se pintan y su ancho: llenan el ancho con un mínimo de 232 px; las vacías quedan en una tira de 46 px, salvo que
@@ -149,6 +179,7 @@
     const parts = [
       board.columns.find((c) => c.id === card.column)?.name, card.type, `${t('priority').toLowerCase()} ${t(card.priority).toLowerCase()}`, card.size,
       card.estimateH ? `${card.estimateH} h` : '',
+      card.due ? `${t('due')}: ${card.due}` : '',
       epic ? `${t('epic')} «${epic.title}»${group ? ` › ${group.code} ${group.title}` : ''}` : '',
       ...(ctx.badges?.(card) ?? []),
       card.blocked ? `${t('blocked_').toUpperCase()}: ${ctx.blocked?.(card.blocked) ?? card.blocked}` : '',
@@ -275,6 +306,7 @@
       `${name} · ${counts}`,
       ...recapGroups(recap, ctx).flatMap(({ title, items }) => ['', `${title}:`, ...items.map((x) => `- ${[`${x.id} ${x.title}`, x.sub, x.note].filter(Boolean).join(' · ')}`)]),
       ...(recap.changed.length ? ['', t('recapChanged', recap.changed.length)] : []),
+      ...(recap.due.length ? ['', `${t('recapDue')}:`, ...recap.due.map((c) => `- ${c.id} ${c.title} · ${dueLook(c.due, recap.today, ctx).text}`)] : []),
       ...(recap.blocked.length ? ['', `${t('recapBlocked')}:`, ...recap.blocked.map((c) => `- ${c.id} ${c.title} · ${ctx.blocked(c.blocked)}`)] : []),
     ].join('\n');
   }
@@ -435,7 +467,7 @@
     return { side, ring, bubble: { left: clamp(x, bubble.width, view.width), top: clamp(y, bubble.height, view.height) } };
   }
 
-  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, SWATCHES, inkFor, hexToHsl, hslToHex, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, showValue, describeChange, describeStep, recapGroups, recapText, reverse, undoneIds, reachable, missingFor, textBlocks, tickLine, unfence, placeBubble };
+  const api = { LOOSE, ARCHIVE, dayOf, daysFrom, mondayOf, dueLook, inView, summary, archiveList, SWATCHES, inkFor, hexToHsl, hslToHex, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, showValue, describeChange, describeStep, recapGroups, recapText, reverse, undoneIds, reachable, missingFor, textBlocks, tickLine, unfence, placeBubble };
   if (typeof module === 'object') module.exports = api;
   else globalThis.AtalayaLogic = api;
 })();

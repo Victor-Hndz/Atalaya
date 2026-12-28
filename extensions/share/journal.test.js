@@ -148,6 +148,16 @@ test('simple fields: two different values from the same base are a conflict; the
   ]);
 });
 
+test('a due date: two days at once are a conflict, one put while another field changes is not, and what is no day never gets in', () => {
+  const ana = entry(hlc(10), 'ana', [set('due', '2027-01-14')]);
+  const both = t1Of([base(), ana, entry(hlc(20, 'luis-pc'), 'luis', [set('due', '2027-01-15')])]);
+  assert.deepEqual([both.due, Object.keys(both.conflicts)], ['2027-01-15', ['due']]);
+  const one = t1Of([base(), ana, entry(hlc(20, 'luis-pc'), 'luis', [set('estimateH', 5)])]);
+  assert.deepEqual([one.due, one.estimateH, one.conflicts], ['2027-01-14', 5, {}]);
+  const read = (due) => t1Of([base(), entry(hlc(5), 'ana', [set('due', '2027-01-01')]), entry(hlc(10), 'ana', [set('due', due, hlc(5))])]).due;
+  assert.deepEqual(['2027-01-14', '', 'mañana', '2027-02-30', '2027-1-4', 5, null, ['2027-01-14']].map(read), ['2027-01-14', '', ...Array(6).fill('2027-01-01')]);
+});
+
 test('lists: adds and removes from both sides never clash', () => {
   const ana = entry(hlc(10), 'ana', [{ op: 'add', kind: 'card', id: 'T-1', field: 'tags', value: 'a', born: hlc(0) }, { op: 'add', kind: 'card', id: 'T-1', field: 'owners', value: 'luis', born: hlc(0) }]);
   const luis = entry(hlc(10, 'luis-pc'), 'luis', [{ op: 'add', kind: 'card', id: 'T-1', field: 'tags', value: 'b', born: hlc(0) }, { op: 'remove', kind: 'card', id: 'T-1', field: 'owners', value: 'ana', born: hlc(0) }]);

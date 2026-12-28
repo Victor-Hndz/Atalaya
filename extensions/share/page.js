@@ -51,7 +51,7 @@
       empty: '(vacío)', resolved: 'Conflicto resuelto', deletedTitle: 'Recuperada tras borrarse',
       deletedHelp: '{0} la borró ({1}), pero se editó después sin saberlo y ha vuelto.', keep: 'Mantenerla', remove: 'Borrarla', removed: 'Tarjeta borrada',
       fields: {
-        title: 'título', description: 'descripción', column: 'columna', priority: 'prioridad', type: 'tipo', size: 'talla', estimateH: 'estimación',
+        title: 'título', description: 'descripción', column: 'columna', priority: 'prioridad', type: 'tipo', size: 'talla', estimateH: 'estimación', due: 'fecha de entrega',
         epic: 'épica', group: 'grupo', parent: 'subtarea de', blocked: 'bloqueada', paused: 'en pausa', archived: 'archivada',
       },
       values: { high: 'Alta', medium: 'Media', low: 'Baja', true: 'sí', false: 'no' },
@@ -103,7 +103,7 @@
       empty: '(empty)', resolved: 'Conflict resolved', deletedTitle: 'Back after being deleted',
       deletedHelp: '{0} deleted it ({1}), but it was edited afterwards without knowing and came back.', keep: 'Keep it', remove: 'Delete it', removed: 'Card deleted',
       fields: {
-        title: 'title', description: 'description', column: 'column', priority: 'priority', type: 'type', size: 'size', estimateH: 'estimate',
+        title: 'title', description: 'description', column: 'column', priority: 'priority', type: 'type', size: 'size', estimateH: 'estimate', due: 'due date',
         epic: 'epic', group: 'group', parent: 'subtask of', blocked: 'blocked', paused: 'paused', archived: 'archived',
       },
       values: { high: 'High', medium: 'Medium', low: 'Low', true: 'yes', false: 'no' },

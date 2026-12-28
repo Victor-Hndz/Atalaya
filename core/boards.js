@@ -10,7 +10,7 @@
     MODES, CARD_DEFAULTS, EPIC_DEFAULTS, SYSTEM_LANG, startTexts, httpError, newBoard, upgrade, syncCards, syncEpics,
     SETTING_TYPES, fieldDefaults, cleanColor, cleanCard, checkCard, cleanColumn, cleanEpic, cleanCatalogs, cleanRename,
     cardsToRename, setInCards, checkVersion, stamped, cardsToMove, moveIntoEpic, endOrder, stateOf, setState, sameState,
-    undoSteps, statesBefore, dayOf, recap, touch, renumber, slug, toMarkdown, parseImport, mergeImport, applyImport, dependencyWarnings,
+    undoSteps, statesBefore, dayOf, checkDay, recap, touch, renumber, slug, toMarkdown, parseImport, mergeImport, applyImport, dependencyWarnings,
   } = typeof module === 'object' ? require('./rules.js') : /** @type {any} */ (globalThis).AtalayaRules;
 
   /**
@@ -410,7 +410,7 @@
         case 'boards/:/recap': {
           const board = getBoard(ids[0]);
           const [from, to] = ['from', 'to'].map((name) => query.get(name) ?? '');
-          for (const day of [from, to]) if (day && !(/^\d{4}-\d{2}-\d{2}$/.test(day) && dayOf(`${day}T12:00:00`) === day)) throw httpError(`invalid date (${day}), use YYYY-MM-DD`);
+          for (const day of [from, to]) if (day) checkDay(day);
           if (from && to && from > to) throw httpError(`the period ends before it starts: ${from}, ${to}`);
           const found = recap(board, store.history(board.id), { from, to, today: dayOf(now()) });
           /** @type {Record<string, any>} */

@@ -155,7 +155,11 @@ test('a card is blocked with a reason, found by it and unblocked', async () => {
   assert.deepEqual((await call('search_cards', { board: boardId, blocked: true })).data.cards, []);
   assert.ok((await call('search_cards', { board: boardId, blocked: false })).data.cards.every((c) => !('blocked' in c)));
   const now = (await call('get_card', { board: boardId, card: card.id })).data.card;
-  await call('update_card', { board: boardId, card: card.id, version: now.version, paused: 'después de la beta' });
+  const dated = (await call('update_card', { board: boardId, card: card.id, version: now.version, due: '2027-01-14' })).data.card;
+  const due = async (day) => (await call('search_cards', { board: boardId, dueBy: day })).data.cards.map((c) => [c.id, c.due]);
+  assert.deepEqual([await due('2027-01-13'), await due('2027-01-14')], [[], [[card.id, '2027-01-14']]]);
+  assert.match((await call('search_cards', { board: boardId, dueBy: 'enero' })).text, /invalid date \(enero\)/);
+  await call('update_card', { board: boardId, card: card.id, version: dated.version, paused: 'después de la beta' });
   assert.deepEqual((await call('search_cards', { board: boardId, paused: true })).data.cards.map((c) => [c.id, c.paused]), [[card.id, 'después de la beta']]);
   assert.ok((await call('search_cards', { board: boardId, paused: false })).data.cards.every((c) => c.id !== card.id && !('paused' in c)));
 });
