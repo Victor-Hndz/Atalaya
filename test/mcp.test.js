@@ -155,9 +155,28 @@ test('a card is blocked with a reason, found by it and unblocked', async () => {
   assert.deepEqual((await call('search_cards', { board: boardId, blocked: true })).data.cards, []);
   assert.ok((await call('search_cards', { board: boardId, blocked: false })).data.cards.every((c) => !('blocked' in c)));
   const now = (await call('get_card', { board: boardId, card: card.id })).data.card;
-  await call('update_card', { board: boardId, card: card.id, version: now.version, paused: 'después de la beta' });
+  const dated = (await call('update_card', { board: boardId, card: card.id, version: now.version, due: '2027-01-14' })).data.card;
+  const due = async (day) => (await call('search_cards', { board: boardId, dueBy: day })).data.cards.map((c) => [c.id, c.due]);
+  assert.deepEqual([await due('2027-01-13'), await due('2027-01-14')], [[], [[card.id, '2027-01-14']]]);
+  assert.match((await call('search_cards', { board: boardId, dueBy: 'enero' })).text, /invalid date \(enero\)/);
+  await call('update_card', { board: boardId, card: card.id, version: dated.version, paused: 'después de la beta' });
   assert.deepEqual((await call('search_cards', { board: boardId, paused: true })).data.cards.map((c) => [c.id, c.paused]), [[card.id, 'después de la beta']]);
   assert.ok((await call('search_cards', { board: boardId, paused: false })).data.cards.every((c) => c.id !== card.id && !('paused' in c)));
+});
+
+test('a column gets a limit, and moving a card over it says so', async () => {
+  const doing = async () => (await call('get_board', { board: boardId })).data.board.columns.find((c) => c.role === 'doing');
+  const before = await doing();
+  await call('save_column', { board: boardId, column: before.id, version: before.version, limit: 1 });
+  assert.equal((await doing()).limit, 1);
+  const cards = [];
+  for (const title of ['Una', 'Otra']) cards.push((await call('create_card', { board: boardId, title })).data.card);
+  const move = async ({ id, version }) => (await call('move_card', { board: boardId, card: id, version, column: before.id })).data.warnings;
+  const [first, second] = [await move(cards[0]), await move(cards[1])];
+  assert.match(second.join(), new RegExp(`^column ".+" has ${before.cardCount + 2} cards, over its limit of 1$`));
+  assert.equal(first.length, before.cardCount ? 1 : 0);
+  await call('save_column', { board: boardId, column: before.id, version: (await doing()).version, limit: 0 });
+  assert.ok(!('limit' in await doing()));
 });
 
 test('an argument the tool does not know is refused instead of being lost', async () => {

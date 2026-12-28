@@ -46,6 +46,7 @@ scope: board
   - type: tarea
   - size: M
   - estimateH: 8
+  - due: 2027-01-14
   - epic: E-1
   - group: FORM
   - dependsOn: T-6
@@ -82,6 +83,7 @@ scope: board
 - **Description:** after the fields and a blank line, lines indented two spaces. Epics also accept unindented text, but it cannot contain lines that start with `#`, `##` or `###`.
 - **A comma inside a name** (a type `Diseño, web`) is written `\,`, and a backslash `\\`. In the code of a group, a space is `\ `. A line break in a title or a reason is written as a space.
 - **Lists** are comma separated (`tags`, `dependsOn`, `owners`, catalog `types` and `validations`). `owners`: the first one is the main owner; a new card without an `owners` line gets the importing user as its only owner (and as creator if there is no `creator`), and an empty `- owners:` line keeps it without owners (the export writes it). `validations`: `[x] Name` done, `[ ] Name` pending; a new card without that line gets those of the catalog, pending, and an empty one keeps it without any.
+- **`due`:** the day the card has to be done by, `YYYY-MM-DD`; empty means none.
 - **`blocked`:** the reason the card is blocked; empty or missing means not blocked. **`paused`:** the same, for a card that was left for now.
 - **Extension fields:** the text, list and number fields of the board's active extensions that are not `readOnly` (for example `project`, `branch`, `prs`) are written and read like core fields. Fields of extensions the board does not have are ignored on import.
 - **Not in Markdown:** extension fields of type `object` or `json`, `readOnly` fields (for example the column steps of `hours`), each extension's board data (`ext`: workday, linked PRs…), the active extensions and the package. For an exact copy use the JSON export: it has all of that, and importing it gives the same board.
@@ -89,7 +91,7 @@ scope: board
 - **Card line:** `- [ ] T-12 Title`. The id is `T-` and up to 8 digits, and it is optional: a card without id is new and gets the next free id. The checkbox is informative only (`[x]` when the column has the `done` role); the column is the `###` heading the card is under, or its `column` line under `## Loose`.
 - **Card order:** the order of the lines inside a column. Cards that keep their current relative order keep their position. The place of the loose cards between those of an epic is not in the file: on the same board they stay where they were, and on a new one they go after.
 - **Epic heading:** `### E-3 Title`; without id it matches an epic with the same title or creates a new one. `completed` is computed by the server and ignored on import; `archived` is `yes` or `no`. Each `group:` line is `CODE Title`.
-- **Column heading:** `### Name`, with `- id:` to match an existing column; without id it matches a column with the same name or creates one. `role` must be unique in the board.
+- **Column heading:** `### Name`, with `- id:` to match an existing column; without id it matches a column with the same name or creates one. `role` must be unique in the board. `- limit: 3` is how many cards it should hold; `- limit: 0` takes the limit away.
 - **People:** `- id: Name #rrggbb`. Only people missing from the board are added.
 
 ## Merge semantics

@@ -17,6 +17,8 @@
  * @typedef {{ start: number, end: number, lines: string[] }} Hunk
  * @typedef {{ columns?: Column[], catalogs?: Catalogs, epics: Epic[], cards: Card[] }} Parts
  */
+const { isDay } = require('../../core/rules.js');
+
 const FORMAT = 1;
 // Lo que cada servidor pone en sus escrituras y no se comparte (conflicts lo calcula la reproducción).
 const LOCAL_FIELDS = ['id', 'version', 'updatedAt', 'updatedBy', 'conflicts'];
@@ -399,7 +401,7 @@ const color = (x) => x === '' || (string(x) && COLOR.test(x));
 const CARD_VALUES = {
   title: filled, description: string, column: filled, epic: string, group: string, parent: string, type: string, size: string, blocked: string, paused: string,
   creator: string, createdAt: string, doneAt: string, tags: strings, dependsOn: strings, owners: strings, archived: flag, estimateH: positive, order: Number.isFinite,
-  priority: (x) => ['high', 'medium', 'low'].includes(x),
+  priority: (x) => ['high', 'medium', 'low'].includes(x), due: (x) => x === '' || (string(x) && isDay(x)),
   validations: (x) => Array.isArray(x) && x.every((v) => isObject(v) && string(v.name) && flag(v.ok)),
 };
 /** @type {Record<string, (x: any) => boolean>} */
@@ -421,7 +423,7 @@ function fits({ op, kind, field, value }) {
 }
 /** @type {(list: unknown) => Column[]} */
 const cleanColumns = (list) => once((Array.isArray(list) ? list : []).filter((c) => isObject(c) && string(c.id) && /^[\w-]+$/.test(c.id) && string(c.name) && c.name), 'id')
-  .map((c) => ({ ...c, role: string(c.role) && /^[a-z][a-z0-9-]*$/.test(c.role) ? c.role : '', color: color(c.color) ? c.color : '' }));
+  .map(({ limit, ...c }) => ({ ...c, role: string(c.role) && /^[a-z][a-z0-9-]*$/.test(c.role) ? c.role : '', color: color(c.color) ? c.color : '', ...(Number.isInteger(limit) && limit > 0 && { limit }) }));
 /** @type {(catalogs: Record<string, any>) => Catalogs} */
 const cleanCatalogs = ({ types, sizes, validations, ...rest }) => ({
   ...rest, types: strings(types) ? [...new Set(types)] : [], validations: strings(validations) ? [...new Set(validations)] : [],

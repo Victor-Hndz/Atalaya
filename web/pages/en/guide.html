@@ -21,11 +21,13 @@
 <h2 id="boards">Boards and columns</h2>
 <p>Have one board per project, or a single one for everything. You switch between them at the top left, and <strong>New board</strong> creates another.</p>
 <p>Each column is a stage of the work. Double-click its name to change it; use <strong>+</strong> to add one. A column also has a <strong>role</strong>, which says what it means whatever you call it: "to do", "doing", "done"… Extensions use the role to know where to move a card.</p>
+<p>To avoid starting more than you finish, give a column a <strong>card limit</strong> in its options, <strong>⋯</strong>. If it goes over, its heading says so ("3 of 2"), but it never stops you.</p>
 <h2 id="cards">Cards</h2>
 <p>A card is a task. Create it with <strong>New card</strong> or the <kbd>N</kbd> key; a title is enough. Everything else is optional:</p>
 <ul>
 <li><strong>Priority, type and size.</strong> You define the types and sizes in <strong>Catalogs</strong>; if you rename one, its cards change with it.</li>
 <li><strong>Owners and tags</strong>, to filter later.</li>
+<li><strong>Due date</strong>: a day, with no time. The card says when it is due, or how long ago it was.</li>
 <li><strong>Depends on</strong>: search for another card and choose it. You will see which ones are still pending.</li>
 <li><strong>Blocked</strong>, with the reason: you cannot go on.</li>
 <li><strong>Paused</strong>, with the reason: you leave it for now. It stays in its column, and the pause goes away on its own when you finish it.</li>
@@ -36,11 +38,11 @@
 <h2 id="epics">Epics</h2>
 <p>An epic groups the cards of a big goal and shows how far you are. Inside, you can split the cards into groups. When all of them are done, the epic is completed and archived on its own.</p>
 <h2 id="find">Search and choose the view</h2>
-<p>The <kbd>/</kbd> key takes you to the search box. Next to it you can filter by type, priority, tag or person, and see only the blocked ones, only the paused ones or all but those. In <strong>View</strong> you choose how cards are grouped, whether they take a single line and whether to hide empty columns or what is done.</p>
+<p>The <kbd>/</kbd> key takes you to the search box. Next to it you can filter by type, priority, tag or person, and see only the blocked ones, only the paused ones or all but those. If any has a due date, also the overdue ones, the ones due this week or the ones with no date. In <strong>View</strong> you choose how cards are grouped, whether they take a single line and whether to hide empty columns or what is done.</p>
 <h2 id="archive">Archive</h2>
 <p>Loose cards, the ones that belong to no epic, are archived on their own a day after they are done. You can change how long in the board settings. They are all in <strong>Archive</strong>, and can be restored.</p>
 <h2 id="recap">What was done yesterday</h2>
-<p>The <strong>Yesterday</strong> button, at the top, or the <kbd>R</kbd> key: what was finished, what moved, from which column to which, and who did it. It shows the last day with changes, so on a Monday you get Friday. You can see today, the week or the days you choose, and copy it as text for your meeting.</p>
+<p>The <strong>Yesterday</strong> button, at the top, or the <kbd>R</kbd> key: what was finished, what moved, from which column to which, and who did it. It shows the last day with changes, so on a Monday you get Friday. Below, what is due today or overdue. You can see today, the week or the days you choose, and copy it as text for your meeting.</p>
 <h2 id="undo">Undo and history</h2>
 <p><kbd>Ctrl</kbd> <kbd>Z</kbd> undoes your last change and <kbd>Ctrl</kbd> <kbd>Y</kbd> redoes it. The button and the notice say which change it is, and the notice you see after moving or deleting something has its own <strong>Undo</strong> button. In <strong>History</strong> you see who changed what and when, including what your AI did.</p>
 <p>If someone deletes or breaks half a board, find the last good change in <strong>History</strong> and press <strong>Go back to this moment</strong>. You see first what comes back, what goes away and what changes, and you can undo it. On a shared board it goes back for everyone.</p>

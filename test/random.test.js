@@ -124,7 +124,7 @@ function randomHistory({ random, pick, many }) {
     const change = pick([
       { title: `t${step}` }, { column: pick(['todo', 'done']) }, { tags: [pick(['x', 'y']), pick(['u', 'v'])] }, { owners: [pick(['ana', 'luis', 'eva'])] }, { parent: pick(['', ...others]) }, { priority: pick(['high', 'low']) },
       { description: words() }, { epic: pick(['', 'E-1', 'E-2']), group: pick(['', 'A', 'B']) }, { validations: many(3, () => ({ name: pick(['v', 'w', 'z']), ok: random() < 0.5 })) }, { dependsOn: others.slice(0, Math.floor(random() * 3)) },
-      { type: pick(['', 'a', 'b']), size: pick(['', 'S']) }, { order: pick([1, 2, 2.5]) }, { estimateH: step },
+      { type: pick(['', 'a', 'b']), size: pick(['', 'S']) }, { order: pick([1, 2, 2.5]) }, { estimateH: step }, { due: pick(['', '2027-01-14', '2027-01-15']) },
     ]);
     write(who, J.diff('card', card.id, card, random() < 0.06 ? null : { ...card, ...change }));
   }
@@ -325,7 +325,7 @@ function randomBoard({ random, pick, many }) {
   const text = () => many(5, () => pick([line(), '', `  ${line()}`, '- color: #aabbcc'])).join('\n');
   const board = Rules.newBoard(line(), 'es');
   Object.assign(board.catalogs, { types: unique(3, name), validations: unique(3, name), sizes: unique(3, name).map((id) => ({ id, hours: pick([0, 1.5, 8, 1e6]) })) });
-  board.columns = ['todo', 'doing', 'done', 'c-1'].slice(0, 1 + Math.floor(random() * 4)).map((id, i) => ({ id, name: line(), role: ['todo', '', 'done', 'review'][i], color: pick(['', '#aabbcc']) }));
+  board.columns = ['todo', 'doing', 'done', 'c-1'].slice(0, 1 + Math.floor(random() * 4)).map((id, i) => ({ id, name: line(), role: ['todo', '', 'done', 'review'][i], color: pick(['', '#aabbcc']), ...(random() < 0.3 && { limit: 2 }) }));
   board.people = { ana: { name: 'Ana B', color: '#112233' }, luis: { name: line(), color: '#888888' } };
   for (const n of [1, 2, 3]) board.epics.push({ ...structuredClone(Rules.EPIC_DEFAULTS), id: `E-${n}`, version: 1, ...Rules.cleanEpic({ title: line(), description: text(), color: pick(['', '#123456']), groups: unique(2, name).map((code) => ({ code, title: line() })) }) });
   for (let n = 1; n <= 8; n++) {
@@ -334,7 +334,7 @@ function randomBoard({ random, pick, many }) {
       ...structuredClone(Rules.CARD_DEFAULTS), id: `T-${n}`, version: 1, createdAt: '2026-12-28T00:00:00.000Z', updatedAt: '', updatedBy: '', column: pick(board.columns).id, order: n, creator: 'ana',
       ...Rules.cleanCard({
         title: line(), description: text(), epic: epic?.id ?? '', group: pick(['', ...(epic?.groups ?? []).map((g) => g.code)]), priority: pick(['high', 'medium', 'low']), tags: unique(2, name), owners: unique(2, () => pick(['ana', 'luis'])),
-        type: pick(['', ...board.catalogs.types]), size: pick(['', ...board.catalogs.sizes.map((s) => s.id)]), estimateH: pick([0, 0.5, 3]), validations: unique(2, name).map((v) => ({ name: v, ok: random() < 0.5 })), blocked: pick(['', line()]), paused: pick(['', line()]),
+        type: pick(['', ...board.catalogs.types]), size: pick(['', ...board.catalogs.sizes.map((s) => s.id)]), estimateH: pick([0, 0.5, 3]), due: pick(['', '2027-01-14']), validations: unique(2, name).map((v) => ({ name: v, ok: random() < 0.5 })), blocked: pick(['', line()]), paused: pick(['', line()]),
         parent: n > 1 && random() < 0.3 ? `T-${n - 1}` : '', dependsOn: n > 2 && random() < 0.3 ? ['T-1'] : [], archived: random() < 0.2, project: pick(['', line()]), prs: unique(2, name), points: pick([0, 2.5]),
       }, SPECS.card),
     });

@@ -5,7 +5,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { createServer, saveBoard } = require('../core/server.js');
-const { yesterdayOf } = require('./examples/yesterday.js');
+const { withDates, yesterdayOf } = require('./examples/yesterday.js');
 
 /** @param {string} lang */
 const readExamples = (lang) => JSON.parse(fs.readFileSync(path.join(__dirname, 'examples', lang === 'es' ? 'demo.json' : 'demo.en.json'), 'utf8'));
@@ -17,7 +17,7 @@ const demoUser = (lang) => ({ id: 'demo', name: lang === 'es' ? 'Demo Usuaria' :
 /** @param {string} dataDir @param {{ user: object, packages?: string[], boards?: any[], history?: (board: any) => any[], prefs: object }} data */
 function fillData(dataDir, { user, packages = [], boards = [], history = yesterdayOf, prefs }) {
   fs.mkdirSync(dataDir, { recursive: true });
-  for (const board of boards) {
+  for (const board of boards.map((x) => withDates(x))) {
     saveBoard(dataDir, board);
     const entries = history(board);
     if (entries.length) fs.writeFileSync(path.join(dataDir, 'boards', `${board.id}.history.jsonl`), entries.map((e) => `${JSON.stringify(e)}\n`).join(''));

@@ -111,6 +111,16 @@ test('the filters combine text (also extension fields), type, priority, tag, own
   assert.ok(!logic.cardMatches(c, { ext: { branch: 'main' } }, { ...ctx, extFilters }));
 });
 
+test('a column with a limit counts all its cards, whatever the filters show, and says how many are over', () => {
+  const column = { id: 'doing', limit: 2 };
+  const [open, archived] = [{ id: 'E-1' }, { id: 'E-2', archived: true }];
+  const inside = [card({ paused: 'luego' }), card({ epic: 'E-1' }), card({ blocked: 'x' }), card({ archived: true }), card({ epic: 'E-2' })].map((c) => ({ ...c, column: 'doing' }));
+  assert.deepEqual(logic.columnLoad({ epics: [open, archived], cards: [...inside, card()] }, column), { count: 3, over: 1 });
+  assert.deepEqual(logic.columnLoad({ epics: [], cards: inside.slice(0, 2) }, column), { count: 2, over: 0 });
+  const after = [{ id: 'a', name: 'A' }, { ...column, name: 'En curso' }];
+  assert.equal(logic.describeChange({ kind: 'columns', before: [after[0], { id: 'doing', name: 'En curso' }], after }, { t }), 'columns: A, En curso → A, En curso (2)');
+});
+
 test('columns fill the width with a minimum and empty ones become a narrow strip, or hide', () => {
   const counts = { todo: 2, doing: 0, done: 1 };
   const all = logic.columnTracks(board.columns, counts, false);
@@ -328,6 +338,24 @@ test('what only looks like a mark stays as it was written', () => {
   // An address ends where it ends, not in the full stop or the bracket behind it.
   const links = (text) => logic.textBlocks(text)[0].parts.filter((x) => x.href).map((x) => x.href);
   assert.deepEqual(links('(https://a.com/b_(c)). «https://d.com/?e=1»… http://f.com, sin [cerrar](https://x.com'), ['https://a.com/b_(c)', 'https://d.com/?e=1', 'http://f.com', 'https://x.com']);
+});
+
+test('a due date is said in words: how long ago it was, today, tomorrow or the day', () => {
+  const words = { due_: ['vence {0}', 'due {0}'], dueOn: ['vence el {0}', 'due {0}'], dueWas: ['venció {0}', 'was due {0}'] };
+  const say = (due, i = 0) => logic.dueLook(due, '2026-12-28', { lang: ['es', 'en'][i], t: (key, x) => words[key][i].replace('{0}', x) });
+  assert.deepEqual(['2026-12-25', '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-31', '2027-01-14'].map((day) => say(day).text), ['venció hace 3 días', 'venció ayer', 'vence hoy', 'vence mañana', 'vence el 31 dic', 'vence el 14 ene 2027']);
+  assert.deepEqual(['2026-12-25', '2026-12-28', '2026-12-31', '2027-01-14'].map((day) => say(day, 1).text), ['was due 3 days ago', 'due today', 'due Dec 31', 'due Jan 14, 2027']);
+  assert.deepEqual(['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-31'].map((day) => say(day).tone), ['t5', 't3', 't3', '']);
+  assert.deepEqual(say('14 enero'), { text: '14 enero', tone: '' }, 'what an extension left there does not break the board');
+});
+
+test('cards are filtered by their date: overdue, this week, from Monday to Sunday, or with none', () => {
+  // 2026-12-30 is a Wednesday.
+  const cards = [['T-1', '2026-12-27'], ['T-2', '2026-12-28'], ['T-3', '2027-01-03'], ['T-4', '2027-01-04'], ['T-5', ''], ['T-6', '2026-12-28', 'done']].map(([id, due, column = 'todo']) => card({ id, due, column }));
+  const shown = (due) => cards.filter((x) => logic.cardMatches(x, { due }, { ...ctx, today: '2026-12-30' })).map((x) => x.id);
+  assert.deepEqual([shown('overdue'), shown('week'), shown('none'), shown('').length], [['T-1', 'T-2'], ['T-2', 'T-3', 'T-6'], ['T-5'], 6]);
+  assert.equal(logic.countFilters({ due: 'week' }), 1);
+  assert.match(logic.shortText(cards[0], { board: { columns: [], epics: [] }, t: (key) => ({ due: 'Fecha de entrega' })[key] ?? key }), /Fecha de entrega: 2026-12-27/);
 });
 
 test('ticking a box changes only that box', () => {

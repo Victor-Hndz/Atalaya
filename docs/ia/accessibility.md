@@ -37,7 +37,7 @@ Checked by hand, with keyboard and mouse. Keep it when you change the page:
 - **Messages are read aloud (4.1.3)**: `say()` writes in one live region and moves it into the open dialog, since the rest of the page is inert. `toast()` already calls it. What is said just before a dialog closes is said again outside it, and every form of `onSave` says at least "Saved".
 - **Single-key shortcuts can be turned off (2.1.4)** in "Keyboard shortcuts" (`prefs.keysOff`). A new one, also from an extension, goes after that check.
 - **Escape hides the buttons that appear over a card (1.4.13).**
-- **No information by colour alone (1.4.1)**: priority has a symbol, the epic is written in its lane and in the card, and swatches have names.
+- **No information by colour alone (1.4.1)**: priority has a symbol, a due date is said in words, the epic is written in its lane and in the card, and swatches have names.
 - **Chosen colours stay readable.** As text, their lightness is limited with `--ink-min` and `--ink-max`; as a background, `inkFor` picks black or white, whichever reads better. A colour added to `SWATCHES` (`logic.js`) needs its name in both `swatchNames`.
 - **A colour of one's own is chosen with three native sliders or its code**, never by dragging over a plane.
 - **Muted, not transparent.** To dim something use `--muted`; `opacity` lowers the contrast below the minimum. Borders of fields use `--field`.

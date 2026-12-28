@@ -9,12 +9,12 @@
   const PRIORITIES = ['high', 'medium', 'low'];
   const COLOR = /^#[0-9a-f]{6}$/i;
   const ROLE = /^[a-z][a-z0-9-]*$/;
-  const CARD_TEXTS = ['title', 'description', 'column', 'epic', 'group', 'parent', 'type', 'size', 'blocked', 'paused'];
+  const CARD_TEXTS = ['title', 'description', 'column', 'epic', 'group', 'parent', 'type', 'size', 'due', 'blocked', 'paused'];
   // owners: el primero es el principal.
   const CARD_LISTS = ['tags', 'dependsOn', 'owners'];
   const CARD_DEFAULTS = {
     title: '', description: '', column: '', order: 0, epic: '', group: '', parent: '', priority: 'medium',
-    tags: [], dependsOn: [], type: '', size: '', estimateH: 0, validations: [], blocked: '', paused: '', creator: '', owners: [], archived: false, doneAt: '',
+    tags: [], dependsOn: [], type: '', size: '', estimateH: 0, due: '', validations: [], blocked: '', paused: '', creator: '', owners: [], archived: false, doneAt: '',
   };
   // Horas que una tarjeta suelta pasa en la columna done antes de archivarse sola (0: al llegar).
   const ARCHIVE_AFTER_H = 24;
@@ -213,6 +213,7 @@
     }
     // doneAt lo pone el servidor; solo una copia exacta (JSON) trae el suyo.
     if (exact && typeof data.doneAt === 'string') clean.doneAt = data.doneAt;
+    if (clean.due) checkDay(clean.due);
     requireText(clean, 'title');
     return clean;
   }
@@ -249,8 +250,19 @@
       if (clean.role && !ROLE.test(clean.role)) throw httpError(`invalid role: ${clean.role} (lowercase letters, digits and dashes)`);
     }
     if (data.color !== undefined) clean.color = cleanColor(data.color);
+    if (data.limit !== undefined) {
+      clean.limit = Number(data.limit ?? 0);
+      if (!Number.isInteger(clean.limit) || clean.limit < 0) throw httpError('limit must be a whole number ≥ 0');
+    }
     requireText(clean, 'name');
     return clean;
+  }
+
+  // La columna con lo que cambia. Sin límite (0) no lleva el campo, como las de antes de que lo hubiera.
+  /** @param {Column} column @param {Partial<Column>} clean @returns {Column} */
+  function columnWith(column, clean) {
+    const { limit, ...rest } = { ...column, ...clean };
+    return limit ? { ...rest, limit } : rest;
   }
 
   /** @param {Record<string, any>} data @param {FieldSpecs} [specs] */
@@ -428,6 +440,21 @@
     return Number.isNaN(+d) ? '' : [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
   }
 
+  // Si es un día suelto (AAAA-MM-DD) que existe, sin hora ni zona: con ellas, en otro país sería el de antes. Se mira igual en todos los equipos.
+  /** @param {string} day */
+  const isDay = (day) => /^\d{4}-\d{2}-\d{2}$/.test(day) && new Date(Date.parse(`${day}T00:00Z`) || 0).toISOString().startsWith(day);
+  /** @param {string} day */
+  function checkDay(day) {
+    if (!isDay(day)) throw httpError(`invalid date (${day}), use YYYY-MM-DD`);
+  }
+
+  // Las tarjetas a la vista: ni archivadas ni de una épica archivada.
+  /** @param {Board} board */
+  function shownCards(board) {
+    const archived = new Set(board.epics.filter((e) => e.archived).map((e) => e.id));
+    return board.cards.filter((c) => !c.archived && !archived.has(c.epic));
+  }
+
   // Lo que se hizo entre dos días (incluidos), sacado del historial; sin fechas, en el último día con cambios antes de hoy. De cada
   // tarjeta, solo dónde empezó y dónde acabó. No cuenta lo deshecho ni lo que se archiva solo. Lo que llegó de otro equipo (foreign)
   // es del día en que se hizo y de quien lo hizo, no de cuando llegó.
@@ -482,14 +509,15 @@
     }
     // Lo terminado, delante; después, lo que está más cerca de acabar; al final, lo borrado.
     cards.sort((a, b) => Number(Boolean(b.finished)) - Number(Boolean(a.finished)) || b.place - a.place);
-    const archived = new Set(board.epics.filter((e) => e.archived).map((e) => e.id));
+    const shown = shownCards(board);
     return {
       from: start, to: end, today,
       finished: cards.filter((c) => c.finished).length,
       moved: cards.filter((c) => !c.finished && !c.created && c.to).length,
       created: cards.filter((c) => c.created).length,
       cards: cards.map(({ place: _, ...c }) => c), changed,
-      blocked: board.cards.filter((c) => c.blocked && !c.archived && !archived.has(c.epic)).map(({ id, title, blocked }) => ({ id, title, blocked })),
+      due: shown.filter((c) => c.due && c.due <= today && !done.has(c.column)).sort((a, b) => (a.due < b.due ? -1 : 1)).map(({ id, title, due }) => ({ id, title, due })),
+      blocked: shown.filter((c) => c.blocked).map(({ id, title, blocked }) => ({ id, title, blocked })),
     };
   }
 
@@ -511,7 +539,7 @@
   }
 
   // Exportar e importar. El formato Markdown está descrito en docs/ia/markdown-format.md.
-  const MD_CARD_FIELDS = ['priority', 'type', 'size', 'estimateH', 'epic', 'group', 'parent', 'dependsOn', 'tags', 'owners', 'creator', 'validations', 'blocked', 'paused', 'archived'];
+  const MD_CARD_FIELDS = ['priority', 'type', 'size', 'estimateH', 'due', 'epic', 'group', 'parent', 'dependsOn', 'tags', 'owners', 'creator', 'validations', 'blocked', 'paused', 'archived'];
   // De las extensiones activas solo van al Markdown los campos de texto, lista y número que no son readOnly.
   const MD_EXT_TYPES = ['text', 'list', 'number'];
 
@@ -602,7 +630,7 @@
       '## Epics', '', ...epics.flatMap(epicToMarkdown),
       '## Columns', '',
       ...board.columns.flatMap((col) => [
-        `### ${oneLine(col.name)}`, `- id: ${col.id}`, ...(col.role ? [`- role: ${col.role}`] : []), ...(col.color ? [`- color: ${col.color}`] : []), '',
+        `### ${oneLine(col.name)}`, `- id: ${col.id}`, ...(col.role ? [`- role: ${col.role}`] : []), ...(col.color ? [`- color: ${col.color}`] : []), ...(col.limit ? [`- limit: ${col.limit}`] : []), '',
         ...cards.filter((c) => c.column === col.id && c.epic).sort((a, b) => a.order - b.order).flatMap((c) => cardToMarkdown(board, c, specs)),
       ]),
       ...(loose.length ? ['## Loose', '', ...loose.flatMap((c) => cardToMarkdown(board, c, specs))] : []),
@@ -696,7 +724,7 @@
         });
         model.epics.push({ id, title, color: f.color, archived: f.archived === undefined ? undefined : /^(yes|true)$/i.test(f.archived), groups, description });
       } else if (it.kind === 'column') {
-        model.columns.push((it.model = { id: f.id, name: it.heading, role: f.role, color: f.color }));
+        model.columns.push((it.model = { id: f.id, name: it.heading, role: f.role, color: f.color, limit: f.limit }));
       } else {
         const [, id, title] = /^(?:(T-\d+)\s+)?(.*)$/.exec(it.heading) ?? [];
         /** @type {Record<string, any>} */
@@ -776,7 +804,7 @@
       const mine = board.columns.find((c) => c.role && c.role === col.role) ?? board.columns.find((c) => c.name.toLowerCase() === name) ?? board.columns.find((c) => c.id === col.id);
       if (!mine) return used.has(col) || used.has(col.id);
       columns.set(col.id, mine.id);
-      Object.assign(col, mine);
+      Object.assign(col, { limit: 0 }, mine);
       return true;
     });
     if (Array.isArray(model.catalogs?.sizes)) model.catalogs.sizes = model.catalogs.sizes.filter((/** @type {any} */ s) => !board.catalogs.sizes.some((x) => x.id === String(s?.id ?? '').trim()));
@@ -841,14 +869,15 @@
 
     for (const col of model.columns) {
       try {
-        const clean = cleanColumn(col);
+        // En una copia exacta, una columna sin límite dice que no lo tenía.
+        const clean = cleanColumn(model.exact ? { limit: 0, ...col } : col);
         const id = col.id ? String(col.id) : '';
         if (id && !/^[\w-]+$/.test(id)) throw httpError(`invalid column id: ${id}`);
         const old = next.columns.find((c) => (id ? c.id === id : c.name.toLowerCase() === clean.name?.toLowerCase()));
         if (!old && !clean.name) throw httpError('name is required');
-        const column = { ...(old ?? { id: id || crypto.randomUUID().slice(0, 8), name: '', role: '', color: '' }), ...clean };
+        const column = columnWith(old ?? { id: id || crypto.randomUUID().slice(0, 8), name: '', role: '', color: '' }, clean);
         if (column.role && next.columns.some((c) => c.role === column.role && c.id !== column.id)) throw httpError(`role already used by another column: ${column.role}`);
-        if (old) Object.assign(old, column);
+        if (old) next.columns[next.columns.indexOf(old)] = column;
         else next.columns.push(column);
         col.resolved = column.id;
         seen.add(`column ${column.id}`);
@@ -1012,21 +1041,26 @@
     for (const column of new Set(items.filter((x) => x.kind === 'card').map((x) => stateOf(board, 'card', x.id).column))) renumber(board, changes, column);
   }
 
-  // Aviso al llevar una tarjeta a la columna con rol doing o más allá mientras depende de tarjetas sin terminar.
+  // Avisos al llegar una tarjeta a su columna: que depende de otras sin terminar, si es la de rol doing o más allá, y que con ella
+  // la columna pasa de su límite.
   /** @param {Board} board @param {Card} card */
-  function dependencyWarnings(board, card) {
-    const doing = board.columns.findIndex((c) => c.role === 'doing');
-    if (board.columns.findIndex((c) => c.id === card.column) < doing) return [];
+  function arrivalWarnings(board, card) {
+    const place = board.columns.findIndex((c) => c.id === card.column);
     const done = new Set(board.columns.filter((c) => c.role === 'done').map((c) => c.id));
-    const open = card.dependsOn.filter((id) => !done.has(board.cards.find((c) => c.id === id)?.column ?? ''));
-    return open.length ? [`${card.id} depends on unfinished cards: ${open.join(', ')}`] : [];
+    const open = place < board.columns.findIndex((c) => c.role === 'doing') ? [] : card.dependsOn.filter((id) => !done.has(board.cards.find((c) => c.id === id)?.column ?? ''));
+    const { name, limit = 0 } = board.columns[place];
+    const inside = shownCards(board).filter((c) => c.column === card.column).length;
+    return [
+      ...(open.length ? [`${card.id} depends on unfinished cards: ${open.join(', ')}`] : []),
+      ...(limit && inside > limit ? [`column "${name}" has ${inside} cards, over its limit of ${limit}`] : []),
+    ];
   }
 
   const api = {
     META, MODES, CARD_DEFAULTS, FIELD_TYPES, EPIC_DEFAULTS, SYSTEM_LANG, startTexts, httpError, newBoard, upgrade, syncCards,
-    syncEpics, SETTING_TYPES, fieldDefaults, cleanColor, cleanCard, checkCard, cleanColumn, cleanEpic, cleanCatalogs,
+    syncEpics, SETTING_TYPES, fieldDefaults, cleanColor, cleanCard, checkCard, cleanColumn, columnWith, cleanEpic, cleanCatalogs,
     cleanRename, cardsToRename, setInCards, checkVersion, stamped, cardsToMove, moveIntoEpic, endOrder, stateOf, setState,
-    sameState, undoSteps, statesBefore, dayOf, recap, touch, renumber, slug, toMarkdown, parseImport, mergeImport, applyImport, dependencyWarnings,
+    sameState, undoSteps, statesBefore, dayOf, isDay, checkDay, recap, touch, renumber, slug, toMarkdown, parseImport, mergeImport, applyImport, arrivalWarnings,
   };
   if (typeof module === 'object') module.exports = api;
   else /** @type {any} */ (globalThis).AtalayaRules = api;

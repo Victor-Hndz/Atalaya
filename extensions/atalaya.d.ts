@@ -34,6 +34,8 @@ export interface Card {
   type: string;
   size: string;
   estimateH: number;
+  /** The day it has to be done by (`YYYY-MM-DD`), or ''. */
+  due: string;
   validations: Validation[];
   /** Why it is blocked; '' when it is not. */
   blocked: string;
@@ -64,7 +66,7 @@ export interface Epic {
   [field: string]: any;
 }
 
-export interface Column { id: string; name: string; /** Stable: look columns up by role, never by name or id. */ role: string; color: string }
+export interface Column { id: string; name: string; /** Stable: look columns up by role, never by name or id. */ role: string; color: string; /** The most cards it should hold; missing: no limit. It only warns. */ limit?: number }
 export interface Catalogs { types: string[]; sizes: { id: string; hours: number }[]; validations: string[] }
 export interface Person { name: string; color: string }
 export interface User extends Person { id: string }

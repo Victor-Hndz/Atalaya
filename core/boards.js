@@ -8,9 +8,9 @@
   /** @type {typeof import('./rules.js')} */
   const {
     MODES, CARD_DEFAULTS, EPIC_DEFAULTS, SYSTEM_LANG, startTexts, httpError, newBoard, upgrade, syncCards, syncEpics,
-    SETTING_TYPES, fieldDefaults, cleanColor, cleanCard, checkCard, cleanColumn, cleanEpic, cleanCatalogs, cleanRename,
+    SETTING_TYPES, fieldDefaults, cleanColor, cleanCard, checkCard, cleanColumn, columnWith, cleanEpic, cleanCatalogs, cleanRename,
     cardsToRename, setInCards, checkVersion, stamped, cardsToMove, moveIntoEpic, endOrder, stateOf, setState, sameState,
-    undoSteps, statesBefore, dayOf, recap, touch, renumber, slug, toMarkdown, parseImport, mergeImport, applyImport, dependencyWarnings,
+    undoSteps, statesBefore, dayOf, checkDay, recap, touch, renumber, slug, toMarkdown, parseImport, mergeImport, applyImport, arrivalWarnings,
   } = typeof module === 'object' ? require('./rules.js') : /** @type {any} */ (globalThis).AtalayaRules;
 
   /**
@@ -88,6 +88,10 @@
       return structuredClone(map);
     };
 
+    // Una columna tal como la trae un paquete, que lo ha escrito otra persona: su límite tiene que ser un número.
+    /** @param {Partial<Column>} column */
+    const seedColumn = (column) => columnWith({ id: crypto.randomUUID().slice(0, 8), name: '', role: '', color: '', ...column }, cleanColumn({ limit: column.limit }));
+
     // Lo que un paquete añade a un tablero que ya existe. Solo añade: lo que choca se queda como lo tiene el tablero (keep), y lo que
     // impide que funcione se dice antes (problems). next: las partes que cambian, [[kind, valor]…].
     /** @param {Board} board @param {Record<string, any>} manifest @returns {{ add: object[], keep: object[], problems: string[], next: [kind: any, value: any][] }} */
@@ -112,7 +116,7 @@
           continue;
         }
         const id = !column.id || after.columns.some((c) => c.id === column.id) ? crypto.randomUUID().slice(0, 8) : column.id;
-        after.columns.splice(at++, 0, { role: '', color: '', ...column, id });
+        after.columns.splice(at++, 0, seedColumn({ ...column, id }));
         add.push({ kind: 'column', name: column.name });
       }
       for (const list of /** @type {const} */ (['types', 'validations'])) {
@@ -410,7 +414,7 @@
         case 'boards/:/recap': {
           const board = getBoard(ids[0]);
           const [from, to] = ['from', 'to'].map((name) => query.get(name) ?? '');
-          for (const day of [from, to]) if (day && !(/^\d{4}-\d{2}-\d{2}$/.test(day) && dayOf(`${day}T12:00:00`) === day)) throw httpError(`invalid date (${day}), use YYYY-MM-DD`);
+          for (const day of [from, to]) if (day) checkDay(day);
           if (from && to && from > to) throw httpError(`the period ends before it starts: ${from}, ${to}`);
           const found = recap(board, store.history(board.id), { from, to, today: dayOf(now()) });
           /** @type {Record<string, any>} */
@@ -496,7 +500,7 @@
           if (!pkg) throw httpError(`package not found: ${body.package}`);
           const seed = pkg.manifest.board ?? {};
           board.package = pkg.manifest.name;
-          if (seed.columns?.length) board.columns = seed.columns.map((/** @type {Partial<Column>} */ c) => ({ role: '', color: '', ...c }));
+          if (seed.columns?.length) board.columns = seed.columns.map((/** @type {Partial<Column>} */ c) => seedColumn(c));
           board.catalogs = { ...board.catalogs, ...structuredClone(seed.catalogs ?? {}) };
           board.ext = structuredClone(seed.ext ?? {});
           board.extensions = checkExtensions(board, pkg.manifest.extensions ?? {});
@@ -561,7 +565,7 @@
           if (ids[1] && !old) throw httpError(`column not found: ${ids[1]}`, 404);
           if (old) checkVersion('column', stamped(old), body.version);
           if (!old && !clean.name) throw httpError('name is required');
-          const column = { ...(old ?? { id: crypto.randomUUID().slice(0, 8), name: '', role: '', color: '' }), ...clean };
+          const column = columnWith(old ?? { id: crypto.randomUUID().slice(0, 8), name: '', role: '', color: '' }, clean);
           if (column.role && board.columns.some((c) => c.role === column.role && c.id !== column.id)) throw httpError(`role already used by another column: ${column.role}`);
           touch(board, changes, 'columns');
           // Reordenar es dar otra posición (index) a la columna.
@@ -653,7 +657,7 @@
         case 'POST boards/:/cards': {
           const card = createCard(board, changes, body);
           commit(board, changes);
-          return [201, { card, warnings: dependencyWarnings(board, card) }];
+          return [201, { card, warnings: arrivalWarnings(board, card) }];
         }
         case 'PATCH boards/:/cards/:': {
           const card = find(board, 'card', ids[1]);
@@ -669,7 +673,7 @@
           Object.assign(card, next);
           renumber(board, changes, card.column);
           commit(board, changes);
-          return [200, { card, warnings: moved ? dependencyWarnings(board, card) : [] }];
+          return [200, { card, warnings: moved ? arrivalWarnings(board, card) : [] }];
         }
         case 'DELETE boards/:/cards/:': {
           const card = find(board, 'card', ids[1]);

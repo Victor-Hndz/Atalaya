@@ -6,7 +6,7 @@
     "next": { "T": 12, "E": 4 },
     "columns": [
       { "id": "todo", "name": "Pendiente", "role": "todo", "color": "#8a94a6" },
-      { "id": "doing", "name": "En curso", "role": "doing", "color": "#2f6fde" },
+      { "id": "doing", "name": "En curso", "role": "doing", "color": "#2f6fde", "limit": 2 },
       { "id": "review", "name": "En revisión", "role": "review", "color": "#d98a1c" },
       { "id": "done", "name": "Hecho", "role": "done", "color": "#2e9d5b" }
     ],

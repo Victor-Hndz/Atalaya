@@ -39,13 +39,13 @@ before(async () => {
   base = `http://127.0.0.1:${server.address().port}`;
   boardId = (await api('POST', '/api/boards', { title: 'Ida y vuelta', mode: 'shared', lang: 'es' })).body.board.id;
   const b = `/api/boards/${boardId}`;
-  await api('POST', `${b}/columns`, { name: 'En revisión', role: 'review', color: '#d98a1c', index: 2 });
+  await api('POST', `${b}/columns`, { name: 'En revisión', role: 'review', color: '#d98a1c', index: 2, limit: 3 });
   await api('PUT', `${b}/catalogs`, { types: ['feature', 'bug'], sizes: [{ id: 'S', hours: 2 }, { id: 'XL', hours: 40 }], validations: ['Tests', 'Docs'] });
   const e1 = (await api('POST', `${b}/epics`, { title: 'Alta', color: '#7c3aed', description: 'Primera línea\n\n- no es un campo: de verdad\n### tampoco un título', groups: [{ code: 'API', title: 'Servidor, rutas' }, { code: 'WEB', title: 'Página' }] })).body.epic.id;
   const e2 = (await api('POST', `${b}/epics`, { title: 'Aparcada' })).body.epic.id;
   const t1 = (await api('POST', `${b}/cards`, { title: 'Formulario', epic: e1, group: 'API', type: 'feature', size: 'XL', priority: 'high', tags: ['web', 'móvil'], owners: ['luis', 'ana'],
     description: 'Hacer el formulario.\n\n- priority: low\n  con sangría\n\nFin.' })).body.card.id;
-  const t2 = (await api('POST', `${b}/cards`, { title: 'Validar', parent: t1, dependsOn: [t1], estimateH: 1.5, column: 'doing', paused: 'después de la beta: en enero' })).body.card.id;
+  const t2 = (await api('POST', `${b}/cards`, { title: 'Validar', parent: t1, dependsOn: [t1], estimateH: 1.5, column: 'doing', due: '2027-01-14', paused: 'después de la beta: en enero' })).body.card.id;
   await api('PATCH', `${b}/cards/${t2}`, { validations: [{ name: 'Tests', ok: true }, { name: 'Docs', ok: false }] });
   const t3 = (await api('POST', `${b}/cards`, { title: 'Primera en Pendiente', column: 'todo', epic: e2 })).body.card.id;
   // Un orden fraccionario: la ida y vuelta conserva la secuencia, no el número.
@@ -75,10 +75,11 @@ test('Markdown export is readable: front matter, catalogs, epics and columns wit
   assert.match(md, /\n- types: feature, bug\n/);
   assert.match(md, /\n### E-1 Alta\n- color: #7c3aed\n/);
   assert.match(md, /\n- group: API Servidor, rutas\n/);
-  assert.match(md, /\n### En revisión\n- id: [^\n]+\n- role: review\n/);
+  assert.match(md, /\n### En revisión\n- id: [^\n]+\n- role: review\n- color: #d98a1c\n- limit: 3\n/);
   assert.match(md, /\n- \[ \] T-1 Formulario\n  - priority: high\n/);
   assert.match(md, /\n  - owners: luis, ana\n/);
   assert.match(md, /\n- \[x\] T-4 Hecha\n/);
+  assert.match(md, /\n  - due: 2027-01-14\n/);
   assert.match(md, /\n  - validations: \[x\] Tests, \[ \] Docs\n/);
 });
 
@@ -285,7 +286,7 @@ test('what comes from another board comes in as new: nothing that was here chang
     const after = await getBoard(id);
     assert.deepEqual(after.cards.slice(0, now.cards.length), now.cards, query);
     assert.deepEqual(after.epics.slice(0, now.epics.length), now.epics, query);
-    assert.deepEqual(after.columns.map((c) => c.name), now.columns.map((c) => c.name), query);
+    assert.deepEqual(after.columns, now.columns, query);
     assert.deepEqual(after.catalogs.sizes.find((s) => s.id === 'XL'), { id: 'XL', hours: 3 });
     const [form, valid] = [first, first + 1].map((n) => after.cards.find((c) => c.id === `T-${n}`));
     assert.deepEqual([form.title, form.epic, form.group, form.type], ['Formulario', epic, 'API', 'feature']);
@@ -316,6 +317,21 @@ test('importing its own Markdown does not move the loose cards that are between 
   const { content: text } = await exportOf('format=md', board.id);
   const { plan } = (await api('POST', `/api/boards/${board.id}/import`, { content: text })).body;
   assert.deepEqual([plan.create, plan.change], [[], []]);
+});
+
+test('an exact copy from before a column had a limit takes it away; in Markdown, what is not written stays', async () => {
+  const { id } = (await api('POST', '/api/boards', { title: 'Con límite' })).body.board;
+  const b = `/api/boards/${id}`;
+  const [json, md] = [(await exportOf('format=json', id)).content, (await exportOf('format=md', id)).content];
+  await api('PATCH', `${b}/columns/doing`, { limit: 3 });
+  const after = async (content) => {
+    assert.equal((await api('POST', `${b}/import`, { content, apply: true })).status, 200);
+    return (await getBoard(id)).columns.find((c) => c.id === 'doing').limit;
+  };
+  assert.equal(await after(md), 3);
+  assert.equal(await after(json), undefined);
+  assert.equal(await after(md.replace('- role: doing\n', '- role: doing\n- limit: 4\n')), 4);
+  assert.equal(await after(md.replace('- role: doing\n', '- role: doing\n- limit:\n')), undefined);
 });
 
 test('a new board needs columns and a broken file is refused', async () => {

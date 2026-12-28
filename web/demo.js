@@ -4,16 +4,17 @@
 // memoria de la pestaña: no sale nada de ella, y al recargar se empieza de nuevo. web/build.js la monta y pone los datos de la versión.
 (() => {
   const { lang, version, homepage, repository, bugs } = /** @type {Record<string, string>} */ (/** @type {HTMLElement} */ (document.currentScript).dataset);
-  const { AtalayaBoards, AtalayaExamples, AtalayaYesterday } = /** @type {any} */ (globalThis);
+  const { AtalayaBoards, AtalayaExamples, AtalayaDays } = /** @type {any} */ (globalThis);
+  const examples = AtalayaExamples.map((board) => AtalayaDays.withDates(board));
   // Las preferencias de una visita anterior nombran tableros que ya no son los de ahora.
   localStorage.removeItem('atalaya.prefs');
 
   /** @type {Map<string, any[]>} */
-  const histories = new Map(AtalayaExamples.map((board) => [board.id, AtalayaYesterday(board)]));
+  const histories = new Map(examples.map((board) => [board.id, AtalayaDays.yesterdayOf(board)]));
   /** @type {Set<Events>} */
   const pages = new Set();
   const core = AtalayaBoards.createBoards({
-    list: AtalayaExamples,
+    list: examples,
     user: { id: 'demo', name: lang === 'es' ? 'Demo Usuaria' : 'Demo User', color: '#2f6fde' },
     prefs: { welcomed: true, lang },
     // Los tableros ya están en memoria: solo hay que llevar su historial.

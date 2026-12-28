@@ -9,6 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const readline = require('node:readline');
 const { HEADER, keyOf } = require('../app/key.js');
+const { isDay } = require('../core/rules.js');
 
 const BASE = (process.env.ATALAYA_URL || 'http://127.0.0.1:6431').replace(/\/+$/, '');
 const VERSION = '0.7.0';
@@ -36,7 +37,7 @@ const RESOURCES = [
 
 // Todo esto lo lee la IA cada vez que se conecta: lo que ya dice el nombre del campo no se repite. test/mcp.test.js vigila el tamaño.
 const id = (/** @type {string} */ description = '') => ({ type: 'string', ...(description && { description }) });
-const list = (description) => ({ type: 'array', items: { type: 'string' }, description });
+const list = (/** @type {string | undefined} */ description = undefined) => ({ type: 'array', items: { type: 'string' }, description });
 const BOARD = id();
 const CARD = id('T-n.');
 const CARD_FIELDS = {
@@ -47,13 +48,14 @@ const CARD_FIELDS = {
   group: id('Group code inside the epic, or "" for none.'),
   parent: id('Parent card id for a subtask, or "" for none. A new subtask takes the epic and group of its parent.'),
   priority: { type: 'string', enum: ['high', 'medium', 'low'] },
-  tags: list('Replaces the whole list.'),
-  dependsOn: list('Ids of the cards this one waits for. Replaces the whole list.'),
-  owners: list('User ids; the first is the main owner. Replaces the whole list.'),
+  tags: list(),
+  dependsOn: list('Ids of the cards this one waits for.'),
+  owners: list('User ids; the first is the main owner.'),
   type: id('From the board catalog, or "".'),
   size: id('Id from the board catalog, or "". Sets estimateH if it is not given.'),
   estimateH: { type: 'number', minimum: 0, description: 'Hours.' },
-  validations: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, ok: { type: 'boolean' } }, required: ['name'] }, description: 'Checklist. Replaces the whole list.' },
+  due: id('Due date, YYYY-MM-DD, or "" for none.'),
+  validations: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, ok: { type: 'boolean' } }, required: ['name'] }, description: 'Checklist.' },
   blocked: id('Why the card is blocked, in the user\'s words, or "" to unblock it.'),
   paused: id('Why the user leaves it for now, or "" to resume it. It stays in its column.'),
   archived: { type: 'boolean', description: 'Hidden from the board.' },
@@ -147,7 +149,7 @@ const TOOLS = [
   {
     name: 'search_cards',
     readOnly: true,
-    description: 'Find cards, sorted by column and position. All filters are optional and combined. Archived cards (by themselves or through their epic) are left out unless includeArchived or archived.',
+    description: 'Find cards, sorted by column and position. The filters combine. Archived cards (by themselves or through their epic) are left out unless includeArchived or archived.',
     inputSchema: schema({
       board: BOARD,
       text: id('Text in the id, title or description (case insensitive).'),
@@ -155,24 +157,28 @@ const TOOLS = [
       epic: id('Epic id, or "" for the loose cards (no epic).'),
       owner: id('User id, or "me".'),
       tag: id(),
+      dueBy: id('YYYY-MM-DD: due that day or before, and not done.'),
       blocked: { type: 'boolean', description: 'true: only blocked cards; false: only the others.' },
       paused: { type: 'boolean', description: 'The same, for paused cards.' },
       archived: { type: 'boolean', description: 'true: only archived cards; false: only the others (the default).' },
       includeArchived: { type: 'boolean', description: 'Archived and not archived cards.' },
     }, ['board']),
-    run: async ({ board: boardId, text, column, epic, owner, tag, blocked, paused, archived, includeArchived }) => {
+    run: async ({ board: boardId, text, column, epic, owner, tag, dueBy, blocked, paused, archived, includeArchived }) => {
+      if (dueBy !== undefined && !isDay(dueBy)) throw new Error(`invalid date (${dueBy}), use YYYY-MM-DD`);
       const board = await getBoard(boardId);
       const me = owner === 'me' ? (await api('GET', '/api/me')).user.id : owner;
       const archivedEpics = new Set(board.epics.filter((e) => e.archived).map((e) => e.id));
       const columns = board.columns.map((c) => c.id);
+      const done = board.columns.find((c) => c.role === 'done')?.id;
       const needle = text?.toLowerCase();
       const cards = board.cards
         .filter((c) => (!needle || `${c.id} ${c.title} ${c.description}`.toLowerCase().includes(needle))
           && (!column || c.column === column) && (epic === undefined || c.epic === epic) && (!me || c.owners.includes(me))
-          && (!tag || c.tags.includes(tag)) && (blocked === undefined || Boolean(c.blocked) === blocked) && (paused === undefined || Boolean(c.paused) === paused) && (includeArchived || (c.archived || archivedEpics.has(c.epic)) === (archived === true)))
+          && (!tag || c.tags.includes(tag)) && (!dueBy || (c.due && c.due <= dueBy && c.column !== done)) && (blocked === undefined || Boolean(c.blocked) === blocked) && (paused === undefined || Boolean(c.paused) === paused) && (includeArchived || (c.archived || archivedEpics.has(c.epic)) === (archived === true)))
         .sort((a, b) => columns.indexOf(a.column) - columns.indexOf(b.column) || a.order - b.order)
-        .map(({ id: cardId, title, column: col, epic: e, group, parent, priority, owners, tags, blocked: reason, paused: pause, archived: a, version, conflicts }) => ({
+        .map(({ id: cardId, title, column: col, epic: e, group, parent, priority, owners, tags, due, blocked: reason, paused: pause, archived: a, version, conflicts }) => ({
           id: cardId, title, column: col, epic: e, group, parent, priority, owners, tags, archived: a, version,
+          ...(due && { due }),
           ...(reason && { blocked: reason }),
           ...(pause && { paused: pause }),
           ...(Object.keys(conflicts ?? {}).length && { conflicts: Object.keys(conflicts) }),
@@ -182,13 +188,13 @@ const TOOLS = [
   },
   {
     name: 'create_card',
-    description: 'Create a card. Without column it goes to the first column; it goes to the bottom of its column. The current user is creator and owner unless owners is given.',
+    description: 'Create a card, at the bottom of its column: the first one without column. The current user is creator and owner unless owners is given.',
     inputSchema: schema({ board: BOARD, ...CARD_FIELDS }, ['board', 'title']),
     run: async ({ board, ...fields }) => api('POST', `/api/boards/${enc(board)}/cards`, fields),
   },
   {
     name: 'update_card',
-    description: 'Change some fields of a card. Only the fields given change. Use move_card to change column or position.',
+    description: 'Change some fields of a card. Only the fields given change; a list replaces the whole list. Use move_card to change column or position.',
     inputSchema: schema({ board: BOARD, card: CARD, version: VERSION_FIELD, ...CARD_FIELDS }, ['board', 'card', 'version']),
     run: async ({ board, card, ...fields }) => api('PATCH', `/api/boards/${enc(board)}/cards/${enc(card)}`, fields),
   },
@@ -223,7 +229,7 @@ const TOOLS = [
   },
   {
     name: 'save_column',
-    description: 'Create a column (without column) or change one: name, role, color or place (index, 0 is the left).',
+    description: 'Create a column (without column) or change one. index is its place: 0 is the left.',
     inputSchema: schema({
       board: BOARD,
       column: id('Column id to change. Leave it out to create one.'),
@@ -231,6 +237,7 @@ const TOOLS = [
       name: id('Required to create.'),
       role: id('Role, unique in the board: lowercase letters, digits and dashes (todo, doing, done…). "" for none.'),
       color: id('#rrggbb or "".'),
+      limit: { type: 'integer', minimum: 0, description: 'Most cards it should hold: it only warns. 0 for none.' },
       index: { type: 'integer', minimum: 0 },
     }, ['board']),
     run: async ({ board, column, ...fields }) => {
@@ -256,8 +263,8 @@ const TOOLS = [
       description: id(),
       color: id('#rrggbb or "".'),
       archived: { type: 'boolean' },
-      groups: { type: 'array', items: { type: 'object', properties: { code: { type: 'string' }, title: { type: 'string' } }, required: ['code'] }, description: 'Groups of the epic. Replaces the whole list.' },
-      rename: { ...schema({ groups: NAMES }), description: 'What the cards get instead of a group that is renamed or removed: {"old": "new"}, or "" to leave them without one. Without it, removing one in use fails with 409.' },
+      groups: { type: 'array', items: { type: 'object', properties: { code: { type: 'string' }, title: { type: 'string' } }, required: ['code'] }, description: 'Replaces the whole list.' },
+      rename: { ...schema({ groups: NAMES }), description: 'What the cards get instead of a group that is renamed or removed: {"old": "new"}, or "" for none. Without it, removing one in use fails with 409.' },
       cards: list('Ids of cards to move into this epic (without group), in the same write; for loose cards that grew into an epic.'),
     }, ['board']),
     run: async ({ board, epic, ...fields }) => {
@@ -274,14 +281,14 @@ const TOOLS = [
   },
   {
     name: 'set_catalogs',
-    description: 'Replace the card types, sizes or validations of a board. To rename one, or remove a type or size in use, say in rename what its cards get instead.',
+    description: 'Replace the card types, sizes or validations of a board.',
     inputSchema: schema({
       board: BOARD,
       version: { type: 'string', description: 'The one read in get_board (catalogs.version).' },
       types: { type: 'array', items: { type: 'string' } },
       sizes: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, hours: { type: 'number', minimum: 0 } }, required: ['id', 'hours'] } },
       validations: list('Default checklist of a new card.'),
-      rename: { ...schema({ types: NAMES, sizes: NAMES, validations: NAMES }), description: 'What the cards get instead of one that is renamed or removed: {"old": "new"}, or "" to leave them without one. Without it, removing one in use fails with 409.' },
+      rename: { ...schema({ types: NAMES, sizes: NAMES, validations: NAMES }), description: 'What the cards get instead of one that is renamed or removed: {"old": "new"}, or "" for none. Without it, removing one in use fails with 409.' },
     }, ['board', 'version']),
     run: async ({ board, ...fields }) => api('PUT', `/api/boards/${enc(board)}/catalogs`, fields),
   },
@@ -313,7 +320,7 @@ const TOOLS = [
   {
     name: 'board_recap',
     readOnly: true,
-    description: 'What was done on a board between two days (both included; one alone is that day). Without dates, the last day with changes before today. The cards that were finished, moved or created, from which column to which and by whom, first the finished ones; changed: those that only changed otherwise; blocked: the ones blocked now. The extensions add theirs, such as the hours.',
+    description: 'What was done on a board between two days (both included; one alone is that day). Without dates, the last day with changes before today. The cards that were finished, moved or created, from which column to which and by whom; changed: those that only changed otherwise; due: the ones due today or overdue; blocked: the ones blocked now. The extensions add theirs, such as the hours.',
     inputSchema: schema({ board: BOARD, from: id('YYYY-MM-DD'), to: id('YYYY-MM-DD') }, ['board']),
     run: ({ board, from = '', to = '' }) => api('GET', `/api/boards/${enc(board)}/recap?${new URLSearchParams({ from, to })}`),
   },
@@ -372,7 +379,7 @@ function extensionFields(extensions, kind) {
   return Object.fromEntries(extensions.flatMap((ext) => Object.entries(ext.fields[kind] ?? {}).filter(([, spec]) => !spec.readOnly).map(([name, spec]) => [name, {
     ...FIELD_TYPES[spec.type],
     ...(spec.type === 'number' && !spec.signed && { minimum: 0 }),
-    description: `${ext.labels.en?.[name] ?? name}.${spec.type === 'list' ? ' Replaces the whole list.' : ''} Only saved on boards with the extension ${ext.name}.`,
+    description: `${ext.labels.en?.[name] ?? name}. Only on boards with the extension ${ext.name}.`,
   }])));
 }
 

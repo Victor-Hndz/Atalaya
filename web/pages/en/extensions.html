@@ -43,4 +43,4 @@
 }</code></pre>
 <p>To try it, <a href="#others">allow other extensions</a> and install it with the path of its folder. For more people to use it, push it to a public repository and it is installed with its address. What an extension can do is in <a href="{{repo}}/blob/main/docs/ia/extensions.md">the reference</a>.</p>
 <p>If you hand it out as a folder or a <code>.zip</code>, sign it with <code>node app/sign.js &lt;its folder&gt;</code>: Atalaya remembers your key and warns if the next one is not yours. The signature says who publishes it, not that it is good.</p>
-<p>To appear on this page, run <code>node web/community.js add &lt;its address&gt;</code> in a copy of the repository and open a pull request. Someone reviews it at that commit and the CI checks the rest.</p>
+<p>To appear on this page, first say how it is used in <code>how.es.md</code> and <code>how.en.md</code>, next to its <code>extension.json</code>: its entry shows it. Then run <code>node web/community.js add &lt;its address&gt;</code> in a copy of the repository and open a pull request. Someone reviews it at that commit and the CI checks the rest.</p>

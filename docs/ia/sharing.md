@@ -132,7 +132,7 @@ Reading tolerates a half-written last line in someone else's journal (OneDrive m
 
    | Field | Rule |
    |---|---|
-   | Text (`title`, `description`, `multiline` fields of extensions… any string) | Three-way merge by lines against the value at `base`. Changes to different lines merge; lines both add at the same place are all kept (the earlier first). Both changing the same lines is a **conflict**. A one-line text changed to two different values is therefore a conflict too (`column`, `priority`, `type`, `size`…), and so are texts too long to compare (more than 4 million pairs of lines, such as 2,000 against 2,000) |
+   | Text (`title`, `description`, `multiline` fields of extensions… any string) | Three-way merge by lines against the value at `base`. Changes to different lines merge; lines both add at the same place are all kept (the earlier first). Both changing the same lines is a **conflict**. A one-line text changed to two different values is therefore a conflict too (`column`, `priority`, `type`, `size`, `due`…), and so are texts too long to compare (more than 4 million pairs of lines, such as 2,000 against 2,000) |
    | Number, boolean (`estimateH`, `archived`…) | Same value: nothing. Different: **conflict** |
    | Lists (`tags`, `dependsOn`, `owners`, `validations`) | `add`/`remove` of single items, applied in order: two different adds never clash. `reorder` (e.g. the main owner) and lists sent whole: last wins |
    | `order` | Last wins, never a conflict. Two cards left at the same position in a column are sorted by the user id of who placed them, then by card id (nudged by 1e-9 so every server draws them alike), as plain text: `localeCompare` depends on the language of each computer |
