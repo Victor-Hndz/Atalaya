@@ -4,7 +4,7 @@ Four ways, with the same code and no build: the portable folder for Windows, mac
 
 ## A release
 
-Merge into `main` the pull request that raises `version` (with its `docs/releases/`), then tag that commit `v<version>` at once: the web and the README already link to the files of that version (the command for Windows of both READMEs carries the number: a test says so). `release.yml` does the rest, and what fails, fails before anybody sees the version:
+Merge into `main` the pull request that raises `version` (with its `docs/releases/`), then tag that commit `v<version>` at once: the web already tells what is new in it. Its links and those of the README go to `releases/latest/download/`, so until the release is out they give the one before. `release.yml` does the rest, and what fails, fails before anybody sees the version:
 
 | Job | What it does |
 |---|---|
@@ -28,7 +28,7 @@ The `Dockerfile` pins `node:24-alpine` by digest: a fix in that image only arriv
 
 `scorecard.yml` runs OpenSSF Scorecard on each push to `main` and every Monday, for internal use: the result is in Security › Code scanning and is not published. The score is not a goal: several checks ask for more than one maintainer or for months of history. It runs through an action of this repository (`.github/scorecard/`), because the official one, even pinned to a commit, downloads its program by version number; here it is pinned by digest and Dependabot raises it. Only the actions of GitHub and of this repository are allowed in its settings: one from anybody else does not start.
 
-One release with one file per system, never one release per system: Atalaya updates from `releases/latest` and takes from it its own file. `fileOf` in `app/update.js` gives the names, for who builds and for who looks for them: `Atalaya-<version>-win-x64.zip`, `-mac-arm64.tar.gz`, `-mac-x64.tar.gz` and `-linux-x64.tar.gz`. The release is made at once, when all of them are ready.
+One release with one file per system, never one release per system: Atalaya updates from `releases/latest` and takes from it its own file. `fileOf` in `app/update.js` gives the names, for who builds and for who looks for them: `Atalaya-<version>-win-x64.zip`, `-mac-arm64.tar.gz`, `-mac-x64.tar.gz` and `-linux-x64.tar.gz`. Each one also goes up without the number (`Atalaya-win-x64.zip`): it is the one that the web and the README link to. The release is made at once, when all of them are ready.
 
 ### What each version says
 
