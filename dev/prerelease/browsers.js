@@ -201,6 +201,8 @@ async function runJourney(context, { type, size, app, shots, turn = turnWindow, 
 async function runScreens(context, { size, app, shots, tabs = TABS, ms = SCREEN_MS, tries = 1 }) {
   const pending = Object.entries(SCREENS).entries();
   const problems = new Map();
+  /** @type {string[]} */
+  const again = [];
   await Promise.all(Array.from({ length: tabs }, async () => {
     let { page, errors, go } = await openPage(context, app.url, { still: true });
     for (const [i, [name, steps]] of pending) for (let left = tries - 1; left >= 0; left--) {
@@ -216,8 +218,9 @@ async function runScreens(context, { size, app, shots, tabs = TABS, ms = SCREEN_
         await page.screenshot({ path: `${shots}/${i}.jpg`, type: 'jpeg', quality: 60 });
         break;
       } catch (e) {
-        const slow = /no se abre en/.test(String(e));
-        if (!slow || !left) { note([`no se abre: ${line(e)}`]); left = 0; }
+        // safaridriver corta antes, con su propio aviso.
+        const slow = /no se abre en|^Error: timeout:/.test(String(e));
+        if (!slow || !left) { note([`no se abre: ${line(e)}`]); left = 0; } else again.push(name);
         await page.close().catch(() => {});
         ({ page, errors, go } = await openPage(context, app.url, { still: true }));
       }
@@ -225,8 +228,10 @@ async function runScreens(context, { size, app, shots, tabs = TABS, ms = SCREEN_
     await page.close();
   }));
   const total = Object.keys(SCREENS).length;
-  if (!problems.size) return [{ name: `las ${total} pantallas`, ok: true }];
-  return [...problems].map(([problem, where]) => ({ name: 'pantallas', ok: false, detail: `${problem} — ${where.slice(0, 3).join(', ')}${where.length > 3 ? ` y ${where.length - 3} más` : ''}` }));
+  /** @type {{ name: string, ok: boolean | null, detail?: string }[]} */
+  const repeated = again.length ? [{ name: 'pantallas a la primera', ok: null, detail: `se quedaron paradas y se abrieron otra vez: ${again.join(', ')}` }] : [];
+  if (!problems.size) return [{ name: `las ${total} pantallas`, ok: true }, ...repeated];
+  return [...repeated, ...[...problems].map(([problem, where]) => ({ name: 'pantallas', ok: false, detail: `${problem} — ${where.slice(0, 3).join(', ')}${where.length > 3 ? ` y ${where.length - 3} más` : ''}` }))];
 }
 
 // La web pública y su demo: es lo que se abre en un móvil. type: escribir con el teclado del aparato, si no es el de la página.
