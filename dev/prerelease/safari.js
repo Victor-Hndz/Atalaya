@@ -105,7 +105,9 @@ async function openSafari(wanted, { touch }) {
       const [a, b] = box();
       const link = n.closest('a[href]');
       const leaves = Boolean(link && !link.target && !link.hasAttribute('download') && link.origin + link.pathname !== location.origin + location.pathname);
-      return a === x && b === y && free() ? [Math.round(x), Math.round(y), leaves] : null;
+      // En un simulador lento pueden pasar 80 ms sin dibujar nada: quieto es también que no se esté moviendo nada de lo que lo contiene.
+      const moving = document.getAnimations().some((m) => m.playState === 'running' && m.effect?.target?.contains(n));
+      return a === x && b === y && !moving && free() ? [Math.round(x), Math.round(y), leaves] : null;
     })()`, css));
     // En el campo que tiene el foco. Si las teclas no llegan, se rellena desde la página y el informe lo cuenta.
     const keys = async (/** @type {string} */ text) => {
