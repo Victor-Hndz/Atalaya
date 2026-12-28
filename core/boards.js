@@ -1,15 +1,17 @@
+// @ts-check
 'use strict';
 // Los tableros abiertos y lo que se les puede pedir: las rutas /api/boards, /api/me y /api/prefs, cada escritura con su versión y su
 // apunte en el historial, y los ganchos de las extensiones. No sabe de ficheros ni de HTTP: guarda en el store que le dan. En el
 // servidor es el disco (server.js); en la demo de la web, la memoria del navegador (web/demo.js).
-/** @import { Board, Change, Entry, Lang, Manifest, ServerContext, ExtensionServer, User } from '../extensions/atalaya' */
+/** @import { Board, Card, Change, Column, Entry, Epic, Kind, Lang, Manifest, ServerContext, ExtensionServer, User } from '../extensions/atalaya' */
 (() => {
+  /** @type {typeof import('./rules.js')} */
   const {
     MODES, CARD_DEFAULTS, EPIC_DEFAULTS, SYSTEM_LANG, startTexts, httpError, newBoard, upgrade, syncCards, syncEpics,
     SETTING_TYPES, fieldDefaults, cleanColor, cleanCard, checkCard, cleanColumn, cleanEpic, cleanCatalogs, cleanRename,
     cardsToRename, setInCards, checkVersion, stamped, cardsToMove, moveIntoEpic, endOrder, stateOf, setState, sameState,
     undoSteps, statesBefore, dayOf, recap, touch, renumber, slug, toMarkdown, parseImport, mergeImport, applyImport, dependencyWarnings,
-  } = typeof module === 'object' ? require('./rules.js') : globalThis.AtalayaRules;
+  } = typeof module === 'object' ? require('./rules.js') : /** @type {any} */ (globalThis).AtalayaRules;
 
   /**
    * @typedef {{ name: string, private?: boolean, origin?: object | null, package?: string, manifest: Manifest, server: ExtensionServer }} Extension
@@ -23,6 +25,7 @@
    *   now?: () => Date, services?: Record<string, any>, notify?: (boardId: string) => void, forExtension?: (ext: Extension) => object }} options
    */
   function createBoards({ list = [], unreadable = [], user, prefs = {}, store, registry = new Map(), packages = new Map(), now = () => new Date(), services = {}, notify = () => {}, forExtension = () => ({}) }) {
+    /** @param {Extension} ext */
     const nameInLogs = (ext) => (ext.private ? 'a private extension' : ext.name);
     /** @param {Board} board @returns {Extension[]} */
     const activeOf = (board) => Object.keys(board.extensions).map((n) => registry.get(n)).filter((e) => e !== undefined);
@@ -52,6 +55,7 @@
 
     // Lo que llega de otro equipo no pasa por cleanCard: un campo que falta, o que no es de su tipo, queda con su valor por defecto. Si no,
     // una tarjeta rota no dejaría abrir el tablero.
+    /** @type {Record<string, (v: any, usual: any) => boolean>} */
     const FITS = { text: (v) => typeof v === 'string', list: (v) => Array.isArray(v) && v.every((x) => typeof x === 'string'), number: (v) => Number.isFinite(v), object: (v) => typeof v === 'object' && v !== null && !Array.isArray(v), json: (v, usual) => Array.isArray(v) || !Array.isArray(usual) };
     /** @param {Board} board @param {'card' | 'epic'} kind @param {Record<string, any>} item */
     const mend = (board, kind, item) => {
@@ -62,7 +66,7 @@
     };
 
     // Extensiones de un tablero: todas existen y el tablero tiene las columnas con los roles que piden.
-    /** @param {Board} board */
+    /** @param {Board} board @param {any} map */
     const checkExtensions = (board, map) => {
       if (!map || typeof map !== 'object' || Array.isArray(map)) throw httpError('extensions must be an object {name: settings}');
       for (const [name, settings] of Object.entries(map)) {
@@ -92,7 +96,9 @@
       /** @type {[object[], object[], string[]]} */
       const [add, keep, problems] = [[], [], []];
       const after = structuredClone({ columns: board.columns, catalogs: board.catalogs, extensions: board.extensions });
+      /** @param {unknown} a @param {unknown} b */
       const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      /** @param {unknown} x */
       const lower = (x) => String(x).toLowerCase();
       // Una columna es la misma si tiene el mismo rol o, sin él, el mismo nombre; las nuevas van detrás de la que les precede.
       let at = 0;
@@ -109,7 +115,7 @@
         after.columns.splice(at++, 0, { role: '', color: '', ...column, id });
         add.push({ kind: 'column', name: column.name });
       }
-      for (const list of ['types', 'validations']) {
+      for (const list of /** @type {const} */ (['types', 'validations'])) {
         for (const name of seed.catalogs?.[list] ?? []) {
           if (after.catalogs[list].some((x) => lower(x) === lower(name))) continue;
           after.catalogs[list].push(name);
@@ -130,7 +136,7 @@
         }
       }
       /** @type {[string, any][]} */
-      const next = Object.entries(after).filter(([kind, value]) => !equal(value, board[kind]));
+      const next = Object.entries(after).filter(([kind, value]) => !equal(value, board[/** @type {keyof typeof after} */ (kind)]));
       for (const [name, data] of Object.entries(seed.ext ?? {})) {
         if (!Object.keys(board.ext[name] ?? {}).length) { next.push([`ext:${name}`, structuredClone(data)]); add.push({ kind: 'data', name }); }
         else if (!equal(board.ext[name], data)) keep.push({ kind: 'data', name });
@@ -145,7 +151,7 @@
       if (!board) throw httpError(`board not found: ${id}`, 404);
       return board;
     };
-    /** @param {Board} board */
+    /** @param {Board} board @param {'card' | 'epic'} kind @param {string} id */
     const find = (board, kind, id) => {
       const item = stateOf(board, kind, id);
       if (!item) throw httpError(`${kind} not found: ${id}`, 404);
@@ -166,30 +172,31 @@
       now,
       config: board.extensions[ext.name] ?? {},
       data: () => (board.ext[ext.name] ??= {}),
-      touch: (kind, id = null) => touch(board, changes, kind, id),
+      touch: (/** @type {Kind} */ kind, /** @type {string | null} */ id = null) => touch(board, changes, kind, id),
       commit: (more = {}) => {
         const entry = commit(board, changes, { ...(auto ? { via: ext.name } : {}), ...more });
         changes.length = 0;
         return entry;
       },
-      column: (role) => board.columns.find((c) => c.role === role),
-      rank: (columnId) => board.columns.findIndex((c) => c.id === columnId),
-      move: (card, column) => {
+      column: (/** @type {string} */ role) => board.columns.find((c) => c.role === role),
+      rank: (/** @type {string} */ columnId) => board.columns.findIndex((c) => c.id === columnId),
+      move: (/** @type {Card} */ card, /** @type {string} */ column) => {
         touch(board, changes, 'card', card.id);
         Object.assign(card, { column, order: endOrder(board, column, card.id) });
       },
-      createCard: (fields) => createCard(board, changes, fields),
+      createCard: (/** @type {Partial<Card>} */ fields) => createCard(board, changes, fields),
       // Sustituye (o quita, con null) una tarjeta, una épica o una parte del tablero, pasando por el historial.
-      set: (kind, id, value) => {
+      set: (/** @type {Kind} */ kind, /** @type {string | null} */ id, /** @type {any} */ value) => {
         touch(board, changes, kind, id);
         setState(board, kind, id, value);
         if (kind === 'extensions') fillDefaults(board);
       },
-      use: (name) => registry.get(name)?.server.api,
+      use: (/** @type {string} */ name) => registry.get(name)?.server.api,
       keep,
       // Lo que al compartir no sale de este equipo: las extensiones privadas del tablero, con sus campos, y los ajustes private.
       unshared: () => {
         const active = activeOf(board);
+        /** @param {Extension} e @param {'card' | 'epic'} kind */
         const keys = (e, kind) => Object.keys(e.manifest.fields?.[kind] ?? {});
         return {
           extensions: active.filter((e) => e.private).map((e) => ({ name: e.name, card: keys(e, 'card'), epic: keys(e, 'epic') })),
@@ -199,7 +206,7 @@
       // Si otro miembro de un tablero compartido puede encenderla o cambiar sus ajustes sin más ('free'): solo las que no hacen más que
       // cambiar el tablero. Las que usan un programa con la sesión de la persona, o ha instalado ella, hay que aceptarlas ('ask'). Una que
       // aquí no está ('missing') tampoco se apunta: al instalarla se encendería sola, con los ajustes de otro.
-      consentOf: (name) => {
+      consentOf: (/** @type {string} */ name) => {
         const e = registry.get(name);
         return !e ? 'missing' : e.manifest.programs?.length || e.origin || e.package || e.private ? 'ask' : 'free';
       },
@@ -215,7 +222,9 @@
       const specs = specsOf(board, 'card');
       const clean = cleanCard(body, specs);
       if (!clean.title) throw httpError('title is required');
-      const card = {
+      // Sin version ni updatedAt todavía: los pone commit.
+      /** @type {Card} */
+      const card = /** @type {any} */ ({
         id: `T-${board.next.T}`,
         ...structuredClone(CARD_DEFAULTS),
         ...fieldDefaults(specs),
@@ -225,7 +234,7 @@
         owners: [user.id],
         createdAt: now().toISOString(),
         ...clean,
-      };
+      });
       // Una subtarea hereda de su padre la épica y el grupo si no trae los suyos, y los campos de extensión con inherit.
       const parent = board.cards.find((c) => c.id === card.parent);
       if (parent && clean.epic === undefined) Object.assign(card, { epic: parent.epic, group: clean.group ?? parent.group });
@@ -281,6 +290,7 @@
       };
     };
 
+    /** @param {'validateCard' | 'validateEpic'} hook @returns {(board: Board, item: any, input: any, before: any) => void} */
     const validateWith = (hook) => (board, item, input, before) => {
       for (const ext of activeOf(board)) ext.server[hook]?.(item, input, context(board, ext, [], { before }));
     };
@@ -298,6 +308,7 @@
     const steps = new Map();
     /** @param {string} id @param {Entry} entry @param {boolean} [back] */
     const brief = (id, { changes }, back = false) => ({ id, change: back ? { ...changes[0], before: changes[0].after, after: changes[0].before } : changes[0], count: changes.length });
+    /** @param {Board} board */
     const nextSteps = (board) => {
       if (!steps.has(board.id)) {
         const { undo, redo } = undoSteps(store.history(board.id), user.id);
@@ -325,6 +336,7 @@
       }
       syncCards(board, changes, at, sweep);
       syncEpics(board, changes);
+      /** @type {Entry['changes']} */
       const done = [];
       for (const change of changes) {
         const current = stateOf(board, change.kind, change.id);
@@ -377,6 +389,7 @@
         case 'boards/:': {
           const board = getBoard(ids[0]);
           // Una extensión que falla no deja sin abrir el tablero.
+          /** @param {Extension} e */
           const viewOf = (e) => {
             try { return e.server.view?.(context(board, e, [])); } catch (error) {
               console.error('Atalaya: view of %s failed on %s: %s', nameInLogs(e), board.title, error.message);
@@ -400,6 +413,7 @@
           for (const day of [from, to]) if (day && !(/^\d{4}-\d{2}-\d{2}$/.test(day) && dayOf(`${day}T12:00:00`) === day)) throw httpError(`invalid date (${day}), use YYYY-MM-DD`);
           if (from && to && from > to) throw httpError(`the period ends before it starts: ${from}, ${to}`);
           const found = recap(board, store.history(board.id), { from, to, today: dayOf(now()) });
+          /** @type {Record<string, any>} */
           const extensions = {};
           for (const ext of activeOf(board).filter((e) => e.server.recap)) {
             try { extensions[ext.name] = ext.server.recap?.(context(board, ext, []), { from: found.from, to: found.to }); } catch (e) {
@@ -449,6 +463,7 @@
         // De un JSON el tablero nuevo trae su paquete y sus extensiones, menos las que no existen aquí y las exclusivas (exclusive
         // en extension.json): su configuración es solo del tablero original. Con la de share, la copia escribiría en la carpeta
         // compartida y devolvería a todos los valores viejos.
+        /** @param {string} name */
         const exclusive = (name) => registry.get(name)?.manifest.exclusive === true;
         const names = Object.keys(model.extensions ?? {});
         const left = names.filter((name) => !registry.has(name) || exclusive(name));
@@ -464,6 +479,7 @@
         board.extensions = checkExtensions(next, board.extensions);
         if (body.apply !== true) return [200, { plan }];
         boards.set(board.id, board);
+        /** @type {Change[]} */
         const changes = [];
         applyImport(board, next, plan, changes);
         commit(board, changes, {}, !model.exact);
@@ -480,7 +496,7 @@
           if (!pkg) throw httpError(`package not found: ${body.package}`);
           const seed = pkg.manifest.board ?? {};
           board.package = pkg.manifest.name;
-          if (seed.columns?.length) board.columns = seed.columns.map((c) => ({ role: '', color: '', ...c }));
+          if (seed.columns?.length) board.columns = seed.columns.map((/** @type {Partial<Column>} */ c) => ({ role: '', color: '', ...c }));
           board.catalogs = { ...board.catalogs, ...structuredClone(seed.catalogs ?? {}) };
           board.ext = structuredClone(seed.ext ?? {});
           board.extensions = checkExtensions(board, pkg.manifest.extensions ?? {});
@@ -492,6 +508,7 @@
       }
 
       const board = getBoard(ids[0]);
+      /** @type {Change[]} */
       const changes = [];
       switch (route) {
         case 'PATCH boards/:': {
@@ -597,7 +614,8 @@
         case 'POST boards/:/epics': {
           const clean = cleanEpic(body, specsOf(board, 'epic'));
           if (!clean.title) throw httpError('title is required');
-          const epic = { id: `E-${board.next.E}`, ...structuredClone(EPIC_DEFAULTS), ...fieldDefaults(specsOf(board, 'epic')), ...clean };
+          /** @type {Epic} */
+          const epic = /** @type {any} */ ({ id: `E-${board.next.E}`, ...structuredClone(EPIC_DEFAULTS), ...fieldDefaults(specsOf(board, 'epic')), ...clean });
           validateEpic(board, epic, body, null);
           const moving = cardsToMove(board, body.cards);
           board.next.E++;
@@ -611,7 +629,7 @@
           const epic = find(board, 'epic', ids[1]);
           checkVersion('epic', epic, body.version);
           const clean = cleanEpic(body, specsOf(board, 'epic'));
-          const moves = clean.groups ? cardsToRename(board.cards.filter((c) => c.epic === epic.id), 'group', body.rename?.groups, clean.groups.map((g) => g.code)) : [];
+          const moves = clean.groups ? cardsToRename(board.cards.filter((c) => c.epic === epic.id), 'group', body.rename?.groups, clean.groups.map((/** @type {{ code: string }} */ g) => g.code)) : [];
           const next = { ...epic, ...clean };
           validateEpic(board, next, body, epic);
           const moving = cardsToMove(board, body.cards);
@@ -682,10 +700,12 @@
         case 'POST boards/:/undo':
         case 'POST boards/:/redo': {
           const kind = route.endsWith('undo') ? 'undo' : 'redo';
+          /** @type {Map<string, Entry>} */
           const found = undoSteps(store.history(board.id), user.id)[kind];
           const id = body.change ?? [...found.keys()].at(-1);
           const step = found.get(id);
           if (!step) throw httpError(`nothing to ${kind}`, 404);
+          /** @param {string} what */
           const refuse = (what) => httpError(`${what} changed afterwards: ${kind} it by hand`, 409);
           const changed = step.changes.find((c) => !sameState(stateOf(board, c.kind, c.id), c.after));
           if (changed) throw refuse(changed.id ?? changed.kind);
@@ -754,13 +774,14 @@
     // lo de después. Si con eso quedara algo colgado, la copia sola.
     /** @param {Board} copy */
     const recover = (copy) => {
+      /** @param {Board} board */
       const open = (board) => keepOnly(fillDefaults(upgrade(board)));
       const history = store.history(copy.id);
       const whole = open(structuredClone(copy));
       for (const { changes } of history) for (const c of changes) setState(whole, c.kind, c.id, structuredClone(c.after));
       // Un id que ya se usó no vuelve a salir, aunque su tarjeta se borrara.
       for (const { kind, id } of history.flatMap((e) => e.changes)) {
-        const prefix = { card: 'T', epic: 'E' }[kind];
+        const prefix = kind === 'card' ? 'T' : kind === 'epic' ? 'E' : null;
         if (prefix) whole.next[prefix] = Math.max(whole.next[prefix], Number(String(id).split('-')[1]) + 1 || 0);
       }
       const board = broken(whole).length ? open(copy) : open(whole);
@@ -779,5 +800,5 @@
   }
 
   if (typeof module === 'object') module.exports = { createBoards };
-  else globalThis.AtalayaBoards = { createBoards };
+  else /** @type {any} */ (globalThis).AtalayaBoards = { createBoards };
 })();

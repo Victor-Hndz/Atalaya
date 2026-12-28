@@ -444,8 +444,8 @@ function applyItem(ctx, rt, object, value) {
   return true;
 }
 
-// Las columnas y los catálogos de una épica compartida son los del tablero entero: si otro quita una columna, las tarjetas que no ve no se
-// quedan en una que ya no existe.
+// Las columnas y los catálogos de una épica compartida son los del tablero entero: si otro quita una columna, las tarjetas que no están en
+// los diarios no se quedan en una que ya no existe.
 function repairRest(ctx) {
   const { columns, catalogs, epics, cards } = structuredClone(ctx.board);
   J.repair({ columns, catalogs, epics, cards });
@@ -521,7 +521,9 @@ function apply(ctx, rt) {
       }
     }
   }
-  if (rt.epic) repairRest(ctx);
+  // También si otra línea con la misma hora ha tapado el alta: hay tarjetas de aquí que los diarios ya no tienen, o las que traen usan
+  // columnas y catálogos que no han llegado.
+  if (rt.epic || !shared.columns || !shared.catalogs || board.cards.some((c) => !items.card.has(c.id))) repairRest(ctx);
   for (const prefix of ['T', 'E']) board.next[prefix] = Math.max(board.next[prefix], shared.next[prefix]);
   Object.assign(board.people, shared.people);
   ctx.commit({ via: 'share', foreign: true, by: authors.at(-1) ?? ctx.user.id, ...(signs.size && { signs: [...signs] }) });
@@ -901,7 +903,7 @@ module.exports = {
       const after = unsharedOf(ctx);
       const hlc = J.tick(rt.state.clock, ctx.now().getTime(), rt.node);
       const board = ctx.board;
-      const parts = [['extensions', null, board.extensions], ...board.epics.map((e) => ['epic', e.id, e]), ...board.cards.map((c) => ['card', c.id, c])];
+      const parts = /** @type {[string, string | null, any][]} */ ([['extensions', null, board.extensions], ...board.epics.map((e) => ['epic', e.id, e]), ...board.cards.map((c) => ['card', c.id, c])]);
       const ops = parts.flatMap(([kind, id, value]) => {
         const [old, now] = [before, after].map((u) => scope(rt, { kind, id, before: null, after: value }, u)?.after);
         return now ? J.diff(kind, id, old, now).map((op) => stamp(rt, op, hlc)) : [];

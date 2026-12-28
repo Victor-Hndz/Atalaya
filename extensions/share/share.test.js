@@ -690,6 +690,28 @@ test('what another member writes with the wrong type changes nothing, and the bo
   assert.equal((await api('ana', 'POST', `${a.url}/cards`, { title: 'Otra' })).body.card.id, 'T-3');
 });
 
+test('a line with the time of the one that shared the board: whoever has the cards keeps them, in a column that exists', async () => {
+  const a = await attack('tapada');
+  const [{ hlc }] = entriesOf('ana', a.id, a.place);
+  // La que gana entre dos con la misma hora es la que va antes como texto.
+  a.write([{ op: 'set', kind: 'columns', id: null, field: 'columns', value: [{ id: 'x', name: 'Otra' }] }], { v: 0, hlc });
+  const { board } = await a.get();
+  assert.deepEqual([board.columns.map((c) => c.id), board.cards.map((c) => [c.title, c.column])], [['x'], [['Dentro', 'x'], ['Fuera', 'x']]]);
+  const [card] = board.cards;
+  assert.equal((await api('ana', 'PATCH', `${a.url}/cards/${card.id}`, { title: 'Se puede cambiar', version: card.version })).status, 200);
+
+  // Y si tapa también las columnas y los catálogos, quien se une después recibe tarjetas que encajan en los suyos.
+  const b = await attack('tapada del todo');
+  const born = `${entriesOf('ana', b.id, b.place)[0].hlc} T-1`;
+  const set = (field, value) => ({ op: 'set', kind: 'card', id: 'T-1', born, field, value });
+  b.write([set('title', 'Suelta'), set('column', 'x'), set('type', 'No está'), set('size', 'XXL')], { v: 0, hlc: born.split(' ')[0] });
+  const mine = await newBoard('luis', 'y');
+  await api('luis', 'PUT', `/api/boards/${mine}/extensions`, { share: {} });
+  assert.equal((await join('luis', mine, 'ana', b.board, b.place)).status, 200);
+  const { board: joined } = await read('luis', mine);
+  assert.deepEqual(joined.cards.map((c) => [c.title, c.column, c.type, c.size]), [['Suelta', joined.columns[0].id, '', '']]);
+});
+
 test('a clock far ahead waits for its time instead of winning for ever', async () => {
   const a = await attack('reloj');
   a.write([a.set('card', 'T-1', 'title', 'Para siempre')], { hlc: '9999-12-31T23:59:59.999Z/9999/z' });

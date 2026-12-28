@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createServer } = require('../core/server.js');
-const { mergeImport, newBoard, parseImport } = require('../core/rules.js');
+const { mergeImport, newBoard, parseImport, toMarkdown } = require('../core/rules.js');
 
 let dataDir;
 let server;
@@ -243,6 +243,29 @@ test('a file made on purpose to keep Atalaya busy is answered at once: subtasks 
   assert.equal(plan(cards(5000, (n) => `\n  - dependsOn: T-${n + 1}`)).ignored.length, 5000, 'the last one depends on nothing, and it falls one by one');
   const { people } = plan(`## People\n- a: Ana${' '.repeat(200000)}B #AABBCC\n- b: Luis Gil#112233\n- c: #445566\n- d: Eva\n`).next;
   assert.deepEqual([people.a.color, people.b, people.c, people.d.name], ['#AABBCC', { name: 'Luis Gil', color: '#112233' }, { name: 'c', color: '#445566' }, 'Eva']);
+});
+
+test('names with commas, spaces or a backslash, and a card without checks, come back from Markdown as they were', () => {
+  const board = newBoard('x', 'es');
+  Object.assign(board.catalogs, { types: ['Diseño, web', 'c\\'], sizes: [{ id: 'Muy grande', hours: 40 }], validations: ['Visto, y probado'] });
+  board.epics.push({ id: 'E-1', title: 'e', color: '', description: '', groups: [{ code: 'Fase 1', title: 'Dos  espacios' }], completed: false, archived: false, version: 1 });
+  const card = { description: '', order: 1, epic: 'E-1', group: 'Fase 1', parent: '', priority: 'medium', dependsOn: [], size: 'Muy grande', estimateH: 0, blocked: '', paused: '', creator: 'ana', owners: [], archived: false, doneAt: '', version: 1, createdAt: '', updatedAt: '', updatedBy: '', column: 'todo' };
+  board.cards.push({ ...card, id: 'T-1', title: 'Con\n- [ ] T-9 un salto', type: 'Diseño, web', tags: ['a, b', 'c'], validations: [{ name: 'Visto, y probado', ok: true }] }, { ...card, id: 'T-2', title: 'Sin nada', type: 'c\\', tags: [], validations: [] });
+  const { next, plan } = mergeImport(newBoard('y', 'es'), parseImport(toMarkdown(board)), 'ana');
+  assert.deepEqual(plan.ignore.filter((x) => x.reason !== 'unchanged'), []);
+  assert.deepEqual(next.cards.map((c) => [c.title, c.type, c.size, c.group, c.tags, c.validations]), [['Con - [ ] T-9 un salto', 'Diseño, web', 'Muy grande', 'Fase 1', ['a, b', 'c'], [{ name: 'Visto, y probado', ok: true }]], ['Sin nada', 'c\\', 'Muy grande', 'Fase 1', [], []]]);
+  assert.deepEqual(next.epics[0].groups, board.epics[0].groups);
+  // Y los de antes, escritos sin barras, se leen igual.
+  assert.deepEqual(parseImport('## Catalogs\n- types: a, b\n- sizes: S 2, M\n').catalogs, { types: ['a', 'b'], validations: undefined, sizes: [{ id: 'S', hours: 2 }, { id: 'M', hours: 0 }] });
+});
+
+test('importing its own Markdown does not move the loose cards that are between those of an epic', async () => {
+  const { board } = (await api('POST', '/api/boards', { title: 'Mezcladas' })).body;
+  await api('POST', `/api/boards/${board.id}/epics`, { title: 'E' });
+  for (const epic of ['E-1', '', 'E-1', '', 'E-1']) await api('POST', `/api/boards/${board.id}/cards`, { title: 'x', epic });
+  const { content: text } = await exportOf('format=md', board.id);
+  const { plan } = (await api('POST', `/api/boards/${board.id}/import`, { content: text })).body;
+  assert.deepEqual([plan.create, plan.change], [[], []]);
 });
 
 test('a new board needs columns and a broken file is refused', async () => {

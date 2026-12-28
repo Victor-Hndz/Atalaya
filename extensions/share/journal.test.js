@@ -72,7 +72,7 @@ test('two cards created with the same id on two computers are both kept: the lat
     const state = J.materialize(J.replay(order));
     assert.deepEqual(state.board.cards.map((c) => `${c.id} ${c.title}`), ['T-1 Uno', 'T-2 Mía', 'T-3 Suya editada']);
     assert.deepEqual(state.board.next, { T: 4, E: 1 });
-    assert.equal(state.born.get(hlc(12, 'luis-pc')), 'T-3');
+    assert.equal(state.born.get(`card ${hlc(12, 'luis-pc')}`), 'T-3');
   }
 });
 
@@ -288,4 +288,28 @@ test('an entry with a name that reaches every object, or a clock that is not one
   assert.deepEqual([read.entries, read.broken], [[good], bad.length]);
   J.replay(read.entries);
   assert.deepEqual(Object.keys(Object.prototype), []);
+});
+
+test('a card with the birth of an epic is still a card, and the other way round', () => {
+  const line = (n, kind, id) => ({ v: 1, hlc: `2026-12-28T10:00:00.00${n}Z/0000/x`, by: 'x', ops: [{ op: 'set', kind, id, born: 'uno', field: 'title', value: kind }] });
+  for (const kinds of [['epic', 'card'], ['card', 'epic']]) {
+    const { objects } = J.replay(kinds.map((kind, i) => line(i, kind, kind === 'card' ? 'T-1' : 'E-1')));
+    assert.deepEqual([...objects.keys()].sort(), ['card T-1', 'epic E-1']);
+  }
+});
+
+test('what the random lines found: an operation without a field, repeated keys, and an order that does not depend on the language of the computer', () => {
+  const op = (kind, id, field, value) => ({ op: 'set', kind, id, field, value, ...(id && { born: id }) });
+  const line = (n, by, ops) => ({ v: 1, hlc: `2026-12-28T10:00:00.00${n}Z/0000/${by}`, by, ops });
+  const { board } = J.materialize(J.replay([
+    line(0, 'ana', [op('columns', null, 'columns', [{ id: 'a', name: 'Una' }, { id: 'a', name: 'Otra' }]), op('catalogs', null, 'types', ['t', 't']), op('catalogs', null, 'sizes', [{ id: 'S', hours: 1 }, { id: 'S', hours: 2 }, { id: '', hours: 3 }]),
+      op('epic', 'E-1', 'title', 'e'), op('epic', 'E-1', 'groups', [{ code: 'A', title: 'x' }])]),
+    line(1, 'ana', [op('epic', 'E-1', 'groups', [{ code: 'B', title: 'y' }, { code: 'B', title: 'z' }])]),
+    ...['ana', 'Zoe'].map((by, i) => line(2 + i, by, [op('card', `T-${i + 1}`, 'title', by), op('card', `T-${i + 1}`, 'column', 'a'), op('card', `T-${i + 1}`, 'order', 1), op('card', `T-${i + 1}`, undefined, 'x'), op('card', `T-${i + 1}`, 'title', ' \n ')])),
+  ]));
+  assert.deepEqual(board.columns.map((c) => c.name), ['Una'], 'the first one counts');
+  assert.deepEqual([board.catalogs.types, board.catalogs.sizes], [['t'], [{ id: 'S', hours: 1 }]]);
+  assert.deepEqual(board.epics[0].groups, [{ code: 'A', title: 'x' }]);
+  assert.ok(board.cards.every((c) => !('undefined' in c)));
+  assert.deepEqual(board.cards.sort((a, b) => a.order - b.order).map((c) => c.title), ['Zoe', 'ana'], 'capital letters first, everywhere');
 });

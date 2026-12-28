@@ -1,7 +1,7 @@
 'use strict';
 // Lo que pasa cuando algo va mal con los ficheros: una línea del historial a medias, un tablero roto, la copia del día, el programa que
-// se para de golpe, varios escribiendo a la vez y tableros compartidos al azar. Las tres últimas son cortas en cada cambio; antes de publicar,
-// dev/prerelease.js las repite largas (ATALAYA_LONG=1).
+// se para de golpe y varios escribiendo a la vez. Las dos últimas son cortas en cada cambio; antes de publicar, dev/prerelease.js las repite
+// largas (ATALAYA_LONG=1). Lo que llega de fuera, al azar: random.test.js.
 const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -10,7 +10,6 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { createServer } = require('../core/server.js');
 const { HEADER, readKey } = require('../app/key.js');
-const J = require('../extensions/share/journal.js');
 
 const LONG = process.env.ATALAYA_LONG === '1';
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-safety-'));
@@ -198,76 +197,4 @@ test('several writing on the same card at once: none treads on another', async (
   }));
   assert.equal((await call('GET', `boards/${id}`)).body.board.cards[0].estimateH, people * times);
   assert.ok(refused > 0, 'they did clash');
-});
-
-// Azar que se puede repetir: con la semilla que dice el fallo sale la misma historia.
-function dice(seed) {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
-  };
-}
-
-// Tres personas cambian y borran tarjetas, y se leen unas a otras cuando toca. Devuelve todos los apuntes.
-function randomHistory(random) {
-  const pick = (list) => list[Math.floor(random() * list.length)];
-  const people = ['ana', 'luis', 'eva'].map((name) => ({ name, clock: J.newClock(), seen: /** @type {any[]} */ ([]) }));
-  let ms = 1.8e12;
-  const write = (who, ops, born) => {
-    const hlc = J.tick(who.clock, ms += Math.floor(random() * 50), `${who.name}-pc`);
-    who.seen.push({ v: J.FORMAT, hlc, by: who.name, person: { name: who.name, color: '#111111' }, next: { T: 50, E: 9 }, ops: ops.map((op) => (born === undefined ? op : { ...op, born: born || hlc })) });
-    return hlc;
-  };
-  const [ana] = people;
-  const columns = [{ id: 'todo', name: 'Pendiente', role: 'todo', color: '' }, { id: 'done', name: 'Hecho', role: 'done', color: '' }];
-  write(ana, [...J.diff('columns', null, null, columns), ...J.diff('catalogs', null, null, { types: [], sizes: [], validations: [] }), ...J.diff('board', null, null, { title: 'x', archiveAfterH: 24 })]);
-  const births = {};
-  for (const id of ['T-1', 'T-2', 'T-3', 'T-4', 'T-5', 'T-6']) {
-    births[id] = write(ana, J.diff('card', id, null, { id, title: 't', description: '', column: 'todo', order: 1, epic: '', group: '', parent: '', priority: 'medium', tags: [], dependsOn: [], owners: ['ana'], validations: [], archived: false }), '');
-  }
-  for (const who of people.slice(1)) {
-    who.seen = [...ana.seen];
-    for (const entry of who.seen) J.observe(who.clock, entry.hlc);
-  }
-  for (let step = 0; step < 40; step++) {
-    const who = pick(people);
-    if (random() < 0.25) {
-      for (const entry of pick(people).seen) {
-        if (who.seen.includes(entry)) continue;
-        who.seen.push(entry);
-        J.observe(who.clock, entry.hlc);
-      }
-      continue;
-    }
-    const { cards } = J.materialize(J.replay(who.seen)).board;
-    const card = pick(cards);
-    if (!card) continue;
-    const others = cards.map((c) => c.id).filter((id) => id !== card.id);
-    const change = pick([{ title: `t${step}` }, { column: pick(['todo', 'done']) }, { tags: [pick(['x', 'y']), pick(['u', 'v'])] }, { owners: [pick(['ana', 'luis', 'eva'])] }, { parent: pick(['', ...others]) }, { priority: pick(['high', 'low']) }]);
-    write(who, J.diff('card', card.id, card, random() < 0.06 ? null : { ...card, ...change }), births[card.id]);
-  }
-  return [...new Set(people.flatMap((who) => who.seen))];
-}
-
-test('shared boards at random: the same board in any order, with no card lost in a loop', () => {
-  const from = LONG ? Date.now() % 1e6 : 0;
-  for (let seed = from; seed < from + (LONG ? 3000 : 80); seed++) {
-    const random = dice(seed);
-    const entries = randomHistory(random);
-    const { board } = J.materialize(J.replay(entries));
-    const mixed = entries.map((entry) => [random(), entry]).sort((a, b) => a[0] - b[0]).map(([, entry]) => entry);
-    // Y con algunos repetidos, como cuando la carpeta los entrega dos veces.
-    assert.deepEqual(J.materialize(J.replay([...mixed, ...mixed.slice(0, 9)])).board, board, `seed ${seed}`);
-    const parents = new Map(board.cards.map((c) => [c.id, c.parent]));
-    for (const card of board.cards) {
-      let up = card.id;
-      for (let hops = 0; up; hops++) {
-        assert.ok(parents.has(up) && hops <= parents.size, `seed ${seed}: the parents of ${card.id}`);
-        up = parents.get(up);
-      }
-    }
-  }
 });

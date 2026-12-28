@@ -1,7 +1,9 @@
+// @ts-check
 'use strict';
 // Las reglas de un tablero: con qué nace, qué vale en cada campo, qué se completa o se archiva solo, qué se deshace, y cómo se exporta y
 // se importa. Funciones sobre el tablero en memoria, sin disco ni red: valen en Node y en el navegador (la demo de la web).
-/** @import { Board, Card, Catalogs, Change, Entry, Epic, FieldSpecs, Kind, Lang } from '../extensions/atalaya' */
+/** @import { Board, Card, Catalogs, Change, Column, Entry, Epic, FieldSpecs, Kind, Lang, Validation } from '../extensions/atalaya' */
+/** @typedef {Epic['groups'][number]} Group @typedef {Catalogs['sizes'][number]} Size */
 (() => {
   const MODES = ['private', 'shared'];
   const PRIORITIES = ['high', 'medium', 'low'];
@@ -26,16 +28,20 @@
     en: { title: 'My board', imported: 'Imported', todo: 'To do', doing: 'Doing', done: 'Done', types: ['task', 'bug', 'improvement'], validations: ['Tested', 'Reviewed'] },
   };
   const SYSTEM_LANG = Intl.DateTimeFormat().resolvedOptions().locale.startsWith('es') ? 'es' : 'en';
-  const startTexts = (lang) => (Object.hasOwn(START_TEXTS, lang ?? '') ? START_TEXTS[lang] : START_TEXTS[SYSTEM_LANG]);
+  /** @param {string} [lang] una que no esté cuenta como si no se dijera */
+  const startTexts = (lang) => (Object.hasOwn(START_TEXTS, lang ?? '') ? START_TEXTS[/** @type {Lang} */ (lang)] : START_TEXTS[SYSTEM_LANG]);
+  /** @param {{ types: string[], validations: string[] }} texts @returns {Catalogs} */
   const startCatalogs = ({ types, validations }) => ({ types: [...types], sizes: [{ id: 'S', hours: 2 }, { id: 'M', hours: 8 }, { id: 'L', hours: 24 }], validations: [...validations] });
   // Lo que cambia en cada escritura y no cuenta para saber si una tarjeta es la misma.
   const META = ['version', 'updatedAt', 'updatedBy'];
 
+  /** @param {string} message */
   function httpError(message, status = 400, extra = {}) {
     return Object.assign(new Error(message), { status, extra });
   }
 
   // T-12 → 12.
+  /** @param {unknown} id */
   function idNumber(id) {
     return Number(String(id ?? '').split('-')[1]) || 0;
   }
@@ -65,7 +71,9 @@
   }
 
   // Completa los campos que falten en tableros guardados antes de que existieran.
+  /** @param {any} board como se guardó @returns {Board} */
   function upgrade(board) {
+    /** @param {{ id: string }[]} list */
     const nextId = (list) => Math.max(0, ...list.map((x) => idNumber(x.id))) + 1;
     board.epics ??= [];
     board.next ??= { T: nextId(board.cards), E: nextId(board.epics) };
@@ -75,13 +83,13 @@
     board.extensions ??= {};
     board.ext ??= {};
     board.archiveAfterH ??= ARCHIVE_AFTER_H;
-    board.columns = board.columns.map((c) => ({ role: '', color: '', ...c }));
-    board.epics = board.epics.map((e) => ({ ...structuredClone(EPIC_DEFAULTS), version: 1, ...e }));
+    board.columns = board.columns.map((/** @type {Column} */ c) => ({ ...{ role: '', color: '' }, ...c }));
+    board.epics = board.epics.map((/** @type {Epic} */ e) => ({ ...structuredClone(EPIC_DEFAULTS), ...{ version: 1 }, ...e }));
     // Una tarjeta hecha de antes toma como llegada a done su última edición.
     const done = doneColumns(board);
-    board.cards = board.cards.map(({ owner, ...c }) => ({
-      ...structuredClone(CARD_DEFAULTS), owners: owner ? [owner] : [],
-      doneAt: done.has(c.column) ? c.updatedAt || c.createdAt || new Date().toISOString() : '', ...c,
+    board.cards = board.cards.map((/** @type {Card} */ { owner, ...c }) => ({
+      ...structuredClone(CARD_DEFAULTS),
+      ...{ owners: owner ? [owner] : [], doneAt: done.has(c.column) ? c.updatedAt || c.createdAt || new Date().toISOString() : '' }, ...c,
     }));
     return board;
   }
@@ -130,6 +138,7 @@
     }
   }
 
+  /** @type {Record<string, (v: any) => boolean>} */
   const SETTING_TYPES = { text: (v) => typeof v === 'string', number: (v) => Number.isFinite(v), boolean: (v) => typeof v === 'boolean', list: (v) => Array.isArray(v) && v.every((x) => typeof x === 'string') };
 
   /** @param {FieldSpecs} specs */
@@ -139,6 +148,8 @@
 
   // Campos de extensión que llegan por la API, según su tipo; los readOnly solo los escribe la propia extensión, salvo al importar
   // una exportación JSON (exact), que es una copia del tablero.
+  // data es lo que ha llegado, sin mirar todavía.
+  /** @param {Record<string, any>} data @param {FieldSpecs} specs @param {Record<string, any>} clean */
   function cleanFields(data, specs, clean, exact = false) {
     for (const [f, spec] of Object.entries(specs)) {
       const value = data[f];
@@ -158,21 +169,25 @@
     return clean;
   }
 
+  /** @param {unknown} value @returns {string[]} */
   function toList(value) {
     const list = Array.isArray(value) ? value : String(value ?? '').split(',');
     return [...new Set(list.map((x) => String(x).trim()).filter(Boolean))];
   }
 
+  /** @param {unknown} value */
   function cleanColor(value) {
     const color = String(value ?? '').trim();
     if (color && !COLOR.test(color)) throw httpError(`invalid color: ${color} (use #rrggbb)`);
     return color;
   }
 
+  /** @param {Record<string, any>} clean @param {string} field */
   function requireText(clean, field) {
     if (clean[field] !== undefined && !clean[field]) throw httpError(`${field} cannot be empty`);
   }
 
+  /** @param {Record<string, any>} data @param {FieldSpecs} [specs] */
   function cleanCard(data, specs = {}, exact = false) {
     const clean = cleanFields(data, specs, {}, exact);
     for (const f of CARD_TEXTS) if (data[f] !== undefined) clean[f] = String(data[f] ?? '').trim();
@@ -189,8 +204,8 @@
     if (data.validations !== undefined) {
       if (!Array.isArray(data.validations)) throw httpError('validations must be a list of {name, ok}');
       clean.validations = data.validations
-        .filter((v) => String(v?.name ?? '').trim())
-        .map((v) => ({ name: String(v.name).trim(), ok: v.ok === true }));
+        .filter((/** @type {any} */ v) => String(v?.name ?? '').trim())
+        .map((/** @type {any} */ v) => ({ name: String(v.name).trim(), ok: v.ok === true }));
     }
     if (data.archived !== undefined) {
       if (typeof data.archived !== 'boolean') throw httpError('archived must be true or false');
@@ -224,7 +239,9 @@
     }
   }
 
+  /** @param {Record<string, any>} data */
   function cleanColumn(data) {
+    /** @type {Partial<Column>} */
     const clean = {};
     if (data.name !== undefined) clean.name = String(data.name ?? '').trim();
     if (data.role !== undefined) {
@@ -236,6 +253,7 @@
     return clean;
   }
 
+  /** @param {Record<string, any>} data @param {FieldSpecs} [specs] */
   function cleanEpic(data, specs = {}, exact = false) {
     const clean = cleanFields(data, specs, {}, exact);
     for (const f of ['title', 'description']) if (data[f] !== undefined) clean[f] = String(data[f] ?? '').trim();
@@ -247,28 +265,32 @@
     if (data.groups !== undefined) {
       if (!Array.isArray(data.groups)) throw httpError('groups must be a list of {code, title}');
       clean.groups = data.groups
-        .map((g) => ({ code: String(g?.code ?? '').trim(), title: String(g?.title ?? '').trim() }))
-        .filter((g) => g.code);
-      if (new Set(clean.groups.map((g) => g.code)).size !== clean.groups.length) throw httpError('repeated group codes');
+        .map((/** @type {any} */ g) => ({ code: String(g?.code ?? '').trim(), title: String(g?.title ?? '').trim() }))
+        .filter((/** @type {Group} */ g) => g.code);
+      if (new Set(clean.groups.map((/** @type {Group} */ g) => g.code)).size !== clean.groups.length) throw httpError('repeated group codes');
     }
     requireText(clean, 'title');
     return clean;
   }
 
+  /** @param {Record<string, any>} data */
   function cleanCatalogs(data) {
+    /** @type {Partial<Catalogs>} */
     const clean = {};
-    for (const f of ['types', 'validations']) if (data[f] !== undefined) clean[f] = toList(data[f]);
+    for (const f of /** @type {const} */ (['types', 'validations'])) if (data[f] !== undefined) clean[f] = toList(data[f]);
     if (data.sizes !== undefined) {
       if (!Array.isArray(data.sizes)) throw httpError('sizes must be a list of {id, hours}');
-      clean.sizes = data.sizes.map((s) => ({ id: String(s?.id ?? '').trim(), hours: s?.hours === null || s?.hours === '' ? NaN : Number(s?.hours) }));
-      if (clean.sizes.some((s) => !s.id || !Number.isFinite(s.hours) || s.hours < 0)) throw httpError('each size needs an id and hours ≥ 0');
-      if (new Set(clean.sizes.map((s) => s.id)).size !== clean.sizes.length) throw httpError('repeated size ids');
+      const sizes = data.sizes.map((/** @type {any} */ s) => ({ id: String(s?.id ?? '').trim(), hours: s?.hours === null || s?.hours === '' ? NaN : Number(s?.hours) }));
+      if (sizes.some((/** @type {Size} */ s) => !s.id || !Number.isFinite(s.hours) || s.hours < 0)) throw httpError('each size needs an id and hours ≥ 0');
+      if (new Set(sizes.map((/** @type {Size} */ s) => s.id)).size !== sizes.length) throw httpError('repeated size ids');
+      clean.sizes = sizes;
     }
     return clean;
   }
 
   // Lo que se pone en las tarjetas en lugar de un tipo, una talla, un grupo o una validación que cambia de nombre o se quita:
   // {antes: después}, con '' para dejarlas sin él.
+  /** @param {unknown} map @param {string[]} kept */
   function cleanRename(map, kept) {
     const clean = new Map(Object.entries(map ?? {}).map(([from, to]) => [from, String(to ?? '').trim()]));
     const unknown = [...clean.values()].find((to) => to && !kept.includes(to));
@@ -277,6 +299,7 @@
   }
 
   // Las tarjetas a las que hay que cambiar ese campo. Se niega si alguna se quedaría con uno que ya no está en la lista.
+  /** @param {Card[]} cards @param {string} field @param {unknown} map @param {string[]} kept */
   function cardsToRename(cards, field, map, kept) {
     const renames = cleanRename(map, kept);
     const moves = cards.filter((c) => c[field]).map((card) => ({ card, field, value: renames.get(card[field]) ?? card[field] }));
@@ -294,14 +317,17 @@
   }
 
   // Quien escribe manda la versión que leyó: si ya hay otra, 409 con lo actual. Sin versión se acepta.
+  /** @param {string} kind @param {{ id?: string, version: unknown }} item @param {unknown} version */
   function checkVersion(kind, item, version) {
     if (version !== undefined && version !== item.version) throw httpError(`${item.id ?? kind} changed since version ${version}`, 409, { [kind]: item });
   }
 
   // Las columnas y los catálogos no guardan versión: es una huella de su contenido, que basta para saber si otro los ha cambiado.
+  /** @template {object} T @param {T} item @returns {T & { version: string }} */
   const stamped = (item) => ({ ...item, version: fingerprint(JSON.stringify(Object.entries(item).sort())) });
 
   // FNV-1a de 32 bits: solo dice si algo ha cambiado, no protege nada. En el navegador no hay un sha256 que conteste al momento.
+  /** @param {string} text */
   function fingerprint(text) {
     let hash = 0x811c9dc5;
     for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
@@ -338,7 +364,7 @@
     if (kind === 'card' || kind === 'epic') return board[`${kind}s`].find((x) => x.id === id) ?? null;
     if (kind === 'board') return { title: board.title, mode: board.mode, archiveAfterH: board.archiveAfterH };
     if (kind.startsWith('ext:')) return board.ext[kind.slice(4)] ?? null;
-    return board[kind];
+    return board[/** @type {'columns' | 'catalogs' | 'extensions'} */ (kind)];
   }
 
   /** @param {Board} board @param {Kind} kind @param {string | null} id @param {any} value */
@@ -349,7 +375,7 @@
       else board.ext[kind.slice(4)] = value;
       return;
     }
-    if (kind !== 'card' && kind !== 'epic') return (board[kind] = value);
+    if (kind !== 'card' && kind !== 'epic') return (board[/** @type {'columns' | 'catalogs' | 'extensions'} */ (kind)] = value);
     const list = board[`${kind}s`];
     const i = list.findIndex((x) => x.id === id);
     if (value === null) {
@@ -359,7 +385,9 @@
   }
 
   // El orden de los campos no cuenta: al abrir Atalaya, los de las extensiones quedan los primeros.
+  /** @param {any} a @param {any} b */
   function sameState(a, b) {
+    /** @param {any} x */
     const strip = (x) => (x && !Array.isArray(x) ? Object.entries(x).filter(([k]) => !META.includes(k)).sort(([p], [q]) => (p < q ? -1 : 1)) : x);
     return JSON.stringify(strip(a)) === JSON.stringify(strip(b));
   }
@@ -413,6 +441,7 @@
       for (const c of changes) if (c.kind === 'columns') for (const column of [...(c.before ?? []), ...(c.after ?? [])]) names.set(column.id, column.name);
     }
     for (const column of board.columns) names.set(column.id, column.name);
+    /** @param {Card | null} card */
     const quiet = (card) => card && { ...card, order: 0, doneAt: '' };
     const events = entries.filter((e) => !undone.has(e.id) && !e.undoes && !e.redoes && e.via !== 'auto-archive').flatMap((e) => e.changes
       .filter((c) => c.kind === 'card' && !sameState(quiet(c.before), quiet(c.after)))
@@ -421,12 +450,14 @@
     const last = () => events.reduce((day, e) => (e.day < today && e.day > day ? e.day : day), '') || dayOf(Date.parse(`${today}T12:00:00`) - 864e5);
     const start = from || to || last();
     const end = to || start;
+    /** @param {string} day */
     const within = (day) => day >= start && day <= end;
 
     /** @type {Map<string | null, typeof events>} */
     const touched = new Map();
     for (const e of events.filter((x) => within(x.day))) touched.set(e.id, [...(touched.get(e.id) ?? []), e]);
     const done = new Set(board.columns.filter((c) => c.role === 'done').map((c) => c.id));
+    /** @param {string} id */
     const place = (id) => board.columns.findIndex((c) => c.id === id);
     const cards = [];
     const changed = [];
@@ -484,29 +515,42 @@
   // De las extensiones activas solo van al Markdown los campos de texto, lista y número que no son readOnly.
   const MD_EXT_TYPES = ['text', 'list', 'number'];
 
+  /** @param {FieldSpecs} specs */
   function markdownFields(specs) {
     return Object.entries(specs).filter(([, s]) => MD_EXT_TYPES.includes(s.type) && !s.readOnly).map(([f]) => f);
   }
 
+  /** @param {string} text */
   function indent(text) {
     return text.split('\n').map((line) => (line ? `  ${line}` : ''));
   }
 
+  /** @param {string} text */
   function slug(text) {
     return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'board';
   }
+
+  // Un texto en una línea, y una lista en otra: una coma dentro de un elemento (un tipo «Diseño, web») va con \ delante, y la \ también.
+  /** @param {unknown} value */
+  const oneLine = (value) => String(value).split('\n').map((x) => x.trim()).filter(Boolean).join(' ');
+  /** @param {unknown[]} items */
+  const listLine = (items) => items.map((x) => oneLine(x).replace(/[\\,]/g, '\\$&')).join(', ');
+  /** @param {string} line */
+  const readList = (line) => (line.match(/(?:\\[\\,]|[^,])+/g) ?? []).map((x) => x.trim().replace(/\\([\\,])/g, '$1')).filter(Boolean);
 
   // Las sueltas van en su sección y llevan su columna en una línea.
   /** @param {Board} board @param {Card} card @param {FieldSpecs} specs */
   function cardToMarkdown(board, card, specs) {
     const done = board.columns.find((c) => c.id === card.column)?.role === 'done';
-    const lines = [`- [${done ? 'x' : ' '}] ${card.id} ${card.title}`, ...(card.epic ? [] : [`  - column: ${card.column}`])];
+    const lines = [`- [${done ? 'x' : ' '}] ${card.id} ${oneLine(card.title)}`, ...(card.epic ? [] : [`  - column: ${card.column}`])];
+    /** @type {Record<string, any>} */
     const defaults = { ...CARD_DEFAULTS, ...fieldDefaults(specs) };
     for (const f of [...MD_CARD_FIELDS, ...markdownFields(specs)]) {
       const value = card[f] ?? defaults[f];
-      // owners vacío se escribe: al importar, sin la línea la tarjeta nueva sería de quien importa.
-      if (f !== 'owners' && JSON.stringify(value) === JSON.stringify(defaults[f])) continue;
-      const text = f === 'validations' ? value.map((v) => `[${v.ok ? 'x' : ' '}] ${v.name}`).join(', ') : typeof value === 'boolean' ? (value ? 'yes' : 'no') : [value].flat().join(', ');
+      // owners vacío se escribe: al importar, sin la línea la tarjeta nueva sería de quien importa. Y validations: tendría las del catálogo.
+      const kept = f === 'owners' || (f === 'validations' && board.catalogs.validations.length > 0);
+      if (!kept && JSON.stringify(value) === JSON.stringify(defaults[f])) continue;
+      const text = f === 'validations' ? listLine(value.map((/** @type {Validation} */ v) => `[${v.ok ? 'x' : ' '}] ${v.name}`)) : typeof value === 'boolean' ? (value ? 'yes' : 'no') : Array.isArray(value) ? listLine(value) : oneLine(value);
       lines.push(`  - ${f}: ${text}`.trimEnd());
     }
     if (card.description) lines.push('', ...indent(card.description));
@@ -515,10 +559,10 @@
 
   /** @param {Epic} epic */
   function epicToMarkdown(epic) {
-    const lines = [`### ${epic.id} ${epic.title}`];
+    const lines = [`### ${epic.id} ${oneLine(epic.title)}`];
     if (epic.color) lines.push(`- color: ${epic.color}`);
     lines.push(`- archived: ${epic.archived ? 'yes' : 'no'}`, `- completed: ${epic.completed ? 'yes' : 'no'}`);
-    for (const g of epic.groups) lines.push(`- group: ${g.code} ${g.title}`.trimEnd());
+    for (const g of epic.groups) lines.push(`- group: ${oneLine(g.code).replace(/[\\ ]/g, '\\$&')} ${oneLine(g.title)}`.trimEnd());
     if (epic.description) lines.push('', ...indent(epic.description));
     return [...lines, ''];
   }
@@ -547,17 +591,18 @@
       scope = `epic ${epic}`;
     }
     const { types, sizes, validations } = board.catalogs;
+    /** @param {Card} c */
     const columnIndex = (c) => board.columns.findIndex((col) => col.id === c.column);
     const loose = cards.filter((c) => !c.epic).sort((a, b) => columnIndex(a) - columnIndex(b) || a.order - b.order);
     return [
       '---', 'format: atalaya/1', `board: ${board.id}`, `mode: ${board.mode}`, `scope: ${scope}`, '---', '',
-      `# ${board.title}`, '',
-      '## Catalogs', `- types: ${types.join(', ')}`, `- sizes: ${sizes.map((s) => `${s.id} ${s.hours}`).join(', ')}`, `- validations: ${validations.join(', ')}`, '',
-      '## People', ...Object.entries(board.people).map(([id, p]) => `- ${id}: ${p.name} ${p.color}`), '',
+      `# ${oneLine(board.title)}`, '',
+      '## Catalogs', `- types: ${listLine(types)}`, `- sizes: ${listLine(sizes.map((s) => `${s.id} ${s.hours}`))}`, `- validations: ${listLine(validations)}`, '',
+      '## People', ...Object.entries(board.people).map(([id, p]) => `- ${id}: ${oneLine(p.name)} ${p.color}`), '',
       '## Epics', '', ...epics.flatMap(epicToMarkdown),
       '## Columns', '',
       ...board.columns.flatMap((col) => [
-        `### ${col.name}`, `- id: ${col.id}`, ...(col.role ? [`- role: ${col.role}`] : []), ...(col.color ? [`- color: ${col.color}`] : []), '',
+        `### ${oneLine(col.name)}`, `- id: ${col.id}`, ...(col.role ? [`- role: ${col.role}`] : []), ...(col.color ? [`- color: ${col.color}`] : []), '',
         ...cards.filter((c) => c.column === col.id && c.epic).sort((a, b) => a.order - b.order).flatMap((c) => cardToMarkdown(board, c, specs)),
       ]),
       ...(loose.length ? ['## Loose', '', ...loose.flatMap((c) => cardToMarkdown(board, c, specs))] : []),
@@ -565,7 +610,10 @@
   }
 
   // Lee el Markdown a bloques: cabeceras, líneas "- campo: valor" y texto sangrado de dos espacios (la descripción).
-  function fromMarkdown(text, extraFields = []) {
+  /** @param {string} text @param {FieldSpecs} [specs] */
+  function fromMarkdown(text, specs = {}) {
+    const extraFields = markdownFields(specs);
+    const lists = [...CARD_LISTS, ...extraFields.filter((f) => specs[f].type === 'list')];
     const lines = text.replace(/\r\n?/g, '\n').split('\n');
     /** @type {Record<string, any>} */
     const model = { columns: [], epics: [], cards: [] };
@@ -579,6 +627,7 @@
       start = end + 1;
     }
     /** @typedef {{ kind: string, heading: string, fields: string[][], text: string[], inFields: boolean, column?: Block | null, model?: object }} Block */
+    /** @param {string} kind @returns {Block} */
     const block = (kind, heading = '') => ({ kind, heading, fields: [], text: [], inFields: true });
     /** @type {Block[]} */
     const items = [];
@@ -621,15 +670,18 @@
     }
 
     const cardFields = Object.fromEntries([...MD_CARD_FIELDS, 'column', ...extraFields].map((f) => [f.toLowerCase(), f]));
-    const list = (value) => value.split(',').map((x) => x.trim()).filter(Boolean);
     for (const it of items) {
       const f = Object.fromEntries(it.fields);
       const description = it.text.length ? it.text.join('\n').trim() : undefined;
       if (it.kind === 'catalogs') {
         model.catalogs = {
-          types: f.types,
-          validations: f.validations,
-          sizes: f.sizes === undefined ? undefined : list(f.sizes).map((s) => ({ id: s.split(/\s+/)[0], hours: Number(s.split(/\s+/)[1] ?? 0) })),
+          types: f.types && readList(f.types),
+          validations: f.validations && readList(f.validations),
+          // Las horas, al final: el nombre de una talla puede llevar espacios.
+          sizes: f.sizes === undefined ? undefined : readList(f.sizes).map((s) => {
+            const words = s.split(/\s+/);
+            return words.length > 1 ? { id: words.slice(0, -1).join(' '), hours: Number(words.at(-1)) } : { id: s, hours: 0 };
+          }),
         };
       } else if (it.kind === 'people') {
         model.people = Object.fromEntries(it.fields.map(([id, value]) => {
@@ -638,18 +690,23 @@
         }));
       } else if (it.kind === 'epic') {
         const [, id, title] = /^(?:(E-\d+)\s+)?(.*)$/.exec(it.heading) ?? [];
-        const groups = it.fields.filter(([k]) => k === 'group').map(([, v]) => ({ code: v.split(/\s+/)[0], title: v.split(/\s+/).slice(1).join(' ') }));
+        const groups = it.fields.filter(([k]) => k === 'group').map(([, v]) => {
+          const code = /^(?:\\[\\ ]|\S)+/.exec(v)?.[0] ?? '';
+          return { code: code.replace(/\\([\\ ])/g, '$1'), title: v.slice(code.length).trim() };
+        });
         model.epics.push({ id, title, color: f.color, archived: f.archived === undefined ? undefined : /^(yes|true)$/i.test(f.archived), groups, description });
       } else if (it.kind === 'column') {
         model.columns.push((it.model = { id: f.id, name: it.heading, role: f.role, color: f.color }));
       } else {
         const [, id, title] = /^(?:(T-\d+)\s+)?(.*)$/.exec(it.heading) ?? [];
+        /** @type {Record<string, any>} */
         const card = { id, title, description, columnOf: it.column?.model };
         for (const [key, value] of it.fields) {
           const name = cardFields[key.toLowerCase()];
           if (!name) continue;
           if (name === 'archived') card.archived = /^(yes|true)$/i.test(value);
-          else card[name] = name !== 'validations' ? value : list(value).map((v) => {
+          else if (name !== 'validations') card[name] = lists.includes(name) ? readList(value) : value;
+          else card.validations = readList(value).map((v) => {
             const check = /^\[([ xX]?)\]\s*(.*)$/.exec(v);
             return check ? { name: check[2], ok: check[1].toLowerCase() === 'x' } : { name: v, ok: false };
           });
@@ -660,9 +717,10 @@
     return model;
   }
 
+  /** @param {unknown} content @param {FieldSpecs} [specs] @returns {Record<string, any>} */
   function parseImport(content, specs = {}) {
     if (typeof content !== 'string' || !content.trim()) throw httpError('content is required: a Markdown or JSON export');
-    if (!content.trim().startsWith('{')) return fromMarkdown(content, markdownFields(specs));
+    if (!content.trim().startsWith('{')) return fromMarkdown(content, specs);
     let data;
     try {
       data = JSON.parse(content);
@@ -696,8 +754,10 @@
    */
   function mergeImport(board, model, userId, specs = { card: {}, epic: {} }, validate = () => {}, active = Object.keys(board.extensions ?? {})) {
     const next = structuredClone(board);
+    /** @type {PlanItem[]} */
     const ignore = [];
     const seen = new Set();
+    /** @param {string} kind @param {string | null | undefined} id @param {string | undefined} title @param {any} e */
     const skip = (kind, id, title, e) => ignore.push({ kind, id: id ?? null, title: title ?? '', reason: e.message });
 
     if (model.catalogs) {
@@ -760,7 +820,7 @@
     }
 
     // Los ids nuevos sin número empiezan después de todos los del fichero, para no chocar con uno que venga más abajo.
-    next.next.T = Math.max(next.next.T, ...model.cards.map((c) => (IDS.card.test(c.id ?? '') ? idNumber(c.id) + 1 : 0)));
+    next.next.T = Math.max(next.next.T, ...model.cards.map((/** @type {any} */ c) => (IDS.card.test(c.id ?? '') ? idNumber(c.id) + 1 : 0)));
     const now = new Date().toISOString();
     let imported = [];
     for (const data of model.cards) {
@@ -781,7 +841,7 @@
         if (old) Object.assign(old, clean);
         else {
           if (!clean.title) throw httpError('title is required');
-          card = {
+          card = /** @type {any} */ ({
             id: id || `T-${next.next.T++}`,
             ...structuredClone(CARD_DEFAULTS),
             ...fieldDefaults(specs.card),
@@ -791,10 +851,10 @@
             owners: [userId],
             createdAt: typeof data.createdAt === 'string' ? data.createdAt : now,
             ...clean,
-          };
+          });
           next.cards.push(card);
         }
-        imported.push({ card, wasIn, hasOrder: clean.order !== undefined });
+        imported.push({ card, wasIn, hasOrder: clean.order !== undefined, loose: !data.columnOf });
         seen.add(`card ${card.id}`);
       } catch (e) {
         skip('card', data.id, data.title, e);
@@ -825,8 +885,10 @@
     imported = imported.filter((x) => !out.has(x.card));
 
     // Sin orden explícito, cuenta la posición en el fichero: se respeta el orden actual mientras coincida y las demás se colocan entre sus vecinas.
-    const byColumn = Map.groupBy(imported.filter((x) => !x.hasOrder), (x) => x.card.column);
-    for (const [column, list] of byColumn) {
+    // Las sueltas van en otra sección: su sitio entre las de las épicas no se sabe por el fichero.
+    const byPlace = Map.groupBy(imported.filter((x) => !x.hasOrder), (x) => `${x.loose} ${x.card.column}`);
+    for (const list of byPlace.values()) {
+      const { column } = list[0].card;
       let last = -Infinity;
       const own = new Set(list.map((x) => x.card));
       const bottom = next.cards.reduce((max, c) => (c.column === column && !own.has(c) ? Math.max(max, c.order) : max), 0);
@@ -851,6 +913,7 @@
       next.ext[name] = structuredClone(model.ext[name]);
       plan[board.ext?.[name] === undefined ? 'create' : 'change'].push({ kind: 'ext', id: name, title: name });
     }
+    /** @param {string} kind @param {string | null} id @param {string} title @param {any} before @param {any} after */
     const report = (kind, id, title, before, after) => {
       if (!before) return plan.create.push({ kind, id, title });
       const fields = Object.keys({ ...before, ...after }).filter((k) => !META.includes(k) && JSON.stringify(before[k]) !== JSON.stringify(after[k]));
@@ -904,5 +967,5 @@
     sameState, undoSteps, statesBefore, dayOf, recap, touch, renumber, slug, toMarkdown, parseImport, mergeImport, applyImport, dependencyWarnings,
   };
   if (typeof module === 'object') module.exports = api;
-  else globalThis.AtalayaRules = api;
+  else /** @type {any} */ (globalThis).AtalayaRules = api;
 })();
