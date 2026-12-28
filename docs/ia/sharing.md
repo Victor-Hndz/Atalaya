@@ -180,7 +180,7 @@ The server reads the shared folder every 2 seconds and appends each local write 
 
 ## Writes on Windows
 
-OneDrive, antivirus and indexers hold files open for a moment (seen above 1.3 s). The core's `writeJson` and `appendLine` retry for about 300 ms and then keep the write queued and retry in the background, so a request never fails because a file is held; pending lines keep their order and a pending board is recovered from its temp file on start. The shared folder uses the same writes.
+OneDrive, antivirus and indexers hold files open for a moment (seen above 1.3 s). The core's `writeJson` and `appendLine` retry for about 300 ms and then keep the write queued and retry in the background, so a request never fails because a file is held; pending lines keep their order and a pending board is recovered from its temp file on start. A journal line that does not fit on the disk waits too, and is tried again every 2 s: when it is written its board is already saved, so refusing it would leave the others without that change. It is only lost if Atalaya closes before there is room. The shared folder uses the same writes.
 
 ## Measured OneDrive delay (one computer, December 2026)
 

@@ -1183,6 +1183,7 @@ const TEXTS = {
     blocked: 'Depende de tarjetas sin terminar', subtasks: 'subtareas', moveHint: 'Arrastra para mover · Alt+flechas para moverla con el teclado · Intro para abrir',
     // Lo que dice el servidor y se puede ver en la página. Lo que no esté aquí sale como llega.
     server: [
+      [/^(?:ENOSPC|EDQUOT)\b.*$/, 'no queda sitio en el disco y no se ha guardado: libera espacio y prueba otra vez'],
       [/^the board has changed meanwhile: look again at what would change$/, 'el tablero ha cambiado mientras lo mirabas: repasa otra vez qué cambiaría'],
       [/^invalid date \((.*)\), use YYYY-MM-DD$/, 'la fecha $1 no vale'], [/^the period ends before it starts: .+$/, 'el periodo acaba antes de empezar'], [/^that moment is not in the history$/, 'ese momento ya no está en el historial'], [/^the board was not shared yet then$/, 'entonces el tablero aún no estaba compartido'],
       [/^that would empty the shared board for everyone$/, 'eso vaciaría el tablero compartido para todos'],

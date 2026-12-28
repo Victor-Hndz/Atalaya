@@ -584,10 +584,12 @@ function syncBoard(ctx) {
   if (!rt || rt.locked) return;
   const fresh = readJournals(rt, ctx.now().getTime());
   mirror(ctx, rt);
-  if (fresh || rt.fresh) {
+  if (fresh) rt.fresh = true;
+  if (rt.fresh) {
     rt.state = J.replay(validOf(rt));
-    rt.fresh = false;
     apply(ctx, rt);
+    // Si no se ha podido guardar (el disco lleno), se vuelve a intentar aunque no llegue nada más.
+    rt.fresh = false;
     // Quién escribe y con qué permiso no está en el tablero: la página se entera aparte.
     const shown = JSON.stringify(writersOf(ctx, rt).signers);
     if (rt.shown !== shown) ctx.notify();

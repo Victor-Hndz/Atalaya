@@ -15,9 +15,10 @@
 
   /**
    * @typedef {{ name: string, private?: boolean, origin?: object | null, package?: string, manifest: Manifest, server: ExtensionServer }} Extension
-   * @typedef {{ save(board: Board): void, log(boardId: string, entry: Entry): void, history(boardId: string): Entry[], remove(boardId: string): void, saveUser(user: User): void, savePrefs(prefs: object): void }} Store
+   * @typedef {{ save(board: Board, entry?: Entry): void, history(boardId: string): Entry[], remove(boardId: string): void, saveUser(user: User): void, savePrefs(prefs: object): void }} Store
    */
 
+  // store.save: el tablero y, si lo hay, el apunte de su historial: los dos o ninguno.
   // list: los tableros guardados; unreadable: los que no se han podido leer, para decirlo. registry y packages: las extensiones y los paquetes que hay, por nombre. notify(id): ese tablero ha
   // cambiado. forExtension(ext): lo que el equipo pone en el contexto de cada extensión (su carpeta, cómo escribir en ella).
   /**
@@ -363,17 +364,16 @@
       }
       const people = structuredClone(board.people);
       board.people[user.id] = { name: user.name, color: user.color };
+      /** @type {Entry} */
+      const entry = { id: crypto.randomUUID(), at, by: user.id, changes: done, ...extra };
       // Si no se puede guardar, el tablero en memoria vuelve a como estaba: memoria, disco e historial siguen iguales.
       try {
-        store.save(board);
+        store.save(board, entry);
       } catch (e) {
         rollback(board, changes);
         board.people = people;
         throw e;
       }
-      /** @type {Entry} */
-      const entry = { id: crypto.randomUUID(), at, by: user.id, changes: done, ...extra };
-      store.log(board.id, entry);
       written = entry.id;
       if (entry.undoes || entry.redoes) steps.delete(board.id);
       else if (entry.by === user.id && !entry.via) steps.set(board.id, { undo: brief(entry.id, entry), redo: null });
