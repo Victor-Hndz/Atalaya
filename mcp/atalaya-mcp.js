@@ -76,18 +76,22 @@ const pick = (args, keys) => Object.fromEntries(keys.filter((k) => args[k] !== u
 
 let key = '';
 async function api(method, url, body) {
-  const ask = () => fetch(`${BASE}${url}`, { method, headers: { 'content-type': 'application/json', ...(key && { [HEADER]: key }) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  // Una extensión puede leer GitHub o Azure: son varias preguntas seguidas, cada una con su minuto.
+  const signal = () => AbortSignal.timeout(url.includes('/ext/') ? 300000 : 30000);
+  const ask = () => fetch(`${BASE}${url}`, { method, headers: { 'content-type': 'application/json', ...(key && { [HEADER]: key }) }, body: body === undefined ? undefined : JSON.stringify(body), signal: signal() });
   let res;
+  let data;
   try {
     // La clave se comprueba cada vez: el puerto puede haber cambiado de dueño desde la última.
     key = await keyOf(BASE);
     res = await ask();
+    data = await res.json().catch((e) => { if (e.name === 'TimeoutError') throw e; return {}; });
   } catch (e) {
+    if (e.name === 'TimeoutError') throw new Error(`Atalaya is open at ${BASE} but does not answer. Ask the user to close it and open it again.${method === 'GET' ? '' : ' The change may have been made: read it before repeating it.'}`);
     // La clave no se puede leer, o quien contesta no es la Atalaya de esa carpeta.
     if (!e.cause && e.constructor === Error) throw e;
     throw new Error(`Atalaya is not reachable at ${BASE} (${e.cause?.code ?? e.message}). Ask the user to start it: node core/server.js`);
   }
-  const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(`${res.status}: ${data.error ?? res.statusText}`), { data });
   return data;
 }
@@ -151,7 +155,7 @@ const TOOLS = [
   {
     name: 'search_cards',
     readOnly: true,
-    description: 'Find cards, sorted by column and position. The filters combine. Archived cards (by themselves or through their epic) are left out unless includeArchived or archived.',
+    description: 'Find cards, sorted by column and position. The filters combine. total says how many there are. The archived ones, by themselves or through their epic, are left out unless asked for.',
     inputSchema: schema({
       board: BOARD,
       text: id('Text in the id, title or description (case insensitive).'),
@@ -162,10 +166,13 @@ const TOOLS = [
       dueBy: id('YYYY-MM-DD: due that day or before, and not done.'),
       blocked: { type: 'boolean', description: 'true: only blocked cards; false: only the others.' },
       paused: { type: 'boolean', description: 'The same, for paused cards.' },
-      archived: { type: 'boolean', description: 'true: only archived cards; false: only the others (the default).' },
-      includeArchived: { type: 'boolean', description: 'Archived and not archived cards.' },
+      archived: { type: 'boolean', description: 'true: only these; false: none of them (the default).' },
+      includeArchived: { type: 'boolean', description: 'Archived or not.' },
+      limit: { type: 'integer', description: '100 by default.' },
+      offset: { type: 'integer', description: 'Where to go on when it comes cut.' },
     }, ['board']),
-    run: async ({ board: boardId, text, column, epic, owner, tag, dueBy, blocked, paused, archived, includeArchived }) => {
+    run: async ({ board: boardId, text, column, epic, owner, tag, dueBy, blocked, paused, archived, includeArchived, limit = 100, offset = 0 }) => {
+      if (![limit, offset].every((n) => Number.isInteger(n) && n >= 0)) throw new Error('limit and offset must be whole numbers ≥ 0');
       if (dueBy !== undefined && !isDay(dueBy)) throw new Error(`invalid date (${dueBy}), use YYYY-MM-DD`);
       const board = await getBoard(boardId);
       const me = owner === 'me' ? (await api('GET', '/api/me')).user.id : owner;
@@ -173,11 +180,13 @@ const TOOLS = [
       const columns = board.columns.map((c) => c.id);
       const done = board.columns.find((c) => c.role === 'done')?.id;
       const needle = text?.toLowerCase();
-      const cards = board.cards
+      const found = board.cards
         .filter((c) => (!needle || `${c.id} ${c.title} ${c.description}`.toLowerCase().includes(needle))
           && (!column || c.column === column) && (epic === undefined || c.epic === epic) && (!me || c.owners.includes(me))
           && (!tag || c.tags.includes(tag)) && (!dueBy || (c.due && c.due <= dueBy && c.column !== done)) && (blocked === undefined || Boolean(c.blocked) === blocked) && (paused === undefined || Boolean(c.paused) === paused) && (includeArchived || (c.archived || archivedEpics.has(c.epic)) === (archived === true)))
-        .sort((a, b) => columns.indexOf(a.column) - columns.indexOf(b.column) || a.order - b.order)
+        .sort((a, b) => columns.indexOf(a.column) - columns.indexOf(b.column) || a.order - b.order);
+      const next = offset + limit;
+      const cards = found.slice(offset, next)
         .map(({ id: cardId, title, column: col, epic: e, group, parent, priority, owners, tags, due, blocked: reason, paused: pause, archived: a, version, conflicts }) => ({
           id: cardId, title, column: col, epic: e, group, parent, priority, owners, tags, archived: a, version,
           ...(due && { due }),
@@ -185,7 +194,8 @@ const TOOLS = [
           ...(pause && { paused: pause }),
           ...(Object.keys(conflicts ?? {}).length && { conflicts: Object.keys(conflicts) }),
         }));
-      return { cards };
+      // Que no crea que las ha visto todas: se dice delante.
+      return { total: found.length, ...(next < found.length && { cut: `${cards.length} of ${found.length} cards, from ${offset}. For the next ones, offset: ${next}` }), cards };
     },
   },
   {
@@ -266,7 +276,7 @@ const TOOLS = [
       color: id('#rrggbb or "".'),
       archived: { type: 'boolean' },
       groups: { type: 'array', items: { type: 'object', properties: { code: { type: 'string' }, title: { type: 'string' } }, required: ['code'] }, description: 'Replaces the whole list.' },
-      rename: { ...schema({ groups: NAMES }), description: 'What the cards get instead of a group that is renamed or removed: {"old": "new"}, or "" for none. Without it, removing one in use fails with 409.' },
+      rename: { ...schema({ groups: NAMES }), description: 'As in set_catalogs, for its groups.' },
       cards: list('Ids of cards to move into this epic (without group), in the same write; for loose cards that grew into an epic.'),
     }, ['board']),
     run: async ({ board, epic, ...fields }) => {

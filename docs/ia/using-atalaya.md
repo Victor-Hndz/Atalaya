@@ -52,6 +52,8 @@ Atalaya is the user's local Kanban board. This guide is for an agent that reads 
 
 ## Tools
 
-`get_board` gives the columns, catalogs, people and epics with how many cards they have, not the cards; `history` gives only the fields that changed. Both take `full: true` for everything, which can be very long: ask for it only when you need it. An argument a tool does not know is an error, not ignored.
+`get_board` gives the columns, catalogs, people and epics with how many cards they have, not the cards; `history` gives only the fields that changed. Both take `full: true` for everything, which can be very long: ask for it only when you need it. `search_cards` gives 100 cards at a time (`limit`): `total` says how many there are and, when it comes cut, `cut` says the `offset` to go on from. Before saying how many cards there are, or that one does not exist, look at `total`.
+
+If Atalaya does not answer in 30 seconds, or in 5 minutes for the tools that read GitHub or Azure, the tool fails. A change may have been made all the same: read it before repeating it. An argument a tool does not know is an error, not ignored.
 
 `list_boards`, `get_board`, `get_card`, `search_cards`, `create_card`, `update_card`, `move_card`, `delete_card`, `save_column`, `delete_column`, `save_epic`, `delete_epic`, `set_catalogs`, `save_board`, `enable_extension`, `board_recap`, `history`, `undo`, `redo`, `export_markdown`, `import_markdown`, plus the tools of the extensions that some board uses (for example `azure_search`, `azure_link`, `azure_work_item_card`, `resolve_conflict`). Each one describes its arguments in its `inputSchema`. Errors come back as a result with `isError` and the API message (`409: …`, `404: …`, `400: …`).

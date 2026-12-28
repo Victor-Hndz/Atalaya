@@ -2,6 +2,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const readline = require('node:readline');
@@ -355,6 +356,49 @@ test('resources: the usage guide and the Markdown format', async () => {
   assert.match(guide.text, /version/);
   assert.match((await rpc('resources/read', { uri: 'atalaya://markdown-format' })).result.contents[0].text, /atalaya\/1/);
   assert.ok((await rpc('resources/read', { uri: 'atalaya://nope' })).error);
+});
+
+test('a search with many cards comes cut, and it says how many there are and how to go on', async () => {
+  const content = `# Grande\n\n## Columns\n\n### Pendiente\n- id: todo\n\n${Array.from({ length: 130 }, (_, i) => `- [ ] T-${i + 1} Una de muchas`).join('\n')}\n`;
+  const { id } = (await (await fetch(`${base}/api/boards`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content, apply: true }) })).json()).board;
+  const search = async (args) => (await call('search_cards', { board: id, ...args })).data;
+  const first = await search({});
+  assert.deepEqual([first.cards.length, first.total], [100, 130]);
+  assert.match(first.cut, /100 of 130.*offset: 100/);
+  const rest = await search({ offset: 100 });
+  assert.deepEqual([rest.cards.length, rest.total, rest.cut], [30, 130, undefined]);
+  assert.equal(new Set([...first.cards, ...rest.cards].map((c) => c.id)).size, 130);
+  const some = await search({ text: 'muchas', limit: 3, offset: 10 });
+  assert.deepEqual([some.cards.map((c) => c.id), some.total], [['T-11', 'T-12', 'T-13'], 130]);
+  assert.match(some.cut, /offset: 13/);
+  assert.deepEqual(await search({ text: 'T-130' }), { total: 1, cards: rest.cards.slice(-1) });
+  for (const wrong of [{ limit: -1 }, { limit: 1.5 }, { offset: '10' }]) assert.match((await call('search_cards', { board: id, ...wrong })).text, /limit and offset/);
+});
+
+test('an Atalaya that takes the connection and does not answer is an error that says so; a change may have been made', async (t) => {
+  let quiet = true;
+  const stuck = http.createServer((req, res) => {
+    const known = { '/api/app': { locked: false }, '/api/extensions': { extensions: [] } }[req.url?.split('?')[0] ?? ''];
+    if (known && !quiet) return res.end(JSON.stringify(known));
+    // A medias también es no contestar: no se toma por una respuesta vacía.
+    if (req.url?.includes('half')) res.write('{"board":');
+  });
+  await new Promise((ok) => stuck.listen(0, '127.0.0.1', ok));
+  // Los plazos, cien veces más cortos.
+  const faster = "const wait = AbortSignal.timeout.bind(AbortSignal); AbortSignal.timeout = (ms) => wait(ms / 100); require(process.argv[1]);";
+  const other = spawn(process.execPath, ['-e', faster, path.join(__dirname, '..', 'mcp', 'atalaya-mcp.js')], { env: { ...process.env, ATALAYA_URL: `http://127.0.0.1:${/** @type {any} */ (stuck.address()).port}` } });
+  t.after(() => { other.kill(); stuck.closeAllConnections(); stuck.close(); });
+  const lines = readline.createInterface({ input: other.stdout });
+  const ask = async (name, args) => {
+    const line = new Promise((ok) => lines.once('line', ok));
+    other.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })}\n`);
+    const { result } = JSON.parse(await line);
+    return result.isError ? result.content[0].text : 'no error';
+  };
+  assert.match(await ask('list_boards', {}), /does not answer/);
+  quiet = false;
+  for (const board of ['x', 'half']) assert.match(await ask('get_board', { board }), /does not answer.*open it again\.$/, board);
+  assert.match(await ask('create_card', { board: 'x', title: 'y' }), /does not answer.*may have been made/);
 });
 
 test('an unreachable Atalaya is an error result, not a crash', async () => {
