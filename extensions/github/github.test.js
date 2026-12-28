@@ -12,6 +12,8 @@ const { api: github } = require('./server.js');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-github-'));
 const calls = [];
 let prs = [];
+// Las que ya no salen en la lista, por su número: solo se leen preguntando por ellas.
+let older = {};
 let runs = [];
 let failure = null;
 let server;
@@ -24,10 +26,15 @@ const pull = (number, extra = {}) => ({
   mergeable: 'MERGEABLE', reviewDecision: '', statusCheckRollup: [check('test', 'SUCCESS')], createdAt: '2099-01-01T00:00:00Z', mergedAt: null, updatedAt: '2099-01-01T00:00:00Z', author: { login: 'ana' }, ...extra,
 });
 
+const asked = () => calls.flatMap((c) => [...c.matchAll(/:pullRequest\(number:(\d+)\)/g)].map((x) => Number(x[1])));
+const graph = ({ statusCheckRollup: nodes, author, ...pr }) => ({ ...pr, author: { __typename: 'User', ...author }, commits: { nodes: [{ commit: { statusCheckRollup: nodes && { contexts: { nodes } } } }] } });
+
 async function gh(args) {
   calls.push(args.join(' '));
   if (failure) throw new Error(failure);
   if (args[0] === 'pr') return prs;
+  const wanted = [...args.join(' ').matchAll(/(\w+):pullRequest\(number:(\d+)\)/g)];
+  if (wanted.length) return { data: { repository: Object.fromEntries(wanted.map(([, name, n]) => [name, older[n] ? graph(older[n]) : null])) } };
   if (args[0] === 'run') return runs;
   if (args[1] === 'list') return [{ nameWithOwner: 'acme/web' }];
   if (args.at(-1) === 'query={viewer{login}}') return { data: { viewer: { login: 'ana' } } };
@@ -58,7 +65,7 @@ before(async () => {
   board = (await call('GET', `/api/boards/${board.id}`)).body.board;
 });
 after(() => { server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
-beforeEach(() => { prs = []; runs = []; failure = null; });
+beforeEach(() => { prs = []; older = {}; runs = []; failure = null; calls.length = 0; });
 
 test('without a repository nothing is read, and choosing one checks it and accepts its address', async () => {
   await server.runTasks('github');
@@ -104,6 +111,49 @@ test('a card goes forward when its pull request changes, once: moving it back by
   assert.equal(await role(id), 'done');
 });
 
+test('a linked pull request that is no longer among the newest is read apart, until it is merged: it moves its card and unblocks it', async () => {
+  const [id, both] = [await create({ title: 'antigua', pulls: ['#5'] }), await create({ title: 'antigua y nueva', pulls: ['#6', '#700'] })];
+  older = { 5: pull(5, { statusCheckRollup: [check('test', 'FAILURE')] }), 6: pull(6, { statusCheckRollup: null }) };
+  prs = [pull(700, { state: 'MERGED' })];
+  await sync();
+  assert.deepEqual([await role(id), (await card(id)).blocked], ['in-review', '[#5] CI fails']);
+  assert.equal(await role(both), 'in-review', 'one merged and another still open');
+  const { prs: seen } = (await ext('GET', 'status')).body;
+  assert.deepEqual(seen.filter((p) => p.number !== 10).map((p) => p.key), ['#700', '#6', '#5']);
+  assert.deepEqual(seen.at(-1), github.summary(older[5]), 'the same as the ones of the list');
+
+  older = { 5: pull(5, { state: 'MERGED' }), 6: pull(6, { state: 'MERGED' }) };
+  await sync();
+  assert.deepEqual([await role(id), (await card(id)).blocked, await role(both)], ['done', '', 'done']);
+  calls.length = 0;
+  await sync();
+  assert.deepEqual(asked().filter((n) => [5, 6].includes(n)), [], 'a merged one does not change');
+});
+
+test('older pull requests are read one hundred at a time, and a card waits until all of its own are read; one that does not exist does not count', async () => {
+  const many = Array.from({ length: 101 }, (_, i) => 1000 + i);
+  const [id, wrong] = [await create({ title: 'muchas', pulls: [...many.map(String), '#700'] }), await create({ title: 'una que no existe', pulls: ['#99999', '#700'] })];
+  older = Object.fromEntries(many.map((n) => [n, pull(n, { state: 'MERGED' })]));
+  prs = [pull(700, { state: 'MERGED' })];
+  await sync();
+  assert.deepEqual([await role(id), await role(wrong)], ['todo', 'done']);
+  assert.equal(asked().filter((n) => many.includes(n)).length, 99, 'the newest first, and #99999 is one more');
+  await sync();
+  assert.equal(await role(id), 'done');
+});
+
+test('what gh answers: a query about something that does not exist brings the rest, and any other failure is one', () => {
+  const failed = Object.assign(new Error('Command failed: gh'), { code: 1 });
+  const missing = (type) => JSON.stringify({ data: { repository: { p5: { number: 5 }, p6: null } }, errors: [{ type, path: ['repository', 'p6'], message: 'Could not resolve' }] });
+  assert.deepEqual(github.answerOf(null, '[]', ''), []);
+  assert.equal(github.answerOf(failed, missing('NOT_FOUND'), 'gh: Could not resolve').data.repository.p5.number, 5);
+  assert.throws(() => github.answerOf(failed, missing('FORBIDDEN'), 'gh: Resource not accessible\nmore'), { message: 'gh: Resource not accessible' });
+  assert.throws(() => github.answerOf(failed, '{"data":{"repository":null},"errors":[{"type":"NOT_FOUND"}]}', 'gh: Could not resolve to a Repository'), /Repository/);
+  assert.throws(() => github.answerOf(failed, '', 'run: gh auth login'), { message: 'gh has no session' });
+  assert.throws(() => github.answerOf(Object.assign(new Error('x'), { code: 'ENOENT' }), '', ''), { message: 'gh is not installed' });
+  assert.throws(() => github.answerOf(null, 'hola', ''), { message: 'gh did not return JSON' });
+});
+
 test('a failing CI, a conflict or a closed pull request blocks the card without names or language; a block by hand is kept', async () => {
   const [id, mine] = [await create({ title: 'e', pulls: ['#20'] }), await create({ title: 'f', pulls: ['20'], blocked: 'espero a Ana' })];
   prs = [pull(20, { statusCheckRollup: [check('test', 'SUCCESS'), check('lint', 'FAILURE'), { __typename: 'StatusContext', context: 'deploy', state: 'ERROR' }] })];
@@ -145,7 +195,7 @@ test('the last run of each workflow of the main branch says how the CI is; an er
   assert.equal(body.error, failure);
   const view = (await call('GET', `/api/boards/${board.id}`)).body.views.github;
   assert.equal(view.error, failure);
-  assert.equal(view.prs.length, 1);
+  assert.ok(view.prs.some((p) => p.key === '#40'));
 });
 
 test('a card is named by its whole id only, or by the prefix of its board', () => {
