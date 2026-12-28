@@ -151,6 +151,40 @@ test('the clock stops while the card is paused, and a pause is not a column chan
   assert.deepEqual([mine.hours, mine.steps.map((s) => s.column)], [2, ['doing']]);
 });
 
+test('the clock starts for the cards already in progress when it is turned on, and the time it is off does not count', async () => {
+  clock = local(21, 9);
+  const url = `/api/boards/${(await call('POST', '/api/boards', { title: 'A medias', lang: 'es' })).body.board.id}`;
+  const get = async () => (await call('GET', url)).body;
+  const change = async (id, fields) => call('PATCH', `${url}/cards/${id}`, { ...fields, version: (await get()).board.cards.find((c) => c.id === id).version });
+  const turn = (on) => (on ? call('PATCH', `${url}/extensions/hours`, { settings: {} }) : call('DELETE', `${url}/extensions/hours`));
+  const spent = async () => Object.values((await get()).views.hours.spentH);
+  for (const fields of [{ title: 'ya en curso', column: 'doing' }, { title: 'entra después', column: 'todo' }, { title: 'en pausa', column: 'doing', paused: 'x' }, { title: 'sin empezar', column: 'todo' }]) await call('POST', `${url}/cards`, fields);
+  assert.equal((await turn(true)).status, 200);
+  await change('T-2', { column: 'doing' });
+  clock = local(21, 13);
+  assert.deepEqual(await spent(), [4, 4, 0, 0]);
+  assert.deepEqual((await get()).board.cards[3].steps, [], 'one that is not in progress does not change');
+
+  await turn(false);
+  clock = local(21, 15);
+  await change('T-2', { column: 'done' });
+  await change('T-3', { paused: '' });
+  clock = local(21, 16);
+  await turn(true);
+  clock = local(21, 17);
+  assert.deepEqual(await spent(), [5, 4, 1, 0]);
+  const { cards } = (await call('GET', `${url}/ext/hours/summary?from=2026-12-21&to=2026-12-21`)).body;
+  assert.deepEqual(cards.map((c) => [c.id, c.steps.map((s) => s.column)]), [['T-1', ['doing']], ['T-2', ['doing', 'done']], ['T-3', ['doing']]], 'turning it off is not a column change');
+
+  // Apagarla y deshacerlo es no haberla apagado.
+  clock = local(22, 9);
+  await turn(false);
+  clock = local(22, 10);
+  assert.equal((await call('POST', `${url}/undo`, {})).status, 200);
+  clock = local(22, 11);
+  assert.deepEqual(await spent(), [8, 4, 4, 0]);
+});
+
 test('summary of a period: clock hours of each card in those days, its steps, done and blocked cards', async () => {
   clock = local(4, 10);
   const a = (await call('POST', boardUrl('/cards'), { title: 'resumen a' })).body.card;

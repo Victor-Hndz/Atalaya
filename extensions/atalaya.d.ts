@@ -254,6 +254,8 @@ export interface ExtensionServer {
   validateEpic?(epic: Epic, input: any, ctx: ServerContext): void;
   /** Inside every write of the board, except undo, redo and foreign ones. It may touch and change more. */
   onChange?(changes: Change[], ctx: ServerContext): void;
+  /** The person turns it off on the board: the last chance to close what it has open, in the same write. If it throws, it is turned off all the same. */
+  onTurnOff?(ctx: ServerContext): void;
   /**
    * Before every write is saved, undo and import too: the reason why this person may not make it (403), or nothing. `share` answers here
    * for the boards with permissions. A task that is refused stops without a line in the log.

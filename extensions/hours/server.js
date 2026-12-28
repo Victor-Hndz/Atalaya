@@ -249,6 +249,12 @@ const WORKDAY_SCHEMA = {
   },
 };
 
+// Apunta cómo está la tarjeta desde ahora.
+/** @param {import('../atalaya').Card} card @param {import('../atalaya').ServerContext} ctx @param {boolean} [paused] */
+function addStep(card, ctx, paused = Boolean(card.paused)) {
+  card.steps = [...(card.steps ?? []), { column: card.column, at: ctx.now().toISOString(), ...(paused ? { paused: true } : {}), ...(ctx.via ? { via: ctx.via } : {}) }];
+}
+
 /** @type {import('../atalaya').ExtensionServer} */
 module.exports = {
   onChange(changes, ctx) {
@@ -259,7 +265,27 @@ module.exports = {
       const moved = change.before?.column !== card.column && last?.column !== card.column;
       // Sin ningún paso no hay reloj que parar.
       if (!moved && (!last || Boolean(last.paused) === Boolean(card.paused))) continue;
-      card.steps = [...(card.steps ?? []), { column: card.column, at: ctx.now().toISOString(), ...(card.paused ? { paused: true } : {}), ...(ctx.via ? { via: ctx.via } : {}) }];
+      addStep(card, ctx);
+    }
+    // Recién encendida: el reloj de las que ya están en curso empieza ahora, y las que cambiaron mientras estaba apagada se ponen al día.
+    const switched = changes.find((c) => c.kind === 'extensions');
+    if (!switched || Object.hasOwn(switched.before ?? {}, ctx.name)) return;
+    const doing = doingOf(ctx.board);
+    for (const card of ctx.board.cards) {
+      const last = card.steps?.at(-1);
+      if (last ? last.column === card.column && Boolean(last.paused) === Boolean(card.paused) : !doing.has(card.column)) continue;
+      ctx.touch('card', card.id);
+      addStep(card, ctx);
+    }
+  },
+  // Al apagarla se paran los relojes: el rato que esté apagada no cuenta.
+  onTurnOff(ctx) {
+    const doing = doingOf(ctx.board);
+    for (const card of ctx.board.cards) {
+      const last = card.steps?.at(-1);
+      if (!last || last.paused || !doing.has(last.column)) continue;
+      ctx.touch('card', card.id);
+      addStep(card, ctx, true);
     }
   },
   // spentH en la entrada corrige el total: se guarda el ajuste que, sumado al reloj de ahora, da esas horas.

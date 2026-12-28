@@ -522,6 +522,16 @@
       const saveExtensions = (map) => {
         const extensions = checkExtensions(board, map);
         touch(board, changes, 'extensions');
+        // La que se apaga cierra antes lo que tenga a medias. Si falla, se apaga igual: quizá sea por eso por lo que se apaga.
+        for (const ext of activeOf(board).filter((e) => !Object.hasOwn(extensions, e.name))) {
+          const start = changes.length;
+          try {
+            ext.server.onTurnOff?.(context(board, ext, changes));
+          } catch (e) {
+            rollback(board, changes.splice(start));
+            console.error('Atalaya: onTurnOff of %s failed on %s:', nameInLogs(ext), board.title, ext.private ? e.message : e);
+          }
+        }
         board.extensions = extensions;
         fillDefaults(board);
         commit(board, changes);
