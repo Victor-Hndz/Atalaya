@@ -148,3 +148,54 @@ test('in Safari a first page that loads too slowly is asked for once more, and p
   await page.waitForURL('**/guide.html');
   assert.deepEqual([ran, taps.missed], [[false, false], 0]);
 });
+
+test('in Safari a tap that arrives late is not repeated, and one taken for a long press is', async (t) => {
+  // late: lo que tarda en llegar cada toque; long: el primero lo toma por una pulsación larga y no hay clic.
+  const how = { late: 0, long: false };
+  let [actions, clicks, downs] = [0, 0, 0];
+  const driver = http.createServer(async (req, res) => {
+    let body = '';
+    for await (const part of req) body += part;
+    const answer = (/** @type {any} */ value) => res.end(JSON.stringify({ value }));
+    const route = `${req.method} ${req.url?.replace('/session/1', '')}`;
+    if (route === 'POST /session') return answer({ sessionId: '1', capabilities: {} });
+    if (route === 'POST /actions') { const long = how.long && !actions; actions++; setTimeout(() => { downs++; if (!long) clicks++; }, how.late); }
+    if (route === 'POST /execute/async') return answer({ value: JSON.parse(body).script.includes('checkVisibility') ? [5, 5, false] : [clicks, downs], errors: [] });
+    return answer(null);
+  });
+  await new Promise((ok) => driver.listen(4799, '127.0.0.1', () => ok(null)));
+  t.after(() => { driver.close(); driver.closeAllConnections(); });
+  const { newPage, taps } = await openSafari({}, { touch: true });
+  how.late = 3000;
+  await newPage().click('button');
+  assert.deepEqual([actions, clicks], [1, 1]);
+  Object.assign(how, { late: 0, long: true });
+  actions = 0;
+  await newPage().click('button');
+  assert.deepEqual([actions, clicks, taps.missed], [2, 2, 0]);
+});
+
+test('a screen that gets stuck is opened again, once, and the report says which', async (t) => {
+  const { SCREENS } = require('../dev/screens.js');
+  const { runScreens } = require('../dev/prerelease/browsers.js');
+  const stuck = SCREENS.extensiones;
+  const others = Object.keys(SCREENS).filter((name) => name !== 'extensiones').map((name) => [name, SCREENS[name]]);
+  for (const [name] of others) delete SCREENS[name];
+  t.after(() => { delete SCREENS.extensiones; Object.assign(SCREENS, Object.fromEntries(others), { extensiones: stuck }); });
+  const go = async (/** @type {number} */ times, /** @type {string} */ message) => {
+    let left = times;
+    // Sin then: si no, al esperarla parecería una promesa.
+    const page = new Proxy({}, { get: (_, key) => key !== 'then' && (async (/** @type {any} */ code) => {
+      if (key !== 'evaluate') return undefined;
+      if (typeof code === 'function') return [];
+      if (code.includes('savePrefs') && left-- > 0) throw new Error(message);
+      return true;
+    }) });
+    return (await runScreens({ newPage: async () => page }, { size: 'móvil', app: { url: 'x' }, shots: 'x', tabs: 1, tries: 2, ms: 300 })).map((c) => [c.name, c.ok]);
+  };
+  // Lo que contesta safaridriver, que corta antes que la prueba.
+  const late = 'timeout:  (POST /execute/async)';
+  assert.deepEqual(await go(1, late), [['las 1 pantallas', true], ['pantallas a la primera', null]]);
+  assert.deepEqual(await go(2, late), [['pantallas a la primera', null], ['pantallas', false]]);
+  assert.deepEqual(await go(1, 'x is not defined'), [['pantallas', false]], 'an error of the page is never tried again');
+});
