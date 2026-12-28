@@ -67,7 +67,7 @@ test('without a repository nothing is read, and choosing one checks it and accep
   const { status, body } = await ext('PUT', 'repo', { repo: 'https://github.com/acme/web.git' });
   assert.equal(status, 200);
   assert.equal(body.repo, 'acme/web');
-  assert.ok(calls.every((c) => /^(pr list|run list|repo view|repo list) /.test(c)), calls.join('\n'));
+  assert.ok(calls.every((c) => /^(pr list|run list|repo view|repo list|api graphql -f query=query\() ?/.test(c)), calls.join('\n'));
   assert.deepEqual((await ext('GET', 'repos')).body.repos, ['acme/web']);
 });
 

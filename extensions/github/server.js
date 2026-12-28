@@ -1,6 +1,6 @@
 'use strict';
 // Pull requests y CI de un repositorio de GitHub, con la sesión de gh del usuario y solo lectura: `gh pr list`, `gh run list`,
-// `gh repo view` y `gh repo list`. Lo leído vive en memoria: en el tablero solo se escribe lo que cambia en las tarjetas.
+// `gh repo view`, `gh repo list` y, para las versiones (versions.js), consultas de `gh api graphql`. Lo leído vive en memoria: en el tablero solo se escribe lo que cambia en las tarjetas.
 //
 // Una tarjeta se enlaza con una PR por su campo pulls (#5), o sola si la PR se creó después que la tarjeta y su rama es la de la
 // tarjeta (campo branch de git) o lleva su id en la rama o en el título (T-12). Las PRs de un fork no se enlazan solas: en un
@@ -12,6 +12,7 @@
 // al tablero sin nombres ni idioma, porque en uno compartido lo leen todos: page.js lo traduce y le añade qué falla.
 
 const { execFile } = require('node:child_process');
+const { NEXT, readVersions, releasedIn, plannedIn } = require('./versions.js');
 
 const EVERY_MINUTES = 2;
 const PRS = 50;
@@ -140,7 +141,7 @@ function sync(ctx) {
   if (running.has(id)) return running.get(id);
   const gh = ctx.services.gh ?? runGh;
   const job = (async () => {
-    const old = memory.get(id)?.repo === repo ? memory.get(id) : { repo, base: '', url: '', release: null, prs: [], runs: [] };
+    const old = memory.get(id)?.repo === repo ? memory.get(id) : { repo, base: '', url: '', release: null, prs: [], runs: [], versions: null };
     try {
       const [prs, info] = await Promise.all([
         gh(['pr', 'list', '--repo', repo, '--state', 'all', '--limit', String(PRS), '--json', PR_FIELDS]),
@@ -150,10 +151,13 @@ function sync(ctx) {
       const runs = base ? await gh(['run', 'list', '--repo', repo, '--branch', base, '--limit', '20', '--json', RUN_FIELDS]) : [];
       // Mientras se leía, el tablero ha podido cambiar de repositorio.
       if (configured(ctx) !== repo) return [];
-      const next = { repo, base, url: info.url ?? '', release: info.latestRelease ?? null, prs: prs.map(summary), runs: lastRuns(runs), links: {}, at: ctx.now().toISOString(), error: '' };
+      const next = { repo, base, url: info.url ?? '', release: info.latestRelease ?? null, prs: prs.map(summary), runs: lastRuns(runs), links: {}, versions: old.versions, at: ctx.now().toISOString(), error: '' };
       memory.set(id, next);
       const done = write(ctx, next.prs);
       if (!done) next.links = linksOf(ctx, next.prs);
+      // Si fallan, lo demás sigue valiendo.
+      const versions = await readVersions(gh, repo, old.versions, next.prs).then((v) => ({ ...v, error: '' }), (e) => ({ ...old.versions, error: e.message }));
+      if (configured(ctx) === repo) next.versions = versions;
       return done ?? [];
     } catch (e) {
       memory.set(id, { ...old, error: e.message });
@@ -176,7 +180,36 @@ function lastRuns(runs) {
   return [...last.values()];
 }
 
-const status = (ctx) => ({ repo: configured(ctx), syncing: running.has(ctx.board.id), ...(memory.get(ctx.board.id)?.repo === configured(ctx) ? memory.get(ctx.board.id) : { prs: [], runs: [], error: '' }) });
+const read = (ctx) => (memory.get(ctx.board.id)?.repo === configured(ctx) ? memory.get(ctx.board.id) : null);
+const status = (ctx) => {
+  const { versions = null, ...rest } = read(ctx) ?? { prs: [], runs: [], error: '' };
+  return { repo: configured(ctx), syncing: running.has(ctx.board.id), ...rest, version: versions?.latest ?? '', unreleased: versions?.ahead ?? 0 };
+};
+
+// La etiqueta de la versión en que salió cada tarjeta, o '' si tiene algo sin publicar. Sin ninguna versión, nada.
+function releasedOf(ctx) {
+  const { versions, links } = read(ctx) ?? {};
+  if (!versions?.latest) return {};
+  const tags = new Map(versions.versions.map((v) => [v.number, v.tag]));
+  return Object.fromEntries(Object.entries(releasedIn(ctx.board.cards, versions.of, links)).map(([id, number]) => [id, tags.get(number) ?? '']));
+}
+
+// Las versiones con sus pull requests y sus tarjetas. Los títulos solo con full: para la IA son mucho texto.
+function versionsView(ctx) {
+  const { versions: found, links, at = '', error = '' } = read(ctx) ?? {};
+  const known = found?.all ? found : { all: [], more: false, versions: [], latest: '', ahead: 0, partial: false, unknown: 0, pulls: {}, of: {} };
+  const released = releasedIn(ctx.board.cards, known.of, links);
+  const pullsIn = (where) => Object.keys(known.of).filter((key) => known.of[key] === where).sort((a, b) => Number(b.slice(1)) - Number(a.slice(1)));
+  const cardsIn = (where) => Object.keys(released).filter((id) => released[id] === where);
+  const { planned, missed } = plannedIn(ctx.board, known, released);
+  return {
+    repo: configured(ctx), at, error: error || (found?.error ?? ''), latest: known.latest, unreleased: known.ahead, unknown: known.unknown,
+    next: { pulls: pullsIn(NEXT), cards: cardsIn(''), partial: known.partial },
+    planned,
+    versions: known.versions.map(({ tag, number, commit, date, url, partial }) => ({ tag, date, commit, url, partial, pulls: pullsIn(number), cards: cardsIn(number), missed: missed[number] ?? [] })),
+    ...(ctx.query.full === 'true' && { titles: known.pulls }),
+  };
+}
 
 /** @type {import('../atalaya').ExtensionServer} */
 module.exports = {
@@ -188,11 +221,15 @@ module.exports = {
       return `#${Number(number)}`;
     }))];
   },
-  view: status,
+  view: (ctx) => ({ ...status(ctx), released: releasedOf(ctx) }),
   routes: {
     'GET status': async (ctx) => {
       if (configured(ctx) && !memory.has(ctx.board.id)) await sync(ctx).catch(() => {});
       return status(ctx);
+    },
+    'GET versions': async (ctx) => {
+      if (configured(ctx) && !memory.has(ctx.board.id)) await sync(ctx).catch(() => {});
+      return versionsView(ctx);
     },
     'POST sync': async (ctx) => {
       if (!configured(ctx)) throw ctx.error('choose the repository first');
@@ -216,6 +253,12 @@ module.exports = {
   tools: [
     { name: 'github_status', description: 'Pull requests of the GitHub repository of the board (state, checks, failed ones, conflicts) and the last CI run of each workflow on its main branch, as last read (every 2 minutes). Read only.', route: 'GET status', inputSchema: { type: 'object', properties: {} } },
     { name: 'github_sync', description: 'Read GitHub now and update the linked cards: they move when their pull request opens or is merged, and are blocked while its CI fails (on a shared board, not if this person chose "Only for me"). Nothing is written to GitHub.', route: 'POST sync', inputSchema: { type: 'object', properties: {} } },
+    {
+      name: 'github_versions',
+      description: 'Versions of the GitHub repository of the board (git tags such as v2.2.1), newest first: the pull requests and cards that came out in each one (missed: cards tagged for it that did not), the unreleased ones (next) and the planned versions (card tags with a number not released yet) with the cards they still need. Read only.',
+      route: 'GET versions',
+      inputSchema: { type: 'object', properties: { full: { type: 'boolean', description: 'Also the titles and addresses of the pull requests.' } } },
+    },
   ],
   tasks: [{ minutes: EVERY_MINUTES, atStart: true, run: (ctx) => sync(ctx) }],
   api: { checksOf, summary, mentions, belongs, lastRuns },

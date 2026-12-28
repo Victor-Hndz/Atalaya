@@ -99,7 +99,7 @@ Se eligen por tablero, en **Extensiones**, en el menú de la izquierda: cada una
 | Compartir tableros | Varias personas en el mismo tablero por una carpeta compartida, con avisos de conflicto |
 | Horas | Tiempo de cada tarjeta dentro de tu jornada, con vacaciones y resúmenes |
 | Git | Proyecto, rama, commits y ficheros de cada tarjeta |
-| GitHub | Pull requests y CI de un repositorio, enlazadas a las tarjetas, que se mueven cuando avanzan. Solo lee |
+| GitHub | Pull requests y CI de un repositorio, enlazadas a las tarjetas, que se mueven cuando avanzan, y qué salió en cada versión. Solo lee |
 | Azure DevOps | Pull requests y work items enlazados a las tarjetas. Solo lee |
 
 Ahí también se instalan las que hacen otras personas: pega la dirección de una del catálogo, mira qué es y de quién, y acepta. Para las demás, como la carpeta o el `.zip` que te dé tu empresa, marca antes «Permitir otras extensiones». Igual se instalan los paquetes: extensiones, columnas y ajustes ya preparados para una forma de trabajar, para un tablero nuevo o para añadir al tuyo. Una extensión es un programa, así que instala solo las de gente de la que te fíes.

@@ -99,7 +99,7 @@ They are chosen per board, in **Extensions**, in the menu on the left: each one 
 | Share boards | Several people on the same board through a shared folder, with conflict marks |
 | Hours | Time per card within your workday, with vacations and summaries |
 | Git | Project, branch, commits and files of each card |
-| GitHub | Pull requests and CI of a repository, linked to the cards, which move as they progress. Read only |
+| GitHub | Pull requests and CI of a repository, linked to the cards, which move as they progress, and what came out in each version. Read only |
 | Azure DevOps | Pull requests and work items linked to cards. Read only |
 
 There you can also install those made by others: paste the address of one in the catalog, see what it is and whose, and accept. For the rest, such as a folder or `.zip` your company gives you, tick "Allow other extensions" first. Packages are installed the same way: extensions, columns and settings ready for a way of working, for a new board or to add to yours. An extension is a program, so install only those of people you trust.

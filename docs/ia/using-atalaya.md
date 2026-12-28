@@ -44,6 +44,7 @@ Atalaya is the user's local Kanban board. This guide is for an agent that reads 
 | "Undo that", "put it back as it was before undoing" | `undo`, `redo` |
 | "Put the board back as it was yesterday" | There is no tool: the user does it in "History", "Go back to this moment", which shows first what would change. Use `history` to tell them which moment |
 | "How is the CI?", "Which PRs are open?" (extension `github`) | `github_status`; `github_sync` to read it now |
+| "Which version did T-5 come out in?", "What is left for 2.4.0?" (extension `github`) | `github_versions`: `versions[].cards`, `next` and `planned` |
 | "What do I have in Azure?" | `azure_search` → show PRs and work items per project and which cards have them → link or create only what the user picks |
 
 ## Tools

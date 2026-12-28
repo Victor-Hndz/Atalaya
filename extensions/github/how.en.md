@@ -6,4 +6,6 @@ They are also linked on their own if the branch is the one written on the card w
 
 When the pull request opens, the card goes to the column with the role "in-review", if there is one; when merged, to "done". It only moves forward. If the CI fails or there are conflicts, the card is blocked with the reason and unblocked on its own. It never writes anything to GitHub.
 
+In **Versions**, inside the GitHub button, you see which pull requests and cards came out in each git tag with a version number, such as `v1.2.0`, and what is unreleased. To prepare the next one, put its number as a tag on the cards: you will see how many are left and, once it is out, which ones were left behind. Trial tags, such as `v1.2.0-rc.1`, do not count.
+
 On a shared board you can tick **Only for me** in its settings: you see it, and nothing changes on the cards of the others.

@@ -5,16 +5,16 @@
   "license": "MIT",
   "atalaya": ">=2.1.0",
   "uses": ["code", "team"],
-  "description": "Pull requests and CI of one GitHub repository, read only with gh. Links cards with their pull requests (by branch, by the card id in the title or by hand), moves them when the pull request opens or is merged, and blocks them while its CI fails. Settings: {repo: 'owner/name'}.",
+  "description": "Pull requests and CI of one GitHub repository, read only with gh. Links cards with their pull requests (by branch, card id in the title or by hand), moves them as it opens or is merged, blocks them while its CI fails, and says what came out in each version. Settings: {repo: 'owner/name'}.",
   "about": {
     "es": {
       "title": "GitHub",
-      "text": "Enlaza las tarjetas con las pull requests de un repositorio, enseña cómo va la CI y las mueve cuando avanzan. Solo lee. Necesita la herramienta «gh» con la sesión iniciada.",
+      "text": "Enlaza las tarjetas con las pull requests de un repositorio, enseña cómo va la CI las mueve cuando avanzan y dice qué salió en cada versión. Solo lee. Necesita la herramienta «gh» con la sesión iniciada.",
       "for": "Para quien programa y guarda su código en GitHub."
     },
     "en": {
       "title": "GitHub",
-      "text": "Links cards with the pull requests of a repository, shows how the CI is going and moves them as they progress. Read only. Needs the 'gh' tool, signed in.",
+      "text": "Links cards with the pull requests of a repository, shows how the CI is going moves them as they progress and says what came out in each version. Read only. Needs the 'gh' tool, signed in.",
       "for": "For people who write code and keep it on GitHub."
     }
   },
