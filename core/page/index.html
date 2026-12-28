@@ -1343,6 +1343,9 @@ let showArchived = prefs.showArchived;
 // La bienvenida sale sola hasta que se cierra por primera vez (prefs.welcomed), una vez como mucho por carga de la página.
 let greeted = false;
 let lastColumns = null;
+// Los campos abiertos en el propio tablero (el alta rápida y el nombre de una columna), cada uno con cómo volver a abrirlo. Al repintar siguen
+// como estaban, y quitarlos entonces no cuenta como salir de ellos.
+const writing = new Map();
 // Extensiones: lo que declaran (GET /api/extensions), la vista de cada una para el tablero y los ganchos de su page.js.
 let catalog = {};
 let brokenExtensions = [];
@@ -1987,7 +1990,10 @@ async function load() {
   const current = prefs.board;
   const selected = boards.some((b) => b.id === current) ? current : boards[0].id;
   const before = board?.id === selected ? board.epics : [];
-  if (board?.id !== selected) lastColumns = null;
+  if (board?.id !== selected) {
+    lastColumns = null;
+    writing.clear();
+  }
   ({ board, views, ...steps } = await api('GET', `/api/boards/${encodeURIComponent(selected)}`));
   await loadScripts();
   // Aviso cuando una épica se completa sola o deja de estarlo.
@@ -2032,7 +2038,6 @@ function render() {
   applyTheme();
   const active = document.activeElement;
   const cardId = active?.closest?.('.card')?.dataset.id;
-  const quick = active?.closest?.('.quick-form') ? { key: active.closest('.cell').dataset.key, value: active.value } : null;
   const searching = active?.id === 'archiveSearch';
   renderSide();
   renderHead();
@@ -2040,10 +2045,6 @@ function render() {
   renderBoard();
   if (cardId) focusCard(cardId);
   if (searching) $('archiveSearch')?.focus({ preventScroll: true });
-  if (quick) {
-    const cell = document.querySelector(`.cell[data-key="${CSS.escape(quick.key)}"]`);
-    if (cell) quickAdd(cell, quick.value);
-  }
   lastColumns = new Map(board.cards.map((c) => [c.id, c.column]));
 }
 
@@ -2248,7 +2249,7 @@ function renderBoard() {
       cell.setAttribute('aria-label', [column.name, lane.title].filter(Boolean).join(' · '));
       if (column.color) cell.style.setProperty('--c', column.color);
       cards.set(cell, lane.cards.filter((c) => c.column === column.id).map((c) => renderCard(c, celebrate, drawn.get(c.id), children.get(c.id))));
-      const plus = button(t('quickAdd'), () => quickAdd(cell), 'quick ghost');
+      const plus = button(t('quickAdd'), () => quickAdd(cell).focus(), 'quick ghost');
       plus.setAttribute('aria-label', `${t('quickAdd')}: ${column.name}`);
       if (!noNew) cell.append(plus);
       nodes.push(cell);
@@ -2262,7 +2263,18 @@ function renderBoard() {
   const heights = redrawn.map((node) => drawn.get(node.dataset.id).getBoundingClientRect().height);
   if (document.activeElement?.closest('#columns .card')) document.activeElement.blur();
   for (const [cell, list] of cards) cell.prepend(...list);
+  const open = [...writing].map(([{ value, selectionStart, selectionEnd }, reopen]) => ({ value, selectionStart, selectionEnd, reopen }));
+  const focused = [...writing.keys()].indexOf(document.activeElement);
+  writing.clear();
   grid.replaceChildren(...nodes);
+  for (const [i, { value, selectionStart, selectionEnd, reopen }] of open.entries()) {
+    const input = value.trim() || i === focused ? reopen() : null;
+    if (!input) continue;
+    input.value = value;
+    if (i !== focused) continue;
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(selectionStart, selectionEnd);
+  }
   const [first] = redrawn;
   if (!first) return;
   const { paddingTop, paddingBottom, borderTopWidth, borderBottomWidth } = getComputedStyle(first);
@@ -2349,7 +2361,13 @@ function columnHead(column, count, narrow) {
   head.title = fixed ? column.name : `${column.name}${column.role ? ` · ${t('roleIs', roleName(column.role))}` : ''} · ${t('renameHint')}`;
   if (column.color) head.style.setProperty('--c', column.color);
   const name = el('span', 'name', column.name);
-  if (!fixed) name.addEventListener('dblclick', () => renameColumn(name, column));
+  if (!fixed) {
+    name.addEventListener('dblclick', () => {
+      const input = renameColumn(name, column);
+      input.focus();
+      input.select();
+    });
+  }
   head.append(el('span', 'dot'), name, el('span', 'num', String(count)));
   head.append(iconButton('more', `${t('columnMenu')}: ${column.name}`, () => openColumn(column)));
   head.addEventListener('dragstart', (e) => { if (e.target === head) e.dataTransfer.setData('text/x-column', column.id); });
@@ -2697,17 +2715,20 @@ function sayCreated(result) {
 }
 
 // Alta rápida en una celda: Intro crea, Escape o salir sin texto cancela.
-function quickAdd(cell, value = '') {
+function quickAdd(cell) {
   const form = el('form', 'quick-form');
   const input = el('input');
-  input.value = value;
   input.setAttribute('aria-label', t('quickAddLabel', cell.dataset.name));
   input.placeholder = t('titlePlaceholder');
   form.append(input);
-  cell.querySelector('.quick')?.replaceWith(form);
-  input.focus();
-  const cancel = () => { if (form.isConnected) renderBoard(); };
-  input.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); cancel(); } });
+  const plus = cell.querySelector('.quick');
+  plus.replaceWith(form);
+  writing.set(input, () => {
+    const now = document.querySelector(`.cell[data-key="${CSS.escape(cell.dataset.key)}"]`);
+    return now?.querySelector('.quick') && quickAdd(now);
+  });
+  const cancel = () => { if (writing.delete(input)) form.replaceWith(plus); };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); cancel(); plus.focus(); } });
   input.addEventListener('blur', () => setTimeout(() => { if (!input.value.trim() && document.activeElement !== input) cancel(); }, 150));
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -2716,6 +2737,7 @@ function quickAdd(cell, value = '') {
     input.value = '';
     run(api('POST', boardUrl('/cards'), { title, column: cell.dataset.column, ...laneFields(cell.dataset.lane) }).then(sayCreated).catch((err) => { input.value = title; throw err; }));
   });
+  return input;
 }
 
 // ---------- Columnas ----------
@@ -2724,20 +2746,29 @@ function renameColumn(nameNode, column) {
   input.value = column.name;
   input.setAttribute('aria-label', t('name'));
   nameNode.replaceWith(input);
-  input.focus();
-  input.select();
-  let done = false;
+  const reopen = () => {
+    const now = document.querySelector(`.col-head[data-column="${CSS.escape(column.id)}"] .name`);
+    return now && renameColumn(now, column);
+  };
+  writing.set(input, reopen);
   const finish = (save) => {
-    if (done) return;
-    done = true;
-    if (save && input.value.trim() && input.value.trim() !== column.name) run(patchVersioned('column', column, { name: input.value.trim() }, renderBoard).then((saved) => saved ?? renderBoard()));
-    else renderBoard();
+    if (!writing.delete(input)) return;
+    const name = input.value.trim();
+    if (!save || !name || name === column.name) return renderBoard();
+    run(patchVersioned('column', column, { name }, renderBoard).then((saved) => saved ?? renderBoard(), (err) => {
+      // Sin guardar, sigue abierto con lo escrito.
+      writing.set(input, reopen);
+      renderBoard();
+      throw err;
+    }));
   };
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') finish(true);
     if (e.key === 'Escape') finish(false);
   });
-  input.addEventListener('blur', () => finish(true));
+  // Al cambiar de ventana el foco sigue en el campo: no es salir de él.
+  input.addEventListener('blur', () => { if (document.activeElement !== input) finish(true); });
+  return input;
 }
 
 async function addColumn() {
