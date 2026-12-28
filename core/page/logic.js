@@ -181,7 +181,9 @@
     return new Set(cards.filter((c) => previous.has(c.id) && doneColumns.has(c.column) && !doneColumns.has(previous.get(c.id))).map((c) => c.id));
   }
 
-  const differs = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
+  // Un salto de línea de Windows es el mismo salto: el campo de la descripción los devuelve todos iguales, y abrir y guardar no la cambia.
+  const written = (/** @type {unknown} */ value) => JSON.stringify(value, (_, x) => (typeof x === 'string' ? x.replaceAll('\r\n', '\n') : x));
+  const differs = (a, b) => written(a) !== written(b);
 
   // Lo que cambia un formulario respecto a la tarjeta o épica que se abrió: solo eso se envía.
   function changedFields(values, original) {
@@ -300,29 +302,112 @@
     };
   }
 
-  // El «cómo se usa» de una extensión (how.<idioma>.md) y las novedades de una versión: títulos («## »), párrafos y listas («1.» o «-»), y dentro **negrita**, `código` y
-  // [enlaces](https://…). Devuelve bloques para pintar como texto: el de una extensión de otra persona nunca es HTML.
-  function howBlocks(text) {
-    const inline = (line) => line.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))/).filter(Boolean).map((part) => {
-      if (/^\*\*.+\*\*$/.test(part)) return { strong: part.slice(2, -2) };
-      if (/^`.+`$/.test(part)) return { code: part.slice(1, -1) };
-      const link = /^\[(.+)\]\((.+)\)$/.exec(part);
-      // Solo a la web (https) o a una página de la de Atalaya (guide.html#share).
-      if (link && /^(https:\/\/|[a-z-]+\.html(#[\w-]*)?$)/.test(link[2])) return { text: link[1], href: link[2] };
-      return { text: part };
-    });
-    return String(text ?? '').replace(/\r/g, '').replace(/^(#{2,4} .+)$/gm, '\n$1\n').split(/\n\s*\n/).map((chunk) => chunk.split('\n').map((l) => l.trim()).filter(Boolean)).filter((lines) => lines.length).map((lines) => {
-      if (/^#{2,4} /.test(lines[0])) return { kind: 'h', items: [inline(lines[0].replace(/^#+ /, ''))] };
-      const kind = /^\d+\.\s/.test(lines[0]) ? 'ol' : /^[-*]\s/.test(lines[0]) ? 'ul' : 'p';
-      if (kind === 'p') return { kind, items: [inline(lines.join(' '))] };
-      const items = [];
-      for (const line of lines) {
-        if (/^(\d+\.|[-*])\s/.test(line)) items.push(line.replace(/^(\d+\.|[-*])\s+/, ''));
-        else items[items.length - 1] += ` ${line}`;
-      }
-      return { kind, items: items.map(inline) };
-    });
+  // El Markdown que se enseña con formato: la descripción de una tarjeta o de una épica, el «cómo se usa» de una extensión (how.<idioma>.md) y las
+  // novedades de una versión. Devuelve bloques para pintar como texto: lo de otra persona nunca es HTML. Lo que no conoce se queda como está escrito.
+  // Bloques: h y p (parts); code (text), también para las tablas; ul y ol (start, items: cada uno con sus blocks y, si es una casilla, done y la
+  // línea del texto en la que está). Trozos (parts): { text }, { code }, { strong } y { em } (con sus trozos), { href, parts } y { ref }, el id de
+  // una tarjeta o de una épica.
+  // Una lista dentro de otra, hasta seis. Y un texto enorme se deja sin formato, para que no pare la página.
+  const DEPTH = 6;
+  const PLAIN_OVER = 100000;
+  const MARKS = /`([^`\n]+)`|\*\*(?![\s*])([^]{0,2000}?[^\s*])\*\*|\*(?![\s*])([^*\n]*[^*\s])\*(?![\w*])|\[([^[\]]+)\]\(((?:[^\s()]|\([^\s()]*\))+)\)|https?:\/\/(?:[^\s()[\]<>"'`«»“”]|\([^\s()]*\))+|[TE]-\d{1,8}(?![\w-])/g;
+
+  function textParts(text, inLink = false) {
+    const parts = [];
+    const marks = new RegExp(MARKS);
+    let from = 0;
+    for (let m = marks.exec(text); m; m = marks.exec(text)) {
+      const [all, code, strong, em, label, href] = m;
+      const before = text[m.index - 1] ?? '';
+      let end = m.index + all.length;
+      /** @type {any} */
+      let part = null;
+      if (code) part = { code };
+      else if (strong) part = { strong: textParts(strong, inLink) };
+      else if (em) part = /[\w*]/.test(before) ? null : { em: textParts(em, inLink) };
+      // Solo a la web o a una página de la de Atalaya (guide.html#share).
+      else if (label) part = !inLink && /^(https?:\/\/|[a-z-]+\.html(#[\w-]*)?$)/.test(href) ? { href, parts: textParts(label, true) } : null;
+      else if (all.startsWith('http')) {
+        while ('.,;:!?*'.includes(text[end - 1])) end--;
+        const url = text.slice(m.index, end);
+        part = inLink ? null : { href: url, parts: [{ text: url }] };
+      } else part = inLink || /[\w/-]/.test(before) ? null : { ref: all };
+      // Parecía una marca y no lo era: se sigue desde el carácter siguiente.
+      if (!part) { marks.lastIndex = m.index + 1; continue; }
+      if (m.index > from) parts.push({ text: text.slice(from, m.index) });
+      parts.push(part);
+      from = marks.lastIndex = end;
+    }
+    if (from < text.length) parts.push({ text: text.slice(from) });
+    return parts;
   }
+
+  function textBlocks(text) {
+    const source = String(text ?? '').replace(/\r\n?/g, '\n');
+    if (source.length > PLAIN_OVER) return [{ kind: 'p', parts: [{ text: source }] }];
+    const lines = source.split('\n');
+    const root = [];
+    const written = [];
+    // Las listas que siguen abiertas, de fuera adentro, y el párrafo al que se le suman líneas.
+    /** @type {any[]} */
+    const open = [];
+    /** @type {any} */
+    let p = null;
+    const write = (blocks, kind, words) => {
+      const block = { kind, words };
+      blocks.push(block);
+      written.push(block);
+      return block;
+    };
+    for (let i = 0; i < lines.length; i++) {
+      const words = lines[i].trim();
+      if (!words) { p = null; continue; }
+      const indent = lines[i].replace(/\S.*$/, '').replaceAll('\t', '    ').length;
+      const item = /^([-*+]|\d{1,9}[.)])\s+(.+)$/.exec(words);
+      const fence = /^(`{3,}(?=[^`]*$)|~{3,})/.exec(words)?.[1];
+      const table = /^\|.*\|$/.test(words);
+      const title = /^#{1,6}\s+(.+)$/.exec(words)?.[1];
+      if (item) {
+        const kind = /\d/.test(item[1]) ? 'ol' : 'ul';
+        while (open.length && indent < open.at(-1).indent) open.pop();
+        const deeper = open.length && open.length < DEPTH && indent >= open.at(-1).indent + 2;
+        if (!open.length || deeper || open.at(-1).list.kind !== kind) {
+          if (open.length && !deeper) open.pop();
+          const list = { kind, ...(kind === 'ol' && { start: parseInt(item[1], 10) }), items: [] };
+          (open.at(-1)?.list.items.at(-1).blocks ?? root).push(list);
+          open.push({ indent, list });
+        }
+        const box = /^\[([ xX])\]\s+(.+)$/.exec(item[2]);
+        const blocks = [];
+        open.at(-1).list.items.push({ blocks, ...(box && { done: box[1] !== ' ', line: i }) });
+        p = write(blocks, 'p', box ? box[2] : item[2]);
+        continue;
+      }
+      if (p && !fence && !table && !title) { p.words += `\n${words}`; continue; }
+      // Va dentro del elemento de lista bajo el que está metido; si no, fuera de todas.
+      while (open.length && indent < open.at(-1).indent + 2) open.pop();
+      const into = open.at(-1)?.list.items.at(-1).blocks ?? root;
+      p = null;
+      if (title) write(into, 'h', title);
+      else if (table) {
+        const rows = [words];
+        while (/^\|.*\|$/.test((lines[i + 1] ?? '').trim())) rows.push(lines[++i].trim());
+        into.push({ kind: 'code', text: rows.join('\n') });
+      } else if (fence) {
+        const rows = [];
+        while (++i < lines.length && !lines[i].trim().startsWith(fence)) rows.push(lines[i].slice(0, indent).trimStart() + lines[i].slice(indent));
+        into.push({ kind: 'code', text: rows.join('\n') });
+      } else p = write(into, 'p', words);
+    }
+    for (const block of written) {
+      block.parts = textParts(block.words);
+      delete block.words;
+    }
+    return root;
+  }
+
+  // El mismo texto con la casilla de esa línea marcada o sin marcar: lo demás no cambia ni en un carácter.
+  const tickLine = (text, line, done) => text.split('\n').map((words, i) => (i === line ? words.replace(/\[[ xX]\]/, done ? '[x]' : '[ ]') : words)).join('\n');
 
   // La respuesta de un chat suele traer el Markdown dentro de un bloque de código, con texto alrededor: se queda el bloque.
   function unfence(text) {
@@ -350,7 +435,7 @@
     return { side, ring, bubble: { left: clamp(x, bubble.width, view.width), top: clamp(y, bubble.height, view.height) } };
   }
 
-  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, SWATCHES, inkFor, hexToHsl, hslToHex, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, showValue, describeChange, describeStep, recapGroups, recapText, reverse, undoneIds, reachable, missingFor, howBlocks, unfence, placeBubble };
+  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, SWATCHES, inkFor, hexToHsl, hslToHex, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, showValue, describeChange, describeStep, recapGroups, recapText, reverse, undoneIds, reachable, missingFor, textBlocks, tickLine, unfence, placeBubble };
   if (typeof module === 'object') module.exports = api;
   else globalThis.AtalayaLogic = api;
 })();

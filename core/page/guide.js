@@ -499,7 +499,7 @@ function extensionPane(x) {
   if (!x.problem || wants.length) parts.push(paneSection(t('xNeeds'), wants.length ? bullets(wants) : paragraph(t('xNothing'), 'muted')));
   parts.push(...touchSection(x));
   const how = x.how?.[lang] ?? x.how?.en;
-  parts.push(paneSection(t('xHow'), ...(how ? howNodes(how) : [paragraph(t('xNoHow'), 'muted')])));
+  parts.push(paneSection(t('xHow'), ...(how ? textNodes(how) : [paragraph(t('xNoHow'), 'muted')])));
   if (here && !x.problem) {
     // Lo que su page.js enseña al estar activa (elegir carpeta, repositorio…).
     const own = fromHooks('guide').find(([name]) => name === x.name)?.[1];
@@ -561,22 +561,47 @@ async function addPackage(p) {
   openView(t('pPlan', title, board.title), body);
 }
 
-// El texto de how.<idioma>.md, siempre como texto. Los enlaces a la web de Atalaya van a la página de este idioma.
-// heading: el nivel que toca donde se pinta.
-function howNodes(text, heading = 'h4') {
+// Un texto con formato (logic.js, textBlocks), siempre como texto: puede ser de otra persona. Los enlaces a la web de Atalaya van a la página de
+// este idioma. heading: el nivel de sus títulos donde se pinta. tick(línea, marcada): qué hacer al marcar una casilla; sin él se ven, pero no se
+// marcan. open(id): el botón que abre la tarjeta o la épica que nombra, o nada para dejarla en texto.
+let ticks = 0;
+function textNodes(text, { heading = 'h4', tick, open } = {}) {
   const inline = (parts) => parts.map((p) => {
-    if (p.strong) return el('strong', '', p.strong);
     if (p.code) return el('code', '', p.code);
-    if (!p.href) return document.createTextNode(p.text);
-    if (!p.href.startsWith('https://')) return docsLink(p.href.replace('.html', ''), p.text);
-    return Object.assign(el('a', '', `${p.text} ↗`), { href: p.href, target: '_blank', rel: 'noopener noreferrer', title: t('newTab') });
+    if (p.ref) return open?.(p.ref) ?? document.createTextNode(p.ref);
+    if (p.text) return document.createTextNode(p.text);
+    const node = p.strong ? el('strong') : p.em ? el('em') : !/^https?:/.test(p.href) ? docsLink(p.href.replace('.html', ''), '')
+      : Object.assign(el('a', '', ' ↗'), { href: p.href, target: '_blank', rel: 'noopener noreferrer', title: t('newTab') });
+    node.prepend(...inline(p.strong ?? p.em ?? p.parts));
+    return node;
   });
-  return L.howBlocks(text).map((b) => {
-    if (b.kind === 'p' || b.kind === 'h') { const node = el(b.kind === 'h' ? heading : 'p'); node.append(...inline(b.items[0])); return node; }
+  const draw = (blocks) => blocks.map((b) => {
+    if (b.kind === 'code') return el('pre', 'code', b.text);
+    if (b.parts) {
+      const node = el(b.kind === 'h' ? heading : 'p');
+      node.append(...inline(b.parts));
+      return node;
+    }
     const list = el(b.kind, 'steps');
-    list.append(...b.items.map((parts) => { const li = el('li'); li.append(...inline(parts)); return li; }));
+    if (b.start !== undefined) list.start = b.start;
+    list.append(...b.items.map((item) => {
+      const li = el('li');
+      li.append(...draw(item.blocks));
+      if (item.done === undefined) return li;
+      const words = li.firstChild;
+      const box = Object.assign(el('input'), { type: 'checkbox', checked: item.done, disabled: !tick });
+      words.id = `tick${++ticks}`;
+      box.setAttribute('aria-labelledby', words.id);
+      box.addEventListener('change', () => tick(item.line, box.checked));
+      // Pulsar el texto también la marca, menos en un enlace o al seleccionarlo para copiarlo.
+      words.addEventListener('click', (e) => { if (!e.target.closest('a, button') && !String(getSelection())) box.click(); });
+      li.className = 'task';
+      li.prepend(box);
+      return li;
+    }));
     return list;
   });
+  return draw(L.textBlocks(text));
 }
 
 // Los ajustes que declara en extension.json, en un formulario; lo que no declara, en el JSON de «Avanzado».
@@ -803,7 +828,7 @@ function guideComputer() {
 async function openNews() {
   const { version, notes } = await api('GET', '/api/app/notes');
   const body = el('div', 'stack plan');
-  body.append(...howNodes(notes[lang], 'h3'), docsLink('releases', t('gNewsAll')));
+  body.append(...textNodes(notes[lang], { heading: 'h3' }), docsLink('releases', t('gNewsAll')));
   openView(t('gNewsTitle', version), body);
 }
 
@@ -896,7 +921,7 @@ function updatesPanel({ kind, latest, checked, canInstall }) {
   panel.lastElementChild.append(button(t('gNews'), () => run(openNews()), 'ghost'));
   if (latest?.notes?.[lang]) {
     const box = el('details', 'box');
-    box.append(el('summary', '', t('gNewsTitle', latest.version)), ...howNodes(latest.notes[lang]));
+    box.append(el('summary', '', t('gNewsTitle', latest.version)), ...textNodes(latest.notes[lang]));
     panel.append(box);
   }
   if (latest && how) panel.append(paragraph(t(how[0]), 'muted'), ...(how[1] ? [el('pre', 'code', how[1])] : []));

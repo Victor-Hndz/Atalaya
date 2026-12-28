@@ -363,7 +363,7 @@ function readExtension(folder, extensions, pkg = '') {
     }
   }
   const file = (x) => (fs.existsSync(path.join(folder, x)) ? path.join(folder, x) : '');
-  // Cómo se usa, en how.<idioma>.md: texto, nunca HTML (lib. de la página: logic.js, howBlocks).
+  // Cómo se usa, en how.<idioma>.md: texto, nunca HTML (lib. de la página: logic.js, textBlocks).
   const how = Object.fromEntries(['es', 'en'].filter((lang) => file(`how.${lang}.md`)).map((lang) => [lang, fs.readFileSync(file(`how.${lang}.md`), 'utf8').slice(0, 20000)]));
   return { name, package: pkg, folder, private: false, manifest, how, touches: touchesOf(folder), server: file('server.js') ? require(file('server.js')) : {}, pageFile: file('page.js') };
 }

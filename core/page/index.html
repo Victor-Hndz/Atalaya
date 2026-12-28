@@ -176,7 +176,7 @@ main { display: flex; flex-direction: column; min-width: 0; height: 100dvh; over
 .head-title { flex: 1 1 210px; min-width: 0; }
 .crumb { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .head-title h1 { margin: 2px 0 0; font-size: 24px; letter-spacing: -.02em; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; overflow-wrap: anywhere; }
-.head-title p { margin: 4px 0 0; color: var(--muted); max-width: 760px; }
+#viewDesc { margin: 4px 0 0; color: var(--muted); max-width: 760px; }
 .summary { flex: 0 1 240px; display: grid; gap: 6px; min-width: 200px; }
 .summary small { color: var(--muted); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -363,7 +363,7 @@ dialog .foot .left { margin-right: auto; }
 .fields label, label.wide, .field { display: grid; gap: 4px; color: var(--muted); font-size: 12px; min-width: 0; align-content: start; }
 .fields label > :not(span), label.wide > :not(span), .field > :not(span) { color: var(--text); font-size: 14px; width: 100%; min-width: 0; }
 .fields .wide { grid-column: 1 / -1; }
-label.check { display: inline-flex; flex-direction: row; gap: 8px; align-items: center; font-size: 13.5px; color: var(--text); }
+label.check { display: inline-flex; flex-direction: row; gap: 8px; align-items: center; min-height: 24px; font-size: 13.5px; color: var(--text); }
 .fields label.check > input { width: 16px; flex: none; }
 #toEpicCards { max-height: 46vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 12px; padding: 4px; }
 .section { display: grid; gap: 8px; }
@@ -514,6 +514,23 @@ fieldset.ext-list > legend { padding: 0 0 6px; color: var(--muted); font-size: 1
 a.button { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 10px; padding: 7px 12px; text-decoration: none; color: inherit; background: var(--surface); }
 a.button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; cursor: grab; }
 ol.steps { margin: 0; padding-left: 20px; display: grid; gap: 10px; }
+/* Un texto con formato (textNodes): la descripción de una tarjeta o de una épica. Los renglones se quedan como se escribieron. */
+.rich { display: grid; gap: 8px; overflow-wrap: anywhere; }
+.rich :is(p, h2, h3) { margin: 0; white-space: pre-wrap; }
+.rich :is(h2, h3) { margin-top: 4px; font-size: 14px; }
+.rich :is(ul, ol) { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+.rich li > :not(:first-child) { margin-top: 6px; }
+.rich code { padding: 1px 5px; border-radius: 6px; background: var(--surface-2); font: .92em Consolas, ui-monospace, monospace; }
+.steps p { margin: 0; }
+.rich .link { text-decoration: underline; }
+.task { padding-left: 24px; }
+ul > .task { list-style: none; margin-left: -22px; }
+.task > input { float: left; margin: 3px 0 0 -24px; }
+.rich .task > input + p { margin-top: 0; }
+.task > :enabled + p { cursor: pointer; }
+#descText { field-sizing: content; min-height: 9em; max-height: 60vh; }
+.desc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.desc-head label { font-size: 12px; color: var(--muted); }
 details.box { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
 details.box summary { cursor: pointer; font-weight: 600; min-height: 24px; }
 details.box[open] { display: grid; gap: 10px; }
@@ -761,7 +778,7 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
       <div class="head-title">
         <div class="crumb" id="crumb"></div>
         <h1 id="viewTitleH"></h1>
-        <p id="viewDesc" hidden></p>
+        <div id="viewDesc" class="rich" hidden></div>
       </div>
       <div class="summary" aria-live="polite">
         <div class="bar"><span id="progress" style="width:0"></span></div>
@@ -875,7 +892,10 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
       <label class="wide"><span data-t="blockedField"></span><input name="blocked" data-tp="blockedHint"></label>
       <label class="wide"><span data-t="pausedField"></span><input name="paused" data-tp="pausedHint"></label>
       <label class="check" data-tt="archivedCardHint"><input type="checkbox" name="archived"><span data-t="archivedCard"></span></label>
-      <label class="wide"><span data-t="description"></span><textarea name="description" rows="6"></textarea></label>
+      <div class="field wide"><div class="desc-head"><label for="descText" data-t="description"></label><button type="button" class="ghost" id="descBtn"></button></div>
+        <div class="rich" id="descView" data-read></div>
+        <textarea name="description" id="descText" rows="6"></textarea>
+      </div>
       <div class="section" id="validationsSection"><h3 id="validationsHeading"></h3><div class="checks" id="validations"></div></div>
       <div class="section"><h3 data-t="links"></h3>
         <div class="fields">
@@ -1135,7 +1155,7 @@ const TEXTS = {
     newColumn: '＋ Columna', newColumnName: 'Nombre de la columna', columnSettings: 'Columna', role: 'Rol', roleTaken: '{0} (ya lo tiene «{1}»)',
     moveCardsTo: 'Para borrarla, mover sus tarjetas a', moveLeft: '← Izquierda', moveRight: 'Derecha →', columnMenu: 'Opciones de la columna', renameHint: 'Doble clic para renombrar; arrastra para reordenar',
     confirmDeleteRole: 'La columna tiene el rol «{0}», que pueden usar las extensiones. ¿Borrarla?', chooseMoveTo: 'Elige a qué columna mover sus tarjetas',
-    description: 'Descripción', column: 'Columna', priority: 'Prioridad', high: 'Alta', medium: 'Media', low: 'Baja',
+    description: 'Descripción', descEdit: 'Editar', descRead: 'Ver con formato', column: 'Columna', priority: 'Prioridad', high: 'Alta', medium: 'Media', low: 'Baja',
     type: 'Tipo', size: 'Talla', estimateH: 'Estimación (h)', epic: 'Épica', group: 'Grupo', parent: 'Subtarea de', tags: 'Etiquetas',
     dependsOn: 'Depende de', owner: 'Propietario', validations: 'Validaciones', creator: 'Creador', addTo: 'Añadir a {0}', removeFrom: 'Quitar «{0}»', depHint: 'Escribe parte del título o su id', addDep: 'Añadir dependencia', removeDep: 'Quitar la dependencia', noSuchCard: 'Ninguna tarjeta, o más de una, coincide con «{0}»: elígela de la lista',
     none: '—', newSubtask: '＋ Subtarea', subtaskTitle: 'Título de la subtarea', confirmDeleteCard: '¿Borrar {0}? Se puede deshacer desde el historial.',
@@ -1250,7 +1270,7 @@ const TEXTS = {
     newColumn: '＋ Column', newColumnName: 'Column name', columnSettings: 'Column', role: 'Role', roleTaken: '{0} (already in "{1}")',
     moveCardsTo: 'To delete it, move its cards to', moveLeft: '← Left', moveRight: 'Right →', columnMenu: 'Column options', renameHint: 'Double-click to rename; drag to reorder',
     confirmDeleteRole: 'The column has the role "{0}", which extensions may use. Delete it?', chooseMoveTo: 'Choose where to move its cards',
-    description: 'Description', column: 'Column', priority: 'Priority', high: 'High', medium: 'Medium', low: 'Low',
+    description: 'Description', descEdit: 'Edit', descRead: 'See it formatted', column: 'Column', priority: 'Priority', high: 'High', medium: 'Medium', low: 'Low',
     type: 'Type', size: 'Size', estimateH: 'Estimate (h)', epic: 'Epic', group: 'Group', parent: 'Subtask of', tags: 'Tags',
     dependsOn: 'Depends on', owner: 'Owner', validations: 'Validations', creator: 'Creator', addTo: 'Add to {0}', removeFrom: 'Remove "{0}"', depHint: 'Type part of the title or its id', addDep: 'Add dependency', removeDep: 'Remove the dependency', noSuchCard: 'No card, or more than one, matches "{0}": choose it from the list',
     none: '—', newSubtask: '＋ Subtask', subtaskTitle: 'Subtask title', confirmDeleteCard: 'Delete {0}? It can be undone from the history.',
@@ -2155,7 +2175,10 @@ function renderHead() {
   if (epic?.completed) $('viewTitleH').append(el('span', 'chip t2', `✓ ${t('completed')}`));
   if (epic?.archived) $('viewTitleH').append(el('span', 'chip', t('archived')));
   $('crumb').replaceChildren(el('span', '', board.title), el('span', 'chip', t(board.mode)), ...(epic ? [el('span', '', `· ${epic.id}`)] : []));
-  $('viewDesc').textContent = epic?.description ?? '';
+  // Solo se vuelve a pintar si cambia: así no se pierde el foco de sus enlaces cada vez que llega un cambio.
+  const text = JSON.stringify([board.id, lang, epic?.description ?? '']);
+  if ($('viewDesc').dataset.text !== text) $('viewDesc').replaceChildren(...textNodes(epic?.description, { heading: 'h2', open: refButton }));
+  $('viewDesc').dataset.text = text;
   $('viewDesc').hidden = !epic?.description;
   $('undoBtn').title = steps.undo ? t('undoStep', describeStep(steps.undo)) : t('undoHint');
   if (steps.redo) $('redoBtn').title = t('redoStep', describeStep(steps.redo));
@@ -3044,6 +3067,7 @@ async function openCard(id, base = {}) {
   $('cardHeading').textContent = card ? card.id : t('newCardTitle');
   form.title.value = values.title;
   form.description.value = values.description;
+  showDescription(!values.description);
   options(form.column, board.columns.map((c) => [c.id, c.name]), values.column);
   options(form.priority, ['high', 'medium', 'low'].map((p) => [p, t(p)]), values.priority);
   options(form.type, [['', t('none')], ...board.catalogs.types.map((x) => [x, x])], values.type);
@@ -3100,6 +3124,33 @@ async function openCard(id, base = {}) {
     openDialog(dialog, form.title);
     dialog.querySelector('.drawer-body').scrollTop = 0;
   });
+}
+
+// La tarjeta o la épica que nombra un texto (T-12, E-3), como botón que la abre; nada si aquí no existe.
+function refButton(id) {
+  const card = board.cards.find((c) => c.id === id);
+  const found = card ?? epicOf(id);
+  if (!found) return null;
+  const node = button(id, async () => {
+    if (card) return openCard(id);
+    if (!$('cardDialog').open || await requestCloseCard()) setView(id);
+  }, 'link');
+  node.title = found.title;
+  node.dataset.read = '';
+  return node;
+}
+
+// La descripción se lee con formato y se escribe con «Editar»; vacía, se escribe sin más. Lo que se guarda es siempre el texto del campo: marcar
+// una casilla solo cambia su línea, y cuenta como cualquier otro cambio de la ficha.
+function showDescription(write) {
+  const field = $('cardForm').description;
+  const label = t(write ? 'descRead' : 'descEdit');
+  field.hidden = !write;
+  $('descView').hidden = write;
+  $('descView').replaceChildren(...(write ? [] : textNodes(field.value, { heading: 'h3', open: refButton, tick: (line, done) => { field.value = L.tickLine(field.value, line, done); } })));
+  $('descBtn').textContent = label;
+  $('descBtn').setAttribute('aria-label', `${label}: ${t('description')}`);
+  $('descBtn').hidden = !field.value.trim();
 }
 
 // El color de la épica, el bloqueo y la pausa, también mientras se cambian.
@@ -3894,6 +3945,15 @@ $('ownerInput').addEventListener('keydown', (e) => {
   addOwner();
 });
 $('parentLink').addEventListener('click', () => openCard($('parentLink').dataset.id));
+$('descBtn').addEventListener('click', () => {
+  const field = $('cardForm').description;
+  const write = field.hidden;
+  showDescription(write);
+  if (!write) return;
+  field.focus();
+  field.setSelectionRange(0, 0);
+});
+$('cardForm').description.addEventListener('input', (e) => { $('descBtn').hidden = !e.target.value.trim(); });
 $('cardForm').epic.addEventListener('change', () => { fillGroups($('cardForm'), $('cardForm').epic.value, ''); paintCardForm(); });
 for (const name of ['blocked', 'paused']) $('cardForm')[name].addEventListener('input', paintCardForm);
 $('addDepBtn').addEventListener('click', () => addDep() && $('depInput').focus());
