@@ -183,7 +183,7 @@ function focused() {
 // Los dibujos crecen con la ventana: también las pantallas muy anchas y los dos lados de cada cambio de diseño.
 const WIDTHS = [320, 375, 640, 820, 821, 1000, 1280, 1600, 1920, 2560, 3440, 3840];
 // Lo que se comprueba aparte de las pantallas, cada cosa en su pestaña. Devuelven frases con lo que falla.
-const MORE = { 'tema de contraste y avisos': spokenAndForced, 'al repintar': repainted, 'sin guardar': unsaved, 'muchas pestañas': manyTabs };
+const MORE = { 'tema de contraste y avisos': spokenAndForced, 'al repintar': repainted, 'sin guardar': unsaved, 'filtros de cada tablero': ownFilters, 'muchas pestañas': manyTabs };
 const SIZES = [{ width: 1440, height: 900 }, { width: 1100, height: 800 }, { width: 375, height: 812 }, { width: 320, height: 640 }, { width: 320, height: 256 }];
 
 // La web pública, servida desde la memoria: solo se contesta con los ficheros que ha creado, nunca con una ruta que llegue de fuera.
@@ -324,7 +324,7 @@ async function repainted(page, url) {
   return page.run(`(async () => {
     savePrefs = () => {};
     events.onmessage = null;
-    Object.assign(prefs, { board: 'demo-web', view: {}, groupBy: {}, filters: {}, folded: [] });
+    Object.assign(prefs, { board: 'demo-web', view: {}, groupBy: {}, folded: [] });
     await load();
     const problems = [];
     const nodes = () => [...document.querySelectorAll('#columns .card')];
@@ -392,7 +392,7 @@ async function unsaved(page, url) {
   await page.go(url);
   await page.run(`(async () => {
     savePrefs = () => {};
-    Object.assign(prefs, { board: 'demo-web', view: {}, filters: {} });
+    Object.assign(prefs, { board: 'demo-web', view: {} });
     await load();
     // Los cambios de fuera se piden aquí, y no cuando avise el servidor: así se sabe cuándo han llegado.
     events.onmessage = null;
@@ -410,7 +410,8 @@ async function unsaved(page, url) {
   })()`);
 
   await page.run("openCard('T-2').then(() => { $('cardForm').title.value = 'A medias'; })");
-  for (let i = 0; i < 4; i++) { await page.key('Escape', 27); await wait(300); }
+  for (let i = 0; i < 10; i++) { await page.key('Escape', 27); await wait(100); }
+  await wait(300);
   check(await page.run("$('cardDialog').open && $('cardForm').title.value === 'A medias'"), 'varios Escape seguidos cierran una tarjeta con cambios sin guardar');
   await page.run("for (const dialog of [...stack].reverse()) { snapshots.delete(dialog); dialog.close(); }");
 
@@ -509,6 +510,36 @@ async function unsaved(page, url) {
   check(await page.run("Boolean($('extNote')) && field(TEXTS[lang].xJson)?.form.querySelector('[type=submit]').disabled"), 'se puede guardar en una extensión que otra persona ha quitado, y volver a ponerla sin querer');
   await page.run("{ const see = $('extNote')?.querySelector('button'); see?.focus(); see?.click(); }");
   check(await page.run("!isDirty($('extDialog')) && !$('extBody').querySelector('form') && $('extBody').contains(document.activeElement)"), 'al ver lo de ahora, la ficha no se repinta o se pierde el foco');
+  return problems;
+}
+
+// Cada tablero recuerda sus filtros, también al volver a cargar, y nunca se filtra por algo que no se vea.
+async function ownFilters(page, url) {
+  const problems = [];
+  const check = (ok, text) => { if (!ok) problems.push(text); };
+  const shows = (type) => page.run(`$('fType').value === '${type}' && $('clearBtn').hidden === ${!type}`);
+  const go = (id) => page.run(`(async () => { prefs.board = '${id}'; savePrefs(); await refresh(); await savingPrefs; })()`);
+  // Quien viene de una versión anterior trae un filtro para todos.
+  await page.go(url);
+  await page.run("api('PATCH', '/api/prefs', { prefs: { board: 'demo-web', filters: { type: 'error' } } })");
+  await page.go(url);
+  check(await shows('error'), 'al actualizar se pierden los filtros que había puestos');
+  const other = await page.run("boards.find((b) => b.id !== 'demo-web').id");
+  await go(other);
+  check(await shows(''), 'los filtros de un tablero se quedan puestos en otro');
+  await page.run("{ $('fText').value = 'zzz'; $('fText').dispatchEvent(new Event('input')); }");
+  await wait(300);
+  await go('demo-web');
+  check(await shows('error') && await page.run("$('fText').value === ''"), 'al volver a un tablero no están sus filtros, o están los de otro');
+  await go(other);
+  await page.go(url);
+  check(await page.run("board.id !== 'demo-web' && $('fText').value === 'zzz' && !$('clearBtn').hidden"), 'los filtros de un tablero se pierden al volver a cargar');
+  // Se quita del tablero el tipo por el que se filtra.
+  await go('demo-web');
+  const types = await page.run('board.catalogs.types');
+  await page.run("(async () => { await api('PUT', boardUrl('/catalogs'), { types: board.catalogs.types.filter((x) => x !== 'error'), rename: { types: { error: '' } } }); await load(); })()");
+  check(await shows('error') && await page.run("!document.querySelector('.card')"), 'se filtra por un tipo que ya no está, y no se ve por cuál');
+  await page.run(`(async () => { clearFilters(); await api('PUT', boardUrl('/catalogs'), { types: ${JSON.stringify(types)} }); await api('PATCH', '/api/prefs', { prefs: { ['filters:' + '${other}']: null } }); })()`);
   return problems;
 }
 

@@ -1355,7 +1355,7 @@ const $ = (id) => document.getElementById(id);
 // copia para pintar el tema sin esperar; las claves sueltas (lang, board, showArchived) son de versiones anteriores.
 const stored = (key) => localStorage.getItem(`atalaya.${key}`) ?? '';
 const prefs = Object.assign({
-  theme: '', lang: stored('lang'), board: stored('board'), showArchived: stored('showArchived') === '1', compact: false, filters: {}, groupBy: {}, view: {}, folded: [], updates: 'off',
+  theme: '', lang: stored('lang'), board: stored('board'), showArchived: stored('showArchived') === '1', compact: false, groupBy: {}, view: {}, folded: [], updates: 'off',
 }, JSON.parse(stored('prefs') || '{}'));
 // Lo que ya tiene el servidor; null hasta leerlo por primera vez.
 let savedPrefs = null;
@@ -1570,6 +1570,12 @@ const currentView = () => {
   return view === L.LOOSE || view === L.ARCHIVE || epicOf(view) ? view : '';
 };
 const epicView = () => (epicOf(currentView()) ? currentView() : '');
+// Cada tablero tiene sus filtros, y cada uno en su preferencia: dos pestañas con tableros distintos no se los pisan. Con null se quitan todos.
+const filtersOf = () => prefs[`filters:${board.id}`] ?? {};
+function setFilters(change) {
+  prefs[`filters:${board.id}`] = change && { ...filtersOf(), ...change };
+  savePrefs();
+}
 const inScope = (card) => L.inView(card, currentView(), { epics: board.epics, showArchived });
 const roleName = (role) => TEXTS[lang].roles[role] ?? role;
 const epicLabel = (e) => `${e.id} ${e.title}${e.archived ? ` (${t('archivedTag')})` : ''}`;
@@ -2043,8 +2049,15 @@ async function load() {
   if (board?.id !== selected) {
     lastColumns = null;
     writing.clear();
+    clearTimeout(textTimer);
   }
   ({ board, views, ...steps } = await api('GET', `/api/boards/${encodeURIComponent(selected)}`));
+  // Hasta la 2.3.0 eran los mismos para todos los tableros: se quedan en el que está abierto.
+  if (L.hasFilters(prefs.filters)) {
+    const before = prefs.filters;
+    prefs.filters = {};
+    setFilters(before);
+  }
   await loadScripts();
   // Aviso cuando una épica se completa sola o deja de estarlo.
   const notes = board.epics
@@ -2217,13 +2230,15 @@ function renderHead() {
 }
 
 function fillFilter(select, entries, allLabel, value) {
-  select.replaceChildren(new Option(allLabel, ''), ...entries.map(([v, label]) => new Option(label, v)));
-  select.value = entries.some(([v]) => v === value) ? value : '';
+  // El que está puesto se enseña siempre, aunque ese tipo o esa etiqueta ya no estén en el tablero: sigue filtrando.
+  const list = value && !entries.some(([v]) => v === value) ? [...entries, [value, value]] : entries;
+  select.replaceChildren(new Option(allLabel, ''), ...list.map(([v, label]) => new Option(label, v)));
+  select.value = value ?? '';
   select.classList.toggle('on', Boolean(select.value));
 }
 
 function renderFilters() {
-  const f = prefs.filters;
+  const f = L.shownFilters(filtersOf(), extFilterList());
   if (document.activeElement !== $('fText')) $('fText').value = f.text ?? '';
   fillFilter($('fType'), board.catalogs.types.map((x) => [x, x]), t('anyType'), f.type);
   fillFilter($('fPriority'), ['high', 'medium', 'low'].map((p) => [p, t(p)]), t('anyPriority'), f.priority);
@@ -2237,7 +2252,7 @@ function renderFilters() {
     const select = el('select');
     select.setAttribute('aria-label', x.label);
     fillFilter(select, x.options ?? [], x.label, f.ext?.[x.id]);
-    select.addEventListener('change', () => { f.ext = { ...f.ext, [x.id]: select.value }; savePrefs(); render(); });
+    select.addEventListener('change', () => { setFilters({ ext: { ...filtersOf().ext, [x.id]: select.value } }); render(); });
     return select;
   }));
   const names = { '': t('groupNone'), epic: t('groupEpic'), group: t('groupGroup'), tag: t('groupTag'), owner: t('groupOwner') };
@@ -2264,8 +2279,8 @@ function renderBoard() {
   const grid = $('columns');
   grid.classList.toggle('archive', currentView() === L.ARCHIVE);
   if (currentView() === L.ARCHIVE) return renderArchive();
-  const f = prefs.filters;
   const ctx = { isDone, extFilters: extFilterList(), today: dayNow() };
+  const f = L.shownFilters(filtersOf(), ctx.extFilters);
   const visible = board.cards.filter((c) => inScope(c) && L.cardMatches(c, f, ctx)).sort((a, b) => a.order - b.order);
   const counts = Object.fromEntries(board.columns.map((c) => [c.id, visible.filter((x) => x.column === c.id).length]));
   const { shown, template } = L.columnTracks(board.columns, counts, f.hideEmpty);
@@ -2357,8 +2372,7 @@ function emptyBoard() {
 }
 
 function clearFilters() {
-  prefs.filters = {};
-  savePrefs();
+  setFilters(null);
   render();
 }
 
@@ -3929,13 +3943,13 @@ $('showArchived').addEventListener('change', () => {
 let textTimer;
 $('fText').addEventListener('input', () => {
   clearTimeout(textTimer);
-  textTimer = setTimeout(() => { prefs.filters.text = $('fText').value; savePrefs(); renderBoard(); }, 150);
+  textTimer = setTimeout(() => { setFilters({ text: $('fText').value }); renderBoard(); }, 150);
 });
 for (const [id, key] of [['fType', 'type'], ['fPriority', 'priority'], ['fTag', 'tag'], ['fOwner', 'owner'], ['fPaused', 'paused'], ['fDue', 'due']]) {
-  $(id).addEventListener('change', () => { prefs.filters[key] = $(id).value; savePrefs(); render(); });
+  $(id).addEventListener('change', () => { setFilters({ [key]: $(id).value }); render(); });
 }
 for (const [id, key] of [['fBlocked', 'blocked'], ['fHideDone', 'hideDone'], ['fHideEmpty', 'hideEmpty']]) {
-  $(id).addEventListener('change', () => { prefs.filters[key] = $(id).checked; savePrefs(); renderBoard(); });
+  $(id).addEventListener('change', () => { setFilters({ [key]: $(id).checked }); renderBoard(); });
 }
 $('fGroup').addEventListener('change', () => { prefs.groupBy[currentView() || '*'] = $('fGroup').value; savePrefs(); renderBoard(); });
 $('fCompact').addEventListener('change', () => { prefs.compact = $('fCompact').checked; savePrefs(); renderBoard(); });

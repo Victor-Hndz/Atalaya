@@ -119,6 +119,12 @@
     return [...Object.values(own), ...Object.values(ext)].some(Boolean);
   }
 
+  // Los filtros de un tablero, sin los de una extensión que ya no los ofrece: no filtran, así que tampoco cuentan.
+  function shownFilters(filters, extFilters) {
+    const { ext = {}, ...own } = filters ?? {};
+    return { ...own, ext: Object.fromEntries(Object.entries(ext).filter(([id]) => extFilters.some((x) => x.id === id))) };
+  }
+
   // Cuántos hay puestos de los que se pliegan en una pantalla estrecha: el texto y los del menú Vista tienen su propio sitio.
   function countFilters(filters) {
     const { type, priority, tag, owner, blocked, paused, due, ext = {} } = filters ?? {};
@@ -475,7 +481,7 @@
     return { side, ring, bubble: { left: clamp(x, bubble.width, view.width), top: clamp(y, bubble.height, view.height) } };
   }
 
-  const api = { LOOSE, ARCHIVE, dayOf, daysFrom, mondayOf, dueLook, inView, summary, archiveList, SWATCHES, inkFor, hexToHsl, hslToHex, cardMatches, hasFilters, countFilters, columnLoad, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, showValue, describeChange, describeStep, recapGroups, recapText, reverse, undoneIds, reachable, missingFor, textBlocks, tickLine, unfence, placeBubble };
+  const api = { LOOSE, ARCHIVE, dayOf, daysFrom, mondayOf, dueLook, inView, summary, archiveList, SWATCHES, inkFor, hexToHsl, hslToHex, cardMatches, hasFilters, shownFilters, countFilters, columnLoad, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, showValue, describeChange, describeStep, recapGroups, recapText, reverse, undoneIds, reachable, missingFor, textBlocks, tickLine, unfence, placeBubble };
   if (typeof module === 'object') module.exports = api;
   else globalThis.AtalayaLogic = api;
 })();
