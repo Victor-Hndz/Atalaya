@@ -30,6 +30,7 @@ async function gh(args) {
   if (args[0] === 'pr') return prs;
   if (args[0] === 'run') return runs;
   if (args[1] === 'list') return [{ nameWithOwner: 'acme/web' }];
+  if (args.at(-1) === 'query={viewer{login}}') return { data: { viewer: { login: 'ana' } } };
   return { nameWithOwner: 'acme/web', url: 'https://github.com/acme/web', defaultBranchRef: { name: 'main' }, latestRelease: null };
 }
 
@@ -67,7 +68,7 @@ test('without a repository nothing is read, and choosing one checks it and accep
   const { status, body } = await ext('PUT', 'repo', { repo: 'https://github.com/acme/web.git' });
   assert.equal(status, 200);
   assert.equal(body.repo, 'acme/web');
-  assert.ok(calls.every((c) => /^(pr list|run list|repo view|repo list|api graphql -f query=query\() ?/.test(c)), calls.join('\n'));
+  assert.ok(calls.every((c) => /^(pr list|run list|repo view|repo list|api graphql -f query=(query\(|\{viewer\{login\}\}$)) ?/.test(c)), calls.join('\n'));
   assert.deepEqual((await ext('GET', 'repos')).body.repos, ['acme/web']);
 });
 
@@ -147,11 +148,58 @@ test('the last run of each workflow of the main branch says how the CI is; an er
   assert.equal(view.prs.length, 1);
 });
 
-test('mentions finds a whole id only', () => {
-  for (const text of ['T-5: x', 'feat/T-5-login', 'fix (t-5)', 'cierra T-5']) assert.ok(github.mentions(text, 'T-5'), text);
-  for (const text of ['T-50', 'WT-5', 'T-', '']) assert.ok(!github.mentions(text, 'T-5'), text);
+test('a card is named by its whole id only, or by the prefix of its board', () => {
+  const named = (title, prefix = 'T') => github.named({ title, branch: '' }, prefix);
+  for (const text of ['T-5: x', 'feat/T-5-login', 'fix (t-5)', 'cierra T-5']) assert.deepEqual(named(text), ['T-5'], text);
+  for (const text of ['T-50', 'WT-5', 'T-', '', 'ATA-5']) assert.ok(!named(text).includes('T-5'), text);
+  assert.deepEqual([named('ata-5 y T-6, ATA-7', 'ATA'), github.named({ title: 'x', branch: '2.4.0/T-8-T-9' }, 'T')], [['T-5', 'T-7'], ['T-8', 'T-9']]);
 });
 
-test('a card field that is not a pull request is refused', async () => {
-  assert.equal((await call('POST', `/api/boards/${board.id}/cards`, { title: 'g', pulls: ['la primera'] })).status, 400);
+test('two boards that read the same repository: a number alone does not say whose card it is, the noted branch does, and a prefix ends the doubt', async () => {
+  const [one, two] = [{ title: 'Uno', repo: 'acme/api' }, { title: 'Dos', repo: 'Acme/API' }];
+  for (const x of [one, two]) {
+    x.url = `/api/boards/${(await call('POST', '/api/boards', { title: x.title, lang: 'es' })).body.board.id}`;
+    x.set = (settings) => call('PUT', `${x.url}/extensions`, { git: {}, github: { repo: x.repo, ...settings } });
+    x.look = async () => {
+      assert.equal((await call('POST', `${x.url}/ext/github/sync`, {})).status, 200);
+      const { body } = await call('GET', x.url);
+      const { unlinked, twin } = body.views.github;
+      return { pulls: body.board.cards.map((c) => c.pulls), unlinked, twin, columns: body.board.cards.map((c) => c.column) };
+    };
+    await x.set();
+  }
+  for (const [x, title, branch] of [[one, 'a', ''], [one, 'b', 'alta'], [two, 'a', ''], [two, 'b', '']]) await call('POST', `${x.url}/cards`, { title, branch });
+  prs = [pull(50, { title: 'T-1: algo', state: 'MERGED' }), pull(51, { title: 'T-2: el alta', headRefName: 'alta' }), pull(52, { title: 'web-1 y web-2', state: 'MERGED' })];
+  assert.deepEqual(await one.look(), { pulls: [[], ['#51']], unlinked: [['#50', 'T-1']], twin: 'Dos', columns: ['todo', 'todo'] });
+  assert.deepEqual(await two.look(), { pulls: [[], []], unlinked: [['#50', 'T-1'], ['#51', 'T-2']], twin: 'Uno', columns: ['todo', 'todo'] });
+  // Con un prefijo en uno, el otro es el único que nombra sus tarjetas T-1.
+  await one.set({ prefix: ' web- ' });
+  assert.deepEqual(await one.look(), { pulls: [['#52'], ['#51', '#52']], unlinked: [], twin: '', columns: ['done', 'todo'] });
+  assert.deepEqual(await two.look(), { pulls: [['#50'], ['#51']], unlinked: [], twin: '', columns: ['done', 'todo'] });
+  for (const x of [one, two]) await call('DELETE', x.url);
+});
+
+test('on a private board, the pull request of another person is not linked by its number, and it is said; on a shared one it is', async () => {
+  const [ours, robot, theirs] = [await create({ title: 'mía' }), await create({ title: 'de un robot' }), await create({ title: 'suya' })];
+  prs = [pull(60, { title: ours }), pull(61, { title: robot, author: { login: 'app/dependabot', is_bot: true } }), pull(62, { title: theirs, state: 'MERGED', author: { login: 'luis' } })];
+  await sync();
+  assert.deepEqual([(await card(ours)).pulls, (await card(robot)).pulls, (await card(theirs)).pulls, await role(theirs)], [['#60'], ['#61'], [], 'todo']);
+  const { unlinked, twin } = (await ext('GET', 'status')).body;
+  assert.deepEqual([unlinked, twin], [[['#62', theirs]], '']);
+  await call('PATCH', `/api/boards/${board.id}`, { mode: 'shared' });
+  await sync();
+  assert.deepEqual([(await card(theirs)).pulls, (await ext('GET', 'status')).body.unlinked], [['#62'], []]);
+  await call('PATCH', `/api/boards/${board.id}`, { mode: 'private' });
+});
+
+test('a card field that is not a pull request of the repository of the board is refused, and it is said why', async () => {
+  const add = async (value, url = `/api/boards/${board.id}`) => { const { status, body } = await call('POST', `${url}/cards`, { title: 'g', pulls: [value] }); return status === 201 ? body.card.pulls : body.error; };
+  assert.equal(await add('la primera'), 'not a pull request: la primera');
+  assert.equal(await add('https://github.com/otra/cosa/pull/200'), 'that pull request is from another repository (otra/cosa): this board reads acme/web');
+  assert.deepEqual(await add('https://github.com/ACME/Web/pull/200/files'), ['#200']);
+  const { id } = (await call('POST', '/api/boards', { title: 'Sin repositorio' })).body.board;
+  await call('PUT', `/api/boards/${id}/extensions`, { github: {} });
+  assert.match(await add('https://github.com/acme/web/pull/7', `/api/boards/${id}`), /choose the repository of this board/);
+  assert.deepEqual(await add('7', `/api/boards/${id}`), ['#7']);
+  await call('DELETE', `/api/boards/${id}`);
 });

@@ -205,23 +205,23 @@ test('a board of an earlier version is left with the links when it is opened, an
 });
 
 test('with "Only for me" the computer reads and shows, but writes nothing on the shared board; each person chooses on their own', async () => {
-  const pulls = [{ number: 3, title: 'T-1: x', state: 'OPEN', isDraft: false, isCrossRepository: false, url: 'https://github.com/acme/web/pull/3', headRefName: 'x', baseRefName: 'main', mergeable: 'CONFLICTING', reviewDecision: '', statusCheckRollup: [], createdAt: '2099-01-01T00:00:00Z', mergedAt: null, updatedAt: '', author: { login: 'a' } }];
-  const gh = async (args) => (args[0] === 'pr' ? pulls : args[0] === 'run' ? [] : { defaultBranchRef: { name: 'main' }, latestRelease: null, url: 'https://github.com/acme/web' });
+  const pulls = [{ number: 3, title: 'T-1: x', state: 'OPEN', isDraft: false, isCrossRepository: false, url: 'https://github.com/acme/solo/pull/3', headRefName: 'x', baseRefName: 'main', mergeable: 'CONFLICTING', reviewDecision: '', statusCheckRollup: [], createdAt: '2099-01-01T00:00:00Z', mergedAt: null, updatedAt: '', author: { login: 'a' } }];
+  const gh = async (args) => (args[0] === 'pr' ? pulls : args[0] === 'run' ? [] : { defaultBranchRef: { name: 'main' }, latestRelease: null, url: 'https://github.com/acme/solo' });
   for (const id of ['ana', 'luis']) {
     await new Promise((ok) => people[id].server.close(ok));
     await start(id, 'es', { az, gh });
   }
-  const extensions = { git: {}, 'azure-prs': settings, github: { repo: 'acme/web' } };
+  const extensions = { git: {}, 'azure-prs': settings, github: { repo: 'acme/solo' } };
   const ana = await newBoard('ana', 'Solo yo', { share: {}, ...extensions });
   await api('ana', 'POST', `${ana}/cards`, { title: 'Una' });
   const { share: { id } } = await api('ana', 'POST', `${ana}/ext/share/start`, { folder });
-  await api('ana', 'PUT', `${ana}/extensions`, { ...(await api('ana', 'GET', ana)).board.extensions, 'azure-prs': { ...settings, onlyMe: true }, github: { repo: 'acme/web', onlyMe: true } });
+  await api('ana', 'PUT', `${ana}/extensions`, { ...(await api('ana', 'GET', ana)).board.extensions, 'azure-prs': { ...settings, onlyMe: true }, github: { repo: 'acme/solo', onlyMe: true } });
   await api('ana', 'POST', `${ana}/ext/azure-prs/link`, { card: 'T-1', pr: { number: 7 } });
   const luis = await newBoard('luis', 'x', { share: {} });
   await api('luis', 'POST', `${luis}/ext/share/join`, { folder, invite: (await api('ana', 'GET', `${ana}/ext/share/invite`)).code });
   // Lo de Ana no viaja y, al aceptar sin decir nada, tampoco se escribe.
   const { pending } = (await api('luis', 'GET', luis)).views.share;
-  assert.deepEqual(pending.find((x) => x.name === 'github').settings, { repo: 'acme/web' });
+  assert.deepEqual(pending.find((x) => x.name === 'github').settings, { repo: 'acme/solo' });
   for (const { name, settings: own } of pending) await api('luis', 'POST', `${luis}/ext/share/accept`, { name, settings: own });
   assert.equal((await api('luis', 'GET', luis)).board.extensions.github.onlyMe, true);
   await sync('ana', 'luis');
@@ -238,7 +238,7 @@ test('with "Only for me" the computer reads and shows, but writes nothing on the
 
   // Luis pasa a compartirlo, y llega a Ana aunque ella siga con lo suyo.
   const { extensions: own } = (await api('luis', 'GET', luis)).board;
-  await api('luis', 'PUT', `${luis}/extensions`, { ...own, github: { repo: 'acme/web' } });
+  await api('luis', 'PUT', `${luis}/extensions`, { ...own, github: { repo: 'acme/solo' } });
   await api('luis', 'POST', `${luis}/ext/github/sync`);
   await sync('luis', 'ana');
   const { board, views } = await api('ana', 'GET', ana);
