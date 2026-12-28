@@ -1,15 +1,15 @@
 # Connecting the MCP server
 
-`mcp/atalaya-mcp.js` is an MCP server over stdio (JSON-RPC 2.0, one message per line), with no SDK and no dependencies. It calls the HTTP API, so **Atalaya must be running** (its shortcut, `npm start` or `node core/server.js`). It never writes files. If the client starts before Atalaya, it only sees the core tools: after the first call that gets an answer, the server tells it to read the list again (`notifications/tools/list_changed`); a client that ignores this needs a restart of the MCP server.
+`mcp/atalaya-mcp.js` is an MCP server over stdio (JSON-RPC 2.0, one message per line), with no SDK and no dependencies. It calls the HTTP API, so **Atalaya must be running** (its shortcut, `npm start` or `node core/server.js`). It never writes files. It speaks both ages of the protocol: the 2026-07-28, where each request says its version and who it is in `_meta` (`server/discover`, `subscriptions/listen`), and the ones before it, which start with `initialize` (2025-11-25, 2025-06-18, 2025-03-26 with its batches, 2024-11-05). A new version goes at the front of `PROTOCOLS`. If the client starts before Atalaya, it only sees the core tools: after the first call that gets an answer, the server tells it to read the list again (`notifications/tools/list_changed`); a client that ignores this needs a restart of the MCP server.
 
-- Tools: see [using-atalaya.md](using-atalaya.md). Resources: `atalaya://guide` and `atalaya://markdown-format`. The usage rules also come in the `instructions` of `initialize`.
+- Tools: see [using-atalaya.md](using-atalaya.md). Resources: `atalaya://guide` and `atalaya://markdown-format`. The usage rules also come in the `instructions` of `server/discover` and `initialize`.
 - Environment: `ATALAYA_URL` (default `http://127.0.0.1:6431`). Point it to another port to use a test server, for example the demo: `http://127.0.0.1:6439`.
 - The key of the API: the server reads it from the data folder that Atalaya says, so nothing has to be set. It has to run with the same user of the computer (or inside the container, with `docker exec`). An AI app that was open while Atalaya was updated from 2.2.0 or earlier has to be restarted.
 - Replace `/path/to/Atalaya` below with the folder of this repo. On Windows use forward slashes (`C:/Users/me/source/repos/Atalaya/...`) or escaped backslashes in JSON.
 
 ## From the page (the easy way)
 
-"Guide and help" → "Connect an AI" lists the AI apps found on the computer and adds or removes the entry with one button. It uses the Node and the folder Atalaya runs with, touches nothing else in the file and keeps the previous one as `<file>.before-atalaya`. Restart the AI app after it. The list is data, `app/ai-clients.json`: to support another app, add its settings file there.
+"Guide and help" → "Connect an AI" lists the AI apps found on the computer and adds or removes the entry with one button. It uses the Node and the folder Atalaya runs with, touches nothing else in the file and keeps the previous one as `<file>.before-atalaya`, which uninstalling Atalaya deletes. Restart the AI app after it. The list is data, `app/ai-clients.json`: to support another app, add its settings file there, and in `says` the name it gives itself on connecting, if it is not its `id`: the history shows the changes made with each AI by its name.
 
 | App | Settings file it writes |
 |---|---|

@@ -34,6 +34,8 @@ export interface Card {
   type: string;
   size: string;
   estimateH: number;
+  /** The day it has to be done by (`YYYY-MM-DD`), or ''. */
+  due: string;
   validations: Validation[];
   /** Why it is blocked; '' when it is not. */
   blocked: string;
@@ -64,7 +66,7 @@ export interface Epic {
   [field: string]: any;
 }
 
-export interface Column { id: string; name: string; /** Stable: look columns up by role, never by name or id. */ role: string; color: string }
+export interface Column { id: string; name: string; /** Stable: look columns up by role, never by name or id. */ role: string; color: string; /** The most cards it should hold; missing: no limit. It only warns. */ limit?: number }
 export interface Catalogs { types: string[]; sizes: { id: string; hours: number }[]; validations: string[] }
 export interface Person { name: string; color: string }
 export interface User extends Person { id: string }
@@ -100,6 +102,8 @@ export interface Entry {
   changes: (Change & { after: any })[];
   /** The extension (or `auto-archive`) that wrote it on its own: undo skips it. */
   via?: string;
+  /** The AI the person did it with, as its app calls itself; without it, they did it on the page. */
+  with?: string;
   undoes?: string;
   redoes?: string;
   /** The entry it took the board back to. */
@@ -208,7 +212,7 @@ export interface ServerContext {
   readSecret(file: string): string;
   /** It throws if the keys cannot be opened just now. One that this account cannot open is set aside, not deleted. */
   writeSecret(file: string, text: string): void;
-  /** `line` ends in `\n`. */
+  /** `line` ends in `\n`. It is never lost while Atalaya is open: if it cannot be written now, not even for lack of room, it keeps trying, in order. */
   appendLine(file: string, line: string): boolean | number;
   /** Tells the open pages that the board changed, without a write. */
   notify(): void;
@@ -252,6 +256,8 @@ export interface ExtensionServer {
   validateEpic?(epic: Epic, input: any, ctx: ServerContext): void;
   /** Inside every write of the board, except undo, redo and foreign ones. It may touch and change more. */
   onChange?(changes: Change[], ctx: ServerContext): void;
+  /** The person turns it off on the board: the last chance to close what it has open, in the same write. If it throws, it is turned off all the same. */
+  onTurnOff?(ctx: ServerContext): void;
   /**
    * Before every write is saved, undo and import too: the reason why this person may not make it (403), or nothing. `share` answers here
    * for the boards with permissions. A task that is refused stops without a line in the log.

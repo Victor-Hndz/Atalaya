@@ -72,7 +72,7 @@ test('two cards created with the same id on two computers are both kept: the lat
     const state = J.materialize(J.replay(order));
     assert.deepEqual(state.board.cards.map((c) => `${c.id} ${c.title}`), ['T-1 Uno', 'T-2 Mía', 'T-3 Suya editada']);
     assert.deepEqual(state.board.next, { T: 4, E: 1 });
-    assert.equal(state.born.get(hlc(12, 'luis-pc')), 'T-3');
+    assert.equal(state.born.get(`card ${hlc(12, 'luis-pc')}`), 'T-3');
   }
 });
 
@@ -146,6 +146,29 @@ test('simple fields: two different values from the same base are a conflict; the
     { by: 'ana', at: '2026-12-21T10:00:00.010Z', value: 'high' },
     { by: 'luis', at: '2026-12-21T10:00:00.020Z', value: 'low' },
   ]);
+});
+
+test('a due date: two days at once are a conflict, one put while another field changes is not, and what is no day never gets in', () => {
+  const ana = entry(hlc(10), 'ana', [set('due', '2027-01-14')]);
+  const both = t1Of([base(), ana, entry(hlc(20, 'luis-pc'), 'luis', [set('due', '2027-01-15')])]);
+  assert.deepEqual([both.due, Object.keys(both.conflicts)], ['2027-01-15', ['due']]);
+  const one = t1Of([base(), ana, entry(hlc(20, 'luis-pc'), 'luis', [set('estimateH', 5)])]);
+  assert.deepEqual([one.due, one.estimateH, one.conflicts], ['2027-01-14', 5, {}]);
+  const read = (due) => t1Of([base(), entry(hlc(5), 'ana', [set('due', '2027-01-01')]), entry(hlc(10), 'ana', [set('due', due, hlc(5))])]).due;
+  assert.deepEqual(['2027-01-14', '', 'mañana', '2027-02-30', '2027-1-4', 5, null, ['2027-01-14']].map(read), ['2027-01-14', '', ...Array(6).fill('2027-01-01')]);
+});
+
+test('the limit of a column is set by one and removed by another, two at once in different columns stay, and one that is not a number does not get in', () => {
+  /** @param {number[]} wanted */
+  const limited = (...wanted) => columns.map((c, i) => (wanted[i] ? { ...c, limit: wanted[i] } : c));
+  const steps = [base(), entry(hlc(10), 'ana', J.diff('columns', null, columns, limited(2)))];
+  const limitsOf = (entries) => boardOf(entries).columns.map((c) => c.limit ?? 0);
+  assert.deepEqual(limitsOf(steps), [2, 0]);
+  assert.deepEqual(limitsOf([...steps, entry(hlc(20), 'luis', J.diff('columns', null, limited(2), columns), { base: hlc(10) })]), [0, 0]);
+  assert.deepEqual(limitsOf([...steps, entry(hlc(11, 'luis'), 'luis', J.diff('columns', null, columns, limited(0, 5)))]), [2, 5]);
+  const limits = [2, 0, -1, 1.5, '2', null, {}];
+  const list = limits.map((limit, i) => ({ id: `c${i}`, name: 'C', role: '', color: '', limit }));
+  assert.deepEqual(boardOf([base(), entry(hlc(10), 'ana', J.diff('columns', null, columns, list))]).columns.map((c) => c.limit), [2, ...Array(6).fill(undefined)]);
 });
 
 test('lists: adds and removes from both sides never clash', () => {
@@ -288,4 +311,28 @@ test('an entry with a name that reaches every object, or a clock that is not one
   assert.deepEqual([read.entries, read.broken], [[good], bad.length]);
   J.replay(read.entries);
   assert.deepEqual(Object.keys(Object.prototype), []);
+});
+
+test('a card with the birth of an epic is still a card, and the other way round', () => {
+  const line = (n, kind, id) => ({ v: 1, hlc: `2026-12-28T10:00:00.00${n}Z/0000/x`, by: 'x', ops: [{ op: 'set', kind, id, born: 'uno', field: 'title', value: kind }] });
+  for (const kinds of [['epic', 'card'], ['card', 'epic']]) {
+    const { objects } = J.replay(kinds.map((kind, i) => line(i, kind, kind === 'card' ? 'T-1' : 'E-1')));
+    assert.deepEqual([...objects.keys()].sort(), ['card T-1', 'epic E-1']);
+  }
+});
+
+test('what the random lines found: an operation without a field, repeated keys, and an order that does not depend on the language of the computer', () => {
+  const op = (kind, id, field, value) => ({ op: 'set', kind, id, field, value, ...(id && { born: id }) });
+  const line = (n, by, ops) => ({ v: 1, hlc: `2026-12-28T10:00:00.00${n}Z/0000/${by}`, by, ops });
+  const { board } = J.materialize(J.replay([
+    line(0, 'ana', [op('columns', null, 'columns', [{ id: 'a', name: 'Una' }, { id: 'a', name: 'Otra' }]), op('catalogs', null, 'types', ['t', 't']), op('catalogs', null, 'sizes', [{ id: 'S', hours: 1 }, { id: 'S', hours: 2 }, { id: '', hours: 3 }]),
+      op('epic', 'E-1', 'title', 'e'), op('epic', 'E-1', 'groups', [{ code: 'A', title: 'x' }])]),
+    line(1, 'ana', [op('epic', 'E-1', 'groups', [{ code: 'B', title: 'y' }, { code: 'B', title: 'z' }])]),
+    ...['ana', 'Zoe'].map((by, i) => line(2 + i, by, [op('card', `T-${i + 1}`, 'title', by), op('card', `T-${i + 1}`, 'column', 'a'), op('card', `T-${i + 1}`, 'order', 1), op('card', `T-${i + 1}`, undefined, 'x'), op('card', `T-${i + 1}`, 'title', ' \n ')])),
+  ]));
+  assert.deepEqual(board.columns.map((c) => c.name), ['Una'], 'the first one counts');
+  assert.deepEqual([board.catalogs.types, board.catalogs.sizes], [['t'], [{ id: 'S', hours: 1 }]]);
+  assert.deepEqual(board.epics[0].groups, [{ code: 'A', title: 'x' }]);
+  assert.ok(board.cards.every((c) => !('undefined' in c)));
+  assert.deepEqual(board.cards.sort((a, b) => a.order - b.order).map((c) => c.title), ['Zoe', 'ana'], 'capital letters first, everywhere');
 });

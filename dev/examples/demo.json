@@ -6,7 +6,7 @@
     "next": { "T": 12, "E": 4 },
     "columns": [
       { "id": "todo", "name": "Pendiente", "role": "todo", "color": "#8a94a6" },
-      { "id": "doing", "name": "En curso", "role": "doing", "color": "#2f6fde" },
+      { "id": "doing", "name": "En curso", "role": "doing", "color": "#2f6fde", "limit": 2 },
       { "id": "review", "name": "En revisión", "role": "review", "color": "#d98a1c" },
       { "id": "done", "name": "Hecho", "role": "done", "color": "#2e9d5b" }
     ],
@@ -21,7 +21,7 @@
       "eva": { "name": "Eva Muestra", "color": "#15803d" }
     },
     "epics": [
-      { "id": "E-1", "title": "Alta de clientes", "color": "#7c3aed", "description": "Todo lo necesario para que un cliente se registre.", "groups": [{ "code": "FORM", "title": "Formulario" }, { "code": "MAIL", "title": "Correo de bienvenida" }], "completed": false, "archived": false },
+      { "id": "E-1", "title": "Alta de clientes", "color": "#7c3aed", "description": "Todo lo necesario para que un cliente se registre. **Lo primero:** T-2 y T-6.", "groups": [{ "code": "FORM", "title": "Formulario" }, { "code": "MAIL", "title": "Correo de bienvenida" }], "completed": false, "archived": false },
       { "id": "E-2", "title": "Rediseño", "color": "#0891b2", "description": "", "groups": [], "completed": false, "archived": false },
       { "id": "E-3", "title": "Lanzamiento de la beta", "color": "#be185d", "description": "Ya terminada: se completó y se archivó sola.", "groups": [], "completed": true, "archived": true }
     ],
@@ -34,7 +34,8 @@
         "validations": [{ "name": "Probado", "ok": true }, { "name": "Revisado", "ok": false }, { "name": "Probado en móvil", "ok": false }] },
       { "id": "T-4", "title": "Pie de página", "column": "review", "order": 1, "type": "tarea", "size": "S", "estimateH": 2, "epic": "E-2", "creator": "demo", "owners": ["demo"], "version": 1 },
       { "id": "T-5", "title": "Logotipo", "column": "done", "order": 1, "type": "mejora", "creator": "luis", "owners": ["luis"], "version": 1 },
-      { "id": "T-6", "title": "Validar el correo electrónico", "column": "doing", "order": 2, "priority": "high", "type": "error", "size": "S", "estimateH": 3, "epic": "E-1", "group": "FORM", "creator": "demo", "owners": ["demo"], "version": 1 },
+      { "id": "T-6", "title": "Validar el correo electrónico", "column": "doing", "order": 2, "priority": "high", "type": "error", "size": "S", "estimateH": 3, "epic": "E-1", "group": "FORM", "creator": "demo", "owners": ["demo"], "version": 1,
+        "description": "## Qué pasa\nEl formulario acepta `ana@` como si fuera un correo. Sin esto no se puede cerrar T-2, de E-1.\n\n## Pasos\n- [x] Repetir el fallo\n- [ ] Comprobarlo **al salir del campo**, no en cada letra\n  - [ ] Con la norma de los [correos](https://html.spec.whatwg.org/#valid-e-mail-address)\n- [ ] Escribir su prueba\n\n| Correo | Vale |\n|---|---|\n| ana@web.es | sí |\n| ana@ | no |\n\n```\nnpm test -- correo\n```\n*Lo encontró Luis el lunes.*" },
       { "id": "T-7", "title": "Texto del correo de bienvenida", "column": "todo", "order": 3, "type": "tarea", "epic": "E-1", "group": "MAIL", "parent": "T-8", "creator": "demo", "owners": ["luis"], "version": 1 },
       { "id": "T-8", "title": "Enviar correo de bienvenida", "column": "todo", "order": 4, "type": "tarea", "size": "L", "estimateH": 24, "epic": "E-1", "group": "MAIL", "paused": "Lo dejamos para después de la beta", "creator": "demo", "owners": ["demo"], "version": 1 },
       { "id": "T-9", "title": "Invitar a los probadores", "column": "done", "order": 2, "type": "tarea", "epic": "E-3", "creator": "demo", "owners": ["eva"], "version": 1 },

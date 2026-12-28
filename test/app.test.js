@@ -239,6 +239,7 @@ test('a new version takes the place of an older one that is running, with the sa
     const { port } = running;
     running = await launch(options);
     assert.deepEqual([running.version, running.port, await boards()], [read(path.join(repo, 'package.json')).version, port, before]);
+    assert.match(fs.readFileSync(path.join(options.dataDir, 'atalaya-previous.log'), 'utf8'), /^Atalaya: http/, 'what the one before wrote is kept');
     running = await older.launch(options);
     assert.notEqual(running.version, '0.9.0', 'never goes back to the older one');
   } finally {
@@ -275,6 +276,16 @@ test('when it cannot start, the launcher says why in a page', async () => {
   const file = showError(`${error.message} <b>`, () => {});
   assert.match(fs.readFileSync(file, 'utf8'), /&lt;b>/);
   fs.rmSync(path.dirname(file), { recursive: true });
+});
+
+test('the container of compose.yaml says its time, so that the page warns if it is another one; nobody else does', async () => {
+  const says = async (options) => {
+    const box = createServer(fs.mkdtempSync(path.join(root, 'hour-')), { timers: false, ...options });
+    await new Promise((ok) => box.listen(0, '127.0.0.1', ok));
+    try { return (await (await fetch(`http://127.0.0.1:${box.address().port}/api/app`)).json()).utcOffset; } finally { box.close(); }
+  };
+  assert.equal(await says({ container: 'atalaya' }), 0 - new Date().getTimezoneOffset());
+  assert.deepEqual([await says({}), await says({ container: 'atalaya-pruebas', environment: { name: 'pruebas', test: true } })], [null, null]);
 });
 
 test('in a container the AI settings of the host are out of reach: only the text to copy, which goes through docker', () => {
@@ -336,11 +347,41 @@ function portable(name) {
   }
   return { dir, app, dataDir, node };
 }
-const none = { desktop: { list: async () => null }, connector: { forget: () => [] } };
+const none = { desktop: { list: async () => null }, connector: { forget: () => ({ failed: [], copies: [], kept: [] }) } };
 const erase = (options, data) => {
   const cwd = process.cwd();
   try { return createUninstaller({ ...none, later: () => {}, ...options }).erase(data); } finally { process.chdir(cwd); }
 };
+
+test('uninstalling takes away the copies of the settings of the AIs, which may carry keys, unless they are all the person has left', () => {
+  const dir = path.join(root, 'copias');
+  fs.mkdirSync(dir);
+  const file = path.join(dir, '.claude.json');
+  const copy = `${file}.before-atalaya`;
+  const settings = JSON.stringify({ mcpServers: { other: { command: 'x', env: { TOKEN: 'secret' } } } });
+  const connector = createConnector({ home: dir });
+  const connect = () => {
+    fs.writeFileSync(file, settings);
+    connector.set('claude-code', true, 'http://127.0.0.1:1');
+    assert.deepEqual(connector.list('http://127.0.0.1:1').copies, [copy]);
+  };
+  connect();
+  assert.deepEqual(connector.forget(), { failed: [], copies: [copy], kept: [] });
+  assert.deepEqual([fs.readdirSync(dir), read(file)], [['.claude.json'], JSON.parse(settings)]);
+  assert.deepEqual(connector.list('http://127.0.0.1:1').copies, []);
+
+  // Los ajustes se han estropeado, o ya no están.
+  for (const [spoil, failed] of [[() => fs.writeFileSync(file, '{"mcpServers": {"atalaya": {"args": ["/x/atalaya-mcp.js'), ['Claude Code']], [() => fs.rmSync(file), []]]) {
+    connect();
+    spoil();
+    assert.deepEqual(connector.forget(), { failed, copies: [], kept: [copy] });
+    assert.equal(fs.readFileSync(copy, 'utf8'), settings);
+  }
+  // Los usa otra Atalaya: ya la quitará ella.
+  connect();
+  fs.writeFileSync(file, JSON.stringify({ mcpServers: { atalaya: { command: 'node', args: ['/otra/mcp/atalaya-mcp.js'] } } }));
+  assert.deepEqual([connector.forget(), fs.existsSync(copy)], [{ failed: [], copies: [], kept: [] }, true]);
+});
 
 test('uninstalling deletes the portable folder and, only if asked, the data; what is not of Atalaya stays', () => {
   const one = portable('quitar');
@@ -410,7 +451,8 @@ test('the page uninstalls: first it disconnects this copy, with the server still
     assert.equal((await post({})).status, 400);
     assert.equal(last, undefined);
     const res = await post({ data: true });
-    assert.deepEqual([res.status, (await res.json()).failed], [200, []]);
+    const { failed, copies, kept } = await res.json();
+    assert.deepEqual([res.status, failed, copies, kept], [200, [], [path.join(own, '.claude.json.before-atalaya')], []]);
     assert.deepEqual(read(path.join(own, '.claude.json')), { theme: 'dark', mcpServers: { other: { command: 'x' } } });
     assert.deepEqual(read(path.join(own, '.cursor', 'mcp.json')), theirs);
     assert.equal(fs.existsSync(path.join(dataDir, 'boards')), true, 'nothing is deleted while it runs');

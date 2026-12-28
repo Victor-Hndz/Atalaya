@@ -175,8 +175,18 @@ test('changes travel both ways with their author, and the local copy keeps its o
   const card = board.cards.find((c) => c.id === created.id);
   assert.deepEqual([card.title, card.tags, card.updatedBy, card.version], ['Tercera (Luis)', ['api'], 'luis', created.version + 1]);
   assert.equal(views.share.recent[created.id].by, 'luis', 'changes from others are marked for a while');
-  const [entry] = (await api('ana', 'GET', `/api/boards/${anaBoard}/history?limit=1`)).body.entries;
-  assert.deepEqual([entry.via, entry.by, entry.foreign], ['share', 'luis', true]);
+  const last = async () => (await api('ana', 'GET', `/api/boards/${anaBoard}/history?limit=1`)).body.entries[0];
+  const entry = await last();
+  assert.deepEqual([entry.via, entry.by, entry.foreign, entry.with], ['share', 'luis', true, undefined]);
+  // Con qué IA lo hizo viaja también; lo que se inventara otro equipo se limpia aquí.
+  for (const [client, seenAs] of [['Claude%20Code', 'Claude Code'], ['', undefined]]) {
+    clock += 1000;
+    const { version } = (await read('luis', luisBoard)).board.cards.find((c) => c.id === created.id);
+    await fetch(`${people.luis.base}/api/boards/${luisBoard}/cards/${created.id}`, { method: 'PATCH', headers: { 'content-type': 'application/json', 'x-atalaya-client': client }, body: JSON.stringify({ priority: client ? 'high' : 'low', version }) });
+    assert.equal(entriesOf('luis', views.share.id).at(-1).with, seenAs);
+    await sync('ana');
+    assert.deepEqual([(await last()).by, (await last()).with], ['luis', seenAs]);
+  }
   assert.equal((await api('ana', 'PATCH', `/api/boards/${anaBoard}/cards/${created.id}`, { title: 'x', version: created.version })).status, 409, 'an editor with the old version gets 409 as usual');
 });
 
@@ -690,6 +700,28 @@ test('what another member writes with the wrong type changes nothing, and the bo
   assert.equal((await api('ana', 'POST', `${a.url}/cards`, { title: 'Otra' })).body.card.id, 'T-3');
 });
 
+test('a line with the time of the one that shared the board: whoever has the cards keeps them, in a column that exists', async () => {
+  const a = await attack('tapada');
+  const [{ hlc }] = entriesOf('ana', a.id, a.place);
+  // La que gana entre dos con la misma hora es la que va antes como texto.
+  a.write([{ op: 'set', kind: 'columns', id: null, field: 'columns', value: [{ id: 'x', name: 'Otra' }] }], { v: 0, hlc });
+  const { board } = await a.get();
+  assert.deepEqual([board.columns.map((c) => c.id), board.cards.map((c) => [c.title, c.column])], [['x'], [['Dentro', 'x'], ['Fuera', 'x']]]);
+  const [card] = board.cards;
+  assert.equal((await api('ana', 'PATCH', `${a.url}/cards/${card.id}`, { title: 'Se puede cambiar', version: card.version })).status, 200);
+
+  // Y si tapa también las columnas y los catálogos, quien se une después recibe tarjetas que encajan en los suyos.
+  const b = await attack('tapada del todo');
+  const born = `${entriesOf('ana', b.id, b.place)[0].hlc} T-1`;
+  const set = (field, value) => ({ op: 'set', kind: 'card', id: 'T-1', born, field, value });
+  b.write([set('title', 'Suelta'), set('column', 'x'), set('type', 'No está'), set('size', 'XXL')], { v: 0, hlc: born.split(' ')[0] });
+  const mine = await newBoard('luis', 'y');
+  await api('luis', 'PUT', `/api/boards/${mine}/extensions`, { share: {} });
+  assert.equal((await join('luis', mine, 'ana', b.board, b.place)).status, 200);
+  const { board: joined } = await read('luis', mine);
+  assert.deepEqual(joined.cards.map((c) => [c.title, c.column, c.type, c.size]), [['Suelta', joined.columns[0].id, '', '']]);
+});
+
 test('a clock far ahead waits for its time instead of winning for ever', async () => {
   const a = await attack('reloj');
   a.write([a.set('card', 'T-1', 'title', 'Para siempre')], { hlc: '9999-12-31T23:59:59.999Z/9999/z' });
@@ -774,4 +806,38 @@ test('a member deletes everything and another goes back: both end with the same 
   assert.deepEqual([early.status, early.body.error], [409, 'the board was not shared yet then']);
   const empty = await api('luis', 'POST', `/api/boards/${theirs}/back`, { to: joined });
   assert.deepEqual([empty.status, empty.body.error], [409, 'that would empty the shared board for everyone']);
+});
+
+// Lo último del fichero: hace fallar las escrituras de los dos.
+test('with the disk full nothing that travels is lost: it goes out, and comes in, when there is room', async (t) => {
+  const board = await newBoard('ana', 'Sin sitio');
+  await api('ana', 'POST', `/api/boards/${board}/ext/share/start`, { folder });
+  const his = await newBoard('luis', 'Vacío');
+  await join('luis', his, 'ana', board);
+  const titles = async () => (await read('luis', his)).board.cards.map((c) => c.title).sort();
+  const add = (title) => api('ana', 'POST', `/api/boards/${board}/cards`, { title });
+  let full = (file) => /journal/.test(file);
+  for (const name of ['appendFileSync', 'writeFileSync']) {
+    const real = fs[name];
+    t.mock.method(fs, name, (file, ...rest) => {
+      if (full(String(file))) throw Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' });
+      return real(file, ...rest);
+    });
+  }
+  await add('Con el disco lleno');
+  full = () => false;
+  await add('La siguiente');
+  for (let i = 0; i < 100 && (await titles()).length < 2; i++) {
+    await new Promise((ok) => setTimeout(ok, 100));
+    await sync('luis');
+  }
+  assert.deepEqual(await titles(), ['Con el disco lleno', 'La siguiente']);
+
+  full = (file) => file.includes(his);
+  await add('Llega sin sitio');
+  await sync('ana', 'luis');
+  assert.equal((await titles()).length, 2);
+  full = () => false;
+  await sync('luis');
+  assert.deepEqual(await titles(), ['Con el disco lleno', 'La siguiente', 'Llega sin sitio']);
 });

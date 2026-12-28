@@ -1,0 +1,5 @@
+{
+  // Lo mismo, y además ningún dato sin tipo (noImplicitAny). Solo en los ficheros que empiezan por @ts-check: los que ya están hechos.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "checkJs": false, "noImplicitAny": true }
+}

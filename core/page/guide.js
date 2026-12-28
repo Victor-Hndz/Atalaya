@@ -26,7 +26,9 @@ const GUIDE_TEXTS = {
     xPrograms: 'Ejecuta programas: {0}.', xSites: 'Se conecta a internet: {0}.', xFolders: 'Lee o escribe ficheros: {0}.',
     xProgramsHid: 'ejecuta programas que no declara: {0}.', xSitesHid: 'se conecta a sitios que no declara: {0}.', xProgramsMute: 'ejecuta programas y no dice cuáles.', xSitesMute: 'se conecta a internet y no dice a dónde.', xFoldersMute: 'lee o escribe ficheros y no dice cuáles.', xHidden: 'tiene código que no se puede seguir sin ejecutarlo: {0}.',
     xHow: 'Cómo se usa', xNoHow: 'Quien la hizo no ha escrito cómo se usa.', xDeprecated: 'Obsoleta: {0}', xIncompatible: 'No funciona con esta versión de Atalaya ({1}): necesita {0}.', xProblem: 'No se ha podido cargar: {0}',
-    xSettings: 'Ajustes en este tablero', xAdvanced: 'Avanzado', xJson: 'Todos sus ajustes, en JSON', xSave: 'Guardar los ajustes', xSaved: 'Ajustes guardados', xListHelp: 'Separados por comas.', xBadJson: 'El JSON no es válido: {0}',
+    xSettings: 'Ajustes en este tablero', xAdvanced: 'Avanzado', xJson: 'Todos sus ajustes, en JSON', xSave: 'Guardar los ajustes', xSaved: 'Ajustes guardados', xListHelp: 'Separados por comas.',
+    xChanged: 'Los ajustes de esta extensión han cambiado mientras escribías. Si guardas, solo se cambia lo que has escrito tú.', xGone: 'Han quitado esta extensión del tablero mientras escribías: ya no hay ajustes que guardar.', xDiscard: 'Descartar lo escrito',
+    xBadJson: 'El JSON no es válido: {0}',
     xBoardLine: 'Activas en este tablero: {0}.', xNone: 'Ninguna extensión activa en este tablero.', gExtNeeds: 'Antes hace falta: {0}', gNeedExt: 'activar «{0}»', gNeedRole: 'una columna con el rol «{0}»',
     gOnlyMe: 'Solo para mí: lo veo yo y no cambia las tarjetas', gForAll: 'Para todos: enlaza, mueve y bloquea tarjetas', gOnTitle: 'Activar «{0}» en un tablero compartido', gOnText: 'Elige si lo que haga en las tarjetas llega a todos. Puedes cambiarlo después en sus ajustes.',
     gExtOff: 'Quitarla', gExtOffTitle: '¿Quitar «{0}» de este tablero?', gExtOffText: 'Se pierde su configuración en este tablero. Las tarjetas no se borran.',
@@ -55,12 +57,12 @@ const GUIDE_TEXTS = {
     dProgram: 'Falta «{0}», que necesita la extensión «{1}»: instálalo y vuelve a abrir Atalaya.', dPrograms: 'Están los programas que piden tus extensiones: {0}.', dAi: 'Conectada con: {0}.', dAiNone: 'No hay ninguna IA conectada. Es opcional: se hace en «Conectar una IA».', dAiOther: '{0} usa otra copia de Atalaya. Si no ves aquí lo que hace esa IA, es por eso: cámbiala a esta en «Conectar una IA».', dAiUnreadable: 'No se entiende el fichero de configuración de {0}: añade Atalaya a mano, desde «Conectar una IA».',
     dShortcut: 'Un acceso directo abre otra copia de Atalaya: puedes cambiarlo a esta en «En tu equipo».', dLookNews: 'Buscar extensiones nuevas', dNoNews: 'Ninguna tiene cambios.', dHasNews: '{0}: hay cambios (versión {1})', dNoAnswer: '{0}: no se ha podido mirar', gUpToDate: 'Tienes la última versión', gUpdatesGit: 'Esta copia es un clon del repositorio. Se actualiza en su carpeta con:', gUpdatesDocker: 'Se actualiza en la carpeta de compose.yaml con:', gUpdatesEnv: 'Este entorno se actualiza desde tu Atalaya de siempre, en «Entornos».', gUpdatesOther: 'Descárgala y cambia la carpeta de Atalaya por la nueva.', gUpdatesStore: 'Viene de Microsoft Store: Windows la actualiza solo.', gCopied: 'Copiado',
     uninstall: 'Desinstalar Atalaya', uninstallHelp: 'Quita la aplicación, sus accesos directos, el arranque con el equipo y la conexión con tu IA. Tus tableros se quedan guardados, salvo que elijas borrarlos también.',
-    uninstallApp: 'Desinstalar', uninstallAll: 'Desinstalar y borrar mis datos', uninstallLinks: 'Se quitan los accesos directos, el arranque con el equipo y la conexión con tu IA.',
+    uninstallApp: 'Desinstalar', uninstallAll: 'Desinstalar y borrar mis datos', uninstallLinks: 'Se quitan los accesos directos, el arranque con el equipo y la conexión con tu IA.', uninstallCopies: 'También se borra la copia que Atalaya hizo de los ajustes de tu IA antes de cambiarlos, que puede llevar claves: {0}.',
     uninstallPortable: 'Se borra la carpeta {0}; si has guardado en ella algo tuyo, eso se queda.', uninstallStore: 'Después se abren los ajustes de Windows, para que termines allí.', uninstallOther: 'La carpeta {0} no se toca: bórrala tú si ya no la quieres.',
     uninstallKeep: 'Tus tableros se quedan en {0}: si vuelves a instalarla, estarán como ahora.', uninstallData: 'También se borran para siempre todos tus tableros ({0}) con su historial, las extensiones que has instalado y tus preferencias. No se puede deshacer: si quieres guardar algo, expórtalo antes.',
     uninstallShared: 'Lo que has compartido sigue en su carpeta para los demás.', uninstallWord: 'BORRAR', uninstallType: 'Para confirmarlo, escribe {0}, en mayúsculas.',
     uninstalledTitle: 'Atalaya está desinstalada', uninstalledKeep: 'Tus tableros siguen en {0}.', uninstalledData: 'Tus datos se han borrado.', uninstalledPortable: 'Ya puedes cerrar esta pestaña. Si dentro de dos minutos sigue ahí la carpeta {0}, cierra tu IA y bórrala a mano.',
-    uninstalledStore: 'Falta un paso: en los ajustes de Windows que se han abierto, busca «Atalaya Kanban» y desinstálala.', uninstalledOther: 'Su carpeta sigue en {0}: bórrala si ya no la quieres.', uninstalledFailed: 'No se ha podido desconectar {0}: quita a mano «atalaya» de su configuración.',
+    uninstalledStore: 'Falta un paso: en los ajustes de Windows que se han abierto, busca «Atalaya Kanban» y desinstálala.', uninstalledOther: 'Su carpeta sigue en {0}: bórrala si ya no la quieres.', uninstalledFailed: 'No se ha podido desconectar {0}: quita a mano «atalaya» de su configuración.', uninstalledKept: 'Los ajustes de tu IA no están o no se pueden leer, así que se queda su copia: {0}. Puede llevar claves: bórrala cuando no te haga falta.',
     lockedTitle: 'Falta la llave', lockedText: 'Para que nadie más llegue a tus tableros desde este equipo, Atalaya se abre con su acceso directo o con este botón. Solo hace falta una vez en cada navegador.', lockedOpen: 'Abrir Atalaya', lockedDone: 'Atalaya se ha abierto en otra pestaña. Puedes cerrar esta.', lockedDocker: 'Para que nadie más llegue a tus tableros desde este equipo, la primera vez se abre con una dirección especial. Ejecuta esta orden y abre la que escribe:',
     closeApp: 'Cerrar Atalaya', closeAppHelp: 'Atalaya sigue en marcha aunque cierres el navegador. Con esto se apaga del todo.', closeAppText: 'Se apaga en este equipo. Tus datos están guardados. Para volver a abrirla, haz doble clic en su acceso directo.', closedTitle: 'Atalaya está cerrada', closedText: 'Tus datos están guardados. Ya puedes cerrar esta pestaña. Si vuelves a abrir Atalaya, esta página sigue donde estaba.',
     gAiLead: 'Conecta tu IA y podrás pedirle cosas como «¿qué tengo pendiente?» o «crea una tarjeta para revisar el informe». Verá y cambiará tus tableros, y todo lo que haga quedará en el historial.', gAiPrivacy: 'Qué llega a la IA',
@@ -75,7 +77,7 @@ const GUIDE_TEXTS = {
     tour_board: ['Tus tableros', 'Aquí cambias de tablero. Ten uno por proyecto, o uno solo para todo. Al final de la lista, «Nuevo tablero» crea otro. El botón de arriba, o la tecla [[M]], oculta este menú.'],
     tour_columns: ['Las columnas', 'Cada columna es una fase: pendiente, en curso, hecho. Arrastra una tarjeta a otra columna cuando avance, o usa su menú «⋯» si prefieres no arrastrar. Con doble clic en el nombre de una columna lo cambias, y con «+» añades otra.'],
     tour_newCard: ['Crear una tarjeta', 'Una tarjeta es una tarea. Créala con este botón o con la tecla [[N]]. También puedes pasar el ratón por una columna y pulsar «＋ Añadir».'],
-    tour_card: ['Dentro de una tarjeta', 'Basta con el título. Lo demás es opcional: prioridad, talla, propietarios, de qué otras tarjetas depende o por qué está bloqueada. Haz clic en cualquier tarjeta para abrirla.'],
+    tour_card: ['Dentro de una tarjeta', 'Basta con el título. Lo demás es opcional: prioridad, talla, fecha de entrega, propietarios, de qué otras tarjetas depende o por qué está bloqueada. Haz clic en cualquier tarjeta para abrirla.'],
     tour_epics: ['Las épicas', 'Una épica reúne las tarjetas de un objetivo grande y enseña cuánto llevas. Cuando todas están hechas, se completa y se archiva sola.'],
     tour_fixed: ['Sueltas y Archivo', '«Sueltas» son las tarjetas sin épica. En «Archivo» está lo terminado: nada se pierde y puedes restaurarlo.'],
     tour_filters: ['Buscar y filtrar', 'Busca con la tecla [[/]] y filtra por tipo, prioridad, etiqueta o persona. En «Vista» eliges cómo se agrupan las tarjetas y qué se oculta.'],
@@ -109,7 +111,9 @@ const GUIDE_TEXTS = {
     xPrograms: 'It runs programs: {0}.', xSites: 'It connects to the internet: {0}.', xFolders: 'It reads or writes files: {0}.',
     xProgramsHid: 'it runs programs it does not declare: {0}.', xSitesHid: 'it connects to sites it does not declare: {0}.', xProgramsMute: 'it runs programs and does not say which.', xSitesMute: 'it connects to the internet and does not say where.', xFoldersMute: 'it reads or writes files and does not say which.', xHidden: 'it has code that cannot be followed without running it: {0}.',
     xHow: 'How to use it', xNoHow: 'Whoever made it has not written how to use it.', xDeprecated: 'Obsolete: {0}', xIncompatible: 'It does not work with this version of Atalaya ({1}): it needs {0}.', xProblem: 'It could not be loaded: {0}',
-    xSettings: 'Settings in this board', xAdvanced: 'Advanced', xJson: 'All its settings, in JSON', xSave: 'Save the settings', xSaved: 'Settings saved', xListHelp: 'Separated by commas.', xBadJson: 'The JSON is not valid: {0}',
+    xSettings: 'Settings in this board', xAdvanced: 'Advanced', xJson: 'All its settings, in JSON', xSave: 'Save the settings', xSaved: 'Settings saved', xListHelp: 'Separated by commas.',
+    xChanged: 'The settings of this extension have changed while you were writing. If you save, only what you wrote changes.', xGone: 'This extension was taken off the board while you were writing: there are no settings left to save.', xDiscard: 'Discard what I wrote',
+    xBadJson: 'The JSON is not valid: {0}',
     xBoardLine: 'On in this board: {0}.', xNone: 'No extension is on in this board.', gExtNeeds: 'First you need: {0}', gNeedExt: 'to enable "{0}"', gNeedRole: 'a column with the role "{0}"',
     gOnlyMe: 'Only for me: I see it and it does not change the cards', gForAll: 'For everyone: it links, moves and blocks cards', gOnTitle: 'Turn on "{0}" on a shared board', gOnText: 'Choose whether what it does on the cards reaches everyone. You can change it later in its settings.',
     gExtOff: 'Remove it', gExtOffTitle: 'Remove "{0}" from this board?', gExtOffText: 'Its settings on this board are lost. No card is deleted.',
@@ -138,12 +142,12 @@ const GUIDE_TEXTS = {
     dProgram: '"{0}" is missing, and the extension "{1}" needs it: install it and open Atalaya again.', dPrograms: 'The programs your extensions ask for are here: {0}.', dAi: 'Connected with: {0}.', dAiNone: 'No AI is connected. It is optional: do it in "Connect an AI".', dAiOther: '{0} uses another copy of Atalaya. If you do not see here what that AI does, that is why: switch it to this one in "Connect an AI".', dAiUnreadable: 'The settings file of {0} cannot be understood: add Atalaya by hand, from "Connect an AI".',
     dShortcut: 'A shortcut opens another copy of Atalaya: you can switch it to this one in "On your computer".', dLookNews: 'Look for newer extensions', dNoNews: 'None has changes.', dHasNews: '{0}: there are changes (version {1})', dNoAnswer: '{0}: it could not be checked', gUpToDate: 'You have the latest version', gUpdatesGit: 'This copy is a clone of the repository. Update it in its folder with:', gUpdatesDocker: 'Update it in the folder of compose.yaml with:', gUpdatesEnv: 'This environment is updated from your usual Atalaya, in "Environments".', gUpdatesOther: 'Download it and replace the Atalaya folder with the new one.', gUpdatesStore: 'It comes from Microsoft Store: Windows updates it on its own.', gCopied: 'Copied',
     uninstall: 'Uninstall Atalaya', uninstallHelp: 'Removes the application, its shortcuts, the start with the computer and the connection with your AI. Your boards stay saved, unless you choose to delete them too.',
-    uninstallApp: 'Uninstall', uninstallAll: 'Uninstall and delete my data', uninstallLinks: 'The shortcuts, the start with the computer and the connection with your AI are removed.',
+    uninstallApp: 'Uninstall', uninstallAll: 'Uninstall and delete my data', uninstallLinks: 'The shortcuts, the start with the computer and the connection with your AI are removed.', uninstallCopies: 'The copy Atalaya made of the settings of your AI before changing them, which may carry keys, is deleted too: {0}.',
     uninstallPortable: 'The folder {0} is deleted; if you saved something of yours in it, that stays.', uninstallStore: 'Then the Windows settings open, for you to finish there.', uninstallOther: 'The folder {0} is not touched: delete it yourself if you no longer want it.',
     uninstallKeep: 'Your boards stay in {0}: if you install it again, they will be as they are now.', uninstallData: 'All your boards ({0}) with their history, the extensions you installed and your preferences are also deleted for ever. It cannot be undone: if you want to keep something, export it first.',
     uninstallShared: 'What you shared is still in its folder for the others.', uninstallWord: 'DELETE', uninstallType: 'To confirm it, type {0}, in capitals.',
     uninstalledTitle: 'Atalaya is uninstalled', uninstalledKeep: 'Your boards are still in {0}.', uninstalledData: 'Your data was deleted.', uninstalledPortable: 'You can close this tab now. If the folder {0} is still there in two minutes, close your AI and delete it by hand.',
-    uninstalledStore: 'One step left: in the Windows settings that opened, look for "Atalaya Kanban" and uninstall it.', uninstalledOther: 'Its folder is still in {0}: delete it if you no longer want it.', uninstalledFailed: '{0} could not be disconnected: remove "atalaya" from its settings by hand.',
+    uninstalledStore: 'One step left: in the Windows settings that opened, look for "Atalaya Kanban" and uninstall it.', uninstalledOther: 'Its folder is still in {0}: delete it if you no longer want it.', uninstalledFailed: '{0} could not be disconnected: remove "atalaya" from its settings by hand.', uninstalledKept: 'The settings of your AI are missing or cannot be read, so their copy stays: {0}. It may carry keys: delete it when you no longer need it.',
     lockedTitle: 'The key is missing', lockedText: 'So that nobody else gets to your boards from this computer, Atalaya is opened with its shortcut or with this button. It is only needed once in each browser.', lockedOpen: 'Open Atalaya', lockedDone: 'Atalaya has opened in another tab. You can close this one.', lockedDocker: 'So that nobody else gets to your boards from this computer, the first time it is opened with a special address. Run this command and open the one it writes:',
     closeApp: 'Close Atalaya', closeAppHelp: 'Atalaya keeps running even if you close the browser. This turns it off completely.', closeAppText: 'It is turned off on this computer. Your data is saved. To open it again, double-click its shortcut.', closedTitle: 'Atalaya is closed', closedText: 'Your data is saved. You can close this tab now. If you open Atalaya again, this page goes on where it was.',
     gAiLead: 'Connect your AI and ask it things like "what do I have pending?" or "create a card to review the report". It will see and change your boards, and everything it does is kept in the history.', gAiPrivacy: 'What reaches the AI',
@@ -158,7 +162,7 @@ const GUIDE_TEXTS = {
     tour_board: ['Your boards', 'Switch boards here. Have one per project, or a single one for everything. "New board", at the end of the list, creates another. The button above, or the [[M]] key, hides this menu.'],
     tour_columns: ['The columns', 'Each column is a stage: to do, doing, done. Drag a card to another column as it progresses, or use its "⋯" menu if you prefer not to drag. Double-click the name of a column to change it, and use "+" to add one.'],
     tour_newCard: ['Create a card', 'A card is a task. Create it with this button or the [[N]] key. You can also hover over a column and press "＋ Add".'],
-    tour_card: ['Inside a card', 'A title is enough. The rest is optional: priority, size, owners, which other cards it depends on or why it is blocked. Click any card to open it.'],
+    tour_card: ['Inside a card', 'A title is enough. The rest is optional: priority, size, due date, owners, which other cards it depends on or why it is blocked. Click any card to open it.'],
     tour_epics: ['Epics', 'An epic groups the cards of a big goal and shows how far you are. When all of them are done, it is completed and archived on its own.'],
     tour_fixed: ['Loose and Archive', '"Loose" are the cards without an epic. "Archive" has what is finished: nothing is lost and you can restore it.'],
     tour_filters: ['Search and filter', 'Search with the [[/]] key and filter by type, priority, tag or person. In "View" you choose how cards are grouped and what is hidden.'],
@@ -303,17 +307,13 @@ function onlyMeChoices(name) {
 }
 
 async function toggleExtension(x, on) {
-  const extensions = { ...board.extensions };
   const choices = on && board.mode === 'shared' && onlyMeChoices(x.name);
   const answer = choices ? await ask({ title: t('gOnTitle', aboutExtension(x).title), text: t('gOnText'), choices, ok: t('xTurnOn') }) : 'all';
   if (!answer) return;
-  if (on) extensions[x.name] = answer === 'me' ? { onlyMe: true } : {};
-  else {
-    const configured = Object.keys(extensions[x.name] ?? {}).length;
-    if (configured && !(await ask({ title: t('gExtOffTitle', aboutExtension(x).title), text: t('gExtOffText'), ok: t('gExtOff'), danger: true }))) return;
-    delete extensions[x.name];
-  }
-  await api('PUT', boardUrl('/extensions'), extensions);
+  const lost = !on && (Object.keys(board.extensions[x.name] ?? {}).length || isDirty($('extDialog')));
+  if (lost && !(await ask({ title: t('gExtOffTitle', aboutExtension(x).title), text: t('gExtOffText'), ok: t('gExtOff'), danger: true }))) return;
+  markClean($('extDialog'));
+  await (on ? api('PATCH', boardUrl(`/extensions/${x.name}`), { settings: answer === 'me' ? { onlyMe: true } : {} }) : api('DELETE', boardUrl(`/extensions/${x.name}`)));
   await load();
 }
 
@@ -323,6 +323,8 @@ let extSelected = '';
 const INSTALL = '+';
 // Lo escrito en «Instalar otra»: se conserva aunque la sección se vuelva a pintar.
 let installSource = '';
+// El tablero y los ajustes con los que se pintó la ficha, para avisar si cambian mientras se escribe en ella. Vacío: los acaba de mandar esta página.
+let extPainted = '';
 
 function extensionList() {
   const here = (x) => x.name in (board.extensions ?? {});
@@ -330,19 +332,59 @@ function extensionList() {
   return [...Object.values(catalog), ...brokenExtensions].sort((a, b) => rank(a) - rank(b) || aboutExtension(a).title.localeCompare(aboutExtension(b).title));
 }
 
-function openExtensions(name = extSelected) {
+async function openExtensions(name = extSelected) {
+  if ($('extDialog').open && name !== extSelected && !(await leavePane())) return;
   extSelected = name;
   renderExtensions();
   if (!$('extDialog').open) openDialog($('extDialog'), $('extList').querySelector('[aria-current=true]'));
 }
 
+// Antes de cambiar la ficha por otra. Lo que se descarta se da por visto, y así se repinta.
+async function leavePane() {
+  const ok = await mayLeave($('extDialog'));
+  if (ok) markClean($('extDialog'));
+  return ok;
+}
+
+// Lo de un formulario de la ficha deja de estar a medio escribir: se ha mandado. Lo de los demás, no.
+function formSeen(form) {
+  if (!snapshots.has($('extDialog'))) return;
+  const forms = [...$('extDialog').querySelectorAll('form')];
+  const [before, now] = [snapshots.get($('extDialog')), snapshot($('extDialog'))].map((text) => JSON.parse(text));
+  before[forms.indexOf(form)] = now[forms.indexOf(form)];
+  snapshots.set($('extDialog'), JSON.stringify(before));
+}
+
+// Alguien ha cambiado, o quitado del tablero, la extensión en la que se está escribiendo.
+function warnPane() {
+  const gone = !(extSelected in board.extensions);
+  const text = t(gone ? 'xGone' : 'xChanged');
+  const note = Object.assign(el('div', 'note tone-warn row'), { id: 'extNote' });
+  note.append(el('span', '', text), button(t('xDiscard'), () => { markClean($('extDialog')); renderExtensions(); }));
+  $('extNote')?.remove();
+  $('extBody').append(note);
+  for (const b of $('extBody').querySelectorAll('form [type=submit]')) b.disabled = gone;
+  toast(text);
+}
+
 function renderExtensions() {
+  // Con algo a medio escribir solo se repinta la lista: la ficha espera a que se guarde o se descarte.
+  const writing = isDirty($('extDialog'));
   // Los paquetes van detrás, con «@» delante de su nombre para no confundirse con una extensión.
   const list = [...extensionList(), ...packages.map((p) => ({ ...p, id: `@${p.name}` }))];
   const idOf = (x) => x.id ?? x.name;
-  if (extSelected !== INSTALL && !list.some((x) => idOf(x) === extSelected)) extSelected = list[0] ? idOf(list[0]) : INSTALL;
+  if (!writing && extSelected !== INSTALL && !list.some((x) => idOf(x) === extSelected)) extSelected = list[0] ? idOf(list[0]) : INSTALL;
+  const focusedItem = $('extList').contains(document.activeElement) ? document.activeElement.dataset.id : null;
   const item = (id, title, state) => {
-    const b = button('', () => { extSelected = id; renderExtensions(); $('extBody').scrollTop = 0; appear($('extBody')); $('extList').querySelector('[aria-current=true]').focus(); }, 'nav');
+    const b = button('', async () => {
+      if (id === extSelected || !(await leavePane())) return;
+      extSelected = id;
+      renderExtensions();
+      $('extBody').scrollTop = 0;
+      appear($('extBody'));
+      $('extList').querySelector('[aria-current=true]').focus();
+    }, 'nav');
+    b.dataset.id = id;
     b.append(el('b', '', title), ...(state ? [el('small', '', state)] : []));
     if (id === extSelected) b.setAttribute('aria-current', 'true');
     const li = el('li');
@@ -353,11 +395,21 @@ function renderExtensions() {
     ...list.map((x) => item(idOf(x), aboutExtension(x).title, x.problem ? t('xBroken') : x.id ? t('pkg') : x.name in board.extensions ? t('xHere') : '')),
     item(INSTALL, t('gInstall'), ''),
   );
+  if (focusedItem !== null) [...$('extList').querySelectorAll('button')].find((b) => b.dataset.id === focusedItem)?.focus({ preventScroll: true });
+  const before = extPainted;
+  extPainted = JSON.stringify([board.id, board.extensions[extSelected]]);
+  if (writing) {
+    if (before && before !== extPainted) warnPane();
+    return;
+  }
   const x = list.find((e) => idOf(e) === extSelected);
   const focused = $('extBody').contains(document.activeElement);
+  const submits = () => [...$('extBody').querySelectorAll('[type=submit]:not(:disabled)')];
+  const at = submits().indexOf(document.activeElement.form?.querySelector('[type=submit]'));
   $('extBody').replaceChildren(...(!x ? installPane() : x.id ? packagePane(x) : extensionPane(x)));
-  // Lo que tenía el foco se ha vuelto a pintar: pasa al botón principal de la ficha.
-  if (focused && !$('extBody').contains(document.activeElement)) ($('extBody').querySelector('[data-main]') ?? $('extList').querySelector('[aria-current=true]')).focus();
+  // Lo que tenía el foco se ha vuelto a pintar: pasa al botón de guardar de su formulario o, si no era de ninguno, al principal de la ficha.
+  if (focused && !$('extBody').contains(document.activeElement)) (submits()[at] ?? $('extBody').querySelector('[data-main]') ?? $('extList').querySelector('[aria-current=true]')).focus();
+  markClean($('extDialog'));
 }
 
 // Lo común de las fichas: título, versión, de quién, estado, avisos y botones de lo instalado.
@@ -377,7 +429,7 @@ function paneHead(x, title, chips) {
 }
 
 const manageButtons = (x) => [
-  ...(x.origin?.source ? [button(t('gExtUpdate'), () => run(installExtension(x.origin.source)))] : []),
+  ...(x.origin?.source ? [button(t('gExtUpdate'), () => run(leavePane().then((ok) => ok && installExtension(x.origin.source))))] : []),
   ...(x.origin ? [button(t('gExtRemove'), () => run(removeExtension(x)), 'ghost danger')] : []),
 ];
 
@@ -444,7 +496,7 @@ function extensionPane(x) {
   if (!x.problem || wants.length) parts.push(paneSection(t('xNeeds'), wants.length ? bullets(wants) : paragraph(t('xNothing'), 'muted')));
   parts.push(...touchSection(x));
   const how = x.how?.[lang] ?? x.how?.en;
-  parts.push(paneSection(t('xHow'), ...(how ? howNodes(how) : [paragraph(t('xNoHow'), 'muted')])));
+  parts.push(paneSection(t('xHow'), ...(how ? textNodes(how) : [paragraph(t('xNoHow'), 'muted')])));
   if (here && !x.problem) {
     // Lo que su page.js enseña al estar activa (elegir carpeta, repositorio…).
     const own = fromHooks('guide').find(([name]) => name === x.name)?.[1];
@@ -506,36 +558,62 @@ async function addPackage(p) {
   openView(t('pPlan', title, board.title), body);
 }
 
-// El texto de how.<idioma>.md, siempre como texto. Los enlaces a la web de Atalaya van a la página de este idioma.
-// heading: el nivel que toca donde se pinta.
-function howNodes(text, heading = 'h4') {
+// Un texto con formato (logic.js, textBlocks), siempre como texto: puede ser de otra persona. Los enlaces a la web de Atalaya van a la página de
+// este idioma. heading: el nivel de sus títulos donde se pinta. tick(línea, marcada): qué hacer al marcar una casilla; sin él se ven, pero no se
+// marcan. open(id): el botón que abre la tarjeta o la épica que nombra, o nada para dejarla en texto.
+let ticks = 0;
+function textNodes(text, { heading = 'h4', tick, open } = {}) {
   const inline = (parts) => parts.map((p) => {
-    if (p.strong) return el('strong', '', p.strong);
     if (p.code) return el('code', '', p.code);
-    if (!p.href) return document.createTextNode(p.text);
-    if (!p.href.startsWith('https://')) return docsLink(p.href.replace('.html', ''), p.text);
-    return Object.assign(el('a', '', `${p.text} ↗`), { href: p.href, target: '_blank', rel: 'noopener noreferrer', title: t('newTab') });
+    if (p.ref) return open?.(p.ref) ?? document.createTextNode(p.ref);
+    if (p.text) return document.createTextNode(p.text);
+    const node = p.strong ? el('strong') : p.em ? el('em') : !/^https?:/.test(p.href) ? docsLink(p.href.replace('.html', ''), '')
+      : Object.assign(el('a', '', ' ↗'), { href: p.href, target: '_blank', rel: 'noopener noreferrer', title: t('newTab') });
+    node.prepend(...inline(p.strong ?? p.em ?? p.parts));
+    return node;
   });
-  return L.howBlocks(text).map((b) => {
-    if (b.kind === 'p' || b.kind === 'h') { const node = el(b.kind === 'h' ? heading : 'p'); node.append(...inline(b.items[0])); return node; }
+  const draw = (blocks) => blocks.map((b) => {
+    if (b.kind === 'code') return el('pre', 'code', b.text);
+    if (b.parts) {
+      const node = el(b.kind === 'h' ? heading : 'p');
+      node.append(...inline(b.parts));
+      return node;
+    }
     const list = el(b.kind, 'steps');
-    list.append(...b.items.map((parts) => { const li = el('li'); li.append(...inline(parts)); return li; }));
+    if (b.start !== undefined) list.start = b.start;
+    list.append(...b.items.map((item) => {
+      const li = el('li');
+      li.append(...draw(item.blocks));
+      if (item.done === undefined) return li;
+      const words = li.firstChild;
+      const box = Object.assign(el('input'), { type: 'checkbox', checked: item.done, disabled: !tick });
+      words.id = `tick${++ticks}`;
+      box.setAttribute('aria-labelledby', words.id);
+      box.addEventListener('change', () => tick(item.line, box.checked));
+      // Pulsar el texto también la marca, menos en un enlace o al seleccionarlo para copiarlo.
+      words.addEventListener('click', (e) => { if (!e.target.closest('a, button') && !String(getSelection())) box.click(); });
+      li.className = 'task';
+      li.prepend(box);
+      return li;
+    }));
     return list;
   });
+  return draw(L.textBlocks(text));
 }
 
 // Los ajustes que declara en extension.json, en un formulario; lo que no declara, en el JSON de «Avanzado».
 function settingsForm(x) {
-  const config = board.extensions[x.name] ?? {};
+  // El tablero en el que se pintó, por si se borra mientras se escribe.
+  const url = boardUrl(`/extensions/${x.name}`);
+  let config = {};
   const form = el('form', 'stack');
   const fields = el('div', 'fields');
   const more = el('div', 'fields');
   const inputs = {};
   for (const [key, spec] of Object.entries(x.settings ?? {})) {
     const label = el('label', spec.type === 'boolean' ? 'check' : 'field');
-    const value = config[key];
     if (spec.private) label.dataset.own = '';
-    const input = spec.type === 'boolean' ? Object.assign(el('input'), { type: 'checkbox', checked: value === true }) : Object.assign(el('input'), { type: spec.type === 'number' ? 'number' : 'text', value: spec.type === 'list' ? (value ?? []).join(', ') : value ?? '', placeholder: spec.placeholder ?? '', spellcheck: false });
+    const input = Object.assign(el('input'), spec.type === 'boolean' ? { type: 'checkbox' } : { type: spec.type === 'number' ? 'number' : 'text', placeholder: spec.placeholder ?? '', spellcheck: false });
     if (spec.type === 'number') input.step = 'any';
     inputs[key] = { input, spec };
     const name = el('span', '', spec.label?.[lang] ?? spec.label?.en ?? key);
@@ -545,17 +623,43 @@ function settingsForm(x) {
     if (help) (spec.type === 'boolean' ? name : label).append(...(spec.type === 'boolean' ? [el('br')] : []), el('small', 'muted', help));
     (spec.advanced ? more : fields).append(label);
   }
-  const json = Object.assign(el('textarea'), { rows: 6, spellcheck: false, value: JSON.stringify(config, null, 2) });
+  const json = Object.assign(el('textarea'), { rows: 6, spellcheck: false });
+  const show = () => {
+    config = board.extensions[x.name] ?? {};
+    for (const [key, { input, spec }] of Object.entries(inputs)) {
+      if (spec.type === 'boolean') input.checked = config[key] === true;
+      else input.value = spec.type === 'list' ? (config[key] ?? []).join(', ') : config[key] ?? '';
+    }
+    json.value = JSON.stringify(config, null, 2);
+  };
+  show();
   const jsonLabel = el('label', 'field');
   jsonLabel.append(el('span', '', t('xJson')), json);
   const advanced = el('details', 'box');
   advanced.append(el('summary', '', t('xAdvanced')), ...(more.children.length ? [more] : []), jsonLabel);
   const save = Object.assign(el('button', 'primary', t('xSave')), { type: 'submit' });
+  // Si otra persona ha cambiado lo mismo desde que se pintó, se pregunta. Devuelve null si se queda sin guardar, y 'other' si se ve lo suyo.
+  const send = async (settings, from) => {
+    try { return await api('PATCH', url, { settings, from }); } catch (err) {
+      const now = err.data?.settings;
+      if (err.status !== 409 || now === undefined) throw err;
+      if (!now) throw new Error(t('xGone'));
+      const answer = await askClash(t('someone'), L.clashingFields(settings, from, now), (key) => inputs[key]?.spec.label?.[lang] ?? inputs[key]?.spec.label?.en ?? key, now, settings);
+      return answer === true ? send(settings, now) : answer;
+    }
+  };
+  // No se apaga el botón mientras se guarda: perdería el foco.
+  let sending = false;
   form.addEventListener('submit', (e) => {
     e.preventDefault();
+    if (sending) return;
     let next;
     if (json.value !== JSON.stringify(config, null, 2)) {
-      try { next = JSON.parse(json.value || '{}'); } catch (err) { return toast(t('xBadJson', err.message)); }
+      try { next = JSON.parse(json.value || '{}'); } catch (err) {
+        // No se manda nada: sigue a medio escribir.
+        e.stopPropagation();
+        return toast(t('xBadJson', err.message));
+      }
     } else {
       next = { ...config };
       for (const [key, { input, spec }] of Object.entries(inputs)) {
@@ -568,8 +672,20 @@ function settingsForm(x) {
         if (next[key] === undefined || next[key] === '' || (Array.isArray(next[key]) && !next[key].length) || next[key] === false) delete next[key];
       }
     }
-    save.disabled = true;
-    run(api('PUT', boardUrl('/extensions'), { ...board.extensions, [x.name]: next }).then(load).then(() => toast(t('xSaved')))).finally(() => { save.disabled = false; });
+    // Solo va lo que ha cambiado esta persona (null es quitarlo): mientras escribía, otra ha podido cambiar otros ajustes.
+    if (next?.constructor === Object) next = L.changedFields({ ...Object.fromEntries(Object.keys(config).map((key) => [key, null])), ...next }, config);
+    const unsaved = snapshots.get($('extDialog'));
+    sending = true;
+    run(send(next, config).then(async (saved) => {
+      if (!saved) return snapshots.set($('extDialog'), unsaved);
+      await load();
+      // Con otra parte de la ficha a medio escribir no se ha repintado: aquí se enseña lo que ha quedado guardado.
+      if (form.isConnected) { show(); formSeen(form); }
+      if (saved !== 'other') toast(t('xSaved'));
+    }, (err) => {
+      snapshots.set($('extDialog'), unsaved);
+      throw err;
+    })).finally(() => { sending = false; });
   });
   const row = el('div', 'row');
   row.append(save);
@@ -579,6 +695,8 @@ function settingsForm(x) {
 
 function installPane() {
   const form = el('form', 'row');
+  // No se pierde al cerrar ni al repintar: installSource lo conserva.
+  form.dataset.read = '';
   const source = Object.assign(el('input'), { type: 'text', required: true, placeholder: 'https://github.com/…', autocomplete: 'off', spellcheck: false, value: installSource });
   source.addEventListener('input', () => { installSource = source.value; });
   source.setAttribute('aria-label', t('gInstallUrl'));
@@ -667,6 +785,7 @@ async function installExtension(source, file) {
 async function removeExtension(x) {
   const { title } = aboutExtension(x);
   if (!(await ask({ title: t('gExtRemoveTitle', title), text: t(x.id ? 'pRemoveText' : 'gExtRemoveText'), ok: t('gExtRemove'), danger: true }))) return;
+  markClean($('extDialog'));
   await api('DELETE', `/api/app/${x.id ? 'packages' : 'extensions'}/${x.name}`, {});
   extSelected = '';
   await load();
@@ -718,7 +837,7 @@ function guideComputer() {
 async function openNews() {
   const { version, notes } = await api('GET', '/api/app/notes');
   const body = el('div', 'stack plan');
-  body.append(...howNodes(notes[lang], 'h3'), docsLink('releases', t('gNewsAll')));
+  body.append(...textNodes(notes[lang], { heading: 'h3' }), docsLink('releases', t('gNewsAll')));
   openView(t('gNewsTitle', version), body);
 }
 
@@ -811,7 +930,7 @@ function updatesPanel({ kind, latest, checked, canInstall }) {
   panel.lastElementChild.append(button(t('gNews'), () => run(openNews()), 'ghost'));
   if (latest?.notes?.[lang]) {
     const box = el('details', 'box');
-    box.append(el('summary', '', t('gNewsTitle', latest.version)), ...howNodes(latest.notes[lang]));
+    box.append(el('summary', '', t('gNewsTitle', latest.version)), ...textNodes(latest.notes[lang]));
     panel.append(box);
   }
   if (latest && how) panel.append(paragraph(t(how[0]), 'muted'), ...(how[1] ? [el('pre', 'code', how[1])] : []));
@@ -869,19 +988,20 @@ async function uninstall(data) {
   const setup = guideSetup ?? await api('GET', '/api/app/setup');
   const how = { portable: 'Portable', store: 'Store' }[setup.update.kind] ?? 'Other';
   const shared = boards.some((b) => b.mode === 'shared');
-  const text = [t('uninstallLinks'), t(`uninstall${how}`, setup.folder), ...(data ? [t('uninstallData', boards.length), ...(shared ? [t('uninstallShared')] : []), t('uninstallType', t('uninstallWord'))] : [t('uninstallKeep', setup.dataDir)])];
+  const { copies } = setup.ai;
+  const text = [t('uninstallLinks'), ...(copies.length ? [t('uninstallCopies', copies.join(', '))] : []), t(`uninstall${how}`, setup.folder), ...(data ? [t('uninstallData', boards.length), ...(shared ? [t('uninstallShared')] : []), t('uninstallType', t('uninstallWord'))] : [t('uninstallKeep', setup.dataDir)])];
   const answer = await ask({ title: t(data ? 'uninstallAll' : 'uninstall'), text: text.join('\n\n'), input: data, word: data ? t('uninstallWord') : '', ok: t(data ? 'uninstallAll' : 'uninstallApp'), danger: true });
   if (!answer) return;
   await savingPrefs;
-  const { failed } = await api('POST', '/api/app/uninstall', { data });
+  const { failed, kept } = await api('POST', '/api/app/uninstall', { data });
   if ($('guideDialog').open) $('guideDialog').close();
-  showUninstalled({ data, how, failed, ...setup });
+  showUninstalled({ data, how, failed, kept, ...setup });
 }
 
-function showUninstalled({ data, how, failed, folder, dataDir }) {
+function showUninstalled({ data, how, failed, kept, folder, dataDir }) {
   const [title, text] = $('closedNote').querySelectorAll('h2, p');
   title.textContent = t('uninstalledTitle');
-  text.textContent = [data ? t('uninstalledData') : t('uninstalledKeep', dataDir), t(`uninstalled${how}`, folder), ...(failed.length ? [t('uninstalledFailed', failed.join(', '))] : [])].join(' ');
+  text.textContent = [data ? t('uninstalledData') : t('uninstalledKeep', dataDir), t(`uninstalled${how}`, folder), ...(failed.length ? [t('uninstalledFailed', failed.join(', '))] : []), ...(kept.length ? [t('uninstalledKept', kept.join(', '))] : [])].join(' ');
   showClosed(true);
 }
 

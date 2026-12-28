@@ -81,7 +81,9 @@ const isPrivate = (origin) => !origin?.repo || origin.private === true;
 function createInstaller({ dataDir, request = fetch, gh = runGh, extract = untar }) {
   const dirs = { extension: path.join(dataDir, 'extensions'), package: path.join(dataDir, 'packages') };
   const staging = path.join(dirs.extension, '.new');
-  const all = path.join(staging, 'all');
+  // Con punto: así no puede llamarse una extensión.
+  const all = path.join(staging, '.all');
+  const old = path.join(staging, '.old');
   const get = async (url, accept) => {
     const res = await request(url, { headers: { accept, 'user-agent': 'atalaya' }, signal: AbortSignal.timeout(60000) })
       .catch(() => { throw fail('GitHub does not answer: check the connection', 502); });
@@ -186,14 +188,18 @@ function createInstaller({ dataDir, request = fetch, gh = runGh, extract = untar
     return { kind, manifest, ready, origin, touches: touchesOf(ready) };
   }
 
+  // Aparta la carpeta de una instalada. Windows no deja si otro programa tiene abierto un fichero suyo, y entonces no ha cambiado nada.
+  const setAside = (dir) => rename(dir, old).catch((e) => {
+    throw fail(`the folder of this extension cannot be moved (${e.code}): close the program that has a file of it open and try again`, 409);
+  });
+
   // Pone lo descargado en su sitio y lo carga; si no arranca, vuelve lo que había.
   async function place({ kind, manifest, ready }, load, unload) {
     const target = path.join(dirs[kind], manifest.name);
-    const old = path.join(staging, 'old');
     const had = fs.existsSync(target);
-    unload(manifest.name);
     fs.mkdirSync(dirs[kind], { recursive: true });
-    if (had) await rename(target, old);
+    if (had) await setAside(target);
+    unload(manifest.name);
     try {
       await rename(ready, target);
       load(target);
@@ -205,7 +211,17 @@ function createInstaller({ dataDir, request = fetch, gh = runGh, extract = untar
     }
   }
 
-  return { dirs, reviewed, download, place, clean, remove: (kind, name) => fs.rmSync(path.join(dirs[kind], name), { recursive: true, force: true }) };
+  // Se aparta antes de borrarla: así se va entera o se queda entera.
+  async function remove(kind, name) {
+    const dir = path.join(dirs[kind], name);
+    if (!fs.existsSync(dir)) return;
+    clean();
+    fs.mkdirSync(staging, { recursive: true });
+    await setAside(dir);
+    try { clean(); } catch { /* ya no está en su sitio: lo que quede se borra en la próxima */ }
+  }
+
+  return { dirs, reviewed, download, place, clean, remove };
 }
 
 const readOrigin = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir, '.origin.json'), 'utf8')); } catch { return null; } };

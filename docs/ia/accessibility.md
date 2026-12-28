@@ -5,7 +5,7 @@ Goal: [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA, in Spanish and English
 ## Check it
 
 ```
-node dev/a11y.js [--lang es|en] [--only <part of a screen's name>] [--port 6471] [--web]
+node dev/a11y.js [--lang es|en] [--only <part of a screen's name, or of a check of MORE>] [--port 6471] [--web]
 ```
 
 It starts its own demo and an Edge or Chrome without a window, goes through the screens and dialogs of `dev/screens.js` in 7 sizes and themes, and exits with an error if something fails. It takes about half a minute. CI runs it too (job `accessibility`, not required to merge, because a new browser version could change a measurement).
@@ -20,6 +20,9 @@ It starts its own demo and an Edge or Chrome without a window, goes through the 
 | With Tab: focus visible and not covered | 2.4.7, 2.4.11 |
 | With a Windows contrast theme: the colours to choose look different, and the focus is seen on what is already chosen | 1.4.11, 2.4.7 |
 | Saving a new card is said aloud, outside the dialog that closes | 4.1.3 |
+| When the board is redrawn, the focus and the view stay where they were, and no card is left as it was before (`--only repintar`) | 2.4.3, 3.2.2 |
+| A dialog with something written asks before it closes or shows something else, one just opened does not, and a change that comes from outside does not erase what is being written (`--only "sin guardar"`; the screens that leave something written are in `UNSAVED`, in `dev/screens.js`) | — |
+| Seven tabs of the same browser load, save and hear of the changes of the others, and a save without an answer is said (`--only "muchas pestañas"`) | — |
 | Only with `--web`: no text over a drawing or an image, at 12 widths from 320 to 3840 px, also with more space in the text | 1.4.3 |
 
 A new dialog or view goes in `dev/screens.js`, which `dev/review.js` (every screen by hand, with next and back) uses too. When a check is wrong, fix the check: do not add exceptions by name.
@@ -34,7 +37,7 @@ Checked by hand, with keyboard and mouse. Keep it when you change the page:
 - **Messages are read aloud (4.1.3)**: `say()` writes in one live region and moves it into the open dialog, since the rest of the page is inert. `toast()` already calls it. What is said just before a dialog closes is said again outside it, and every form of `onSave` says at least "Saved".
 - **Single-key shortcuts can be turned off (2.1.4)** in "Keyboard shortcuts" (`prefs.keysOff`). A new one, also from an extension, goes after that check.
 - **Escape hides the buttons that appear over a card (1.4.13).**
-- **No information by colour alone (1.4.1)**: priority has a symbol, the epic is written in its lane and in the card, and swatches have names.
+- **No information by colour alone (1.4.1)**: priority has a symbol, a due date is said in words, the epic is written in its lane and in the card, and swatches have names.
 - **Chosen colours stay readable.** As text, their lightness is limited with `--ink-min` and `--ink-max`; as a background, `inkFor` picks black or white, whichever reads better. A colour added to `SWATCHES` (`logic.js`) needs its name in both `swatchNames`.
 - **A colour of one's own is chosen with three native sliders or its code**, never by dragging over a plane.
 - **Muted, not transparent.** To dim something use `--muted`; `opacity` lowers the contrast below the minimum. Borders of fields use `--field`.
@@ -47,4 +50,4 @@ Checked by hand, with keyboard and mouse. Keep it when you change the page:
 - The server speaks English. The page translates the messages of the core (`TEXTS.es.server`) and those of each extension (`errors` in its `page.js`); one without a translation is shown in English.
 - Colours that the user picks for columns and epics may have little contrast as a dot or a bar, which only repeat what is written next to them.
 - Undo, errors and other notices go away on their own (5 s or more, by length). What they say is also in the history, except errors.
-- Files written by the user in Markdown are shown as plain text, without structure.
+- A description is shown with its headings, lists and boxes, but a Markdown table in it stays as it was typed, without the structure of a table.

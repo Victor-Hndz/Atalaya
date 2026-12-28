@@ -58,6 +58,7 @@ test('it finds a newer release, installs it and leaves alone what is not of Atal
 test('each system takes its own file of the release, and none when it is not there', async () => {
   const names = [fileOf('9.0.0', 'win32', 'x64'), fileOf('9.0.0', 'darwin', 'arm64'), fileOf('9.0.0', 'darwin', 'x64'), fileOf('9.0.0', 'linux', 'x64')];
   assert.deepEqual(names, ['Atalaya-9.0.0-win-x64.zip', 'Atalaya-9.0.0-mac-arm64.tar.gz', 'Atalaya-9.0.0-mac-x64.tar.gz', 'Atalaya-9.0.0-linux-x64.tar.gz']);
+  assert.deepEqual([fileOf('', 'win32', 'x64'), fileOf('', 'linux', 'x64')], ['Atalaya-win-x64.zip', 'Atalaya-linux-x64.tar.gz'], 'the copy without the number, for the links');
   release.assets = names.map((name) => ({ ...release.assets[0], name, browser_download_url: `${REPO}/releases/download/v9.0.0/${name}` }));
   for (const [platform, arch, name] of [['win32', 'x64', names[0]], ['darwin', 'arm64', names[1]], ['darwin', 'x64', names[2]], ['linux', 'x64', names[3]]]) {
     const node = platform === 'win32' ? 'node.exe' : 'node';

@@ -10,13 +10,15 @@
 // Desplegada en un entorno: build terminado de un tag que encaja con tagPattern (grupos env, piece, version), posterior al
 // cierre de la PR y cuyo commit contiene el de merge.
 //
-// Las tarjetas enlazadas solo avanzan, por rol: PR activa → in-review; completada → merged; todas sus piezas en producción → done.
+// Las tarjetas enlazadas solo avanzan, por rol: PR activa → in-review; completada → merged; todas sus piezas en producción → done. Una vez
+// por cada cambio de estado, para no pelearse con quien las mueva después a mano.
 // Bloqueo automático con la marca [PR-n] (abandonada, conflictos, política bloqueante rechazada o despliegue fallido sin otro
 // correcto después); un bloqueo puesto a mano nunca se toca.
 //
-// En el tablero (board.ext['azure-prs']) solo va qué hay enlazado: número, proyecto y repo. Lo que se lee (títulos, estados, ramas, commits,
-// despliegues) se queda en este equipo, en <datos>/ext/azure-prs/<tablero>.json: en un tablero compartido, cada uno ve lo que su propia
-// sesión puede leer. El motivo de un bloqueo va al tablero sin nombres; la página pone el detalle a quien lo tenga.
+// En el tablero (board.ext['azure-prs']) solo va qué hay enlazado (número, proyecto y repo) y el último paso que se aplicó a cada tarjeta.
+// Lo que se lee (títulos, estados, ramas, commits, despliegues) se queda en este equipo, en <datos>/ext/azure-prs/<tablero>.json: en un
+// tablero compartido, cada uno ve lo que su propia sesión puede leer. El motivo de un bloqueo va al tablero sin nombres; la página pone el
+// detalle a quien lo tenga.
 
 const { exec, execFile } = require('node:child_process');
 const fs = require('node:fs');
@@ -70,17 +72,28 @@ function checkArgs(args) {
 const PERCENT = { ATALAYA_PERCENT: '%' };
 const lineOf = (args) => `az ${args.map((a) => `"${a.replace(/\\+$/, '$&$&').replaceAll('%', '%ATALAYA_PERCENT%')}"`).join(' ')}`;
 
-function runAz(input) {
+// Dentro del guion de az corre otro programa, que seguiría esperando si solo se cierra el guion.
+function stop(child) {
+  if (process.platform === 'win32') execFile(path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe'), ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true }, () => {});
+  else execFile('pkill', ['-P', String(child.pid)], () => child.kill());
+}
+
+// Si no contesta en ese tiempo (la red, una sesión que se queda esperando), se deja: la lectura siguiente no puede empezar hasta que acabe esta.
+function runAz(input, limit = 60000) {
   const args = checkArgs(input);
   const options = { maxBuffer: 64 * 1024 * 1024, windowsHide: true, encoding: 'buffer' };
   return new Promise((ok, ko) => {
     const done = (e, out, err) => {
+      clearTimeout(timer);
       if (e) return ko(new Error(decode(err ?? Buffer.from(e.message)).trim().split('\n').pop()));
       if (decode(err).includes('Unable to encode')) return ko(new Error('az dropped characters while writing: the query returns something that does not fit in cp1252'));
       try { ok(parseAzOutput(out)); } catch { ko(new Error('az did not return JSON')); }
     };
-    if (process.platform === 'win32') exec(lineOf(args), { ...options, env: { ...process.env, ...PERCENT } }, done);
-    else execFile('az', args, options, done);
+    const child = process.platform === 'win32' ? exec(lineOf(args), { ...options, env: { ...process.env, ...PERCENT } }, done) : execFile('az', args, options, done);
+    const timer = setTimeout(() => {
+      ko(new Error(`az did not answer in ${limit / 1000} seconds`));
+      stop(child);
+    }, limit);
   });
 }
 
@@ -89,12 +102,13 @@ const text = (x) => (typeof x === 'string' ? x : '');
 
 // Lo que puede haber en el tablero de lo enlazado, venga de donde venga: de otro equipo, de una copia o de una versión anterior, que lo
 // guardaba todo. Es una lista de lo que sí, no de lo que no.
-/** @param {any} data @returns {{ prs?: { key: string, number: number, project: string, repo: string }[], workItems?: { key: string, id: number, project: string }[] }} */
+/** @param {any} data @returns {{ prs?: { key: string, number: number, project: string, repo: string }[], workItems?: { key: string, id: number, project: string }[], applied?: string[] }} */
 function keep(data) {
   const valid = (list, id) => list.filter((x) => isObject(x) && Number.isInteger(x[id]) && x[id] > 0);
   return {
     ...(Array.isArray(data?.prs) && { prs: valid(data.prs, 'number').map(({ number, project, repo }) => ({ key: `PR-${number}`, number, project: text(project), repo: text(repo) })) }),
     ...(Array.isArray(data?.workItems) && { workItems: valid(data.workItems, 'id').map(({ id, project }) => ({ key: `WI-${id}`, id, project: text(project) })) }),
+    ...(Array.isArray(data?.applied) && { applied: data.applied.filter((x) => /^PR-\d+ T-\d+ (in-review|merged|done)$/.test(text(x))) }),
   };
 }
 
@@ -230,11 +244,16 @@ const hashesOf = (card) => String(card.commit ?? '').split(/[\s,;]+/).filter((h)
 
 // Mete en la PR las tarjetas de su épica con todos sus commits dentro, mueve hacia delante las enlazadas y pone o quita
 // los bloqueos que vienen de ella. Devuelve lo que ha hecho.
+//
+// En applied queda el paso que ya se ha aplicado: «PR-7 T-1 in-review». Es una lista para que, en un tablero compartido, lo que apuntan a la vez
+// dos equipos se junte.
 function applyPr(ctx, pr, production) {
   const marker = `[${pr.key}]`;
   const problem = problemOf(pr);
   const role = pr.status === 'active' ? 'in-review' : pr.status === 'completed' ? (deployedIn(pr, production) ? 'done' : 'merged') : '';
   const target = role ? ctx.column(role) : null;
+  const applied = ctx.data().applied ?? [];
+  const steps = [];
   const done = [];
   const epics = new Set(ctx.board.epics.filter((e) => e.pr === pr.key).map((e) => e.id));
   const inPr = (hash) => (pr.commits ?? []).some((c) => c.startsWith(hash));
@@ -246,7 +265,10 @@ function applyPr(ctx, pr, production) {
     done.push(`${card.id}: joins the PR (commit ${hashes.join(', ')})`);
   }
   for (const card of ctx.board.cards.filter((c) => c.prs.includes(pr.key))) {
-    if (target && ctx.rank(target.id) > ctx.rank(card.column)) {
+    const own = `${pr.key} ${card.id} `;
+    const step = target ? own + role : applied.find((x) => x.startsWith(own));
+    if (step) steps.push(step);
+    if (target && !applied.includes(step) && ctx.rank(target.id) > ctx.rank(card.column)) {
       done.push(`${card.id}: ${card.column} → ${target.id}`);
       ctx.move(card, target.id);
     }
@@ -262,6 +284,11 @@ function applyPr(ctx, pr, production) {
       card.blocked = '';
       done.push(`${card.id}: unblocked`);
     }
+  }
+  const now = [...applied.filter((x) => !x.startsWith(`${pr.key} `) || steps.includes(x)), ...steps.filter((x) => !applied.includes(x))];
+  if (JSON.stringify(now) !== JSON.stringify(applied)) {
+    ctx.touch('ext:azure-prs');
+    ctx.data().applied = now;
   }
   return done;
 }
@@ -356,13 +383,13 @@ async function readItems(ctx, az) {
 // En un tablero compartido, quien ha elegido «Solo para mí» ve lo que lee, pero su equipo no escribe nada por su cuenta.
 const onlyMe = (ctx) => ctx.board.mode === 'shared' && ctx.board.extensions['azure-prs']?.onlyMe === true;
 
-// Una lectura por tablero a la vez; la que llega mientras otra está en curso va detrás (y así ve las PRs enlazadas después).
+// Una lectura por tablero a la vez; la que llega mientras otra está en curso va detrás (y así ve las PRs enlazadas después), acabe como acabe.
 // Sin all, una PR deja de leerse cuando se abandona o cuando todas sus piezas están en producción.
 const running = new Map();
 
 function sync(ctx, all) {
   const id = ctx.board.id;
-  if (running.has(id)) return running.get(id).then(() => sync(ctx, all));
+  if (running.has(id)) return running.get(id).catch(() => {}).then(() => sync(ctx, all));
   // Ni se pregunta ni se apunta un error en cada pull request: lo verían los demás, que pueden tenerlos puestos.
   if (refused(allowedIn(ctx), '') === NO_PROJECTS) return Promise.resolve([]);
   const az = ctx.services.az ?? runAz;
@@ -416,8 +443,9 @@ function sync(ctx, all) {
 const linked = (ctx, key) => (ctx.data().prs ?? []).some((p) => p.key === key);
 const orgArgs = (config) => (config.organization ? ['--organization', config.organization] : []);
 const webUrl = (config, project, rest) => (AZURE.test(config.organization) ? `${String(config.organization).replace(/\/+$/, '')}/${encodeURIComponent(project)}/${rest}` : '');
-// Van entre comillas dobles en la línea de az y entre simples en el WIQL.
-const plain = (value) => typeof value === 'string' && value.trim() !== '' && !/["'%]|^\s*[-@]/.test(value);
+// Van entre comillas dobles en la línea de az, y en el WIQL entre simples: allí, un apóstrofo se escribe dos veces.
+const plain = (value) => typeof value === 'string' && value.trim() !== '' && !/["%]|^\s*[-@]/.test(value);
+const quoted = (/** @type {string} */ value) => `'${value.replaceAll("'", "''")}'`;
 
 // El mismo número (o id) desde otro proyecto o repo es otra cosa: se rechaza en vez de mezclarlas.
 function checkSame(ctx, old, input, fields) {
@@ -495,9 +523,9 @@ async function searchProject(project, user, az, config) {
       prs.set(found.number, pr);
     }
   }
-  const states = (config.doneStates ?? DONE_STATES).map((s) => `'${s}'`).join(',');
+  const states = (config.doneStates ?? DONE_STATES).map(quoted).join(',');
   const wiql = 'SELECT [System.Id],[System.Title],[System.WorkItemType],[System.State] FROM WorkItems WHERE [System.TeamProject] = @project'
-    + ` AND [System.AssignedTo] = '${user}' AND [System.State] NOT IN (${states}) ORDER BY [System.ChangedDate] DESC`;
+    + ` AND [System.AssignedTo] = ${quoted(user)} AND [System.State] NOT IN (${states}) ORDER BY [System.ChangedDate] DESC`;
   const items = await az(['boards', 'query', '--project', project, '--wiql', wiql, '--detect', 'false', ...orgArgs(config), '--query', WI_FIELDS, '-o', 'json']);
   const workItems = (items ?? []).map((item) => ({ key: `WI-${item.id}`, id: item.id, project, ...fieldsOf(item), url: webUrl(config, project, `_workitems/edit/${item.id}`) }));
   return { project, prs: [...prs.values()], workItems, error: '' };
@@ -597,6 +625,7 @@ module.exports = {
       if (!linked(ctx, key)) throw ctx.error(`PR not linked: ${key}`, 404);
       ctx.touch('ext:azure-prs');
       ctx.data().prs = ctx.data().prs.filter((p) => p.key !== key);
+      ctx.data().applied = ctx.data().applied?.filter((x) => !x.startsWith(`${key} `));
       for (const epic of ctx.board.epics.filter((e) => e.pr === key)) {
         ctx.touch('epic', epic.id);
         epic.pr = '';

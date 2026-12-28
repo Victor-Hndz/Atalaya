@@ -444,8 +444,8 @@ function applyItem(ctx, rt, object, value) {
   return true;
 }
 
-// Las columnas y los catálogos de una épica compartida son los del tablero entero: si otro quita una columna, las tarjetas que no ve no se
-// quedan en una que ya no existe.
+// Las columnas y los catálogos de una épica compartida son los del tablero entero: si otro quita una columna, las tarjetas que no están en
+// los diarios no se quedan en una que ya no existe.
 function repairRest(ctx) {
   const { columns, catalogs, epics, cards } = structuredClone(ctx.board);
   J.repair({ columns, catalogs, epics, cards });
@@ -458,12 +458,14 @@ function apply(ctx, rt) {
   const { board: shared, objects } = J.materialize(rt.state);
   const board = ctx.board;
   const authors = [];
-  // De quién es cada cambio que entra y qué se sabe de su firma, para el historial.
+  let tool;
+  // De quién es cada cambio que entra, con qué IA lo hizo y qué se sabe de su firma, para el historial.
   const signs = new Set();
   const { marks } = writersOf(ctx, rt);
   const from = (object) => {
     if (!object) return;
     authors.push(object.by);
+    tool = rt.entries.get(object.hlc)?.with;
     const mark = marks.get(object.hlc);
     if (mark && mark !== identity(ctx).print) signs.add(mark);
   };
@@ -521,10 +523,12 @@ function apply(ctx, rt) {
       }
     }
   }
-  if (rt.epic) repairRest(ctx);
+  // También si otra línea con la misma hora ha tapado el alta: hay tarjetas de aquí que los diarios ya no tienen, o las que traen usan
+  // columnas y catálogos que no han llegado.
+  if (rt.epic || !shared.columns || !shared.catalogs || board.cards.some((c) => !items.card.has(c.id))) repairRest(ctx);
   for (const prefix of ['T', 'E']) board.next[prefix] = Math.max(board.next[prefix], shared.next[prefix]);
   Object.assign(board.people, shared.people);
-  ctx.commit({ via: 'share', foreign: true, by: authors.at(-1) ?? ctx.user.id, ...(signs.size && { signs: [...signs] }) });
+  ctx.commit({ via: 'share', foreign: true, by: authors.at(-1) ?? ctx.user.id, with: tool, ...(signs.size && { signs: [...signs] }) });
   // Lo que llega al unirse o al arrancar no se resalta: solo los cambios que llegan después.
   rt.applied = true;
 }
@@ -582,10 +586,12 @@ function syncBoard(ctx) {
   if (!rt || rt.locked) return;
   const fresh = readJournals(rt, ctx.now().getTime());
   mirror(ctx, rt);
-  if (fresh || rt.fresh) {
+  if (fresh) rt.fresh = true;
+  if (rt.fresh) {
     rt.state = J.replay(validOf(rt));
-    rt.fresh = false;
     apply(ctx, rt);
+    // Si no se ha podido guardar (el disco lleno), se vuelve a intentar aunque no llegue nada más.
+    rt.fresh = false;
     // Quién escribe y con qué permiso no está en el tablero: la página se entera aparte.
     const shown = JSON.stringify(writersOf(ctx, rt).signers);
     if (rt.shown !== shown) ctx.notify();
@@ -713,7 +719,7 @@ module.exports = {
       return back ? [...list, stamp(rt, { op: 'resolve', kind: change.kind, id: change.id, field: 'deleted' }, hlc)] : list;
     });
     // Lo que escribe el servidor solo (una tarea, el autoarchivado) va como automático: no gana a un cambio que no vio.
-    if (ops.length) record(ctx, rt, hlc, ops, entry.via ? { auto: true } : {});
+    if (ops.length) record(ctx, rt, hlc, ops, { ...(entry.via && { auto: true }), ...(entry.with && { with: entry.with }) });
   },
   view(ctx) {
     const rt = runtimeOf(ctx);
@@ -901,7 +907,7 @@ module.exports = {
       const after = unsharedOf(ctx);
       const hlc = J.tick(rt.state.clock, ctx.now().getTime(), rt.node);
       const board = ctx.board;
-      const parts = [['extensions', null, board.extensions], ...board.epics.map((e) => ['epic', e.id, e]), ...board.cards.map((c) => ['card', c.id, c])];
+      const parts = /** @type {[string, string | null, any][]} */ ([['extensions', null, board.extensions], ...board.epics.map((e) => ['epic', e.id, e]), ...board.cards.map((c) => ['card', c.id, c])]);
       const ops = parts.flatMap(([kind, id, value]) => {
         const [old, now] = [before, after].map((u) => scope(rt, { kind, id, before: null, after: value }, u)?.after);
         return now ? J.diff(kind, id, old, now).map((op) => stamp(rt, op, hlc)) : [];

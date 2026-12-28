@@ -35,17 +35,17 @@
 Abre Terminal desde el menú Inicio (en Windows 10, PowerShell), pega esta orden y pulsa Intro. Descarga la carpeta `Atalaya` en tu carpeta de usuario y la abre en tu navegador:
 
 ```
-cmd /c "curl -fLo Atalaya.zip https://github.com/Victor-Hndz/Atalaya/releases/download/v2.3.0/Atalaya-2.3.0-win-x64.zip && tar -xf Atalaya.zip && del Atalaya.zip && Atalaya\Atalaya.cmd"
+cmd /c "curl -fLo Atalaya.zip https://github.com/Victor-Hndz/Atalaya/releases/latest/download/Atalaya-win-x64.zip && tar -xf Atalaya.zip && del Atalaya.zip && Atalaya\Atalaya.cmd"
 ```
 
 La bienvenida te ayuda con lo demás: tu nombre, un acceso directo en el escritorio, las extensiones, tu IA y un tour guiado.
 
 O con el zip:
 
-1. Descarga `Atalaya-…-win-x64.zip` de la [última versión](https://github.com/Victor-Hndz/Atalaya/releases/latest).
+1. Descarga [`Atalaya-win-x64.zip`](https://github.com/Victor-Hndz/Atalaya/releases/latest/download/Atalaya-win-x64.zip), de la última versión.
 2. Extrae el zip entero donde quieras y haz doble clic en `Atalaya`. Se abre en tu navegador.
 
-Con el zip, Windows puede preguntar la primera vez, porque viene de internet y no va firmado. Para que no lo haga: antes de extraerlo, clic derecho en el zip, «Propiedades», marca «Desbloquear» y acepta. Cada versión publicada la construye GitHub a partir de este código, y cualquiera puede comprobarlo: `gh attestation verify Atalaya-….zip --repo Victor-Hndz/Atalaya`.
+Con el zip, Windows puede preguntar la primera vez, porque viene de internet y no va firmado. Para que no lo haga: antes de extraerlo, clic derecho en el zip, «Propiedades», marca «Desbloquear» y acepta. Cada versión publicada la construye GitHub a partir de este código, y cualquiera puede comprobarlo: `gh attestation verify Atalaya-win-x64.zip --repo Victor-Hndz/Atalaya`.
 
 Para actualizar, elige en «Guía y ayuda», «En tu equipo», si quieres que Atalaya te avise de las versiones nuevas o las instale sola; hasta entonces no busca ninguna. A mano: cierra Atalaya desde su menú y cambia la carpeta por la nueva. Tus datos no están en ella.
 
@@ -63,6 +63,8 @@ docker exec atalaya node app/key.js
 ```
 
 La segunda escribe la dirección que la abre, solo en tu equipo: lleva la llave para tu navegador, y después basta con http://127.0.0.1:6431. Los tableros quedan en un volumen. Para actualizar: `docker compose pull` y lo mismo otra vez.
+
+Va con la hora de Madrid. Si la tuya es otra, escríbela en un fichero `.env` junto a `compose.yaml`, por ejemplo `TZ=America/Mexico_City`, y repite `docker compose up -d`.
 
 Si ya usas Atalaya y quieres otra para hacer pruebas, o para separar tableros, activa la extensión «Entornos en Docker»: las crea, las vacía y copia tableros de una a otra sin tocar la tuya.
 
@@ -99,7 +101,7 @@ Se eligen por tablero, en **Extensiones**, en el menú de la izquierda: cada una
 | Compartir tableros | Varias personas en el mismo tablero por una carpeta compartida, con avisos de conflicto |
 | Horas | Tiempo de cada tarjeta dentro de tu jornada, con vacaciones y resúmenes |
 | Git | Proyecto, rama, commits y ficheros de cada tarjeta |
-| GitHub | Pull requests y CI de un repositorio, enlazadas a las tarjetas, que se mueven cuando avanzan. Solo lee |
+| GitHub | Pull requests y CI de un repositorio, enlazadas a las tarjetas, que se mueven cuando avanzan, y qué salió en cada versión. Solo lee |
 | Azure DevOps | Pull requests y work items enlazados a las tarjetas. Solo lee |
 
 Ahí también se instalan las que hacen otras personas: pega la dirección de una del catálogo, mira qué es y de quién, y acepta. Para las demás, como la carpeta o el `.zip` que te dé tu empresa, marca antes «Permitir otras extensiones». Igual se instalan los paquetes: extensiones, columnas y ajustes ya preparados para una forma de trabajar, para un tablero nuevo o para añadir al tuyo. Una extensión es un programa, así que instala solo las de gente de la que te fíes.

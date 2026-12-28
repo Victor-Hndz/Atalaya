@@ -37,7 +37,7 @@ Los tableros son ficheros de tu carpeta de usuario. Atalaya solo sale a internet
 Atalaya es software libre, con licencia MIT.`,
     features: [
       'Tableros privados o compartidos, con las columnas que quieras',
-      'Épicas con su progreso, subtareas, dependencias y tarjetas bloqueadas o en pausa',
+      'Épicas con su progreso, subtareas, dependencias, fechas de entrega y tarjetas bloqueadas o en pausa',
       'Historial de cada cambio, con deshacer, rehacer y volver a un momento anterior',
       'Resumen de lo que se hizo ayer, para copiarlo en tu reunión',
       'Tableros compartidos y cifrados por una carpeta sincronizada, sin servidor, con permisos para cada persona',
@@ -81,7 +81,7 @@ Boards are files in your user folder. Atalaya only goes to the internet for what
 Atalaya is open source, under the MIT license.`,
     features: [
       'Private or shared boards, with the columns you want',
-      'Epics with their progress, subtasks, dependencies and blocked or paused cards',
+      'Epics with their progress, subtasks, dependencies, due dates and blocked or paused cards',
       'A history of every change, with undo, redo and going back to an earlier moment',
       'A summary of what was done yesterday, to copy into your meeting',
       'Shared, encrypted boards through a synced folder, with no server and with permissions for each person',

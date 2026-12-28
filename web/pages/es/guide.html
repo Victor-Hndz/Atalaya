@@ -21,27 +21,30 @@
 <h2 id="boards">Tableros y columnas</h2>
 <p>Ten un tablero por proyecto, o uno solo para todo. Se cambia de uno a otro arriba a la izquierda, y <strong>Nuevo tablero</strong> crea otro.</p>
 <p>Cada columna es una fase del trabajo. Con doble clic en su nombre lo cambias; con <strong>+</strong> añades otra. Una columna tiene además un <strong>rol</strong>, que dice qué significa aunque la llames de otra forma: «pendiente», «en curso», «hecho»… Las extensiones usan el rol para saber a dónde mover una tarjeta.</p>
+<p>Para no empezar más de lo que acabas, ponle a una columna un <strong>límite de tarjetas</strong> en sus opciones, <strong>⋯</strong>. Si se pasa, su cabecera lo dice («3 de 2»), pero no te impide seguir.</p>
 <h2 id="cards">Tarjetas</h2>
 <p>Una tarjeta es una tarea. Se crea con <strong>Nueva tarjeta</strong> o la tecla <kbd>N</kbd>, y basta con el título. Todo lo demás es opcional:</p>
 <ul>
 <li><strong>Prioridad, tipo y talla.</strong> Los tipos y las tallas los defines tú en <strong>Catálogos</strong>; si cambias el nombre de uno, cambia también en sus tarjetas.</li>
 <li><strong>Propietarios y etiquetas</strong>, para filtrar después.</li>
+<li><strong>Fecha de entrega</strong>: un día, sin hora. La tarjeta dice cuándo vence, o cuánto hace que venció.</li>
 <li><strong>Depende de</strong>: busca otra tarjeta y elígela. Verás cuáles siguen pendientes.</li>
 <li><strong>Bloqueada</strong>, con el motivo: no puedes seguir.</li>
 <li><strong>En pausa</strong>, con el motivo: la dejas por ahora. Se queda en su columna, y la pausa se quita sola al terminarla.</li>
 <li><strong>Subtareas</strong>, que son tarjetas dentro de otra.</li>
+<li><strong>Descripción</strong>, con formato si quieres: <code># título</code>, <code>- lista</code>, <code>**negrita**</code>. Con <code>- [ ]</code> sale una casilla que se marca al leerla, y <code>T-12</code> abre esa tarjeta.</li>
 </ul>
 <p>Para moverla, arrástrala a otra columna. Si prefieres no arrastrar, usa su menú <strong>⋯</strong> o el teclado.</p>
 <h2 id="epics">Épicas</h2>
 <p>Una épica reúne las tarjetas de un objetivo grande y enseña cuánto llevas. Dentro puedes separar las tarjetas en grupos. Cuando todas están hechas, la épica se completa y se archiva sola.</p>
 <h2 id="find">Buscar y elegir la vista</h2>
-<p>La tecla <kbd>/</kbd> lleva al buscador. Al lado puedes filtrar por tipo, prioridad, etiqueta o persona, y ver solo las bloqueadas, solo las que están en pausa o todas menos esas. En <strong>Vista</strong> eliges cómo se agrupan las tarjetas, si ocupan una sola línea y si se ocultan las columnas vacías o lo ya hecho.</p>
+<p>La tecla <kbd>/</kbd> lleva al buscador. Al lado puedes filtrar por tipo, prioridad, etiqueta o persona, y ver solo las bloqueadas, solo las que están en pausa o todas menos esas. Si alguna tiene fecha de entrega, también las vencidas, las de esta semana o las que no tienen fecha. En <strong>Vista</strong> eliges cómo se agrupan las tarjetas, si ocupan una sola línea y si se ocultan las columnas vacías o lo ya hecho.</p>
 <h2 id="archive">Archivo</h2>
 <p>Las tarjetas sueltas, las que no son de ninguna épica, se archivan solas un día después de hacerse. El plazo se cambia en los ajustes del tablero. En <strong>Archivo</strong> están todas, y se pueden restaurar.</p>
 <h2 id="recap">Qué se hizo ayer</h2>
-<p>El botón <strong>Ayer</strong>, arriba, o la tecla <kbd>R</kbd>: qué se terminó, qué se movió, de qué columna a cuál, y quién. Enseña el último día con cambios, así que un lunes sale el viernes. Puedes ver hoy, la semana o los días que elijas, y copiarlo como texto para tu reunión.</p>
+<p>El botón <strong>Ayer</strong>, arriba, o la tecla <kbd>R</kbd>: qué se terminó, qué se movió, de qué columna a cuál, y quién. Enseña el último día con cambios, así que un lunes sale el viernes. Debajo, lo que vence hoy o ya venció. Puedes ver hoy, la semana o los días que elijas, y copiarlo como texto para tu reunión.</p>
 <h2 id="undo">Deshacer e historial</h2>
-<p><kbd>Ctrl</kbd> <kbd>Z</kbd> deshace tu último cambio y <kbd>Ctrl</kbd> <kbd>Y</kbd> lo rehace. El botón y el aviso dicen qué cambio es, y el aviso que sale al mover o borrar algo tiene su botón <strong>Deshacer</strong>. En <strong>Historial</strong> ves quién cambió qué y cuándo, también lo que hizo tu IA.</p>
+<p><kbd>Ctrl</kbd> <kbd>Z</kbd> deshace tu último cambio y <kbd>Ctrl</kbd> <kbd>Y</kbd> lo rehace. El botón y el aviso dicen qué cambio es, y el aviso que sale al mover o borrar algo tiene su botón <strong>Deshacer</strong>. En <strong>Historial</strong> ves quién cambió qué y cuándo, y con qué IA si lo hizo la tuya. Antes de deshacer algo que hizo ella, Atalaya te pregunta.</p>
 <p>Si alguien borra o estropea medio tablero, busca en <strong>Historial</strong> el último cambio bueno y pulsa <strong>Volver a este momento</strong>. Antes ves qué vuelve, qué se va y qué cambia, y se puede deshacer. En un tablero compartido vuelve para todos.</p>
 <h2 id="keys">Atajos de teclado</h2>
 <table>
@@ -111,6 +114,7 @@
 <p>Microsoft Copilot, Gemini o ChatGPT en el navegador no pueden llegar a un programa de tu equipo. Se trabaja copiando y pegando: copias el tablero, lo pegas en el chat con lo que quieres, y traes su respuesta. Verás los cambios antes de aplicarlos. Ten en cuenta que, al pegarlo, el contenido del tablero sale de tu equipo hacia ese servicio.</p>
 <h2 id="import">Importar y exportar</h2>
 <p>En los ajustes del tablero, <strong>Importar y exportar</strong> ofrece dos formatos. <strong>Markdown</strong> es texto que se lee y se escribe a mano, o se lo pides a una IA. <strong>JSON</strong> es la copia exacta del tablero. Al importar ves antes qué se va a crear y a cambiar.</p>
+<p>Lo que traes de otro tablero entra como tarjetas nuevas, con números libres: las que ya tienes no cambian. Si es una copia de este mismo tablero, que has trabajado en otro sitio, elige en <strong>Destino</strong> que cambien las del mismo número.</p>
 <h2 id="data">Tus datos</h2>
 <p>Están en la carpeta <code>.atalaya</code> de tu usuario; en <strong>Guía y ayuda</strong>, pestaña <strong>En tu equipo</strong>, puedes copiar su ruta. Para llevarla a otro equipo, cierra Atalaya y pon esa carpeta en el mismo sitio.</p>
 <p>Atalaya guarda sola una copia al día de cada tablero que cambia, las siete últimas, en la carpeta <code>backups</code> que hay dentro. Para ver una, impórtala como tablero nuevo: es un fichero JSON con su fecha. Se quita en esa misma pestaña.</p>

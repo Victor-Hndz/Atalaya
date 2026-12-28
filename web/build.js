@@ -11,7 +11,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { version, repository, homepage } = require('../package.json');
-const { howBlocks } = require('../core/page/logic.js');
+const { textBlocks } = require('../core/page/logic.js');
 const { versions, notesOf } = require('../app/releases.js');
 const { touchesOf } = require('../app/touches.js');
 const { land, ridge, door } = require('./drawings.js');
@@ -37,8 +37,13 @@ const bundled = () => fs.readdirSync(path.join(ROOT, 'extensions')).filter((n) =
 
 // El «cómo se usa» de una extensión, el mismo texto que enseña la aplicación, como HTML.
 function how(text, heading = 'h4') {
-  const inline = (parts) => parts.map((p) => (p.strong ? `<strong>${escape(p.strong)}</strong>` : p.code ? `<code>${escape(p.code)}</code>` : p.href ? `<a href="${escape(p.href)}">${escape(p.text)}</a>` : escape(p.text))).join('');
-  return howBlocks(text).map((b) => (b.kind === 'h' ? `<${heading}>${inline(b.items[0])}</${heading}>` : b.kind === 'p' ? `<p>${inline(b.items[0])}</p>` : `<${b.kind}>\n${b.items.map((parts) => `<li>${inline(parts)}</li>`).join('\n')}\n</${b.kind}>`)).join('\n');
+  const inline = (parts) => parts.map((p) => (p.strong ? `<strong>${inline(p.strong)}</strong>` : p.em ? `<em>${inline(p.em)}</em>` : p.code ? `<code>${escape(p.code)}</code>` : p.href ? `<a href="${escape(p.href)}">${inline(p.parts)}</a>` : escape(p.ref ?? p.text))).join('');
+  const html = (blocks) => blocks.map((b) => {
+    if (b.kind === 'code') return `<pre><code>${escape(b.text)}</code></pre>`;
+    if (b.parts) return b.kind === 'h' ? `<${heading}>${inline(b.parts)}</${heading}>` : `<p>${inline(b.parts)}</p>`;
+    return `<${b.kind}>\n${b.items.map(({ blocks: [first, ...rest] }) => `<li>${inline(first.parts)}${html(rest)}</li>`).join('\n')}\n</${b.kind}>`;
+  }).join('\n');
+  return html(textBlocks(text));
 }
 
 // Filtra sin JavaScript: el estilo esconde lo que no es del uso elegido (style.css).
@@ -94,7 +99,7 @@ function community(lang, list = JSON.parse(read('community.json'))) {
   const t = T[lang];
   if (!list.length) return `<p class="empty">${t.none}</p>`;
   return list.map((data) => sheet(lang, {
-    data, touches: data.touches,
+    data, touches: data.touches, usage: how(data.how?.[lang] ?? ''),
     extra: [[t.print, data.key && `<code>${escape(data.key.slice(0, 16))}</code>`]],
     end: `<p><a class="button" href="http://127.0.0.1:6431/#install=${encodeURIComponent(data.source)}">${t.install}<span class="sr">: ${escape(about(data, lang).title)}</span></a></p>
 <p class="small">${t.installHelp} <code>${escape(data.source)}</code></p>
@@ -220,7 +225,7 @@ function demo(out) {
   if (!page.includes(first)) throw new Error('core/page/index.html: no encuentro dónde poner la demo');
   const { url: bugs } = require('../package.json').bugs;
   fs.mkdirSync(path.join(out, 'demo'), { recursive: true });
-  for (const file of ['rules.js', 'boards.js', 'page/logic.js', 'page/icons.js', 'page/guide.js']) fs.copyFileSync(path.join(ROOT, 'core', file), path.join(out, 'demo', path.basename(file)));
+  for (const file of ['rules.js', 'boards.js', 'page/logic.js', 'page/icons.js', 'page/guide.js', 'page/events.js']) fs.copyFileSync(path.join(ROOT, 'core', file), path.join(out, 'demo', path.basename(file)));
   fs.copyFileSync(path.join(__dirname, 'demo.js'), path.join(out, 'demo', 'demo.js'));
   for (const lang of Object.keys(LANGS)) {
     const examples = JSON.parse(fs.readFileSync(path.join(ROOT, 'dev', 'examples', lang === 'es' ? 'demo.json' : 'demo.en.json'), 'utf8'));

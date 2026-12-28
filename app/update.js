@@ -18,8 +18,9 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 const readPackage = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')); } catch { return {}; } };
 
-// Cada versión lleva un fichero por sistema, hecho en ese sistema: lo usan quien lo crea (dev/build-portable.js) y quien lo busca.
-const fileOf = (version, platform = process.platform, arch = process.arch) => `Atalaya-${version}-${{ win32: 'win', darwin: 'mac' }[platform] ?? platform}-${arch}${platform === 'win32' ? '.zip' : '.tar.gz'}`;
+// Cada versión lleva un fichero por sistema, hecho en ese sistema: lo usan quien lo crea (dev/build-portable.js) y quien lo busca. Sin
+// número, el de su copia: la web y el README enlazan a ese nombre en la última publicada, y así valen antes y después de cada versión.
+const fileOf = (version, platform = process.platform, arch = process.arch) => `Atalaya-${version && `${version}-`}${{ win32: 'win', darwin: 'mac' }[platform] ?? platform}-${arch}${platform === 'win32' ? '.zip' : '.tar.gz'}`;
 
 // Cómo llegó Atalaya a este equipo: decide si se puede actualizar sola.
 function kindOf(root, container = false, execPath = process.execPath) {

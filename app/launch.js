@@ -6,7 +6,8 @@
 //   node app/launch.js --docker [nombre]     en su lugar, el entorno de Docker con ese nombre: si no existe, lo crea (docker.js)
 //
 // Si el puerto lo usa otro programa prueba los siguientes. Si hay una Atalaya más antigua en marcha con los mismos datos, la
-// cierra y sigue con esta: así se actualiza cambiando la carpeta. Lo que escribe el servidor queda en <datos>/atalaya.log.
+// cierra y sigue con esta: así se actualiza cambiando la carpeta. Lo que escribe el servidor queda en <datos>/atalaya.log, y lo de la vez
+// anterior, en atalaya-previous.log.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -39,6 +40,8 @@ async function probe(port) {
 async function start(port, dataDir) {
   fs.mkdirSync(dataDir, { recursive: true });
   const logFile = path.join(dataDir, 'atalaya.log');
+  // Si se cayó, ahí está el motivo.
+  try { fs.renameSync(logFile, path.join(dataDir, 'atalaya-previous.log')); } catch { /* la primera vez no hay */ }
   const log = fs.openSync(logFile, 'w');
   const child = spawn(process.execPath, [SERVER, '--port', String(port), '--data', dataDir], { detached: true, windowsHide: true, stdio: ['ignore', log, log] });
   fs.closeSync(log);

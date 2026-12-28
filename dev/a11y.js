@@ -3,7 +3,7 @@
 // Repaso de accesibilidad (WCAG 2.2 AA) de la página: abre la demo en un Edge o Chrome sin ventana, recorre sus pantallas y diálogos
 // en claro y oscuro y a varios tamaños, y mide lo que se puede medir. Termina con error si algo falla.
 //
-//   node dev/a11y.js [--port 6471] [--lang es|en] [--only <parte del nombre de una pantalla>] [--web: la web pública de web/]
+//   node dev/a11y.js [--port 6471] [--lang es|en] [--only <parte del nombre de una pantalla, o de MORE>] [--web: la web pública de web/]
 //
 // Mide: contraste del texto (1.4.3) y de los campos (1.4.11), tamaño de lo que se pulsa (2.5.8), nombres (4.1.2, 2.5.3), títulos y
 // estructura (1.3.1), que nada se salga a 320 px (1.4.10) o con más espacio en el texto (1.4.12), y con el tabulador, que el foco
@@ -15,7 +15,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { findBrowser } = require('../app/browser.js');
-const { SCREENS } = require('./screens.js');
+const { SCREENS, UNSAVED } = require('./screens.js');
 
 const args = process.argv.slice(2);
 const option = (name, value) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : value);
@@ -182,6 +182,8 @@ function focused() {
 
 // Los dibujos crecen con la ventana: también las pantallas muy anchas y los dos lados de cada cambio de diseño.
 const WIDTHS = [320, 375, 640, 820, 821, 1000, 1280, 1600, 1920, 2560, 3440, 3840];
+// Lo que se comprueba aparte de las pantallas, cada cosa en su pestaña. Devuelven frases con lo que falla.
+const MORE = { 'tema de contraste y avisos': spokenAndForced, 'al repintar': repainted, 'sin guardar': unsaved, 'filtros de cada tablero': ownFilters, 'muchas pestañas': manyTabs };
 const SIZES = [{ width: 1440, height: 900 }, { width: 1100, height: 800 }, { width: 375, height: 812 }, { width: 320, height: 640 }, { width: 320, height: 256 }];
 
 // La web pública, servida desde la memoria: solo se contesta con los ficheros que ha creado, nunca con una ruta que llegue de fuera.
@@ -245,6 +247,7 @@ async function main() {
         // Tampoco escucha lo que cambian las demás pestañas, que comparten el tablero: repintar a medias mueve el foco.
         if (!web) await page.run(`(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); savePrefs = () => {}; events.onmessage = null; Object.assign(prefs, { board: 'demo-web', theme: '${theme}', view: {}, groupBy: {}, filters: {}, compact: false, sideHidden: false, folded: [] }); await load(); ${steps} await w(120); })()`);
         note(screen, await page.run(`(${audit})(${JSON.stringify({ reflow: size.width <= 375, web })})`));
+        if (!web && await page.run('stack.some(isDirty)') !== UNSAVED.includes(screen)) note(screen, [UNSAVED.includes(screen) ? 'se cierra sin preguntar y pierde lo escrito' : 'pregunta por cambios sin guardar y no se ha escrito nada']);
         const names = await page.send('Accessibility.getFullAXTree');
         note(screen, names.nodes.filter((n) => !n.ignored && ['button', 'link', 'textbox', 'searchbox', 'combobox', 'checkbox', 'spinbutton', 'dialog', 'img', 'heading', 'ColorWell', 'Date'].includes(n.role?.value) && !n.name?.value?.trim()).map((n) => `4.1.2 sin nombre: ${n.role.value}`));
         if (size.width === 1440 && theme === 'light') note(screen, await page.run(`(${spacing})(${JSON.stringify(SPACED)})`));
@@ -277,9 +280,8 @@ async function main() {
       }
       note('consola', page.errors.map((x) => `error en la página: ${x}`));
     }));
-    if (!web && !only) {
-      const page = await openTab(debug);
-      for (const x of await spokenAndForced(page, url)) found.set(x, new Set(['tema de contraste y avisos']));
+    if (!web) for (const [name, check] of Object.entries(MORE)) {
+      if (name.includes(only)) for (const x of await check(await openTab(debug), url, debug)) found.set(x, new Set([name]));
     }
     clearTimeout(late);
     for (const [problem, places] of [...found].sort(([a], [b]) => a.localeCompare(b))) console.log(`${problem}\n    ${[...places].slice(0, 3).join(' · ')}${places.size > 3 ? ` · y ${places.size - 3} más` : ''}`);
@@ -289,7 +291,10 @@ async function main() {
     browser.kill();
     demo.kill();
     await wait(500);
-    for (const folder of [profile, path.join(os.tmpdir(), `atalaya-demo-${port}`)]) try { fs.rmSync(folder, { recursive: true, force: true, maxRetries: 5 }); } catch { /* Windows puede tardar en soltarla. */ }
+    // Windows puede tardar en soltarlos, y el perfil del navegador ocupa unos 100 MB.
+    for (const folder of [profile, path.join(os.tmpdir(), `atalaya-demo-${port}`)]) {
+      await fs.promises.rm(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 }).catch((e) => console.error(`No se ha podido borrar ${folder}: ${e.code}`));
+    }
   }
 }
 
@@ -313,6 +318,269 @@ async function spokenAndForced(page, url) {
   return problems;
 }
 
+// Al repintar solo se rehacen las tarjetas que cambian (cardLook). Tras cada cambio de los que tocan lo que enseña una sin tocar la tarjeta,
+// las que se han quedado son iguales que una recién dibujada; y ni la vista ni el foco se mueven.
+async function repainted(page, url) {
+  // En una pantalla estrecha se desplaza la página, no el tablero.
+  await page.send('Emulation.setDeviceMetricsOverride', { ...SIZES[0], deviceScaleFactor: 1, mobile: false });
+  await page.go(url);
+  return page.run(`(async () => {
+    savePrefs = () => {};
+    events.onmessage = null;
+    Object.assign(prefs, { board: 'demo-web', view: {}, groupBy: {}, folded: [] });
+    await load();
+    const problems = [];
+    const nodes = () => [...document.querySelectorAll('#columns .card')];
+    const plain = (node) => { const copy = node.cloneNode(true); copy.classList.remove('enter', 'celebrate'); copy.style.containIntrinsicHeight = ''; if (!copy.getAttribute('style')) copy.removeAttribute('style'); return copy.outerHTML; };
+    const check = (name) => {
+      for (const node of nodes()) {
+        const card = board.cards.find((c) => c.id === node.dataset.id);
+        const fresh = plain(drawCard(cardLook(card, board.cards.filter((c) => c.parent === card.id))));
+        if (plain(node) !== fresh) return problems.push('una tarjeta se queda anticuada al cambiar ' + name + ': ' + card.id);
+      }
+    };
+    const some = (find) => board.cards.find((c) => cardNode(c.id) && find(c));
+    const changes = {
+      'el idioma': () => { lang = prefs.lang = lang === 'es' ? 'en' : 'es'; },
+      'el nombre de quien la lleva': () => { me.name = 'Otro Nombre'; },
+      'el color de otra persona': () => { for (const p of Object.values(board.people)) p.color = '#123456'; },
+      'el título de su épica': () => { for (const e of board.epics) e.title += '!'; },
+      'el color de su épica': () => { for (const e of board.epics) e.color = '#345678'; },
+      'el catálogo de tipos': () => { board.catalogs.types.reverse(); },
+      'su columna de hechas': () => { const done = board.columns.find((c) => c.role === 'done'); done.role = ''; board.columns[0].role = 'done'; },
+      'aquello de lo que depende': () => { const [a, b] = nodes().map((n) => board.cards.find((c) => c.id === n.dataset.id)); a.dependsOn = [b.id]; b.column = b.column === board.columns[0].id ? board.columns[1].id : board.columns[0].id; },
+      'una subtarea': () => { const [a, b] = nodes().slice(2).map((n) => board.cards.find((c) => c.id === n.dataset.id)); a.parent = b.id; a.column = board.columns[0].id; },
+      'el permiso': () => { hooks.prueba = { locked: () => 'No' }; board.extensions.prueba = {}; },
+      'lo que añade una extensión': () => { hooks.prueba = { badges: (c) => [{ text: c.id }], blocked: () => 'Otro motivo', highlight: () => ({ color: '#ff0000', seconds: 5, title: 'x' }) }; some(() => true).blocked = 'Algo'; },
+      'el agrupado': () => { prefs.groupBy['*'] = 'group'; },
+      'la vista': () => { delete hooks.prueba; delete board.extensions.prueba; prefs.view[board.id] = board.epics.find((e) => board.cards.some((c) => c.epic === e.id && !c.archived)).id; },
+    };
+    for (const [name, change] of Object.entries(changes)) { change(); render(); if (!nodes().length) problems.push('sin tarjetas al cambiar ' + name); check(name); }
+    prefs.view = {};
+    prefs.groupBy = {};
+    // Con muchas, para que la vista pueda moverse.
+    board.cards.push(...Array.from({ length: 300 }, (_, i) => ({ ...structuredClone(board.cards[i % 5]), id: 'T-' + (1000 + i), order: 1000 + i })));
+    render();
+    const [first, ...rest] = nodes();
+    board.cards.find((c) => c.id === first.dataset.id).title = 'Cambiada';
+    const scroller = $('scroller');
+    scroller.scrollTop = 2000;
+    await new Promise((ok) => setTimeout(ok, 300));
+    const top = scroller.scrollTop;
+    const last = rest.at(-1);
+    last.querySelector('.title').focus({ preventScroll: true });
+    render();
+    if (first.isConnected || cardNode(first.dataset.id).querySelector('.title').textContent !== 'Cambiada') problems.push('la tarjeta que cambia no se repinta');
+    if (rest.some((n) => !n.isConnected)) problems.push('se rehacen tarjetas que no han cambiado');
+    if (top < 1000 || scroller.scrollTop !== top) problems.push('la vista se mueve al repintar: de ' + top + ' a ' + scroller.scrollTop);
+    if (document.activeElement !== last.querySelector('.title')) problems.push('el foco se pierde al repintar');
+    // Lo que hace una que se ha quedado es con la tarjeta de ahora, no con la versión con la que se dibujó.
+    board = { ...board, cards: structuredClone(board.cards) };
+    render();
+    let used = null;
+    moveCard = (card) => { used = card; };
+    last.querySelector('.title').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true, bubbles: true }));
+    last.querySelector('.title').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true }));
+    if (!board.cards.includes(used)) problems.push('una tarjeta que se queda actúa con la versión vieja');
+    return problems;
+  })()`);
+}
+
+// Lo escrito no se pierde sin preguntar: ni al cerrar, ni al elegir otra cosa en el mismo diálogo, ni con un cambio que llega de fuera.
+async function unsaved(page, url) {
+  const problems = [];
+  const check = (ok, text) => { if (!ok) problems.push(text); };
+  const asks = async () => { await wait(150); return page.run("$('askDialog').open"); };
+  const answer = async (button) => { await page.run(`$('${button}').click()`); await wait(150); };
+  await page.go(url);
+  await page.run(`(async () => {
+    savePrefs = () => {};
+    Object.assign(prefs, { board: 'demo-web', view: {} });
+    await load();
+    // Los cambios de fuera se piden aquí, y no cuando avise el servidor: así se sabe cuándo han llegado.
+    events.onmessage = null;
+    await api('PUT', boardUrl('/extensions'), { git: {}, hours: {}, github: { repo: 'acme/web' } });
+    // Una con ajustes de varios tipos, sin depender de las columnas que pide la de Azure.
+    window.realApi = api;
+    api = async (method, address, body) => {
+      const found = await realApi(method, address, body);
+      if (address === '/api/extensions') found.extensions.find((x) => x.name === 'git').settings = { base: { type: 'text' }, ramas: { type: 'list' }, corto: { type: 'boolean' } };
+      return found;
+    };
+    await load();
+    window.field = (name) => [...document.querySelectorAll('#extBody label')].find((x) => x.textContent.startsWith(name))?.querySelector('input, textarea');
+    window.pick = (name) => [...document.querySelectorAll('#extList button')].find((b) => b.textContent.startsWith(aboutExtension(catalog[name]).title)).click();
+  })()`);
+
+  await page.run("openCard('T-2').then(() => { $('cardForm').title.value = 'A medias'; })");
+  for (let i = 0; i < 10; i++) { await page.key('Escape', 27); await wait(100); }
+  await wait(300);
+  check(await page.run("$('cardDialog').open && $('cardForm').title.value === 'A medias'"), 'varios Escape seguidos cierran una tarjeta con cambios sin guardar');
+  await page.run("for (const dialog of [...stack].reverse()) { snapshots.delete(dialog); dialog.close(); }");
+
+  await page.run("document.querySelector('#extHeader button.chip, #extHeader .chip').click()");
+  await wait(300);
+  await page.key('Escape', 27);
+  check(!await page.run("$('viewDialog').open || $('askDialog').open"), 'la jornada pregunta al cerrarla sin haber cambiado nada');
+  await page.run("document.querySelector('#extHeader button.chip, #extHeader .chip').click()");
+  await wait(300);
+  await page.run("{ const i = document.querySelector('#viewBody input[type=time]'); i.value = '06:15'; i.focus(); }");
+  await page.key('Escape', 27);
+  check(await asks(), 'la jornada se cierra sin preguntar y se pierde lo cambiado');
+  await answer('askCancel');
+  check(await page.run("$('viewDialog').open && document.querySelector('#viewBody input[type=time]').value === '06:15'"), 'al quedarse en la jornada se pierde lo cambiado');
+  await page.key('Escape', 27);
+  await asks();
+  await answer('askOk');
+
+  await page.run("openEpics('E-1'); $('epicForm').title.value = 'A medias'; $('epicForm').id.value = 'E-2'; $('epicForm').id.dispatchEvent(new Event('change'))");
+  check(await asks(), 'elegir otra épica pierde lo escrito sin preguntar');
+  await answer('askCancel');
+  check(await page.run("$('epicForm').id.value === 'E-1' && $('epicForm').title.value === 'A medias'"), 'al quedarse en la épica se pierde lo escrito, o el desplegable enseña otra');
+  await page.run("$('epicForm').title.value = editingEpic.title; $('epicForm').id.value = 'E-2'; $('epicForm').id.dispatchEvent(new Event('change'))");
+  check(!await asks() && await page.run("editingEpic.id === 'E-2'"), 'elegir otra épica sin haber escrito nada pregunta, o no la enseña');
+  await page.run("$('epicsDialog').close()");
+
+  // En el propio tablero: el nombre de una columna y el alta rápida, a medio escribir cuando otra persona cambia una tarjeta.
+  const type = (text) => page.send('Input.insertText', { text });
+  const outside = () => page.run("(async () => { const c = board.cards[0]; await api('PATCH', boardUrl('/cards/' + c.id), { title: c.title + '!', version: c.version }); await load(); })()");
+  const nameNow = () => page.run("api('GET', boardUrl()).then((x) => x.board.columns[0].name)");
+  const rename = "document.querySelector('.col-head .name').dispatchEvent(new MouseEvent('dblclick'))";
+  const [before, card] = [await nameNow(), await page.run('board.cards[0].title')];
+  await page.run(rename);
+  await type('Pendi');
+  await outside();
+  await wait(150);
+  check(await nameNow() === before, 'un cambio de fuera guarda a medias el nombre de una columna');
+  await type('entes');
+  check(await page.run("document.activeElement.value") === 'Pendientes', 'un cambio de fuera borra el nombre a medio escribir de una columna, o le quita el foco');
+  await page.key('Enter', 13);
+  await wait(300);
+  check(await nameNow() === 'Pendientes', 'Intro no guarda el nombre de una columna');
+  await page.run('load()');
+  await page.run(rename);
+  await type('Otro');
+  await page.key('Escape', 27);
+  await wait(150);
+  check(await nameNow() === 'Pendientes' && !await page.run("document.querySelector('.col-head input')"), 'Escape guarda el nombre de una columna, o deja el campo abierto');
+  await page.run(rename);
+  await type(before);
+  await page.run("$('newCardBtn').focus()");
+  await wait(300);
+  check(await nameNow() === before, 'salir del campo no guarda el nombre de una columna');
+  await page.run('load()');
+  await page.run("document.querySelector('.quick').click()");
+  await type('Comprar tornillos');
+  await page.run('document.activeElement.setSelectionRange(8, 8)');
+  await outside();
+  await type('diez ');
+  check(await page.run("document.querySelector('.quick-form input')?.value") === 'Comprar diez tornillos', 'un cambio de fuera mueve el cursor del alta rápida, o la cierra');
+  await page.run("$('newCardBtn').focus()");
+  await outside();
+  check(await page.run("document.querySelector('.quick-form input')?.value === 'Comprar diez tornillos' && document.activeElement === $('newCardBtn')"), 'un cambio de fuera borra el alta rápida que no tiene el foco, o se lo da');
+  await page.run("document.querySelector('.quick-form input')?.focus()");
+  await page.key('Escape', 27);
+  check(await page.run("!document.querySelector('.quick-form') && document.activeElement.matches('.quick')"), 'Escape no cierra el alta rápida, o se pierde el foco');
+  check(await page.run('board.cards[0].title') === `${card}!!!`, 'los cambios de fuera de esta prueba no han llegado');
+
+  // Un ajuste a medio escribir, y llega un cambio de una tarjeta.
+  await page.run("openExtensions('git'); field('base').focus()");
+  await type('develop');
+  await outside();
+  check(await page.run("field('base').value === 'develop' && document.activeElement === field('base')"), 'un cambio de una tarjeta borra el ajuste a medio escribir, o le quita el foco');
+  await type('-2');
+  check(await page.run("field('base').value") === 'develop-2', 'tras un cambio de fuera, el cursor no sigue donde estaba');
+  // Otra persona cambia otro ajuste de la misma: se dice y, al guardar, quedan los dos.
+  await page.run("(async () => { await api('PUT', boardUrl('/extensions'), { ...board.extensions, git: { corto: true } }); await load(); })()");
+  check(await page.run("Boolean($('extNote'))"), 'no se avisa de que otra persona ha cambiado los mismos ajustes');
+  await page.run("{ const save = field('base').form.querySelector('[type=submit]'); save.focus(); save.click(); }");
+  await wait(600);
+  check(await page.run("JSON.stringify(board.extensions.git)") === '{"corto":true,"base":"develop-2"}', `guardar unos ajustes pisa lo que ha cambiado otra persona: ${await page.run('JSON.stringify(board.extensions.git)')}`);
+  check(await page.run("!isDirty($('extDialog')) && !$('extNote') && field('corto').checked"), 'después de guardar, la ficha no enseña lo guardado');
+  check(await page.run("document.activeElement === field('base').form.querySelector('[type=submit]')"), 'al guardar los ajustes se pierde el foco');
+  // Lo que no se puede guardar sigue a medio escribir.
+  await page.run("field(TEXTS[lang].xJson).value = '{'; field('base').form.requestSubmit()");
+  check(await page.run("isDirty($('extDialog'))"), 'un JSON que no vale se da por guardado');
+  await page.run("pick('hours')");
+  check(await asks(), 'elegir otra extensión pierde lo escrito sin preguntar');
+  await answer('askOk');
+  check(await page.run("extSelected === 'hours' && !isDirty($('extDialog'))"), 'al descartar lo escrito no se enseña la otra extensión');
+  // En la de GitHub hay dos formularios: mandar uno no se lleva lo escrito en el otro.
+  await page.run("(async () => { pick('github'); await new Promise((ok) => setTimeout(ok, 100)); field(TEXTS[lang].xJson).form.querySelector('input[type=checkbox]').click(); $('extBody').querySelector('form').requestSubmit(); await new Promise((ok) => setTimeout(ok, 600)); await load(); })()");
+  check(await page.run("field(TEXTS[lang].xJson)?.form.querySelector('input[type=checkbox]').checked && !$('extNote')"), 'elegir el repositorio de GitHub pierde el ajuste a medio poner, o avisa de un cambio que ha hecho la misma persona');
+  // Otra persona la quita del tablero: ya no hay nada que guardar.
+  await page.run("(async () => { await api('PUT', boardUrl('/extensions'), { git: {}, hours: {} }); await load(); })()");
+  check(await page.run("Boolean($('extNote')) && field(TEXTS[lang].xJson)?.form.querySelector('[type=submit]').disabled"), 'se puede guardar en una extensión que otra persona ha quitado, y volver a ponerla sin querer');
+  await page.run("{ const see = $('extNote')?.querySelector('button'); see?.focus(); see?.click(); }");
+  check(await page.run("!isDirty($('extDialog')) && !$('extBody').querySelector('form') && $('extBody').contains(document.activeElement)"), 'al ver lo de ahora, la ficha no se repinta o se pierde el foco');
+  return problems;
+}
+
+// Cada tablero recuerda sus filtros, también al volver a cargar, y nunca se filtra por algo que no se vea.
+async function ownFilters(page, url) {
+  const problems = [];
+  const check = (ok, text) => { if (!ok) problems.push(text); };
+  const shows = (type) => page.run(`$('fType').value === '${type}' && $('clearBtn').hidden === ${!type}`);
+  const go = (id) => page.run(`(async () => { prefs.board = '${id}'; savePrefs(); await refresh(); await savingPrefs; })()`);
+  // Quien viene de una versión anterior trae un filtro para todos.
+  await page.go(url);
+  await page.run("api('PATCH', '/api/prefs', { prefs: { board: 'demo-web', filters: { type: 'error' } } })");
+  await page.go(url);
+  check(await shows('error'), 'al actualizar se pierden los filtros que había puestos');
+  const other = await page.run("boards.find((b) => b.id !== 'demo-web').id");
+  await go(other);
+  check(await shows(''), 'los filtros de un tablero se quedan puestos en otro');
+  await page.run("{ $('fText').value = 'zzz'; $('fText').dispatchEvent(new Event('input')); }");
+  await wait(300);
+  await go('demo-web');
+  check(await shows('error') && await page.run("$('fText').value === ''"), 'al volver a un tablero no están sus filtros, o están los de otro');
+  await go(other);
+  await page.go(url);
+  check(await page.run("board.id !== 'demo-web' && $('fText').value === 'zzz' && !$('clearBtn').hidden"), 'los filtros de un tablero se pierden al volver a cargar');
+  // Se quita del tablero el tipo por el que se filtra.
+  await go('demo-web');
+  const types = await page.run('board.catalogs.types');
+  await page.run("(async () => { await api('PUT', boardUrl('/catalogs'), { types: board.catalogs.types.filter((x) => x !== 'error'), rename: { types: { error: '' } } }); await load(); })()");
+  check(await shows('error') && await page.run("!document.querySelector('.card')"), 'se filtra por un tipo que ya no está, y no se ve por cuál');
+  await page.run(`(async () => { clearFilters(); await api('PUT', boardUrl('/catalogs'), { types: ${JSON.stringify(types)} }); await api('PATCH', '/api/prefs', { prefs: { ['filters:' + '${other}']: null } }); })()`);
+  return problems;
+}
+
+// Siete pestañas del mismo navegador, que solo deja seis conexiones a la vez con la misma dirección: todas cargan, guardan y se enteran de lo
+// que cambian las demás, también al cerrar la primera. Y si no llega respuesta, se dice.
+async function manyTabs(first, url, debug) {
+  const problems = [];
+  const soon = (promise, ms = 8000) => Promise.race([promise.then(() => true), wait(ms).then(() => false)]);
+  const tabs = [first];
+  while (tabs.length < 7) tabs.push(await openTab(debug, first.context));
+  for (const [i, tab] of tabs.entries()) if (!await soon(tab.go(url))) return [`la pestaña ${i + 1} del mismo navegador no llega a cargar`];
+  // A la vista en todas: con el tablero de la demo y lo que haya creado la prueba.
+  const seen = async (list, title) => {
+    const missing = [];
+    await Promise.all(list.map(async (tab) => { if (!await soon((async () => { while (!await tab.run(`board.cards.some((c) => c.title === '${title}')`)) await wait(50); })(), 4000)) missing.push(tabs.indexOf(tab) + 1); }));
+    return missing.sort();
+  };
+  const create = (tab, title) => tab.run(`api('POST', '/api/boards/demo-web/cards', { title: '${title}', column: board.columns[0].id })`);
+  await Promise.all(tabs.map((tab) => tab.run("prefs.board = 'demo-web'; load()")));
+  if (!await soon(create(tabs.at(-1), 'Desde la séptima'))) return ['con siete pestañas, guardar se queda esperando'];
+  let missing = await seen(tabs, 'Desde la séptima');
+  if (missing.length) problems.push(`con siete pestañas, no se enteran de los cambios de las demás: ${missing.join(', ')}`);
+  await first.send('Page.close');
+  await create(tabs[1], 'Sin la primera');
+  missing = await seen(tabs.slice(1), 'Sin la primera');
+  if (missing.length) problems.push(`al cerrar la primera pestaña, dejan de enterarse de los cambios: ${missing.join(', ')}`);
+  // El servidor no contesta a lo que se guarda: se dice, y lo escrito vuelve a su sitio.
+  const last = tabs.at(-1);
+  await last.send('Fetch.enable', { patterns: [{ urlPattern: '*/cards' }] });
+  await last.run("patience = 300; document.querySelector('.quick').click()");
+  await last.send('Input.insertText', { text: 'Sin respuesta' });
+  await last.run("document.querySelector('.quick-form').requestSubmit()");
+  await wait(800);
+  if (!await last.run("[...document.querySelectorAll('.toast')].some((x) => x.textContent.includes(TEXTS[lang].notSaved))")) problems.push('si no llega respuesta al guardar, no se dice');
+  if (await last.run("document.querySelector('.quick-form input')?.value") !== 'Sin respuesta') problems.push('si no llega respuesta, se pierde lo escrito en el alta rápida');
+  return problems;
+}
+
 // Conexión con el navegador por su protocolo de depuración, con el WebSocket de Node.
 async function connect(url, onEvent = () => {}) {
   const socket = new WebSocket(url);
@@ -329,36 +597,42 @@ async function connect(url, onEvent = () => {}) {
   return (method, params = {}) => new Promise((ok, no) => { pending.set(++last, [ok, no]); socket.send(JSON.stringify({ id: last, method, params })); });
 }
 
-// Una pestaña en su propio contexto: en el mismo, a partir de la sexta no quedan conexiones con el servidor, porque cada página
-// deja una abierta para enterarse de los cambios.
-async function openTab(debug) {
+// Una pestaña como si fuera de otro navegador, con lo suyo guardado aparte, o del mismo que otra si se da su context.
+async function openTab(debug, context) {
   const browser = await connect((await (await fetch(`${debug}/json/version`)).json()).webSocketDebuggerUrl);
-  const { browserContextId } = await browser('Target.createBrowserContext');
+  const browserContextId = context ?? (await browser('Target.createBrowserContext')).browserContextId;
   const { targetId } = await browser('Target.createTarget', { url: 'about:blank', browserContextId });
-  const page = { errors: [] };
+  const page = { errors: [], context: browserContextId };
   let loaded = () => {};
   page.send = await connect(`${debug.replace('http', 'ws')}/devtools/page/${targetId}`, (method, params) => {
     if (method === 'Page.loadEventFired') loaded();
+    // La página solo dice que Atalaya no contesta: por qué, lo sabe el navegador. Sin nada aquí, pasaron los 30 segundos.
+    if (method === 'Log.entryAdded' && params.entry.source === 'network') page.lost = `${params.entry.text} ${params.entry.url}`;
     // El aviso de cambios sin guardar al recargar.
     if (method === 'Page.javascriptDialogOpening') page.send('Page.handleJavaScriptDialog', { accept: true });
     if (method === 'Runtime.exceptionThrown') page.errors.push(params.exceptionDetails.exception?.description?.split('\n')[0] ?? params.exceptionDetails.text);
   });
   page.run = async (expression) => {
     const { result, exceptionDetails } = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (exceptionDetails) throw new Error(`${exceptionDetails.exception?.description ?? exceptionDetails.text}\n${expression.slice(0, 300)}`);
+    if (exceptionDetails) throw new Error([exceptionDetails.exception?.description ?? exceptionDetails.text, page.lost, expression.slice(0, 300)].filter(Boolean).join('\n'));
     return result.value;
   };
   page.go = async (url) => {
     // Ir a otro apartado de la misma página no la carga de nuevo: se sale antes de ella.
     if (url.includes('#')) await page.go('about:blank');
     const done = new Promise((ok) => { loaded = ok; });
+    page.lost = '';
     await page.send('Page.navigate', { url });
     await done;
-    for (let i = 0; !web && i < 50 && !(await page.run('typeof board === "object" && Boolean(board) && Boolean(document.querySelector("#columns > *"))')); i++) await wait(50);
+    // Que sea ya esa página (el aviso de carga puede ser el de la anterior) y, si lleva un tablero, también el de la demo de la web, que esté pintado.
+    const ready = `location.href.split('#')[0] === ${JSON.stringify(new URL(url).href.split('#')[0])} && document.readyState === 'complete'
+      && (!document.getElementById('columns') || (typeof board === 'object' && Boolean(board) && Boolean(document.querySelector('#columns > *'))))`;
+    for (let i = 0; i < 100 && !(await page.run(ready)); i++) await wait(50);
   };
   page.key = async (key, code) => { for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code }); };
   await page.send('Page.enable');
   await page.send('Runtime.enable');
+  await page.send('Log.enable');
   // Todas las pestañas se comportan como la que está delante: sin esto no enseñan el foco.
   await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
   return page;

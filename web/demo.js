@@ -4,23 +4,24 @@
 // memoria de la pestaña: no sale nada de ella, y al recargar se empieza de nuevo. web/build.js la monta y pone los datos de la versión.
 (() => {
   const { lang, version, homepage, repository, bugs } = /** @type {Record<string, string>} */ (/** @type {HTMLElement} */ (document.currentScript).dataset);
-  const { AtalayaBoards, AtalayaExamples, AtalayaYesterday } = /** @type {any} */ (globalThis);
+  const { AtalayaBoards, AtalayaExamples, AtalayaDays } = /** @type {any} */ (globalThis);
+  const examples = AtalayaExamples.map((board) => AtalayaDays.withDates(board));
   // Las preferencias de una visita anterior nombran tableros que ya no son los de ahora.
   localStorage.removeItem('atalaya.prefs');
 
   /** @type {Map<string, any[]>} */
-  const histories = new Map(AtalayaExamples.map((board) => [board.id, AtalayaYesterday(board)]));
+  const histories = new Map(examples.map((board) => [board.id, AtalayaDays.yesterdayOf(board)]));
   /** @type {Set<Events>} */
   const pages = new Set();
   const core = AtalayaBoards.createBoards({
-    list: AtalayaExamples,
+    list: examples,
     user: { id: 'demo', name: lang === 'es' ? 'Demo Usuaria' : 'Demo User', color: '#2f6fde' },
     prefs: { welcomed: true, lang },
     // Los tableros ya están en memoria: solo hay que llevar su historial.
     store: {
-      save() {}, saveUser() {}, savePrefs() {},
+      save: ({ id }, entry) => { if (entry) histories.set(id, [...(histories.get(id) ?? []), structuredClone(entry)]); },
+      saveUser() {}, savePrefs() {},
       history: (id) => histories.get(id) ?? [],
-      log: (id, entry) => { histories.set(id, [...(histories.get(id) ?? []), structuredClone(entry)]); },
       remove: (id) => { histories.delete(id); },
     },
     notify: (board) => { for (const page of pages) setTimeout(() => page.onmessage?.({ data: JSON.stringify({ board }) })); },
@@ -50,7 +51,8 @@
     }
   };
 
-  // Los avisos de cambios, que en Atalaya llegan por /api/events.
+  // Los avisos de cambios, que en Atalaya llegan por /api/events. Cada pestaña tiene sus propios tableros: no los comparten.
+  globalThis.SharedWorker = /** @type {any} */ (undefined);
   class Events {
     constructor() {
       /** @type {((event: { data: string }) => void) | null} */

@@ -5,22 +5,28 @@
   "license": "MIT",
   "atalaya": ">=2.1.0",
   "uses": ["code", "team"],
-  "description": "Pull requests and CI of one GitHub repository, read only with gh. Links cards with their pull requests (by branch, by the card id in the title or by hand), moves them when the pull request opens or is merged, and blocks them while its CI fails. Settings: {repo: 'owner/name'}.",
+  "description": "Pull requests, CI and versions of one GitHub repository, read only with gh. Links cards (by branch, id in the title or by hand), moves them as the pull request advances and blocks them while its CI fails. Settings: {repo: 'owner/name', prefix: 'ATA'} (prefix optional: T-12 is then ATA-12).",
   "about": {
     "es": {
       "title": "GitHub",
-      "text": "Enlaza las tarjetas con las pull requests de un repositorio, enseña cómo va la CI y las mueve cuando avanzan. Solo lee. Necesita la herramienta «gh» con la sesión iniciada.",
+      "text": "Enlaza las tarjetas con las pull requests de un repositorio, enseña cómo va la CI, las mueve cuando avanzan y dice qué salió en cada versión. Solo lee. Necesita la herramienta «gh» con la sesión iniciada.",
       "for": "Para quien programa y guarda su código en GitHub."
     },
     "en": {
       "title": "GitHub",
-      "text": "Links cards with the pull requests of a repository, shows how the CI is going and moves them as they progress. Read only. Needs the 'gh' tool, signed in.",
+      "text": "Links cards with the pull requests of a repository, shows how the CI is going, moves them as they progress and says what came out in each version. Read only. Needs the 'gh' tool, signed in.",
       "for": "For people who write code and keep it on GitHub."
     }
   },
   "programs": ["gh"],
   "touches": { "sites": ["github.com"] },
   "settings": {
+    "prefix": {
+      "type": "text",
+      "label": { "es": "Prefijo de las tarjetas", "en": "Prefix of the cards" },
+      "placeholder": "ATA",
+      "help": { "es": "Con ATA, la T-12 se nombra ATA-12 en la rama o en el título de la pull request, y solo así se enlaza sola. Hace falta si otro tablero lee el mismo repositorio.", "en": "With ATA, T-12 is named ATA-12 in the branch or in the title of the pull request, and only then it is linked on its own. Needed if another board reads the same repository." }
+    },
     "onlyMe": {
       "type": "boolean", "private": true,
       "label": { "es": "Solo para mí", "en": "Only for me" },

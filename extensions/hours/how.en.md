@@ -4,4 +4,4 @@
 
 The holidays of Spain fill themselves in: choose your town in the same window, check them and save.
 
-If a day does not add up, correct the total on the card.
+Hours count from the moment you turn it on: the cards that were already in progress start then, and the time you have it off does not count. If a day does not add up, or a card had hours from before, correct the total on the card.

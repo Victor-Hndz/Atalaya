@@ -35,13 +35,17 @@ const DEFAULT_PORT = 6431;
 const DEFAULT_DATA = path.join(os.homedir(), '.atalaya');
 const PAGE = path.join(__dirname, 'page', 'index.html');
 // Lo único que se sirve de core/page además de la página.
-const SCRIPTS = ['/logic.js', '/icons.js', '/guide.js'];
+const SCRIPTS = ['/logic.js', '/icons.js', '/guide.js', '/events.js'];
 const EXTENSIONS = path.join(__dirname, '..', 'extensions');
 // Cada cuánto se miran las sueltas que ya han cumplido el plazo.
 const SWEEP_MINUTES = 10;
 const UPDATE_MINUTES = 10;
 // Lo mínimo entre dos ventanas abiertas desde la página sin clave: cualquiera del equipo puede pedirlas.
 const OPEN_MS = 5000;
+// Cuántas conexiones sin clave se quedan a la escucha.
+const MAX_STRANGERS = 20;
+// Otra página no puede cargar nada de aquí, ni saber así si usas Atalaya, y la que se abre desde un enlace no recibe de dónde viene.
+const DEFENSES = new Map([['x-content-type-options', 'nosniff'], ['cross-origin-resource-policy', 'same-origin'], ['referrer-policy', 'no-referrer']]);
 const PROGRAMS_MS = 60000;
 // Cada cuánto se mira si toca la copia del día, y cuántas se guardan de cada tablero.
 const COPY_MINUTES = 60;
@@ -56,6 +60,8 @@ const UPLOAD_BYTES = 28e6;
 const LOCKED = ['EPERM', 'EBUSY', 'EACCES'];
 const waitingSaves = new Map();
 const waitingLines = new Map();
+// Los ficheros cuyas líneas no caben en el disco, o fallan por otra cosa: se dice una vez y se reintentan más despacio.
+const stuck = new Set();
 let tmpCount = 0;
 /** @type {NodeJS.Timeout | null} */
 let retryTimer = null;
@@ -78,8 +84,8 @@ function whileLocked(write, budget = 300) {
   }
 }
 
-function scheduleRetry() {
-  retryTimer ??= setTimeout(retryWaiting, 200).unref();
+function scheduleRetry(ms = 200) {
+  retryTimer ??= setTimeout(retryWaiting, ms).unref();
 }
 
 function flushSave(file, budget) {
@@ -106,39 +112,58 @@ function endsInNewline(file) {
 
 function flushLines(file, budget) {
   const lines = waitingLines.get(file);
-  try {
+  let size = 0;
+  const write = () => {
+    size = fs.statSync(file, { throwIfNoEntry: false })?.size ?? 0;
     // Tras un corte puede haber quedado una línea a medias: la nueva empieza en otra, para no perderse con ella.
-    if (whileLocked(() => fs.appendFileSync(file, `${endsInNewline(file) ? '' : '\n'}${lines.join('')}`), budget)) return waitingLines.delete(file);
+    fs.appendFileSync(file, `${endsInNewline(file) ? '' : '\n'}${lines.join('')}`);
+  };
+  try {
+    if (whileLocked(write, budget)) {
+      stuck.delete(file);
+      return waitingLines.delete(file);
+    }
   } catch (e) {
-    waitingLines.delete(file);
+    // Con el disco lleno puede haber entrado un trozo, que al reintentarlo saldría dos veces.
+    try { fs.truncateSync(file, size); } catch { /* no llegó a crearse */ }
     throw e;
   }
   scheduleRetry();
   return false;
 }
 
-// Reintenta lo que espera; con budget, sin soltar el hilo (al cerrar el servidor). Devuelve si ha quedado todo escrito.
-function retryWaiting(budget = 0) {
+// Estas líneas ya se han dado por guardadas: esperan a que haya sitio en el disco, o a que se arregle lo que sea.
+function waitLines(file, e) {
+  if (!stuck.has(file)) console.error(`Atalaya: ${file} cannot be written, and it keeps trying: ${e.message}`);
+  stuck.add(file);
+  scheduleRetry(2000);
+  return false;
+}
+
+// Reintenta lo que espera (o solo los ficheros que diga mine); con budget, sin soltar el hilo (al cerrar el servidor). Devuelve si ha quedado
+// todo escrito.
+/** @param {number} [budget] @param {(file: string) => boolean} [mine] */
+function retryWaiting(budget = 0, mine = () => true) {
   retryTimer = null;
-  for (const [file, flush] of [...[...waitingSaves.keys()].map((f) => [f, flushSave]), ...[...waitingLines.keys()].map((f) => [f, flushLines])]) {
-    try {
-      flush(file, budget);
-    } catch (e) {
-      waitingLines.delete(file);
-      console.error(`Atalaya: ${file} could not be written: ${e.message}`);
-    }
+  for (const file of [...waitingSaves.keys()].filter((f) => mine(f))) {
+    try { flushSave(file, budget); } catch (e) { console.error(`Atalaya: ${file} could not be written: ${e.message}`); }
   }
-  return !waitingSaves.size && !waitingLines.size;
+  for (const file of [...waitingLines.keys()].filter((f) => mine(f))) {
+    try { flushLines(file, budget); } catch (e) { waitLines(file, e); }
+  }
+  return ![...waitingSaves.keys(), ...waitingLines.keys()].some((f) => mine(f));
 }
 
 const textOf = (value) => `${JSON.stringify(value, null, 2)}\n`;
 
-function writeJson(file, value) {
+// alongside: lo que se escribe con él. Va cuando el contenido ya está en el disco y aún no ha sustituido al fichero: o quedan los dos, o ninguno.
+function writeJson(file, value, alongside = () => {}) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}-${++tmpCount}.tmp`;
   // flush: el contenido está en el disco antes de sustituir al fichero, para que un corte de luz no lo deje vacío.
   try {
     fs.writeFileSync(tmp, textOf(value), { flush: true });
+    alongside();
   } catch (e) {
     fs.rmSync(tmp, { force: true });
     throw e;
@@ -151,10 +176,25 @@ function writeJson(file, value) {
 
 // Añade una línea (con su \n) detrás de las que esperan, para no desordenarlas.
 function appendLine(file, line) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
   if (waitingLines.has(file)) return waitingLines.get(file).push(line);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
   waitingLines.set(file, [line]);
-  return flushLines(file);
+  try {
+    return flushLines(file);
+  } catch (e) {
+    waitingLines.delete(file);
+    throw e;
+  }
+}
+
+// La de una extensión va cuando el tablero ya está guardado (el diario de un tablero compartido): si no cabe, espera en vez de perderse.
+function keepLine(file, line) {
+  try {
+    return appendLine(file, line);
+  } catch (e) {
+    waitingLines.set(file, [line]);
+    return waitLines(file, e);
+  }
 }
 
 // Lo escrito y lo que espera a que se suelte el fichero.
@@ -193,8 +233,9 @@ function historyFile(dataDir, id) {
   return path.join(boardsDir(dataDir), `${id}.history.jsonl`);
 }
 
-function saveBoard(dataDir, board) {
-  writeJson(path.join(boardsDir(dataDir), `${board.id}.json`), board);
+// Con entry, el tablero y la línea de su historial.
+function saveBoard(dataDir, board, entry) {
+  writeJson(path.join(boardsDir(dataDir), `${board.id}.json`), board, () => { if (entry) appendLine(historyFile(dataDir, board.id), `${JSON.stringify(entry)}\n`); });
 }
 
 const isBoard = (board) => ['columns', 'cards'].every((key) => Array.isArray(board?.[key]));
@@ -281,17 +322,17 @@ function copyBoards(dataDir, boards, now) {
 // Lo que createBoards necesita para guardar, en la carpeta de datos.
 function diskStore(dataDir) {
   return {
-    save: (board) => saveBoard(dataDir, board),
-    log: (id, entry) => { appendLine(historyFile(dataDir, id), `${JSON.stringify(entry)}\n`); },
+    save: (board, entry) => saveBoard(dataDir, board, entry),
     history: (id) => readHistory(dataDir, id),
     // Borrar es mover a <datos>/deleted: se puede recuperar a mano.
     remove(id) {
       const deleted = path.join(dataDir, 'deleted');
       fs.mkdirSync(deleted, { recursive: true });
       const busy = httpError('the board files are busy (another program has them open): try again', 409);
-      if (!retryWaiting(2000)) throw busy;
-      if (!whileLocked(() => fs.renameSync(path.join(boardsDir(dataDir), `${id}.json`), path.join(deleted, `${id}.json`)), 2000)) throw busy;
-      if (fs.existsSync(historyFile(dataDir, id))) whileLocked(() => fs.renameSync(historyFile(dataDir, id), path.join(deleted, `${id}.history.jsonl`)), 2000);
+      const [file, history] = [path.join(boardsDir(dataDir), `${id}.json`), historyFile(dataDir, id)];
+      if (!retryWaiting(2000, (f) => f === file || f === history)) throw busy;
+      if (!whileLocked(() => fs.renameSync(file, path.join(deleted, `${id}.json`)), 2000)) throw busy;
+      if (fs.existsSync(history)) whileLocked(() => fs.renameSync(history, path.join(deleted, `${id}.history.jsonl`)), 2000);
     },
     saveUser(user) {
       const file = path.join(dataDir, 'config.json');
@@ -363,7 +404,7 @@ function readExtension(folder, extensions, pkg = '') {
     }
   }
   const file = (x) => (fs.existsSync(path.join(folder, x)) ? path.join(folder, x) : '');
-  // Cómo se usa, en how.<idioma>.md: texto, nunca HTML (lib. de la página: logic.js, howBlocks).
+  // Cómo se usa, en how.<idioma>.md: texto, nunca HTML (lib. de la página: logic.js, textBlocks).
   const how = Object.fromEntries(['es', 'en'].filter((lang) => file(`how.${lang}.md`)).map((lang) => [lang, fs.readFileSync(file(`how.${lang}.md`), 'utf8').slice(0, 20000)]));
   return { name, package: pkg, folder, private: false, manifest, how, touches: touchesOf(folder), server: file('server.js') ? require(file('server.js')) : {}, pageFile: file('page.js') };
 }
@@ -464,7 +505,7 @@ function lockData(dataDir) {
     lock.once('listening', () => ok(true));
     lock.once('error', (/** @type {NodeJS.ErrnoException} */ e) => {
       if (e.code !== 'EADDRINUSE') {
-        console.error(`Atalaya: no se puede comprobar si ${dataDir} ya está en uso: ${e.message}`);
+        console.error(`Atalaya: no se puede comprobar si ${dataDir} ya está en uso. / It cannot be checked whether ${dataDir} is already in use. ${e.message}`);
         return ok(true);
       }
       if (windows || last) return ok(false);
@@ -475,6 +516,11 @@ function lockData(dataDir) {
     lock.listen(address);
   });
   return attempt(false);
+}
+
+// La IA que hace la petición, como la nombra su MCP; vacío, la página.
+function clientOf(req) {
+  try { return decodeURIComponent(req.headers['x-atalaya-client'] ?? ''); } catch { return ''; }
 }
 
 async function readJson(req, limit = 4e6) {
@@ -500,6 +546,8 @@ async function readJson(req, limit = 4e6) {
 /** @param {string} dataDir @param {Record<string, any>} [options] */
 function createServer(dataDir, options = {}) {
   const clients = new Set();
+  /** @type {http.ServerResponse[]} */
+  const strangers = [];
   const installer = createInstaller({ dataDir, ...options.install });
   const { extensions: registry, packages, skipped } = loadExtensions(loadConfig(dataDir).packages ?? [], installer.dirs);
   const now = options.now ?? (() => new Date());
@@ -525,7 +573,7 @@ function createServer(dataDir, options = {}) {
   const unreadable = [];
   const core = createBoards({
     list: loadBoards(dataDir, unreadable), unreadable, user: loadUser(dataDir), prefs: loadPrefs(dataDir), store: diskStore(dataDir), registry, packages, now, services: options.services, notify: broadcast,
-    forExtension: (ext) => ({ dir: path.join(dataDir, 'ext', ext.name), writeJson, appendLine, readSecret: vault.read, writeSecret: vault.write }),
+    forExtension: (ext) => ({ dir: path.join(dataDir, 'ext', ext.name), writeJson, appendLine: keepLine, readSecret: vault.read, writeSecret: vault.write }),
   });
   const { boards, context, rollback, getBoard, fillDefaults, activeOf, nameInLogs } = core;
 
@@ -583,7 +631,7 @@ function createServer(dataDir, options = {}) {
     const body = req.method === 'GET' ? {} : await readJson(req);
     const changes = [];
     try {
-      const result = await match.handler(context(board, ext, changes, { body, params: match.params, query: Object.fromEntries(url.searchParams) }));
+      const result = await match.handler(context(board, ext, changes, { with: clientOf(req), body, params: match.params, query: Object.fromEntries(url.searchParams) }));
       return Array.isArray(result) ? result : [200, result];
     } catch (e) {
       rollback(board, changes);
@@ -711,14 +759,16 @@ function createServer(dataDir, options = {}) {
     }
   };
   // Al quitar un paquete se van sus extensiones; los tableros creados con él se quedan como están.
-  const uninstall = (kind, name) => {
+  const uninstall = async (kind, name) => {
+    if (installing) throw httpError('another extension is being installed: try again', 409);
     const broken = skipped.find((x) => x.kind === kind && x.name === name && x.origin);
     const item = broken ?? (kind === 'package' ? packages : registry).get(name);
     if (!item?.origin) throw httpError(`${kind} not found: ${name}`, 404);
     turnOffFirst(kind === 'package' ? item.own ?? [] : [name]);
+    installing = true;
+    try { await installer.remove(kind, name); } finally { installing = false; }
     if (broken) skipped.splice(skipped.indexOf(broken), 1);
     else (kind === 'package' ? unloadPackage : unloadExtension)(name);
-    installer.remove(kind, name);
   };
   const portOf = () => /** @type {net.AddressInfo} */ (server.address()).port;
   const openNew = () => (options.relaunch ?? relaunch)({ dataDir, port: portOf() });
@@ -753,7 +803,7 @@ function createServer(dataDir, options = {}) {
       }
       throw locked();
     }
-    if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, homepage: HOMEPAGE, repository: REPOSITORY?.url, bugs: BUGS?.url, dataDir, canStop: Boolean(options.onStop), environment: options.environment ?? null, update: updater.state().latest?.version ?? '' });
+    if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, homepage: HOMEPAGE, repository: REPOSITORY?.url, bugs: BUGS?.url, dataDir, canStop: Boolean(options.onStop), environment: options.environment ?? null, utcOffset: options.container && !options.environment ? -new Date().getTimezoneOffset() : null, update: updater.state().latest?.version ?? '' });
     if (route === 'GET setup') return reply(res, 200, await setup());
     if (route === 'GET notes') return reply(res, 200, { version: VERSION, notes: notesOf(VERSION) });
     if (route === 'GET diagnosis') {
@@ -792,7 +842,7 @@ function createServer(dataDir, options = {}) {
     if (route === 'POST key' && tickets.take(body.ticket)) return reply(res, 200, { key });
     if (route === 'POST extensions') return reply(res, 200, await installExtension(body));
     if (route === 'DELETE extensions/:' || route === 'DELETE packages/:') {
-      uninstall(what === 'packages' ? 'package' : 'extension', id);
+      await uninstall(what === 'packages' ? 'package' : 'extension', id);
       return reply(res, 200, { removed: id });
     }
     if (route === 'POST update') {
@@ -819,6 +869,7 @@ function createServer(dataDir, options = {}) {
 
   const locked = () => httpError(`the key is missing or wrong: it is in the file "key" of the data folder, and goes in the header ${HEADER}. An AI app that was open while Atalaya was updated has to be restarted`, 401);
   const server = http.createServer(async (req, res) => {
+    res.setHeaders(DEFENSES);
     try {
       // Sin cabeceras CORS, solo con Host local y escrituras en JSON: otra web no puede leer ni escribir los tableros.
       if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host ?? '')) throw httpError('host not allowed', 403);
@@ -840,8 +891,9 @@ function createServer(dataDir, options = {}) {
       if (req.method === 'GET' && url.pathname === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
         res.write('retry: 2000\n\n');
-        // Sin clave no se cuenta nada, pero se contesta: una página abierta con la versión anterior ve así que tiene que recargarse.
-        if (!unlocked) return;
+        // Sin clave no se cuenta nada, pero se contesta: una página abierta con la versión anterior ve así que tiene que recargarse. Solo a las
+        // últimas: si no, cualquier programa del equipo podría llenar esto de conexiones.
+        if (!unlocked) { if (strangers.push(res) > MAX_STRANGERS) strangers.shift()?.end(); return; }
         clients.add(res);
         return req.on('close', () => clients.delete(res));
       }
@@ -862,7 +914,7 @@ function createServer(dataDir, options = {}) {
       }
       if (parts[0] === 'app') return await appRoute(req, res, parts.slice(1));
       if (req.method === 'GET' && ['extensions', 'packages'].includes(parts.join('/'))) return reply(res, 200, installed(parts[0]));
-      return reply(res, ...core.handle(req.method ?? '', parts, url.searchParams, req.method === 'GET' ? {} : await readJson(req)));
+      return reply(res, ...core.handle(req.method ?? '', parts, url.searchParams, req.method === 'GET' ? {} : await readJson(req), clientOf(req)));
     } catch (e) {
       if (e instanceof URIError) Object.assign(e, { status: 400 });
       if (!e.status) console.error('Atalaya: %s %s:', req.method, req.url?.split('?')[0], e);
@@ -891,15 +943,14 @@ if (require.main === module) {
   const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
   const port = Number(option('--port', DEFAULT_PORT));
   const dataDir = path.resolve(option('--data', DEFAULT_DATA));
-  if (isVersionable(dataDir)) {
-    console.error(`Atalaya no arranca: ${dataDir} está dentro de un repo git y no está ignorado.`);
+  // Antes de arrancar no se sabe en qué idioma va: en los dos.
+  const giveUp = (/** @type {string} */ es, /** @type {string} */ en) => {
+    console.error(`Atalaya no arranca: ${es} / Atalaya does not start: ${en}`);
     process.exit(1);
-  }
+  };
+  if (isVersionable(dataDir)) giveUp(`${dataDir} está dentro de un repositorio git y no está ignorado.`, `${dataDir} is inside a git repository that does not ignore it.`);
   lockData(dataDir).then((free) => {
-    if (!free) {
-      console.error(`Atalaya no arranca: ya está en marcha con los datos de ${dataDir}. Usa la que está abierta o ciérrala antes.`);
-      process.exit(1);
-    }
+    if (!free) giveUp(`ya está en marcha con los datos de ${dataDir}. Usa la que está abierta o ciérrala antes.`, `it is already running with the data in ${dataDir}. Use the one that is open, or close it first.`);
     const stop = (/** @type {() => void} */ last = () => {}) => {
       server.close();
       last();
@@ -914,8 +965,8 @@ if (require.main === module) {
     process.env.NoDefaultCurrentDirectoryInExePath = '1';
     const server = createServer(dataDir, { key: ensureKey(dataDir), vault: createVault(dataDir, { store: systemStore({ container }) }), onStop: container ? undefined : stop, container, publicPort: container ? Number(process.env.ATALAYA_PORT) : 0, environment });
     server.once('error', (/** @type {NodeJS.ErrnoException} */ e) => {
-      console.error(`Atalaya no arranca: ${e.code === 'EADDRINUSE' ? `el puerto ${port} está ocupado; elige otro con --port` : e.message}`);
-      process.exit(1);
+      if (e.code === 'EADDRINUSE') giveUp(`el puerto ${port} está ocupado; elige otro con --port.`, `port ${port} is in use; choose another one with --port.`);
+      giveUp(e.message, e.message);
     });
     server.listen(port, container ? '0.0.0.0' : '127.0.0.1', () => console.log(`Atalaya: http://127.0.0.1:${/** @type {net.AddressInfo} */ (server.address()).port}/ - ${dataDir}`));
     // Al cerrar se escribe lo que esperaba a que otro programa soltara un fichero.

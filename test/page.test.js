@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const vm = require('node:vm');
 const logic = require('../core/page/logic.js');
 const { createServer } = require('../core/server.js');
 
@@ -110,6 +111,16 @@ test('the filters combine text (also extension fields), type, priority, tag, own
   assert.ok(!logic.cardMatches(c, { ext: { branch: 'main' } }, { ...ctx, extFilters }));
 });
 
+test('a column with a limit counts all its cards, whatever the filters show, and says how many are over', () => {
+  const column = { id: 'doing', limit: 2 };
+  const [open, archived] = [{ id: 'E-1' }, { id: 'E-2', archived: true }];
+  const inside = [card({ paused: 'luego' }), card({ epic: 'E-1' }), card({ blocked: 'x' }), card({ archived: true }), card({ epic: 'E-2' })].map((c) => ({ ...c, column: 'doing' }));
+  assert.deepEqual(logic.columnLoad({ epics: [open, archived], cards: [...inside, card()] }, column), { count: 3, over: 1 });
+  assert.deepEqual(logic.columnLoad({ epics: [], cards: inside.slice(0, 2) }, column), { count: 2, over: 0 });
+  const after = [{ id: 'a', name: 'A' }, { ...column, name: 'En curso' }];
+  assert.equal(logic.describeChange({ kind: 'columns', before: [after[0], { id: 'doing', name: 'En curso' }], after }, { t }), 'columns: A, En curso → A, En curso (2)');
+});
+
 test('columns fill the width with a minimum and empty ones become a narrow strip, or hide', () => {
   const counts = { todo: 2, doing: 0, done: 1 };
   const all = logic.columnTracks(board.columns, counts, false);
@@ -125,6 +136,9 @@ test('the page offers to clear the filters only when there is one', () => {
   for (const some of [{ text: 'a' }, { hideDone: true }, { ext: { 'git.branch': 'main' } }]) assert.equal(logic.hasFilters(some), true);
   assert.equal(logic.countFilters(undefined), 0);
   assert.equal(logic.countFilters({ text: 'a', hideDone: true, type: 'bug', blocked: true, ext: { 'git.branch': 'main', 'git.project': '' } }), 3);
+  const off = logic.shownFilters({ type: 'bug', ext: { 'git.branch': 'main', 'github.pull': '#5' } }, [{ id: 'github.pull' }]);
+  assert.deepEqual(off, { type: 'bug', ext: { 'github.pull': '#5' } }, 'an extension that was turned off does not filter, so it does not count');
+  for (const none of [undefined, null, {}]) assert.equal(logic.hasFilters(logic.shownFilters(none, [])), false);
 });
 
 test('an epic view has one lane per group, empty ones included, and a lane for cards without group', () => {
@@ -224,19 +238,70 @@ test('a form sends only what it changes, and only a field changed by both is a c
   assert.deepEqual(logic.clashingFields(patch, original, { ...original, title: 'Alta nueva' }), [], 'both wrote the same');
 });
 
-test('the page logic is served for the page', async () => {
+test('every script of the page is served', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-test-'));
   const server = createServer(dataDir, { timers: false });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   try {
-    const res = await fetch(`http://127.0.0.1:${server.address().port}/logic.js`);
-    assert.equal(res.status, 200);
-    assert.match(res.headers.get('content-type'), /javascript/);
-    assert.match(await res.text(), /AtalayaLogic/);
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const scripts = [...(await (await fetch(base)).text()).matchAll(/<script src="([^"]+)"/g)].map((found) => found[1]);
+    assert.ok(scripts.includes('/logic.js') && scripts.includes('/events.js'));
+    for (const script of scripts) {
+      const res = await fetch(base + script);
+      assert.equal(res.status, 200, script);
+      assert.match(res.headers.get('content-type'), /javascript/);
+      assert.equal(await res.text(), fs.readFileSync(path.join(__dirname, '..', 'core', 'page', script), 'utf8'));
+    }
   } finally {
     server.close();
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
+});
+
+test('all the tabs of a browser hear the server through one connection, and each one through its own without a SharedWorker', () => {
+  const sources = [];
+  class EventSource {
+    static CLOSED = 2;
+    constructor(url) { sources.push(Object.assign(this, { url, readyState: 1 })); }
+    addEventListener(type, heard) { this[type] = heard; }
+  }
+  const load = (world) => {
+    const context = vm.createContext({ EventSource, setTimeout: (again) => again(), ...world });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'core', 'page', 'events.js'), 'utf8'), context);
+    return context;
+  };
+  let join;
+  load({ SharedWorkerGlobalScope: class {}, location: { search: '?key=k' }, addEventListener: (type, heard) => { join = heard; } });
+  const tab = () => {
+    const heard = [];
+    join({ ports: [{ postMessage: (what) => heard.push(what), addEventListener() {} }] });
+    return heard;
+  };
+  const first = tab();
+  sources[0].onopen();
+  // It comes later: it is told how the connection is.
+  const second = tab();
+  sources[0].onmessage();
+  sources[0].app();
+  sources[0].onerror();
+  assert.deepEqual([first, second, tab()], [['open', 'board', 'app', 'lost'], ['open', 'board', 'app', 'lost'], ['lost']]);
+  assert.deepEqual(sources.map((s) => s.url), ['/api/events?key=k']);
+  // The browser gives up when the answer is not a stream: then it is opened again from here.
+  sources[0].readyState = EventSource.CLOSED;
+  sources[0].onerror();
+  sources[1].onopen();
+  assert.equal(first.at(-1), 'open');
+
+  const alone = [];
+  const events = load({}).openEvents('', (what) => alone.push(what));
+  events.onmessage = () => alone.push('board');
+  sources[2].onopen();
+  sources[2].onmessage();
+  // The checks of dev/ stop hearing the changes of the boards, and only those.
+  events.onmessage = null;
+  sources[2].onmessage();
+  sources[2].onerror();
+  assert.deepEqual(alone, ['open', 'board', 'lost']);
 });
 
 test('a dependency is found by its id or by part of its title, only when there is no doubt', () => {
@@ -246,16 +311,78 @@ test('a dependency is found by its id or by part of its title, only when there i
   assert.deepEqual(['T-2', 'form', 'nada'].map(find), [null, null, null]);
 });
 
-test('how an extension is used is read as text: paragraphs, lists, bold, code and links to the web only', () => {
+test('a text is read as text, never as HTML: paragraphs, lists, bold, code and links to the web only', () => {
   const L = logic;
-  const blocks = L.howBlocks('1. Instala **gh** con `gh auth login`.\n2. Mira [la guía](guide.html#share)\n   y sigue.\n\nOtra <b>vez</b>, [mala](javascript:alert(1)) y [buena](https://cli.github.com).\n\n- uno\n- dos');
-  assert.deepEqual(blocks.map((b) => [b.kind, b.items.length]), [['ol', 2], ['p', 1], ['ul', 2]]);
-  assert.deepEqual(blocks[0].items[0], [{ text: 'Instala ' }, { strong: 'gh' }, { text: ' con ' }, { code: 'gh auth login' }, { text: '.' }]);
-  assert.deepEqual(blocks[0].items[1], [{ text: 'Mira ' }, { text: 'la guía', href: 'guide.html#share' }, { text: ' y sigue.' }]);
-  assert.deepEqual(blocks[1].items[0].filter((x) => x.href), [{ text: 'buena', href: 'https://cli.github.com' }]);
-  assert.ok(blocks[1].items[0].some((x) => !x.href && x.text.startsWith('[mala](javascript:')));
-  assert.ok(blocks[1].items[0].some((x) => x.text?.includes('<b>vez</b>')));
-  assert.deepEqual(L.howBlocks(''), []);
+  const blocks = L.textBlocks('1. Instala **gh** con `gh auth login`.\n2. Mira [la guía](guide.html#share)\n   y sigue.\n\nOtra <b>vez</b>, [mala](javascript:alert(1)), [otra](//x.com) y [buena](https://cli.github.com).\n\n- uno\n- dos');
+  assert.deepEqual(blocks.map((b) => [b.kind, b.items?.length]), [['ol', 2], ['p', undefined], ['ul', 2]]);
+  assert.deepEqual(blocks[0].items[0].blocks, [{ kind: 'p', parts: [{ text: 'Instala ' }, { strong: [{ text: 'gh' }] }, { text: ' con ' }, { code: 'gh auth login' }, { text: '.' }] }]);
+  assert.deepEqual(blocks[0].items[1].blocks[0].parts, [{ text: 'Mira ' }, { href: 'guide.html#share', parts: [{ text: 'la guía' }] }, { text: '\ny sigue.' }]);
+  assert.deepEqual(blocks[1].parts, [{ text: 'Otra <b>vez</b>, [mala](javascript:alert(1)), [otra](//x.com) y ' }, { href: 'https://cli.github.com', parts: [{ text: 'buena' }] }, { text: '.' }]);
+  assert.deepEqual(L.textBlocks(''), []);
+});
+
+test('the description of a card: titles, lists inside lists, boxes with their line, code, tables and the cards it names', () => {
+  const L = logic;
+  const text = '## Pasos\r\nPrimero T-2,\r\nluego (E-1).\r\n- [ ] Uno\r\n  - [x] **Dos**, en `T-9`\r\n    3. Tres\r\n- Otro\r\n\r\n| a | b |\r\n|---|---|\r\n```js\r\n  - [ ] no es una casilla\r\n```\r\nfin';
+  const [title, p, list, table, code, end] = L.textBlocks(text);
+  assert.deepEqual(title, { kind: 'h', parts: [{ text: 'Pasos' }] });
+  assert.deepEqual(p.parts, [{ text: 'Primero ' }, { ref: 'T-2' }, { text: ',\nluego (' }, { ref: 'E-1' }, { text: ').' }]);
+  assert.deepEqual(list.items.map((x) => [x.done, x.line]), [[false, 3], [undefined, undefined]]);
+  const [, inner] = list.items[0].blocks;
+  assert.deepEqual([inner.kind, inner.items[0].done, inner.items[0].line], ['ul', true, 4]);
+  assert.deepEqual(inner.items[0].blocks[0].parts, [{ strong: [{ text: 'Dos' }] }, { text: ', en ' }, { code: 'T-9' }]);
+  assert.deepEqual([inner.items[0].blocks[1].kind, inner.items[0].blocks[1].start], ['ol', 3]);
+  assert.deepEqual([table, code, end], [{ kind: 'code', text: '| a | b |\n|---|---|' }, { kind: 'code', text: '  - [ ] no es una casilla' }, { kind: 'p', parts: [{ text: 'fin' }] }]);
+});
+
+test('what only looks like a mark stays as it was written', () => {
+  const plain = ['5 * 3 * 2, 2*3*4 y *.js, *.ts', 'core/**/x.js y **/*.ts', 'feat/T-12-algo, ABC-T-9, T-12a, UTF-8', 'snake_case_aqui', '#no', '-no', '** no **'];
+  for (const text of plain) assert.deepEqual(logic.textBlocks(text), [{ kind: 'p', parts: [{ text }] }], text);
+  // An address ends where it ends, not in the full stop or the bracket behind it.
+  const links = (text) => logic.textBlocks(text)[0].parts.filter((x) => x.href).map((x) => x.href);
+  assert.deepEqual(links('(https://a.com/b_(c)). «https://d.com/?e=1»… http://f.com, sin [cerrar](https://x.com'), ['https://a.com/b_(c)', 'https://d.com/?e=1', 'http://f.com', 'https://x.com']);
+});
+
+test('a due date is said in words: how long ago it was, today, tomorrow or the day', () => {
+  const words = { due_: ['vence {0}', 'due {0}'], dueOn: ['vence el {0}', 'due {0}'], dueWas: ['venció {0}', 'was due {0}'] };
+  const say = (due, i = 0) => logic.dueLook(due, '2026-12-28', { lang: ['es', 'en'][i], t: (key, x) => words[key][i].replace('{0}', x) });
+  assert.deepEqual(['2026-12-25', '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-31', '2027-01-14'].map((day) => say(day).text), ['venció hace 3 días', 'venció ayer', 'vence hoy', 'vence mañana', 'vence el 31 dic', 'vence el 14 ene 2027']);
+  assert.deepEqual(['2026-12-25', '2026-12-28', '2026-12-31', '2027-01-14'].map((day) => say(day, 1).text), ['was due 3 days ago', 'due today', 'due Dec 31', 'due Jan 14, 2027']);
+  assert.deepEqual(['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-31'].map((day) => say(day).tone), ['t5', 't3', 't3', '']);
+  assert.deepEqual(say('14 enero'), { text: '14 enero', tone: '' }, 'what an extension left there does not break the board');
+});
+
+test('cards are filtered by their date: overdue, this week, from Monday to Sunday, or with none', () => {
+  // 2026-12-30 is a Wednesday.
+  const cards = [['T-1', '2026-12-27'], ['T-2', '2026-12-28'], ['T-3', '2027-01-03'], ['T-4', '2027-01-04'], ['T-5', ''], ['T-6', '2026-12-28', 'done']].map(([id, due, column = 'todo']) => card({ id, due, column }));
+  const shown = (due) => cards.filter((x) => logic.cardMatches(x, { due }, { ...ctx, today: '2026-12-30' })).map((x) => x.id);
+  assert.deepEqual([shown('overdue'), shown('week'), shown('none'), shown('').length], [['T-1', 'T-2'], ['T-2', 'T-3', 'T-6'], ['T-5'], 6]);
+  assert.equal(logic.countFilters({ due: 'week' }), 1);
+  assert.match(logic.shortText(cards[0], { board: { columns: [], epics: [] }, t: (key) => ({ due: 'Fecha de entrega' })[key] ?? key }), /Fecha de entrega: 2026-12-27/);
+});
+
+test('ticking a box changes only that box', () => {
+  const text = '- [ ] uno [ ]\n  1. [X] dos  \n\n- [x]no\n';
+  const boxes = logic.textBlocks(text)[0].items;
+  assert.equal(logic.tickLine(text, boxes[0].line, true), '- [x] uno [ ]\n  1. [X] dos  \n\n- [x]no\n');
+  assert.equal(logic.tickLine(text, boxes[0].blocks[1].items[0].line, false), '- [ ] uno [ ]\n  1. [ ] dos  \n\n- [x]no\n');
+});
+
+test('a text made to stop the page does not stop it', () => {
+  const N = 99000;
+  const texts = ['**a '.repeat(N / 4), `https://${'.'.repeat(N)}a`, '[a]('.repeat(N / 4), '`a'.repeat(N / 2), `*${'a '.repeat(N / 2)}`, Array.from({ length: 440 }, (_, i) => `${' '.repeat(i)}- a`).join('\n')];
+  const started = Date.now();
+  for (const text of texts) logic.textBlocks(text);
+  assert.ok(Date.now() - started < 5000, `${Date.now() - started} ms`);
+  // However deep the lists go, the page only puts six one inside another; and over a size there is no format at all.
+  const depth = (blocks) => 1 + Math.max(0, ...blocks.filter((b) => b.items).flatMap((b) => b.items.map((x) => depth(x.blocks))));
+  assert.equal(depth(logic.textBlocks(texts.at(-1))), 7);
+  assert.equal(logic.textBlocks('- a\n'.repeat(30000))[0].kind, 'p');
+});
+
+test('opening and saving a card written with Windows line breaks does not change it', () => {
+  assert.deepEqual(logic.changedFields({ description: 'a\nb', title: 'x' }, { description: 'a\r\nb', title: 'x' }), {});
+  assert.deepEqual(logic.changedFields({ description: 'a\nc' }, { description: 'a\r\nb' }), { description: 'a\nc' });
 });
 
 test('full heights leave out the address bar of a phone', () => {

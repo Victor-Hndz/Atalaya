@@ -33,6 +33,9 @@ test('without dates it is the last day with changes before today; each card once
   assert.deepEqual([r.finished, r.moved, r.created], [1, 0, 1]);
   assert.deepEqual([r.cards[0].title, r.cards[0].by], ['Otro nombre', ['ana', 'luis']]);
   assert.deepEqual([r.cards[2].gone, r.cards[0].gone], [true, undefined], 'a deleted card cannot be opened');
+  assert.equal(r.cards[0].with, undefined);
+  const helped = run(board(), [entry(25, 'ana', 'T-1', 'todo', 'doing', { with: 'Codex' }), entry(25, 'ana', 'T-1', 'doing', 'done', { with: 'Codex' })]);
+  assert.deepEqual(helped.cards[0].with, ['Codex'], 'which AI moved it');
   assert.deepEqual(r.changed, ['T-2'], 'it went and came back');
   assert.deepEqual(r.blocked.map((c) => c.id), ['T-2']);
   assert.deepEqual(brief(run(board(), entries, { from: '2026-12-24', to: '2026-12-28' })).length, 5);
@@ -63,6 +66,13 @@ test('what comes from another computer is of whoever did it and of the day they 
   assert.doesNotThrow(() => run(board(), [late]));
 });
 
+test('it says what is due today or earlier and is not done, the oldest first', () => {
+  const b = board(card('T-1', 'todo', { due: '2026-12-28' }), card('T-2', 'doing', { due: '2026-12-20' }), card('T-3', 'todo', { due: '2026-12-29' }), card('T-4', 'done', { due: '2026-12-20' }),
+    card('T-5', 'todo', { due: '2026-12-20', archived: true }), card('T-6', 'todo', { due: '2026-12-20', epic: 'E-1' }), card('T-7', 'todo', { due: '' }));
+  b.epics.push({ id: 'E-1', archived: true });
+  assert.deepEqual(run(b, []).due, [{ id: 'T-2', title: 'Tarjeta T-2', due: '2026-12-20' }, { id: 'T-1', title: 'Tarjeta T-1', due: '2026-12-28' }]);
+});
+
 test('the name of a column that is gone comes from the history; the day is the one of this computer, not of UTC', () => {
   const gone = { id: 'c', at: at(26), by: 'ana', changes: [{ kind: 'columns', id: null, before: [...columns, { id: 'x', name: 'Probando' }], after: columns }] };
   assert.deepEqual(brief(run(board(), [gone, entry(25, 'ana', 'T-1', 'x', 'doing')], { from: '2026-12-25' })), ['T-1 Probando>En curso']);
@@ -71,17 +81,17 @@ test('the name of a column that is gone comes from the history; the day is the o
 });
 
 test('the page groups it by where each card ended, with what an extension adds, and copies it as text', () => {
-  const T = { recapNew: 'Nueva', recapDeleted: 'borrada', recapDeletedGroup: 'Borradas', recapSame: 'Sin cambiar', recapCounts: '{0}/{1}/{2}', recapChanged: 'Otras: {0}', recapBlocked: 'Bloqueadas' };
+  const T = { recapNew: 'Nueva', recapDeleted: 'borrada', recapDeletedGroup: 'Borradas', recapSame: 'Sin cambiar', recapCounts: '{0}/{1}/{2}', recapChanged: 'Otras: {0}', recapBlocked: 'Bloqueadas', recapDue: 'Vencen', dueWas: 'venció {0}', due_: 'vence {0}', withAi: 'con {0}' };
   const t = (key, ...args) => T[key].replace(/\{(\d)\}/g, (_, i) => args[i]);
-  const b = board(card('T-1', 'done'), card('T-3', 'todo'), card('T-7', 'doing', { blocked: 'el proveedor' }));
-  const r = run(b, [entry(25, 'ana', 'T-1', 'doing', 'done', { via: 'github' }), entry(25, 'luis', 'T-3', null, 'todo')]);
-  const ctx = { t, board: b, person: (id) => ({ name: id.toUpperCase() }), via: (name) => `«${name}»`, blocked: (x) => x, notes: { 'T-1': '2 h', 'T-7': '3 h' } };
+  const b = board(card('T-1', 'done'), card('T-3', 'todo'), card('T-7', 'doing', { blocked: 'el proveedor', due: '2026-12-25' }));
+  const r = run(b, [entry(25, 'ana', 'T-1', 'doing', 'done', { via: 'github' }), entry(25, 'luis', 'T-3', null, 'todo', { with: 'Codex' })]);
+  const ctx = { t, lang: 'es', board: b, person: (id) => ({ name: id.toUpperCase() }), via: (name) => `«${name}»`, blocked: (x) => x, notes: { 'T-1': '2 h', 'T-7': '3 h' } };
   assert.deepEqual(logic.recapGroups(r, ctx).map((g) => [g.title, g.items.map((x) => `${x.id} ${x.sub} ${x.note}`.trim())]), [
-    ['Hecho', ['T-1 En curso → Hecho · «github» 2 h']], ['Pendiente', ['T-3 Nueva → Pendiente · LUIS']], ['Sin cambiar', ['T-7  3 h']],
+    ['Hecho', ['T-1 En curso → Hecho · «github» 2 h']], ['Pendiente', ['T-3 Nueva → Pendiente · LUIS, con Codex']], ['Sin cambiar', ['T-7  3 h']],
   ]);
   assert.equal(logic.recapText(r, 'viernes', ctx, [['5 h', 'de reloj']]), [
-    'viernes · 1/0/1 · 5 h de reloj', '', 'Hecho:', '- T-1 Tarjeta T-1 · En curso → Hecho · «github» · 2 h', '', 'Pendiente:', '- T-3 Tarjeta T-3 · Nueva → Pendiente · LUIS',
-    '', 'Sin cambiar:', '- T-7 Tarjeta T-7 · 3 h', '', 'Bloqueadas:', '- T-7 Tarjeta T-7 · el proveedor',
+    'viernes · 1/0/1 · 5 h de reloj', '', 'Hecho:', '- T-1 Tarjeta T-1 · En curso → Hecho · «github» · 2 h', '', 'Pendiente:', '- T-3 Tarjeta T-3 · Nueva → Pendiente · LUIS, con Codex',
+    '', 'Sin cambiar:', '- T-7 Tarjeta T-7 · 3 h', '', 'Vencen:', '- T-7 Tarjeta T-7 · venció hace 3 días', '', 'Bloqueadas:', '- T-7 Tarjeta T-7 · el proveedor',
   ].join('\n'));
 });
 

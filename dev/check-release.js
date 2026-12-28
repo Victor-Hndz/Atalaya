@@ -11,7 +11,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { HEADER, readKey } = require('../app/key.js');
-const { createUpdater } = require('../app/update.js');
+const { createUpdater, fileOf } = require('../app/update.js');
 const { version, repository } = require('../package.json');
 
 const PORT = 6458;
@@ -36,6 +36,8 @@ async function checkRelease({ expected = version, request = withToken, tries = 1
     assert.equal(found.latest?.version, expected, `la última publicada es ${found.latest?.version ?? 'ninguna'}, no ${expected}`);
     assert.ok(found.canInstall, 'no está el fichero de este sistema');
     assert.ok(found.latest.notes.es && found.latest.notes.en, 'faltan las novedades en los dos idiomas');
+    const link = await request(`${repository.url}/releases/latest/download/${fileOf('')}`, { method: 'HEAD' });
+    assert.ok(link.ok, `el enlace de la web y del README no baja nada: ${link.status}`);
     await updater.install();
     execFileSync(node, [path.join(root, 'app', 'launch.js'), '--no-open', '--port', String(PORT), '--data', path.join(temp, 'datos')], { stdio: 'inherit' });
     const url = `http://127.0.0.1:${PORT}/api/app`;

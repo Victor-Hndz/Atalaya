@@ -35,7 +35,8 @@ services:
       ATALAYA_USER: ${USERNAME:-${USER:-atalaya}}
       # En qué idioma empieza / The language it starts in
       LANG: ${ATALAYA_LANG:-${LANG:-}}
-      # Tu zona horaria / Your time zone
+      # Tu zona horaria: en un fichero .env junto a este, por ejemplo TZ=America/Mexico_City
+      # Your time zone: in a file called .env next to this one, for example TZ=America/New_York
       TZ: ${TZ:-Europe/Madrid}
     volumes:
       - atalaya:/home/node

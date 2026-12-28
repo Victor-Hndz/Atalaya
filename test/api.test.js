@@ -257,6 +257,35 @@ test('columns are created with a role, renamed, reordered and their role is uniq
   assert.equal(columns.length, 4);
 });
 
+test('a column with a limit warns when a card takes it over, and never stops it: the whole column counts, paused ones too, archived ones do not', async () => {
+  const b = `/api/boards/${(await api('POST', '/api/boards', { title: 'Con límite', lang: 'es' })).body.board.id}`;
+  const doing = async () => (await api('GET', b)).body.board.columns.find((c) => c.role === 'doing');
+  const set = async (limit) => api('PATCH', `${b}/columns/doing`, { limit, version: (await doing()).version });
+  const add = async (fields = {}) => (await api('POST', `${b}/cards`, { title: 'x', column: 'doing', ...fields })).body;
+  const patch = async (id, fields) => (await api('PATCH', `${b}/cards/${id}`, { ...fields, version: (await api('GET', b)).body.board.cards.find((c) => c.id === id).version })).body;
+
+  assert.ok(!('limit' in await doing()), 'a board without limits is as it was');
+  for (const bad of [-1, 1.5, 'dos', {}]) assert.match((await set(bad)).body.error, /^limit must be a whole number ≥ 0$/, JSON.stringify(bad));
+  assert.equal((await set('2')).body.column.limit, 2);
+  assert.equal((await api('POST', `${b}/columns`, { name: 'Otra', limit: 5 })).body.column.limit, 5);
+
+  await add();
+  const paused = await add({ paused: 'luego' });
+  assert.deepEqual(paused.warnings, [], 'full, not over');
+  assert.deepEqual((await add()).warnings, ['column "En curso" has 3 cards, over its limit of 2']);
+  await add({ column: 'todo' });
+  assert.deepEqual((await patch('T-4', { column: 'doing' })).warnings, ['column "En curso" has 4 cards, over its limit of 2']);
+  assert.deepEqual((await patch('T-4', { title: 'y' })).warnings, [], 'only when it arrives');
+  for (const id of ['T-1', 'T-2', 'T-3']) await patch(id, { archived: true });
+  assert.deepEqual((await add()).warnings, []);
+
+  for (const none of ['', 0, null]) {
+    await set(1);
+    assert.ok(!('limit' in (await set(none)).body.column), JSON.stringify(none));
+  }
+  assert.deepEqual((await add()).warnings, []);
+});
+
 test('a column or the catalogs changed by someone else are not overwritten: 409 with the current one', async () => {
   const { id, version } = (await api('POST', `/api/boards/${boardId}/columns`, { name: 'Vigilada' })).body.column;
   const url = `/api/boards/${boardId}/columns/${id}`;
@@ -276,6 +305,21 @@ test('a column or the catalogs changed by someone else are not overwritten: 409 
   assert.deepEqual(refused.body.catalogs, changed);
   const back = await api('PUT', `/api/boards/${boardId}/catalogs`, { validations: catalogs.validations, version: changed.version });
   assert.equal(back.body.catalogs.version, catalogs.version);
+});
+
+test('the settings of a board changed by someone else are not overwritten: 409 with the current ones', async () => {
+  const url = `/api/boards/${(await api('POST', '/api/boards', { title: 'Ajustes' })).body.board.id}`;
+  const read = async () => (await api('GET', url)).body.board;
+  const { version } = await read();
+  await api('POST', `${url}/cards`, { title: 'x' });
+  assert.equal((await read()).version, version, 'it is only of its settings');
+  const first = (await api('PATCH', url, { title: 'Otro', version })).body.board;
+  const { status, body } = await api('PATCH', url, { title: 'Mío', archiveAfterH: 5, version });
+  assert.equal(status, 409);
+  assert.deepEqual(body.board, { title: 'Otro', mode: 'private', archiveAfterH: 24, version: first.version });
+  assert.equal((await api('PATCH', url, { archiveAfterH: 5, version: first.version })).status, 200);
+  assert.equal((await api('PATCH', url, { mode: 'shared' })).status, 200, 'without a version, as before');
+  assert.deepEqual((({ title, mode, archiveAfterH }) => [title, mode, archiveAfterH])(await read()), ['Otro', 'shared', 5]);
 });
 
 test('undo of a given change undoes that one, not the last, and only once', async () => {
@@ -400,6 +444,22 @@ test('a card can be blocked with a reason, and moving it to doing or further war
   await api('PATCH', `/api/boards/${boardId}/cards/${base.id}`, { column: 'done' });
   const after = await api('PATCH', `/api/boards/${boardId}/cards/${top.card.id}`, { column: 'done', version: edited.body.card.version });
   assert.deepEqual(after.body.warnings, []);
+});
+
+test('a due date is a day that exists, with no hour, and can be taken away', async () => {
+  const url = (id) => `/api/boards/${boardId}/cards/${id}`;
+  const plain = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'Sin fecha' })).body.card;
+  assert.equal(plain.due, '');
+  const made = (await api('POST', `/api/boards/${boardId}/cards`, { title: 'Con fecha', due: ' 2028-02-29 ' })).body.card;
+  assert.equal(made.due, '2028-02-29');
+  for (const due of ['mañana', '2027-02-29', '2027-1-4', '14/01/2027', '2027-01-14T10:00', 20270114, true, { day: 14 }]) {
+    const { status, body } = await api('PATCH', url(made.id), { due, version: made.version });
+    assert.equal(status, 400, JSON.stringify(due));
+    assert.match(body.error, /^invalid date \(.+\), use YYYY-MM-DD$/);
+  }
+  const none = (await api('PATCH', url(made.id), { due: null, version: made.version })).body.card;
+  assert.deepEqual([none.due, none.version], ['', made.version + 1]);
+  for (const id of [plain.id, made.id]) await api('DELETE', url(id));
 });
 
 test('a card is paused with a reason in its column, can also be blocked, and the pause goes away on reaching done', async () => {
@@ -566,6 +626,29 @@ test('the last change can be undone after Atalaya is closed and opened, on a boa
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('a change made with an AI says which one, apart from who it was for; the page and what is written on its own say nothing', async () => {
+  const url = `/api/boards/${boardId}`;
+  const as = async (client, method, path, body = {}) => {
+    const res = await fetch(`${base}${url}${path}`, { method, headers: { 'content-type': 'application/json', ...(client !== undefined && { 'x-atalaya-client': client }) }, body: JSON.stringify(body) });
+    return (await res.json());
+  };
+  const last = async () => (await api('GET', `${url}/history?limit=1`)).body.entries[0];
+  const next = async () => (await api('GET', url)).body.undo;
+  const { card: made } = await as('Claude%20Code', 'POST', '/cards', { title: 'De la IA' });
+  assert.deepEqual([(await last()).by, (await last()).with, (await next()).with], ['ana', 'Claude Code', 'Claude Code']);
+  const { card: again } = await as(undefined, 'PATCH', `/cards/${made.id}`, { title: 'Mía', version: made.version });
+  assert.deepEqual(['with' in await last(), 'with' in await next()], [false, false]);
+  // El nombre lo pone un programa: ni saltos, ni sin fin, ni mal escrito.
+  const long = `Una IA ${'x'.repeat(32)}🙂`;
+  await as(encodeURIComponent(`  Una\n\u0000IA ${'x'.repeat(32)}🙂${'x'.repeat(99)}`), 'PATCH', `/cards/${made.id}`, { title: 'Otra', version: again.version });
+  assert.equal((await last()).with, long);
+  await as('%', 'DELETE', `/cards/${made.id}`);
+  assert.equal('with' in await last(), false);
+  await as('Claude%20Code', 'POST', '/undo');
+  assert.deepEqual([(await last()).with, (await next()).with], ['Claude Code', long], 'an undo is also signed');
+  await api('POST', `${url}/cards`, { title: 'la última, de la página' });
 });
 
 test('redo does again what was undone, one at a time, until there is another own change', async () => {

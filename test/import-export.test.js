@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createServer } = require('../core/server.js');
-const { mergeImport, newBoard, parseImport } = require('../core/rules.js');
+const { mergeImport, newBoard, parseImport, toMarkdown } = require('../core/rules.js');
 
 let dataDir;
 let server;
@@ -39,13 +39,13 @@ before(async () => {
   base = `http://127.0.0.1:${server.address().port}`;
   boardId = (await api('POST', '/api/boards', { title: 'Ida y vuelta', mode: 'shared', lang: 'es' })).body.board.id;
   const b = `/api/boards/${boardId}`;
-  await api('POST', `${b}/columns`, { name: 'En revisión', role: 'review', color: '#d98a1c', index: 2 });
+  await api('POST', `${b}/columns`, { name: 'En revisión', role: 'review', color: '#d98a1c', index: 2, limit: 3 });
   await api('PUT', `${b}/catalogs`, { types: ['feature', 'bug'], sizes: [{ id: 'S', hours: 2 }, { id: 'XL', hours: 40 }], validations: ['Tests', 'Docs'] });
   const e1 = (await api('POST', `${b}/epics`, { title: 'Alta', color: '#7c3aed', description: 'Primera línea\n\n- no es un campo: de verdad\n### tampoco un título', groups: [{ code: 'API', title: 'Servidor, rutas' }, { code: 'WEB', title: 'Página' }] })).body.epic.id;
   const e2 = (await api('POST', `${b}/epics`, { title: 'Aparcada' })).body.epic.id;
   const t1 = (await api('POST', `${b}/cards`, { title: 'Formulario', epic: e1, group: 'API', type: 'feature', size: 'XL', priority: 'high', tags: ['web', 'móvil'], owners: ['luis', 'ana'],
     description: 'Hacer el formulario.\n\n- priority: low\n  con sangría\n\nFin.' })).body.card.id;
-  const t2 = (await api('POST', `${b}/cards`, { title: 'Validar', parent: t1, dependsOn: [t1], estimateH: 1.5, column: 'doing', paused: 'después de la beta: en enero' })).body.card.id;
+  const t2 = (await api('POST', `${b}/cards`, { title: 'Validar', parent: t1, dependsOn: [t1], estimateH: 1.5, column: 'doing', due: '2027-01-14', paused: 'después de la beta: en enero' })).body.card.id;
   await api('PATCH', `${b}/cards/${t2}`, { validations: [{ name: 'Tests', ok: true }, { name: 'Docs', ok: false }] });
   const t3 = (await api('POST', `${b}/cards`, { title: 'Primera en Pendiente', column: 'todo', epic: e2 })).body.card.id;
   // Un orden fraccionario: la ida y vuelta conserva la secuencia, no el número.
@@ -62,8 +62,8 @@ after(() => {
 test('JSON export is the exact board', async () => {
   const { content: text, filename } = await exportOf('format=json');
   assert.match(filename, /\.json$/);
-  // La versión de las columnas y los catálogos no se guarda: la calcula quien lee el tablero.
-  const { columns, catalogs: { version, ...catalogs }, ...rest } = await getBoard();
+  // La versión de los ajustes, las columnas y los catálogos no se guarda: la calcula quien lee el tablero.
+  const { version: _, columns, catalogs: { version, ...catalogs }, ...rest } = await getBoard();
   assert.deepEqual(JSON.parse(text), { ...rest, catalogs, columns: columns.map(({ version: _, ...c }) => c) });
 });
 
@@ -75,10 +75,11 @@ test('Markdown export is readable: front matter, catalogs, epics and columns wit
   assert.match(md, /\n- types: feature, bug\n/);
   assert.match(md, /\n### E-1 Alta\n- color: #7c3aed\n/);
   assert.match(md, /\n- group: API Servidor, rutas\n/);
-  assert.match(md, /\n### En revisión\n- id: [^\n]+\n- role: review\n/);
+  assert.match(md, /\n### En revisión\n- id: [^\n]+\n- role: review\n- color: #d98a1c\n- limit: 3\n/);
   assert.match(md, /\n- \[ \] T-1 Formulario\n  - priority: high\n/);
   assert.match(md, /\n  - owners: luis, ana\n/);
   assert.match(md, /\n- \[x\] T-4 Hecha\n/);
+  assert.match(md, /\n  - due: 2027-01-14\n/);
   assert.match(md, /\n  - validations: \[x\] Tests, \[ \] Docs\n/);
 });
 
@@ -238,11 +239,128 @@ test('a file made on purpose to keep Atalaya busy is answered at once: subtasks 
   const cards = (n, line) => `## Columns\n\n### A\n- id: a\n\n${Array.from({ length: n }, (_, i) => `- [ ] T-${i + 1} x${line(i + 1)}`).join('\n')}\n`;
   const parents = ['T-2', 'T-3', 'T-2', ''];
   assert.deepEqual(plan(cards(4, (n) => `\n  - parent: ${parents[n - 1]}`)).ignored, ['T-1', 'T-2', 'T-3']);
-  assert.deepEqual(plan(cards(150, (n) => (n > 1 ? `\n  - parent: T-${n - 1}` : ''))).ignored.length, 49, 'one hundred levels are enough for anyone');
+  assert.deepEqual(plan(cards(150, (n) => (n > 1 ? `\n  - parent: T-${n - 1}` : ''))).ignored, ['T-102', 'T-103'], 'one hundred levels are enough for anyone: the next one starts again');
   assert.equal(plan(cards(5000, () => '')).ignored.length, 0);
-  assert.equal(plan(cards(5000, (n) => `\n  - dependsOn: T-${n + 1}`)).ignored.length, 5000, 'the last one depends on nothing, and it falls one by one');
+  assert.deepEqual(plan(cards(5000, (n) => `\n  - dependsOn: T-${n + 1}`)).ignored, ['T-5000'], 'the last one depends on one that is not there, and only loses that link');
   const { people } = plan(`## People\n- a: Ana${' '.repeat(200000)}B #AABBCC\n- b: Luis Gil#112233\n- c: #445566\n- d: Eva\n`).next;
   assert.deepEqual([people.a.color, people.b, people.c, people.d.name], ['#AABBCC', { name: 'Luis Gil', color: '#112233' }, { name: 'c', color: '#445566' }, 'Eva']);
+});
+
+test('names with commas, spaces or a backslash, and a card without checks, come back from Markdown as they were', () => {
+  const board = newBoard('x', 'es');
+  Object.assign(board.catalogs, { types: ['Diseño, web', 'c\\'], sizes: [{ id: 'Muy grande', hours: 40 }], validations: ['Visto, y probado'] });
+  board.epics.push({ id: 'E-1', title: 'e', color: '', description: '', groups: [{ code: 'Fase 1', title: 'Dos  espacios' }], completed: false, archived: false, version: 1 });
+  const card = { description: '', order: 1, epic: 'E-1', group: 'Fase 1', parent: '', priority: 'medium', dependsOn: [], size: 'Muy grande', estimateH: 0, blocked: '', paused: '', creator: 'ana', owners: [], archived: false, doneAt: '', version: 1, createdAt: '', updatedAt: '', updatedBy: '', column: 'todo' };
+  board.cards.push({ ...card, id: 'T-1', title: 'Con\n- [ ] T-9 un salto', type: 'Diseño, web', tags: ['a, b', 'c'], validations: [{ name: 'Visto, y probado', ok: true }] }, { ...card, id: 'T-2', title: 'Sin nada', type: 'c\\', tags: [], validations: [] });
+  const { next, plan } = mergeImport(newBoard('y', 'es'), parseImport(toMarkdown(board)), 'ana');
+  assert.deepEqual(plan.ignore.filter((x) => x.reason !== 'unchanged'), []);
+  assert.deepEqual(next.cards.map((c) => [c.title, c.type, c.size, c.group, c.tags, c.validations]), [['Con - [ ] T-9 un salto', 'Diseño, web', 'Muy grande', 'Fase 1', ['a, b', 'c'], [{ name: 'Visto, y probado', ok: true }]], ['Sin nada', 'c\\', 'Muy grande', 'Fase 1', [], []]]);
+  assert.deepEqual(next.epics[0].groups, board.epics[0].groups);
+  // Y los de antes, escritos sin barras, se leen igual.
+  assert.deepEqual(parseImport('## Catalogs\n- types: a, b\n- sizes: S 2, M\n').catalogs, { types: ['a', 'b'], validations: undefined, sizes: [{ id: 'S', hours: 2 }, { id: 'M', hours: 0 }] });
+});
+
+test('what comes from another board comes in as new: nothing that was here changes, in Markdown and in JSON, and the plan says it', async () => {
+  const { id } = (await api('POST', '/api/boards', { title: 'Con sus tarjetas', lang: 'es' })).body.board;
+  const b = `/api/boards/${id}`;
+  // Otros nombres para los mismos roles, y otras horas para la misma talla.
+  await api('PATCH', `${b}/columns/doing`, { name: 'Haciendo' });
+  await api('POST', `${b}/columns`, { name: 'Por mirar', role: 'review' });
+  await api('PUT', `${b}/catalogs`, { types: ['viaje'], sizes: [{ id: 'XL', hours: 3 }], validations: [] });
+  await api('POST', `${b}/epics`, { title: 'Alta', groups: [{ code: 'API', title: 'Otra cosa' }] });
+  await api('POST', `${b}/cards`, { title: 'Comprar billetes', description: 'Los de enero', epic: 'E-1', group: 'API', type: 'viaje', size: 'XL' });
+  await api('POST', `${b}/cards`, { title: 'Hacer la maleta', dependsOn: ['T-1'], column: 'doing' });
+  const before = await getBoard(id);
+  const bring = async (query, more = {}) => (await api('POST', `${b}/import`, { content: (await exportOf(query)).content, ...more })).body;
+  const kinds = (list) => list.map((x) => [x.id ?? x.kind, x.title, x.from]);
+
+  const { plan, match } = await bring('format=md&epic=E-1');
+  assert.equal(match, false);
+  assert.deepEqual(kinds(plan.create), [['E-2', 'Alta', 'E-1'], ['T-3', 'Formulario', 'T-1'], ['T-4', 'Validar', 'T-2']]);
+  assert.deepEqual(kinds(plan.change), [['catalogs', '', undefined]], 'only what was missing in them');
+  assert.deepEqual(await getBoard(id), before);
+
+  for (const [query, first, epic] of [['format=md&epic=E-1', 3, 'E-2'], ['format=json', 5, 'E-3']]) {
+    const now = await getBoard(id);
+    assert.ok((await bring(query, { apply: true })).entry);
+    const after = await getBoard(id);
+    assert.deepEqual(after.cards.slice(0, now.cards.length), now.cards, query);
+    assert.deepEqual(after.epics.slice(0, now.epics.length), now.epics, query);
+    assert.deepEqual(after.columns, now.columns, query);
+    assert.deepEqual(after.catalogs.sizes.find((s) => s.id === 'XL'), { id: 'XL', hours: 3 });
+    const [form, valid] = [first, first + 1].map((n) => after.cards.find((c) => c.id === `T-${n}`));
+    assert.deepEqual([form.title, form.epic, form.group, form.type], ['Formulario', epic, 'API', 'feature']);
+    assert.deepEqual([valid.title, valid.parent, valid.dependsOn, valid.column], ['Validar', form.id, [form.id], 'doing']);
+    assert.ok(valid.order > now.cards.find((c) => c.id === 'T-2').order, 'after the ones here');
+  }
+  const order = (board, title) => board.cards.filter((c) => c.column === 'todo').sort((x, y) => x.order - y.order).map((c) => c.title).filter((x) => x !== title);
+  assert.deepEqual(order(await getBoard(id)).slice(-2), order(await getBoard()), 'the exact copy keeps the order between them');
+
+  // Lo que apunta a algo que no está en el fichero se queda sin ese enlace, y se dice: aquí ese número es de otra tarjeta.
+  const alone = (await bring('format=md&card=T-2')).plan;
+  assert.deepEqual(alone.ignore.filter((x) => x.kind === 'card').map((x) => [x.title, x.reason]), [['Validar', 'links to what is not in the file: T-1']]);
+  assert.equal(alone.create.at(-1).title, 'Validar');
+
+  // Es una copia de este, trabajada aparte: se pide, y el plan enseña el título de antes.
+  const same = await bring('format=md&epic=E-1', { match: true });
+  assert.equal(same.match, true);
+  assert.deepEqual(same.plan.create, []);
+  assert.deepEqual(same.plan.change.filter((x) => x.kind === 'card').map((x) => [x.id, x.was, x.title]), [['T-1', 'Comprar billetes', 'Formulario'], ['T-2', 'Hacer la maleta', 'Validar']]);
+  assert.ok(same.plan.change.find((x) => x.id === 'T-1').fields.includes('description'));
+  assert.equal((await api('POST', `${b}/import`, { content: '# x', match: 'no' })).status, 400);
+});
+
+test('a card linked to one that is not there comes in without that link, and the plan says it: in a new board and in its own', async () => {
+  const { id } = (await api('POST', '/api/boards', { title: 'Con enlaces de fuera', lang: 'es' })).body.board;
+  const add = async (fields) => (await api('POST', `/api/boards/${id}/cards`, fields)).body.card;
+  await api('POST', `/api/boards/${id}/epics`, { title: 'Alta' });
+  await add({ title: 'Fuera' });
+  await add({ title: 'Sola', epic: 'E-1' });
+  await add({ title: 'Depende', epic: 'E-1', dependsOn: ['T-1', 'T-2'] });
+  const sub = await add({ title: 'Subtarea', parent: 'T-1' });
+  await api('PATCH', `/api/boards/${id}/cards/${sub.id}`, { epic: 'E-1' });
+  const { content } = (await api('GET', `/api/boards/${id}/export?format=md&epic=E-1`)).body;
+  const links = (board) => board.cards.map((c) => [c.title, c.dependsOn, c.parent]);
+  const without = [['Sola', [], ''], ['Depende', ['T-2'], ''], ['Subtarea', [], '']];
+  const said = (plan) => plan.ignore.filter((x) => x.kind === 'card').map((x) => [x.title, x.reason]);
+  const reasons = [['Depende', 'without its links to cards that are not here: T-1'], ['Subtarea', 'without its links to cards that are not here: T-1']];
+
+  const made = (await api('POST', '/api/boards', { title: 'Nuevo', content, apply: true })).body;
+  assert.deepEqual([links(await getBoard(made.board.id)), said(made.plan)], [without, reasons]);
+
+  for (const card of ['T-4', 'T-3', 'T-2', 'T-1']) assert.equal((await api('DELETE', `/api/boards/${id}/cards/${card}`)).status, 200);
+  const { plan } = (await api('POST', `/api/boards/${id}/import`, { content, apply: true })).body;
+  assert.deepEqual([links(await getBoard(id)), said(plan)], [without, reasons]);
+
+  // Una que no entra por otra cosa no se lleva detrás a las que dependían de ella.
+  const typed = content.replace(/^- \[ \] T-2 Sola$/m, (line) => `${line}\n  - type: nada`);
+  assert.notEqual(typed, content);
+  const last = (await api('POST', '/api/boards', { title: 'Otro', content: typed })).body.plan;
+  assert.deepEqual(said(last), [['Sola', 'type not in the catalog: nada'], ['Depende', 'without its links to cards that are not here: T-1, T-2'], ['Subtarea', reasons[1][1]]]);
+});
+
+test('importing its own Markdown does not move the loose cards that are between those of an epic', async () => {
+  const { board } = (await api('POST', '/api/boards', { title: 'Mezcladas' })).body;
+  await api('POST', `/api/boards/${board.id}/epics`, { title: 'E' });
+  for (const epic of ['E-1', '', 'E-1', '', 'E-1']) await api('POST', `/api/boards/${board.id}/cards`, { title: 'x', epic });
+  const { content: text } = await exportOf('format=md', board.id);
+  const { plan } = (await api('POST', `/api/boards/${board.id}/import`, { content: text })).body;
+  assert.deepEqual([plan.create, plan.change], [[], []]);
+});
+
+test('an exact copy from before a column had a limit takes it away; in Markdown, what is not written stays', async () => {
+  const { id } = (await api('POST', '/api/boards', { title: 'Con límite' })).body.board;
+  const b = `/api/boards/${id}`;
+  const [json, md] = [(await exportOf('format=json', id)).content, (await exportOf('format=md', id)).content];
+  await api('PATCH', `${b}/columns/doing`, { limit: 3 });
+  const after = async (content) => {
+    assert.equal((await api('POST', `${b}/import`, { content, apply: true })).status, 200);
+    return (await getBoard(id)).columns.find((c) => c.id === 'doing').limit;
+  };
+  assert.equal(await after(md), 3);
+  assert.equal(await after(json), undefined);
+  assert.equal(await after(md.replace('- role: doing\n', '- role: doing\n- limit: 4\n')), 4);
+  assert.equal(await after(md.replace('- role: doing\n', '- role: doing\n- limit:\n')), undefined);
 });
 
 test('a new board needs columns and a broken file is refused', async () => {

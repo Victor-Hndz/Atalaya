@@ -96,13 +96,17 @@ function today(workday, now) {
   return { date, working: false, reason: holiday ? 'holiday' : vacation ? 'vacation' : 'none', note: holiday?.reason ?? '' };
 }
 
+const isObject = (value) => typeof value === 'object' && value !== null;
+
 // Valida una jornada parcial y la combina con la actual; vacaciones, festivos y especiales van como listas enteras. Las horas
 // de un día salen de entrada, salida y pausa; si llegan horas sin pausa, la pausa es lo que sobra de la ventana.
 function normalizeWorkday(input, current, error = (m) => Object.assign(new Error(m), { status: 400 })) {
   const workday = structuredClone(current);
   // Se miran para cada día de cada tarjeta.
-  const long = ['vacations', 'holidays', 'special'].find((list) => input[list]?.length > MAX_LIST);
-  if (long) throw error(`${long}: at most ${MAX_LIST}`);
+  for (const list of ['vacations', 'holidays', 'special']) {
+    if (input[list]?.length > MAX_LIST) throw error(`${list}: at most ${MAX_LIST}`);
+    if (Array.isArray(input[list]) && !input[list].every(isObject)) throw error(`${list}: each one has to be an object`);
+  }
   const clock = (value, field) => {
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(value))) throw error(`${field}: invalid time (${value}), use HH:MM`);
     return String(value);
@@ -112,7 +116,7 @@ function normalizeWorkday(input, current, error = (m) => Object.assign(new Error
     return String(value);
   };
   for (const [name, day] of Object.entries(input.days ?? {})) {
-    if (!DAYS.includes(name)) throw error(`invalid day: ${name} (${DAYS.join(', ')})`);
+    if (!DAYS.includes(name) || !isObject(day)) throw error(`invalid day: ${name} (${DAYS.join(', ')})`);
     const previous = workday.days[name] ?? NO_DAY;
     const start = day.start ?? previous.start;
     const end = day.end ?? previous.end;
@@ -249,6 +253,12 @@ const WORKDAY_SCHEMA = {
   },
 };
 
+// Apunta cómo está la tarjeta desde ahora.
+/** @param {import('../atalaya').Card} card @param {import('../atalaya').ServerContext} ctx @param {boolean} [paused] */
+function addStep(card, ctx, paused = Boolean(card.paused)) {
+  card.steps = [...(card.steps ?? []), { column: card.column, at: ctx.now().toISOString(), ...(paused ? { paused: true } : {}), ...(ctx.via ? { via: ctx.via } : {}) }];
+}
+
 /** @type {import('../atalaya').ExtensionServer} */
 module.exports = {
   onChange(changes, ctx) {
@@ -259,7 +269,27 @@ module.exports = {
       const moved = change.before?.column !== card.column && last?.column !== card.column;
       // Sin ningún paso no hay reloj que parar.
       if (!moved && (!last || Boolean(last.paused) === Boolean(card.paused))) continue;
-      card.steps = [...(card.steps ?? []), { column: card.column, at: ctx.now().toISOString(), ...(card.paused ? { paused: true } : {}), ...(ctx.via ? { via: ctx.via } : {}) }];
+      addStep(card, ctx);
+    }
+    // Recién encendida: el reloj de las que ya están en curso empieza ahora, y las que cambiaron mientras estaba apagada se ponen al día.
+    const switched = changes.find((c) => c.kind === 'extensions');
+    if (!switched || Object.hasOwn(switched.before ?? {}, ctx.name)) return;
+    const doing = doingOf(ctx.board);
+    for (const card of ctx.board.cards) {
+      const last = card.steps?.at(-1);
+      if (last ? last.column === card.column && Boolean(last.paused) === Boolean(card.paused) : !doing.has(card.column)) continue;
+      ctx.touch('card', card.id);
+      addStep(card, ctx);
+    }
+  },
+  // Al apagarla se paran los relojes: el rato que esté apagada no cuenta.
+  onTurnOff(ctx) {
+    const doing = doingOf(ctx.board);
+    for (const card of ctx.board.cards) {
+      const last = card.steps?.at(-1);
+      if (!last || last.paused || !doing.has(last.column)) continue;
+      ctx.touch('card', card.id);
+      addStep(card, ctx, true);
     }
   },
   // spentH en la entrada corrige el total: se guarda el ajuste que, sumado al reloj de ahora, da esas horas.

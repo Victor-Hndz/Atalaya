@@ -29,6 +29,26 @@
     return `#${part(0)}${part(8)}${part(4)}`;
   }
 
+  // Días sueltos (AAAA-MM-DD), a mediodía: un cambio de hora no salta de día.
+  const dayOf = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+  const noon = (day) => new Date(`${day}T12:00:00`);
+  const daysFrom = (day, n) => { const d = noon(day); d.setDate(d.getDate() + n); return dayOf(d); };
+  const mondayOf = (day) => daysFrom(day, -((noon(day).getDay() + 6) % 7));
+
+  // Lo que se dice de una fecha de entrega: en palabras si ya pasó o es hoy o mañana, y si no el día. tone: el de su etiqueta.
+  const formats = {};
+  function dueLook(due, today, { t, lang }) {
+    /** @type {Intl.DateTimeFormatOptions} */
+    const day = { day: 'numeric', month: 'short' };
+    formats[lang] ??= { near: new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }), day: new Intl.DateTimeFormat(lang, day), year: new Intl.DateTimeFormat(lang, { ...day, year: 'numeric' }) };
+    const days = Math.round((Date.parse(due) - Date.parse(today)) / 864e5);
+    // La que dejó de otra forma una extensión con un campo del mismo nombre: tal cual, sin que se caiga el tablero.
+    if (Number.isNaN(days)) return { text: String(due), tone: '' };
+    if (days < 0) return { text: t('dueWas', formats[lang].near.format(days, 'day')), tone: 't5' };
+    if (days < 2) return { text: t('due_', formats[lang].near.format(days, 'day')), tone: 't3' };
+    return { text: t('dueOn', formats[lang][due.slice(0, 4) === today.slice(0, 4) ? 'day' : 'year'].format(noon(due))), tone: '' };
+  }
+
   // Todo el texto de la tarjeta, también el de los campos de las extensiones, para la búsqueda.
   function searchable(card) {
     return Object.values(card).flatMap((v) => (typeof v === 'string' ? [v] : Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [])).join(' ').toLowerCase();
@@ -67,8 +87,17 @@
     return [...epics, ...cards].filter((x) => !needle || `${x.item.id} ${x.item.title}`.toLowerCase().includes(needle));
   }
 
-  // filters: {text, type, priority, tag, owner ('-' = sin propietario), blocked, paused ('no' = sin las pausadas, 'only' = solo ellas), hideDone, ext: {id: value}}.
-  // ctx: {isDone(card), extFilters: [{id, match(card, value)}]}.
+  // due: 'overdue' = vencidas y sin hacer, 'week' = las de esta semana, de lunes a domingo, 'none' = sin fecha.
+  function dueMatches(card, due, { today, isDone }) {
+    if (due === 'none') return !card.due;
+    if (due === 'overdue') return Boolean(card.due) && card.due < today && !isDone(card);
+    const monday = mondayOf(today);
+    return card.due >= monday && card.due <= daysFrom(monday, 6);
+  }
+
+  // filters: {text, type, priority, tag, owner ('-' = sin propietario), blocked, paused ('no' = sin las pausadas, 'only' = solo ellas),
+  // due, hideDone, ext: {id: value}}.
+  // ctx: {isDone(card), today, extFilters: [{id, match(card, value)}]}.
   function cardMatches(card, filters, ctx) {
     const f = filters ?? {};
     const text = String(f.text ?? '').trim().toLowerCase();
@@ -79,6 +108,7 @@
       && (!f.owner || (f.owner === '-' ? !card.owners.length : card.owners.includes(f.owner)))
       && (!f.blocked || Boolean(card.blocked))
       && (!f.paused || Boolean(card.paused) === (f.paused === 'only'))
+      && (!f.due || dueMatches(card, f.due, ctx))
       && (!f.hideDone || !ctx.isDone(card))
       && (ctx.extFilters ?? []).every((x) => !f.ext?.[x.id] || x.match(card, f.ext[x.id]));
   }
@@ -89,10 +119,23 @@
     return [...Object.values(own), ...Object.values(ext)].some(Boolean);
   }
 
+  // Los filtros de un tablero, sin los de una extensión que ya no los ofrece: no filtran, así que tampoco cuentan.
+  function shownFilters(filters, extFilters) {
+    const { ext = {}, ...own } = filters ?? {};
+    return { ...own, ext: Object.fromEntries(Object.entries(ext).filter(([id]) => extFilters.some((x) => x.id === id))) };
+  }
+
   // Cuántos hay puestos de los que se pliegan en una pantalla estrecha: el texto y los del menú Vista tienen su propio sitio.
   function countFilters(filters) {
-    const { type, priority, tag, owner, blocked, paused, ext = {} } = filters ?? {};
-    return [type, priority, tag, owner, blocked, paused, ...Object.values(ext)].filter(Boolean).length;
+    const { type, priority, tag, owner, blocked, paused, due, ext = {} } = filters ?? {};
+    return [type, priority, tag, owner, blocked, paused, due, ...Object.values(ext)].filter(Boolean).length;
+  }
+
+  // Las tarjetas de una columna con límite: todas, aunque un filtro esconda algunas, menos las archivadas. over: cuántas sobran.
+  function columnLoad(board, { id, limit }) {
+    const archived = new Set(board.epics.filter((e) => e.archived).map((e) => e.id));
+    const count = board.cards.filter((c) => c.column === id && !c.archived && !archived.has(c.epic)).length;
+    return { count, over: Math.max(0, count - limit) };
   }
 
   // Columnas que se pintan y su ancho: llenan el ancho con un mínimo de 232 px; las vacías quedan en una tira de 46 px, salvo que
@@ -149,6 +192,7 @@
     const parts = [
       board.columns.find((c) => c.id === card.column)?.name, card.type, `${t('priority').toLowerCase()} ${t(card.priority).toLowerCase()}`, card.size,
       card.estimateH ? `${card.estimateH} h` : '',
+      card.due ? `${t('due')}: ${card.due}` : '',
       epic ? `${t('epic')} «${epic.title}»${group ? ` › ${group.code} ${group.title}` : ''}` : '',
       ...(ctx.badges?.(card) ?? []),
       card.blocked ? `${t('blocked_').toUpperCase()}: ${ctx.blocked?.(card.blocked) ?? card.blocked}` : '',
@@ -181,7 +225,10 @@
     return new Set(cards.filter((c) => previous.has(c.id) && doneColumns.has(c.column) && !doneColumns.has(previous.get(c.id))).map((c) => c.id));
   }
 
-  const differs = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
+  // Un salto de línea de Windows es el mismo salto: el campo de la descripción los devuelve todos iguales, y abrir y guardar no la cambia.
+  // Lo que no está y lo que se quita (null) también son lo mismo.
+  const written = (/** @type {unknown} */ value) => JSON.stringify(value ?? null, (_, x) => (typeof x === 'string' ? x.replaceAll('\r\n', '\n') : x));
+  const differs = (a, b) => written(a) !== written(b);
 
   // Lo que cambia un formulario respecto a la tarjeta o épica que se abrió: solo eso se envía.
   function changedFields(values, original) {
@@ -210,7 +257,7 @@
     if (value === '' || value === null || value === undefined || (Array.isArray(value) && !value.length)) return t('none');
     if (field === 'column') return board.columns.find((c) => c.id === value)?.name ?? value;
     if (field === 'epic') return board.epics.find((e) => e.id === value)?.title ?? value;
-    if (field === 'priority') return t(value);
+    if (field === 'priority' || field === 'mode') return t(value);
     if (field === 'blocked' && blocked) return blocked(value);
     if (field === 'owners' || field === 'creator') return [].concat(value).map((p) => person(p).name).join(', ');
     if (field === 'validations') return `✓ ${value.filter((v) => v.ok).length}/${value.length}`;
@@ -234,7 +281,7 @@
       if (!parts.length) return JSON.stringify(before.order) !== JSON.stringify(after.order) ? t('hReordered', id) : '';
       return `${id} · ${parts.join(' · ')}`;
     }
-    if (kind === 'columns') return `${t('columns')}: ${(before ?? []).map((c) => c.name).join(', ')} → ${(after ?? []).map((c) => c.name).join(', ')}`;
+    if (kind === 'columns') return `${t('columns')}: ${[before, after].map((list) => (list ?? []).map((c) => (c.limit ? `${c.name} (${c.limit})` : c.name)).join(', ')).join(' → ')}`;
     if (kind === 'board') return `${t('board_')}: ${Object.keys({ ...before, ...after }).filter((k) => before?.[k] !== after?.[k]).map((k) => `${ctx.label(k)}: ${show(k, before?.[k])} → ${show(k, after?.[k])}`).join(' · ')}`;
     if (kind.startsWith('ext:')) return t('hExt', kind.slice(4));
     return t('hChanged', t(`${kind}_`));
@@ -258,7 +305,7 @@
     };
     for (const c of recap.cards) {
       const path = `${c.created ? t('recapNew') : c.from} → ${c.to || t('recapDeleted')}`;
-      add(c.to || t('recapDeletedGroup'), { id: c.id, title: c.title, gone: Boolean(c.gone), finished: Boolean(c.finished), note: notes[c.id] ?? '', sub: [path, [...c.by.map((id) => person(id).name), ...c.via.map(via)].join(', ')].filter(Boolean).join(' · ') });
+      add(c.to || t('recapDeletedGroup'), { id: c.id, title: c.title, gone: Boolean(c.gone), finished: Boolean(c.finished), note: notes[c.id] ?? '', sub: [path, [...c.by.map((id) => person(id).name), ...(c.with ?? []).map((x) => t('withAi', x)), ...c.via.map(via)].join(', ')].filter(Boolean).join(' · ') });
     }
     const listed = new Set(recap.cards.map((c) => c.id));
     for (const c of board.cards) if (notes[c.id] && !listed.has(c.id)) add(t('recapSame'), { id: c.id, title: c.title, gone: false, finished: false, note: notes[c.id], sub: '' });
@@ -273,6 +320,7 @@
       `${name} · ${counts}`,
       ...recapGroups(recap, ctx).flatMap(({ title, items }) => ['', `${title}:`, ...items.map((x) => `- ${[`${x.id} ${x.title}`, x.sub, x.note].filter(Boolean).join(' · ')}`)]),
       ...(recap.changed.length ? ['', t('recapChanged', recap.changed.length)] : []),
+      ...(recap.due.length ? ['', `${t('recapDue')}:`, ...recap.due.map((c) => `- ${c.id} ${c.title} · ${dueLook(c.due, recap.today, ctx).text}`)] : []),
       ...(recap.blocked.length ? ['', `${t('recapBlocked')}:`, ...recap.blocked.map((c) => `- ${c.id} ${c.title} · ${ctx.blocked(c.blocked)}`)] : []),
     ].join('\n');
   }
@@ -300,29 +348,112 @@
     };
   }
 
-  // El «cómo se usa» de una extensión (how.<idioma>.md) y las novedades de una versión: títulos («## »), párrafos y listas («1.» o «-»), y dentro **negrita**, `código` y
-  // [enlaces](https://…). Devuelve bloques para pintar como texto: el de una extensión de otra persona nunca es HTML.
-  function howBlocks(text) {
-    const inline = (line) => line.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))/).filter(Boolean).map((part) => {
-      if (/^\*\*.+\*\*$/.test(part)) return { strong: part.slice(2, -2) };
-      if (/^`.+`$/.test(part)) return { code: part.slice(1, -1) };
-      const link = /^\[(.+)\]\((.+)\)$/.exec(part);
-      // Solo a la web (https) o a una página de la de Atalaya (guide.html#share).
-      if (link && /^(https:\/\/|[a-z-]+\.html(#[\w-]*)?$)/.test(link[2])) return { text: link[1], href: link[2] };
-      return { text: part };
-    });
-    return String(text ?? '').replace(/\r/g, '').replace(/^(#{2,4} .+)$/gm, '\n$1\n').split(/\n\s*\n/).map((chunk) => chunk.split('\n').map((l) => l.trim()).filter(Boolean)).filter((lines) => lines.length).map((lines) => {
-      if (/^#{2,4} /.test(lines[0])) return { kind: 'h', items: [inline(lines[0].replace(/^#+ /, ''))] };
-      const kind = /^\d+\.\s/.test(lines[0]) ? 'ol' : /^[-*]\s/.test(lines[0]) ? 'ul' : 'p';
-      if (kind === 'p') return { kind, items: [inline(lines.join(' '))] };
-      const items = [];
-      for (const line of lines) {
-        if (/^(\d+\.|[-*])\s/.test(line)) items.push(line.replace(/^(\d+\.|[-*])\s+/, ''));
-        else items[items.length - 1] += ` ${line}`;
-      }
-      return { kind, items: items.map(inline) };
-    });
+  // El Markdown que se enseña con formato: la descripción de una tarjeta o de una épica, el «cómo se usa» de una extensión (how.<idioma>.md) y las
+  // novedades de una versión. Devuelve bloques para pintar como texto: lo de otra persona nunca es HTML. Lo que no conoce se queda como está escrito.
+  // Bloques: h y p (parts); code (text), también para las tablas; ul y ol (start, items: cada uno con sus blocks y, si es una casilla, done y la
+  // línea del texto en la que está). Trozos (parts): { text }, { code }, { strong } y { em } (con sus trozos), { href, parts } y { ref }, el id de
+  // una tarjeta o de una épica.
+  // Una lista dentro de otra, hasta seis. Y un texto enorme se deja sin formato, para que no pare la página.
+  const DEPTH = 6;
+  const PLAIN_OVER = 100000;
+  const MARKS = /`([^`\n]+)`|\*\*(?![\s*])([^]{0,2000}?[^\s*])\*\*|\*(?![\s*])([^*\n]*[^*\s])\*(?![\w*])|\[([^[\]]+)\]\(((?:[^\s()]|\([^\s()]*\))+)\)|https?:\/\/(?:[^\s()[\]<>"'`«»“”]|\([^\s()]*\))+|[TE]-\d{1,8}(?![\w-])/g;
+
+  function textParts(text, inLink = false) {
+    const parts = [];
+    const marks = new RegExp(MARKS);
+    let from = 0;
+    for (let m = marks.exec(text); m; m = marks.exec(text)) {
+      const [all, code, strong, em, label, href] = m;
+      const before = text[m.index - 1] ?? '';
+      let end = m.index + all.length;
+      /** @type {any} */
+      let part = null;
+      if (code) part = { code };
+      else if (strong) part = { strong: textParts(strong, inLink) };
+      else if (em) part = /[\w*]/.test(before) ? null : { em: textParts(em, inLink) };
+      // Solo a la web o a una página de la de Atalaya (guide.html#share).
+      else if (label) part = !inLink && /^(https?:\/\/|[a-z-]+\.html(#[\w-]*)?$)/.test(href) ? { href, parts: textParts(label, true) } : null;
+      else if (all.startsWith('http')) {
+        while ('.,;:!?*'.includes(text[end - 1])) end--;
+        const url = text.slice(m.index, end);
+        part = inLink ? null : { href: url, parts: [{ text: url }] };
+      } else part = inLink || /[\w/-]/.test(before) ? null : { ref: all };
+      // Parecía una marca y no lo era: se sigue desde el carácter siguiente.
+      if (!part) { marks.lastIndex = m.index + 1; continue; }
+      if (m.index > from) parts.push({ text: text.slice(from, m.index) });
+      parts.push(part);
+      from = marks.lastIndex = end;
+    }
+    if (from < text.length) parts.push({ text: text.slice(from) });
+    return parts;
   }
+
+  function textBlocks(text) {
+    const source = String(text ?? '').replace(/\r\n?/g, '\n');
+    if (source.length > PLAIN_OVER) return [{ kind: 'p', parts: [{ text: source }] }];
+    const lines = source.split('\n');
+    const root = [];
+    const written = [];
+    // Las listas que siguen abiertas, de fuera adentro, y el párrafo al que se le suman líneas.
+    /** @type {any[]} */
+    const open = [];
+    /** @type {any} */
+    let p = null;
+    const write = (blocks, kind, words) => {
+      const block = { kind, words };
+      blocks.push(block);
+      written.push(block);
+      return block;
+    };
+    for (let i = 0; i < lines.length; i++) {
+      const words = lines[i].trim();
+      if (!words) { p = null; continue; }
+      const indent = lines[i].replace(/\S.*$/, '').replaceAll('\t', '    ').length;
+      const item = /^([-*+]|\d{1,9}[.)])\s+(.+)$/.exec(words);
+      const fence = /^(`{3,}(?=[^`]*$)|~{3,})/.exec(words)?.[1];
+      const table = /^\|.*\|$/.test(words);
+      const title = /^#{1,6}\s+(.+)$/.exec(words)?.[1];
+      if (item) {
+        const kind = /\d/.test(item[1]) ? 'ol' : 'ul';
+        while (open.length && indent < open.at(-1).indent) open.pop();
+        const deeper = open.length && open.length < DEPTH && indent >= open.at(-1).indent + 2;
+        if (!open.length || deeper || open.at(-1).list.kind !== kind) {
+          if (open.length && !deeper) open.pop();
+          const list = { kind, ...(kind === 'ol' && { start: parseInt(item[1], 10) }), items: [] };
+          (open.at(-1)?.list.items.at(-1).blocks ?? root).push(list);
+          open.push({ indent, list });
+        }
+        const box = /^\[([ xX])\]\s+(.+)$/.exec(item[2]);
+        const blocks = [];
+        open.at(-1).list.items.push({ blocks, ...(box && { done: box[1] !== ' ', line: i }) });
+        p = write(blocks, 'p', box ? box[2] : item[2]);
+        continue;
+      }
+      if (p && !fence && !table && !title) { p.words += `\n${words}`; continue; }
+      // Va dentro del elemento de lista bajo el que está metido; si no, fuera de todas.
+      while (open.length && indent < open.at(-1).indent + 2) open.pop();
+      const into = open.at(-1)?.list.items.at(-1).blocks ?? root;
+      p = null;
+      if (title) write(into, 'h', title);
+      else if (table) {
+        const rows = [words];
+        while (/^\|.*\|$/.test((lines[i + 1] ?? '').trim())) rows.push(lines[++i].trim());
+        into.push({ kind: 'code', text: rows.join('\n') });
+      } else if (fence) {
+        const rows = [];
+        while (++i < lines.length && !lines[i].trim().startsWith(fence)) rows.push(lines[i].slice(0, indent).trimStart() + lines[i].slice(indent));
+        into.push({ kind: 'code', text: rows.join('\n') });
+      } else p = write(into, 'p', words);
+    }
+    for (const block of written) {
+      block.parts = textParts(block.words);
+      delete block.words;
+    }
+    return root;
+  }
+
+  // El mismo texto con la casilla de esa línea marcada o sin marcar: lo demás no cambia ni en un carácter.
+  const tickLine = (text, line, done) => text.split('\n').map((words, i) => (i === line ? words.replace(/\[[ xX]\]/, done ? '[x]' : '[ ]') : words)).join('\n');
 
   // La respuesta de un chat suele traer el Markdown dentro de un bloque de código, con texto alrededor: se queda el bloque.
   function unfence(text) {
@@ -350,7 +481,7 @@
     return { side, ring, bubble: { left: clamp(x, bubble.width, view.width), top: clamp(y, bubble.height, view.height) } };
   }
 
-  const api = { LOOSE, ARCHIVE, inView, summary, archiveList, SWATCHES, inkFor, hexToHsl, hslToHex, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, showValue, describeChange, describeStep, recapGroups, recapText, reverse, undoneIds, reachable, missingFor, howBlocks, unfence, placeBubble };
+  const api = { LOOSE, ARCHIVE, dayOf, daysFrom, mondayOf, dueLook, inView, summary, archiveList, SWATCHES, inkFor, hexToHsl, hslToHex, cardMatches, hasFilters, shownFilters, countFilters, columnLoad, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, showValue, describeChange, describeStep, recapGroups, recapText, reverse, undoneIds, reachable, missingFor, textBlocks, tickLine, unfence, placeBubble };
   if (typeof module === 'object') module.exports = api;
   else globalThis.AtalayaLogic = api;
 })();

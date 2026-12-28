@@ -1,6 +1,6 @@
 {
   "name": "atalaya",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Local Kanban board: a Node server without dependencies, one page and an MCP server for AI agents",
   "homepage": "https://victor-hndz.github.io/Atalaya/",
   "repository": { "type": "git", "url": "https://github.com/Victor-Hndz/Atalaya" },
@@ -12,7 +12,7 @@
   "scripts": {
     "start": "node app/launch.js",
     "server": "node core/server.js",
-    "types": "npm ci --prefix dev/types --ignore-scripts --no-audit --no-fund && node dev/types/node_modules/typescript/bin/tsc -p dev/types",
+    "types": "npm ci --prefix dev/types --ignore-scripts --no-audit --no-fund && node dev/types/node_modules/typescript/bin/tsc -p dev/types && node dev/types/node_modules/typescript/bin/tsc -p dev/types/tsconfig.strict.json",
     "a11y": "node dev/a11y.js",
     "demo": "node dev/demo.js",
     "review": "node dev/review.js",

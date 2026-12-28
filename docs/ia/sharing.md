@@ -83,9 +83,9 @@ What it does not do: stop a reader from copying what they see, or someone from d
 - **Taking someone out:** take away their access to the folder. If they may see it again and kept the invitation, share the board once more: a new share has a new key.
 - **Losing the key:** any member can copy the invitation again. If no computer has it, the folder cannot be read, but every member still has their own copy of the board.
 - **A computer without its key** (a partial copy of the data): `views.share.locked`. Nothing is read or written, above all nothing in plain text. Pasting the invitation (`unlock`) puts the key back.
-- **What others write is never trusted.** They may have the invitation and not use Atalaya to write. `parseLines` skips an entry with a clock that is not a date, an id that is not `T-n` or `E-n` (they end up in addresses), or a value more than 32 levels deep. `applyEntry` skips each operation on a core field that does not have its type, so the value before it stays. `materialize` only takes the kinds listed below, and cleans columns, catalogs and people. `mend` (`core/boards.js`) gives its default to a field of an extension with another type.
+- **What others write is never trusted.** They may have the invitation and not use Atalaya to write. `parseLines` skips an entry with a clock that is not a date, an id that is not `T-n` or `E-n` (they end up in addresses), or a value more than 32 levels deep. `applyEntry` skips each operation on a core field that does not have its type, so the value before it stays. `materialize` only takes the kinds listed below, and cleans columns, catalogs and people (with a repeated id, the first one counts). `mend` (`core/boards.js`) gives its default to a field of an extension with another type.
 - **What an extension reads with someone's session does not travel.** Its `keep` says what the board may hold of its data. `apply` passes through it what the journals bring, so an earlier version that sends more is not listened to, and nothing is written in return.
-- **The same clock twice, with different content:** its author never writes that, so one of the two is somebody else's. The same one wins on every computer whichever arrives first (`prefer` in `journal.js`); otherwise their boards would be different for ever.
+- **The same clock twice, with different content:** its author never writes that, so one of the two is somebody else's. The same one wins on every computer whichever arrives first (`prefer` in `journal.js`); otherwise their boards would be different for ever. If the one that loses had created cards, whoever already has them keeps them, moved to a column that exists, and whoever joins later does not get them: only a member who forges a line can cause it, and on a board with permissions that line is discarded before it is compared.
 - **Clocks far ahead** (more than a day): the entry waits until its time comes, on every computer (`views.share.late`). Otherwise it would win over every change of the others for ever.
 - **Files of the folder:** only plain files are read, never a link, and `share.json` and presence only up to 1 MB. If the own journal is a link, it is removed and written again.
 - **The folder cannot be inside a git repository**, unless it is the one that holds the home folder and ignores it: `git` runs what the settings of a repository say, and those may have been written by someone else.
@@ -103,7 +103,7 @@ What is inside each box of a journal:
 ```
 
 - `hlc`: hybrid logical clock as sortable text, `ISO time / counter (4 digits) / node`. It is never lower than any clock the node has seen, so it orders entries even with skewed computer clocks; the node breaks ties. Unique per entry.
-- `by`, `person`: the author and how to show them. `next`: the author's next free ids. `pub`, `n`, `prev`, `sig`: [who signs it](#who-signs-what). `grant`: [a permission](#permissions). `snapshot`: the entry that dumps the state when a board or epic becomes shared. `auto`: the server wrote it on its own (a task, the auto-archive sweep: any local write with `via`).
+- `by`, `person`: the author and how to show them. `next`: the author's next free ids. `pub`, `n`, `prev`, `sig`: [who signs it](#who-signs-what). `grant`: [a permission](#permissions). `snapshot`: the entry that dumps the state when a board or epic becomes shared. `auto`: the server wrote it on its own (a task, the auto-archive sweep: any local write with `via`). `with`: the AI the author did it with, only for the history; the versions before 2.4.0 ignore it.
 - Operations, one per field:
 
 | `op` | Fields | Meaning |
@@ -132,10 +132,10 @@ Reading tolerates a half-written last line in someone else's journal (OneDrive m
 
    | Field | Rule |
    |---|---|
-   | Text (`title`, `description`, `multiline` fields of extensions… any string) | Three-way merge by lines against the value at `base`. Changes to different lines merge; lines both add at the same place are all kept (the earlier first). Both changing the same lines is a **conflict**. A one-line text changed to two different values is therefore a conflict too (`column`, `priority`, `type`, `size`…), and so are texts too long to compare (more than 4 million pairs of lines, such as 2,000 against 2,000) |
+   | Text (`title`, `description`, `multiline` fields of extensions… any string) | Three-way merge by lines against the value at `base`. Changes to different lines merge; lines both add at the same place are all kept (the earlier first). Both changing the same lines is a **conflict**. A one-line text changed to two different values is therefore a conflict too (`column`, `priority`, `type`, `size`, `due`…), and so are texts too long to compare (more than 4 million pairs of lines, such as 2,000 against 2,000) |
    | Number, boolean (`estimateH`, `archived`…) | Same value: nothing. Different: **conflict** |
    | Lists (`tags`, `dependsOn`, `owners`, `validations`) | `add`/`remove` of single items, applied in order: two different adds never clash. `reorder` (e.g. the main owner) and lists sent whole: last wins |
-   | `order` | Last wins, never a conflict. Two cards left at the same position in a column are sorted by the user id of who placed them, then by card id (nudged by 1e-9 so every server draws them alike) |
+   | `order` | Last wins, never a conflict. Two cards left at the same position in a column are sorted by the user id of who placed them, then by card id (nudged by 1e-9 so every server draws them alike), as plain text: `localeCompare` depends on the language of each computer |
    | `doneAt`, objects and JSON values, everything that is not a card | Last wins, no mark |
    | Ops of an `auto` entry | A concurrent one is **dropped** (it was worked out from a value that is gone); on top of the current value it applies |
 
@@ -180,7 +180,7 @@ The server reads the shared folder every 2 seconds and appends each local write 
 
 ## Writes on Windows
 
-OneDrive, antivirus and indexers hold files open for a moment (seen above 1.3 s). The core's `writeJson` and `appendLine` retry for about 300 ms and then keep the write queued and retry in the background, so a request never fails because a file is held; pending lines keep their order and a pending board is recovered from its temp file on start. The shared folder uses the same writes.
+OneDrive, antivirus and indexers hold files open for a moment (seen above 1.3 s). The core's `writeJson` and `appendLine` retry for about 300 ms and then keep the write queued and retry in the background, so a request never fails because a file is held; pending lines keep their order and a pending board is recovered from its temp file on start. A journal line that does not fit on the disk waits too, and is tried again every 2 s: when it is written its board is already saved, so refusing it would leave the others without that change. It is only lost if Atalaya closes before there is room. The shared folder uses the same writes.
 
 ## Measured OneDrive delay (one computer, December 2026)
 
