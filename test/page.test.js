@@ -111,6 +111,16 @@ test('the filters combine text (also extension fields), type, priority, tag, own
   assert.ok(!logic.cardMatches(c, { ext: { branch: 'main' } }, { ...ctx, extFilters }));
 });
 
+test('a column with a limit counts all its cards, whatever the filters show, and says how many are over', () => {
+  const column = { id: 'doing', limit: 2 };
+  const [open, archived] = [{ id: 'E-1' }, { id: 'E-2', archived: true }];
+  const inside = [card({ paused: 'luego' }), card({ epic: 'E-1' }), card({ blocked: 'x' }), card({ archived: true }), card({ epic: 'E-2' })].map((c) => ({ ...c, column: 'doing' }));
+  assert.deepEqual(logic.columnLoad({ epics: [open, archived], cards: [...inside, card()] }, column), { count: 3, over: 1 });
+  assert.deepEqual(logic.columnLoad({ epics: [], cards: inside.slice(0, 2) }, column), { count: 2, over: 0 });
+  const after = [{ id: 'a', name: 'A' }, { ...column, name: 'En curso' }];
+  assert.equal(logic.describeChange({ kind: 'columns', before: [after[0], { id: 'doing', name: 'En curso' }], after }, { t }), 'columns: A, En curso → A, En curso (2)');
+});
+
 test('columns fill the width with a minimum and empty ones become a narrow strip, or hide', () => {
   const counts = { todo: 2, doing: 0, done: 1 };
   const all = logic.columnTracks(board.columns, counts, false);

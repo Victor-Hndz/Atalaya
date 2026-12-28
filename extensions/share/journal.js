@@ -423,7 +423,7 @@ function fits({ op, kind, field, value }) {
 }
 /** @type {(list: unknown) => Column[]} */
 const cleanColumns = (list) => once((Array.isArray(list) ? list : []).filter((c) => isObject(c) && string(c.id) && /^[\w-]+$/.test(c.id) && string(c.name) && c.name), 'id')
-  .map((c) => ({ ...c, role: string(c.role) && /^[a-z][a-z0-9-]*$/.test(c.role) ? c.role : '', color: color(c.color) ? c.color : '' }));
+  .map(({ limit, ...c }) => ({ ...c, role: string(c.role) && /^[a-z][a-z0-9-]*$/.test(c.role) ? c.role : '', color: color(c.color) ? c.color : '', ...(Number.isInteger(limit) && limit > 0 && { limit }) }));
 /** @type {(catalogs: Record<string, any>) => Catalogs} */
 const cleanCatalogs = ({ types, sizes, validations, ...rest }) => ({
   ...rest, types: strings(types) ? [...new Set(types)] : [], validations: strings(validations) ? [...new Set(validations)] : [],

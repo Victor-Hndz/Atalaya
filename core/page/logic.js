@@ -125,6 +125,13 @@
     return [type, priority, tag, owner, blocked, paused, due, ...Object.values(ext)].filter(Boolean).length;
   }
 
+  // Las tarjetas de una columna con límite: todas, aunque un filtro esconda algunas, menos las archivadas. over: cuántas sobran.
+  function columnLoad(board, { id, limit }) {
+    const archived = new Set(board.epics.filter((e) => e.archived).map((e) => e.id));
+    const count = board.cards.filter((c) => c.column === id && !c.archived && !archived.has(c.epic)).length;
+    return { count, over: Math.max(0, count - limit) };
+  }
+
   // Columnas que se pintan y su ancho: llenan el ancho con un mínimo de 232 px; las vacías quedan en una tira de 46 px, salvo que
   // lo estén todas.
   function columnTracks(columns, counts, hideEmpty) {
@@ -267,7 +274,7 @@
       if (!parts.length) return JSON.stringify(before.order) !== JSON.stringify(after.order) ? t('hReordered', id) : '';
       return `${id} · ${parts.join(' · ')}`;
     }
-    if (kind === 'columns') return `${t('columns')}: ${(before ?? []).map((c) => c.name).join(', ')} → ${(after ?? []).map((c) => c.name).join(', ')}`;
+    if (kind === 'columns') return `${t('columns')}: ${[before, after].map((list) => (list ?? []).map((c) => (c.limit ? `${c.name} (${c.limit})` : c.name)).join(', ')).join(' → ')}`;
     if (kind === 'board') return `${t('board_')}: ${Object.keys({ ...before, ...after }).filter((k) => before?.[k] !== after?.[k]).map((k) => `${ctx.label(k)}: ${show(k, before?.[k])} → ${show(k, after?.[k])}`).join(' · ')}`;
     if (kind.startsWith('ext:')) return t('hExt', kind.slice(4));
     return t('hChanged', t(`${kind}_`));
@@ -467,7 +474,7 @@
     return { side, ring, bubble: { left: clamp(x, bubble.width, view.width), top: clamp(y, bubble.height, view.height) } };
   }
 
-  const api = { LOOSE, ARCHIVE, dayOf, daysFrom, mondayOf, dueLook, inView, summary, archiveList, SWATCHES, inkFor, hexToHsl, hslToHex, cardMatches, hasFilters, countFilters, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, showValue, describeChange, describeStep, recapGroups, recapText, reverse, undoneIds, reachable, missingFor, textBlocks, tickLine, unfence, placeBubble };
+  const api = { LOOSE, ARCHIVE, dayOf, daysFrom, mondayOf, dueLook, inView, summary, archiveList, SWATCHES, inkFor, hexToHsl, hslToHex, cardMatches, hasFilters, countFilters, columnLoad, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, showValue, describeChange, describeStep, recapGroups, recapText, reverse, undoneIds, reachable, missingFor, textBlocks, tickLine, unfence, placeBubble };
   if (typeof module === 'object') module.exports = api;
   else globalThis.AtalayaLogic = api;
 })();

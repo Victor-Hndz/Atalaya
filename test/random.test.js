@@ -325,7 +325,7 @@ function randomBoard({ random, pick, many }) {
   const text = () => many(5, () => pick([line(), '', `  ${line()}`, '- color: #aabbcc'])).join('\n');
   const board = Rules.newBoard(line(), 'es');
   Object.assign(board.catalogs, { types: unique(3, name), validations: unique(3, name), sizes: unique(3, name).map((id) => ({ id, hours: pick([0, 1.5, 8, 1e6]) })) });
-  board.columns = ['todo', 'doing', 'done', 'c-1'].slice(0, 1 + Math.floor(random() * 4)).map((id, i) => ({ id, name: line(), role: ['todo', '', 'done', 'review'][i], color: pick(['', '#aabbcc']) }));
+  board.columns = ['todo', 'doing', 'done', 'c-1'].slice(0, 1 + Math.floor(random() * 4)).map((id, i) => ({ id, name: line(), role: ['todo', '', 'done', 'review'][i], color: pick(['', '#aabbcc']), ...(random() < 0.3 && { limit: 2 }) }));
   board.people = { ana: { name: 'Ana B', color: '#112233' }, luis: { name: line(), color: '#888888' } };
   for (const n of [1, 2, 3]) board.epics.push({ ...structuredClone(Rules.EPIC_DEFAULTS), id: `E-${n}`, version: 1, ...Rules.cleanEpic({ title: line(), description: text(), color: pick(['', '#123456']), groups: unique(2, name).map((code) => ({ code, title: line() })) }) });
   for (let n = 1; n <= 8; n++) {

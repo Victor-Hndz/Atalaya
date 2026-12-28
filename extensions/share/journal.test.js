@@ -158,6 +158,19 @@ test('a due date: two days at once are a conflict, one put while another field c
   assert.deepEqual(['2027-01-14', '', 'mañana', '2027-02-30', '2027-1-4', 5, null, ['2027-01-14']].map(read), ['2027-01-14', '', ...Array(6).fill('2027-01-01')]);
 });
 
+test('the limit of a column is set by one and removed by another, two at once in different columns stay, and one that is not a number does not get in', () => {
+  /** @param {number[]} wanted */
+  const limited = (...wanted) => columns.map((c, i) => (wanted[i] ? { ...c, limit: wanted[i] } : c));
+  const steps = [base(), entry(hlc(10), 'ana', J.diff('columns', null, columns, limited(2)))];
+  const limitsOf = (entries) => boardOf(entries).columns.map((c) => c.limit ?? 0);
+  assert.deepEqual(limitsOf(steps), [2, 0]);
+  assert.deepEqual(limitsOf([...steps, entry(hlc(20), 'luis', J.diff('columns', null, limited(2), columns), { base: hlc(10) })]), [0, 0]);
+  assert.deepEqual(limitsOf([...steps, entry(hlc(11, 'luis'), 'luis', J.diff('columns', null, columns, limited(0, 5)))]), [2, 5]);
+  const limits = [2, 0, -1, 1.5, '2', null, {}];
+  const list = limits.map((limit, i) => ({ id: `c${i}`, name: 'C', role: '', color: '', limit }));
+  assert.deepEqual(boardOf([base(), entry(hlc(10), 'ana', J.diff('columns', null, columns, list))]).columns.map((c) => c.limit), [2, ...Array(6).fill(undefined)]);
+});
+
 test('lists: adds and removes from both sides never clash', () => {
   const ana = entry(hlc(10), 'ana', [{ op: 'add', kind: 'card', id: 'T-1', field: 'tags', value: 'a', born: hlc(0) }, { op: 'add', kind: 'card', id: 'T-1', field: 'owners', value: 'luis', born: hlc(0) }]);
   const luis = entry(hlc(10, 'luis-pc'), 'luis', [{ op: 'add', kind: 'card', id: 'T-1', field: 'tags', value: 'b', born: hlc(0) }, { op: 'remove', kind: 'card', id: 'T-1', field: 'owners', value: 'ana', born: hlc(0) }]);

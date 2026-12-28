@@ -37,7 +37,7 @@ The MCP server (`mcp/atalaya-mcp.js`) talks to a running server; setup for each 
 
 Everything planned is built and tested:
 
-1. **Core:** several boards (private or shared), columns as data with stable roles, fractional order, creator and several owners, card and epic versions with 409 on stale writes, one server per data folder, history per board with undo and redo, epics with groups that complete and archive themselves, loose cards with auto-archive and an Archive view, catalogs (types, sizes, validations), dependencies and blocked cards.
+1. **Core:** several boards (private or shared), columns as data with stable roles and an optional limit of cards, fractional order, creator and several owners, card and epic versions with 409 on stale writes, one server per data folder, history per board with undo and redo, epics with groups that complete and archive themselves, loose cards with auto-archive and an Archive view, catalogs (types, sizes, validations), dependencies and blocked cards.
 2. **Import and export:** exact JSON copy and a Markdown format for humans and AIs ([docs/ia/markdown-format.md](docs/ia/markdown-format.md)), with a preview plan before applying; round trip tested.
 3. **MCP:** hand-written JSON-RPC over stdio, 21 core tools plus the tools and card fields of the extensions that some board uses; short answers by default (`full` for everything); usage rules in `initialize` and in the `atalaya://guide` resource.
 4. **Extensions contract** (fields, roles, server hooks, routes, periodic tasks, MCP tools, page hooks) and **packages** (seed columns, catalogs and extension settings).

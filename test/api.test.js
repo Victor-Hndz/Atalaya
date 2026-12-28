@@ -257,6 +257,35 @@ test('columns are created with a role, renamed, reordered and their role is uniq
   assert.equal(columns.length, 4);
 });
 
+test('a column with a limit warns when a card takes it over, and never stops it: the whole column counts, paused ones too, archived ones do not', async () => {
+  const b = `/api/boards/${(await api('POST', '/api/boards', { title: 'Con límite', lang: 'es' })).body.board.id}`;
+  const doing = async () => (await api('GET', b)).body.board.columns.find((c) => c.role === 'doing');
+  const set = async (limit) => api('PATCH', `${b}/columns/doing`, { limit, version: (await doing()).version });
+  const add = async (fields = {}) => (await api('POST', `${b}/cards`, { title: 'x', column: 'doing', ...fields })).body;
+  const patch = async (id, fields) => (await api('PATCH', `${b}/cards/${id}`, { ...fields, version: (await api('GET', b)).body.board.cards.find((c) => c.id === id).version })).body;
+
+  assert.ok(!('limit' in await doing()), 'a board without limits is as it was');
+  for (const bad of [-1, 1.5, 'dos', {}]) assert.match((await set(bad)).body.error, /^limit must be a whole number ≥ 0$/, JSON.stringify(bad));
+  assert.equal((await set('2')).body.column.limit, 2);
+  assert.equal((await api('POST', `${b}/columns`, { name: 'Otra', limit: 5 })).body.column.limit, 5);
+
+  await add();
+  const paused = await add({ paused: 'luego' });
+  assert.deepEqual(paused.warnings, [], 'full, not over');
+  assert.deepEqual((await add()).warnings, ['column "En curso" has 3 cards, over its limit of 2']);
+  await add({ column: 'todo' });
+  assert.deepEqual((await patch('T-4', { column: 'doing' })).warnings, ['column "En curso" has 4 cards, over its limit of 2']);
+  assert.deepEqual((await patch('T-4', { title: 'y' })).warnings, [], 'only when it arrives');
+  for (const id of ['T-1', 'T-2', 'T-3']) await patch(id, { archived: true });
+  assert.deepEqual((await add()).warnings, []);
+
+  for (const none of ['', 0, null]) {
+    await set(1);
+    assert.ok(!('limit' in (await set(none)).body.column), JSON.stringify(none));
+  }
+  assert.deepEqual((await add()).warnings, []);
+});
+
 test('a column or the catalogs changed by someone else are not overwritten: 409 with the current one', async () => {
   const { id, version } = (await api('POST', `/api/boards/${boardId}/columns`, { name: 'Vigilada' })).body.column;
   const url = `/api/boards/${boardId}/columns/${id}`;

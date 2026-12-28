@@ -91,7 +91,7 @@ scope: board
 - **Card line:** `- [ ] T-12 Title`. The id is `T-` and up to 8 digits, and it is optional: a card without id is new and gets the next free id. The checkbox is informative only (`[x]` when the column has the `done` role); the column is the `###` heading the card is under, or its `column` line under `## Loose`.
 - **Card order:** the order of the lines inside a column. Cards that keep their current relative order keep their position. The place of the loose cards between those of an epic is not in the file: on the same board they stay where they were, and on a new one they go after.
 - **Epic heading:** `### E-3 Title`; without id it matches an epic with the same title or creates a new one. `completed` is computed by the server and ignored on import; `archived` is `yes` or `no`. Each `group:` line is `CODE Title`.
-- **Column heading:** `### Name`, with `- id:` to match an existing column; without id it matches a column with the same name or creates one. `role` must be unique in the board.
+- **Column heading:** `### Name`, with `- id:` to match an existing column; without id it matches a column with the same name or creates one. `role` must be unique in the board. `- limit: 3` is how many cards it should hold; `- limit: 0` takes the limit away.
 - **People:** `- id: Name #rrggbb`. Only people missing from the board are added.
 
 ## Merge semantics

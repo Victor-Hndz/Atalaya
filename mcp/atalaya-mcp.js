@@ -229,7 +229,7 @@ const TOOLS = [
   },
   {
     name: 'save_column',
-    description: 'Create a column (without column) or change one: name, role, color or place (index, 0 is the left).',
+    description: 'Create a column (without column) or change one. index is its place: 0 is the left.',
     inputSchema: schema({
       board: BOARD,
       column: id('Column id to change. Leave it out to create one.'),
@@ -237,6 +237,7 @@ const TOOLS = [
       name: id('Required to create.'),
       role: id('Role, unique in the board: lowercase letters, digits and dashes (todo, doing, done…). "" for none.'),
       color: id('#rrggbb or "".'),
+      limit: { type: 'integer', minimum: 0, description: 'Most cards it should hold: it only warns. 0 for none.' },
       index: { type: 'integer', minimum: 0 },
     }, ['board']),
     run: async ({ board, column, ...fields }) => {
@@ -280,7 +281,7 @@ const TOOLS = [
   },
   {
     name: 'set_catalogs',
-    description: 'Replace the card types, sizes or validations of a board. To rename one, or remove a type or size in use, say in rename what its cards get instead.',
+    description: 'Replace the card types, sizes or validations of a board.',
     inputSchema: schema({
       board: BOARD,
       version: { type: 'string', description: 'The one read in get_board (catalogs.version).' },

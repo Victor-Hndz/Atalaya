@@ -231,9 +231,12 @@ main { display: flex; flex-direction: column; min-width: 0; height: 100dvh; over
 .to-top button:hover:not(:disabled) { border-color: transparent; transform: translateY(-2px); }
 .to-top button:hover .i { transform: translateY(-2px); }
 .board { display: grid; gap: 10px; align-items: stretch; min-width: min-content; }
-.col-head { position: sticky; top: -14px; z-index: 3; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); padding: 8px 2px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: oklch(from var(--c, var(--muted)) clamp(var(--ink-min), l, var(--ink-max)) c h); border-bottom: 3px solid var(--c, var(--border)); min-width: 0; user-select: none; cursor: grab; }
+.col-head { container-type: inline-size; position: sticky; top: -14px; z-index: 3; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); padding: 8px 2px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: oklch(from var(--c, var(--muted)) clamp(var(--ink-min), l, var(--ink-max)) c h); border-bottom: 3px solid var(--c, var(--border)); min-width: 0; user-select: none; cursor: grab; }
 .col-head .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.col-head .num { margin-left: auto; color: var(--muted); font-weight: 600; background: var(--surface-2); border-radius: 99px; padding: 0 8px; }
+.col-head .num { flex: none; margin-left: auto; color: var(--muted); font-weight: 600; background: var(--surface-2); border-radius: 99px; padding: 0 8px; text-transform: none; letter-spacing: 0; }
+.col-head .num.over { background: var(--c3-soft); color: var(--c3); font-weight: 700; }
+/* En una columna estrecha se ven los números («3 de 2») y el resto solo se lee en voz alta: el nombre necesita ese sitio. */
+@container (max-width: 250px) { .col-head .num span { position: absolute; width: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 .col-head button { padding: 3px; color: var(--muted); }
 .col-head input { flex: 1; padding: 2px 6px; font-size: 12px; text-transform: none; letter-spacing: 0; }
 .col-head.narrow { justify-content: center; padding-inline: 0; flex-direction: column; gap: 2px; }
@@ -930,6 +933,7 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
     <div class="fields">
       <label><span data-t="name"></span><input name="name" required></label>
       <label><span data-t="role"></span><select name="role"></select></label>
+      <label><span data-t="limit"></span><input name="limit" type="number" min="1" data-tp="noLimit" data-tt="limitHelp"></label>
       <div class="field wide"><span data-t="color"></span><div class="swatches" id="columnSwatches"></div></div>
       <label id="moveToLabel" class="wide"><span data-t="moveCardsTo"></span><select name="moveTo"></select></label>
     </div>
@@ -1157,6 +1161,7 @@ const TEXTS = {
     title: 'Título', mode: 'Modo', modeHelp: 'Para sincronizar un tablero o una épica por una carpeta compartida, activa «Compartir tableros» y usa su botón «Compartir». Ella pone el modo; sin ella, el modo es solo una etiqueta.',
     confirmDeleteBoard: '¿Borrar el tablero «{0}»? Se mueve a la carpeta deleted de los datos.',
     newColumn: '＋ Columna', newColumnName: 'Nombre de la columna', columnSettings: 'Columna', role: 'Rol', roleTaken: '{0} (ya lo tiene «{1}»)',
+    limit: 'Límite de tarjetas', limitHelp: 'Cuenta todas las tarjetas de la columna, también las que esconde un filtro. Al pasarse avisa, pero no impide mover.', noLimit: 'Sin límite', ofLimit: '{0} de {1}', overLimit: '{0} de más',
     moveCardsTo: 'Para borrarla, mover sus tarjetas a', moveLeft: '← Izquierda', moveRight: 'Derecha →', columnMenu: 'Opciones de la columna', renameHint: 'Doble clic para renombrar; arrastra para reordenar',
     confirmDeleteRole: 'La columna tiene el rol «{0}», que pueden usar las extensiones. ¿Borrarla?', chooseMoveTo: 'Elige a qué columna mover sus tarjetas',
     description: 'Descripción', descEdit: 'Editar', descRead: 'Ver con formato', column: 'Columna', priority: 'Prioridad', high: 'Alta', medium: 'Media', low: 'Baja',
@@ -1184,6 +1189,7 @@ const TEXTS = {
       [/^the history is not complete: (\S+) would point to something that is gone$/, 'al historial le falta algo: $1 apuntaría a algo que ya no está. Mira las copias de cada día, en la carpeta «backups» de tus datos'],
       [/^it has just been opened$/, 'se acaba de abrir: míralo en tu navegador'], [/^the settings of (.+) are only changed from its own panel$/, 'los ajustes de $1 solo se cambian desde su panel'],
       [/^(\S+) depends on unfinished cards: (.+)$/, '$1 depende de tarjetas sin terminar: $2'],
+      [/^column "(.+)" has (\d+) cards, over its limit of (\d+)$/, 'la columna «$1» tiene $2 tarjetas y su límite es $3'],
       [/^(\S+) cannot depend on itself$/, '$1 no puede depender de sí misma'],
       [/^(\S+) cannot be a subtask of itself or of its subtasks$/, '$1 no puede ser subtarea de sí misma ni de sus subtareas'],
       [/^(\S+) has subtasks: (.+)$/, '$1 tiene subtareas: $2'],
@@ -1272,6 +1278,7 @@ const TEXTS = {
     title: 'Title', mode: 'Mode', modeHelp: 'To sync a board or an epic through a shared folder, enable "Share boards" and use its "Share" button. It sets the mode; without it, the mode is only a label.',
     confirmDeleteBoard: 'Delete the board "{0}"? It is moved to the deleted folder of the data.',
     newColumn: '＋ Column', newColumnName: 'Column name', columnSettings: 'Column', role: 'Role', roleTaken: '{0} (already in "{1}")',
+    limit: 'Card limit', limitHelp: 'It counts every card in the column, also those a filter hides. Going over it warns, but never stops you.', noLimit: 'No limit', ofLimit: '{0} of {1}', overLimit: '{0} over',
     moveCardsTo: 'To delete it, move its cards to', moveLeft: '← Left', moveRight: 'Right →', columnMenu: 'Column options', renameHint: 'Double-click to rename; drag to reorder',
     confirmDeleteRole: 'The column has the role "{0}", which extensions may use. Delete it?', chooseMoveTo: 'Choose where to move its cards',
     description: 'Description', descEdit: 'Edit', descRead: 'See it formatted', column: 'Column', priority: 'Priority', high: 'High', medium: 'Medium', low: 'Low',
@@ -2415,7 +2422,15 @@ function columnHead(column, count, narrow) {
       input.select();
     });
   }
-  head.append(el('span', 'dot'), name, el('span', 'num', String(count)));
+  const num = el('span', 'num', String(count));
+  if (column.limit) {
+    const load = L.columnLoad(board, column);
+    num.textContent = t('ofLimit', load.count, column.limit);
+    num.title = t('limitHelp');
+    if (load.over) num.append(el('span', '', ` · ${t('overLimit', load.over)}`));
+    num.classList.toggle('over', load.over > 0);
+  }
+  head.append(el('span', 'dot'), name, num);
   head.append(iconButton('more', `${t('columnMenu')}: ${column.name}`, () => openColumn(column)));
   head.addEventListener('dragstart', (e) => { if (e.target === head) e.dataTransfer.setData('text/x-column', column.id); });
   head.addEventListener('dragover', (e) => {
@@ -2630,10 +2645,15 @@ function copyContext() {
 }
 
 // ---------- Arrastrar y mover ----------
+// Al cambiar de columna, a dónde ha ido y los avisos van juntos: de dos seguidos, un lector de pantalla solo lee el último.
 function moveCard(card, fields) {
   const why = lockOf('card', card);
   if (why) return Promise.resolve(toast(why));
-  return run(api('PATCH', boardUrl(`/cards/${encodeURIComponent(card.id)}`), { ...fields, version: card.version }).then(warn));
+  const to = board.columns.find((c) => c.id === fields.column);
+  return run(api('PATCH', boardUrl(`/cards/${encodeURIComponent(card.id)}`), { ...fields, version: card.version }).then((done) => {
+    if (to) toast([t('movedTo', card.id, to.name), ...done.warnings.map(fromServer)].join(' · '), done.change);
+    return done;
+  }));
 }
 
 // Orden entre las vecinas de la celda (el orden es por columna, así que la media cae entre ellas).
@@ -2676,7 +2696,7 @@ function shiftCard(card, step) {
 }
 
 function sendCard(card, column) {
-  moveCard(card, { column: column.id, order: orderBetween([], 0, column.id) }).then((done) => done && toast(t('movedTo', card.id, column.name), done.change));
+  moveCard(card, { column: column.id, order: orderBetween([], 0, column.id) });
 }
 
 const copyCard = (card) => copy(L.shortText(card, copyContext()), t('copied', card.id));
@@ -2750,9 +2770,7 @@ $('columns').addEventListener('drop', (e) => {
   const order = orderBetween(list, index, cell.dataset.column);
   const sameSpot = !Object.keys(fields).length && list[index - 1]?.order < card.order && (!list[index] || card.order < list[index].order);
   if (sameSpot) return;
-  const moved = moveCard(card, { ...fields, order });
-  // Al soltar en otra columna; el cambio de orden o de carril ya se ve.
-  if (fields.column) moved.then((done) => done && toast(t('movedTo', card.id, board.columns.find((c) => c.id === fields.column).name), done.change));
+  moveCard(card, { ...fields, order });
 });
 
 // Los avisos del servidor (p. ej. dependencias sin terminar) se enseñan sin parar nada.
@@ -2843,6 +2861,7 @@ function openColumn(column) {
   const form = $('columnForm');
   form.reset();
   form.name.value = column.name;
+  form.limit.value = column.limit ?? '';
   const colorInput = form.querySelector('input[name=color]') ?? Object.assign(el('input'), { type: 'hidden', name: 'color' });
   form.append(colorInput);
   swatches($('columnSwatches'), colorInput, column.color || '#8a94a6');
@@ -2860,8 +2879,8 @@ function openColumn(column) {
 async function saveColumn() {
   const form = $('columnForm');
   // Una columna sin color propio enseña el gris: no cuenta como cambio.
-  const shown = { ...editingColumn, color: editingColumn.color || '#8a94a6' };
-  const patch = L.changedFields({ name: form.name.value.trim(), role: form.role.value, color: form.color.value }, shown);
+  const shown = { limit: 0, ...editingColumn, color: editingColumn.color || '#8a94a6' };
+  const patch = L.changedFields({ name: form.name.value.trim(), role: form.role.value, limit: Number(form.limit.value), color: form.color.value }, shown);
   if (Object.keys(patch).length && !(await patchVersioned('column', editingColumn, patch, openColumn))) return false;
 }
 

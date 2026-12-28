@@ -84,6 +84,7 @@ const GROUPS = {
     'épica nueva': 'openEpics();',
     'pasar sueltas a una épica': 'openToEpic();',
     columna: 'openColumn(board.columns[1]);',
+    'columna que pasa de su límite': 'board.columns[1].limit = 1; render();',
     'columna, cambiar el nombre': "document.querySelector('.col-head .name').dispatchEvent(new MouseEvent('dblclick'));",
   },
   Ajustes: {
@@ -263,7 +264,8 @@ const BRIEFS = {
   épicas: 'Título, color, descripción y grupos de una épica. Cambia el orden de los grupos y quita uno.',
   'épica nueva': 'Lo mismo, vacío. Al guardarla se abre su tablero.',
   'pasar sueltas a una épica': 'Marca varias tarjetas y pásalas a una épica nueva o a una que ya exista.',
-  columna: 'Nombre, papel y color de una columna. Muévela a izquierda y derecha; para borrarla pide dónde dejar sus tarjetas.',
+  columna: 'Nombre, papel, límite de tarjetas y color de una columna. Muévela a izquierda y derecha; para borrarla pide dónde dejar sus tarjetas.',
+  'columna que pasa de su límite': 'La cabecera dice «2 de 1 · 1 de más», o solo «2 de 1» si es estrecha, y no solo con un color. Lleva otra tarjeta a «En curso»: avisa, pero deja. El límite se pone y se quita en «⋯».',
   'columna, cambiar el nombre': 'Doble clic en el nombre de una columna. Intro y salir del campo guardan; Escape lo deja como estaba.',
   ajustes: 'Los del tablero: título, cuándo se archivan las sueltas, extensiones, importar y exportar.',
   catálogos: 'Tipos, tallas y validaciones. Añade con Intro, cambia el orden y renombra uno que esté en uso.',

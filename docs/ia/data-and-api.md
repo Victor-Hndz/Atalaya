@@ -39,7 +39,7 @@ Board:
   "id": "uuid", "title": "…", "mode": "private | shared", "archiveAfterH": 24,
   "package": "", "extensions": {"hours": {}}, "ext": {"hours": {"workday": {}}},
   "next": {"T": 8, "E": 3},
-  "columns": [{"id": "todo", "name": "Pendiente", "role": "todo", "color": "#8a94a6"}],
+  "columns": [{"id": "todo", "name": "Pendiente", "role": "todo", "color": "#8a94a6"}, {"id": "doing", "name": "En curso", "role": "doing", "color": "#2f6fde", "limit": 3}],
   "catalogs": {"types": ["tarea"], "sizes": [{"id": "M", "hours": 8}], "validations": ["Probado"]},
   "people": {"ana": {"name": "Ana", "color": "#cc3333"}},
   "epics": [{"id": "E-1", "title": "…", "color": "", "description": "", "groups": [{"code": "API", "title": "…"}], "completed": false, "archived": false, "version": 1}],
@@ -61,6 +61,7 @@ Board:
 - `due` is the day a card has to be done by, `YYYY-MM-DD`, with no hour and no time zone (empty: none). Anything else gets 400.
 - `paused` is why the person leaves a card for now (empty: not paused): it stays in its column, can be blocked too, and reaching `done` clears it.
 - `blocked` is the reason a card is blocked (empty: not blocked). Moving a card into the `doing` column or a later one with unfinished `dependsOn` still works, and the response has `warnings: ["…"]`.
+- `limit` of a column is how many cards it should hold; a column without one has no such field. It never stops a write: creating a card there or moving one in when that leaves it over its limit gives a warning too. Every card in the column counts, also the blocked and the paused ones, but not the archived ones.
 - A card with no `epic` is a loose card. `archived` hides a card from the board; it can be set by hand on any card. A loose card that reaches the `done` column is archived on its own after `archiveAfterH` hours (board setting, default 24; `0` archives at once): the server checks every 10 minutes and writes it with `via: "auto-archive"`. `doneAt` is when the card reached `done` (server-set; restoring a done card restarts it).
 - Boards and cards saved before these fields get them on load.
 - `extensions` are the board's active extensions with their settings; `package` is the package the board was created from; `ext` holds each extension's board data. Active extensions add their fields to cards and epics (flat, next to the core ones).
@@ -100,15 +101,15 @@ Board:
 | `GET /api/packages` | | `{packages: [{name, title, version, description, about, author, license, atalaya, deprecated, compatible, private, origin, extensions, own, columns, types, sizes, validations, boards}], broken: [{…, problem}]}`; `own` are the extensions it brings and `boards` how many were created from it (or got it as their first package) |
 | `PATCH /api/boards/:id` | `{title?, mode?, archiveAfterH?}` | `{board}`; 400 if `archiveAfterH` is not a number ≥ 0 |
 | `DELETE /api/boards/:id` | | Moves it to `deleted/`; 409 for the last board |
-| `POST /api/boards/:id/columns` | `{name, role?, color?, index?}` | 201 `{column}` |
-| `PATCH /api/boards/:id/columns/:col` | `{name?, role?, color?, index?}` | `{column}` (`index` reorders) |
+| `POST /api/boards/:id/columns` | `{name, role?, color?, limit?, index?}` | 201 `{column}` |
+| `PATCH /api/boards/:id/columns/:col` | `{name?, role?, color?, limit?, index?}` | `{column}` (`index` reorders; `limit: 0` removes it) |
 | `DELETE /api/boards/:id/columns/:col` | `{moveTo?}` | 409 if it has cards and no `moveTo` |
 | `PUT /api/boards/:id/catalogs` | `{types?, sizes?, validations?, rename?}` | `{catalogs}`; 409 if a type or size in use is removed without saying in `rename` what its cards get |
 | `POST /api/boards/:id/epics` | `{title, description?, color?, archived?, groups?, cards?}` | 201 `{epic}`; `cards` (ids) move into it, with no group |
 | `PATCH /api/boards/:id/epics/:epic` | `{version, …same fields}` | `{epic}`; 409 `{error, epic}` on an old version; 409 if a group in use is removed without its `rename`; 400 if a `cards` id does not exist |
 | `DELETE /api/boards/:id/epics/:epic` | `{version}` | 409 if it has cards or on an old version |
-| `POST /api/boards/:id/cards` | card fields, `title` required | 201 `{card}`; creator and owner = current user unless `owners` |
-| `PATCH /api/boards/:id/cards/:card` | `{version, …fields}` | `{card, warnings?}`; 409 `{error, card}` on an old version |
+| `POST /api/boards/:id/cards` | card fields, `title` required | 201 `{card, warnings}`; creator and owner = current user unless `owners` |
+| `PATCH /api/boards/:id/cards/:card` | `{version, …fields}` | `{card, warnings}`; 409 `{error, card}` on an old version |
 | `DELETE /api/boards/:id/cards/:card` | `{version}` | 409 with subtasks or on an old version |
 | `GET /api/boards/:id/history` | `?card=T-1&limit=200` | `{entries}`, newest first |
 | `GET /api/boards/:id/recap` | `?from=2026-12-21&to=2026-12-25`, both included; one alone is that day; none, the last day with changes before today | What was done, from the history: `{from, to, today, finished, moved, created, cards, changed, due, blocked, extensions}`. Each card is once, where it started and where it ended: `{id, title, from, to, finished?, created?, gone?, by, via}` (`from` empty: created; `to` empty: deleted; `gone`: it no longer exists). The finished ones first. `moved` leaves out the finished and the created ones. `changed`: ids of those that changed without moving. `due` and `blocked` are how things are now, not in those days: `due` has the cards due today or earlier that are not done, the oldest first. Days are those of the clock of the computer. What was undone and the auto-archive do not count; what came from another computer counts on the day it was made |
