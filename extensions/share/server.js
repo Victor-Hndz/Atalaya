@@ -45,8 +45,10 @@ function withoutMeta(card) {
 // La clave de un tablero vive en este equipo, fuera del tablero: así no sale en una copia JSON, en el historial ni en lo que lee una IA.
 const keyFile = (ctx, id) => path.join(ctx.dir, id, 'key');
 
-// Vacía si no está o si no se puede abrir: con otra cuenta del equipo o en otro equipo (app/protect.js).
-function readKey(ctx, id) {
+// Vacía si no está o si no se puede abrir: con otra cuenta del equipo o en otro equipo (app/protect.js). Con permisos hace falta también la
+// de firmar: lo escrito con otra no valdría para nadie.
+function readKey(ctx, id, owner = '') {
+  if (owner && identity(ctx).loose) return '';
   try { return ctx.readSecret(keyFile(ctx, id)); } catch { return ''; }
 }
 
@@ -262,8 +264,8 @@ function runtimeOf(ctx) {
   const known = runtimes.get(ctx.board);
   const same = known?.id === id && known.folder === folder;
   // Uno sin su clave la vuelve a buscar: el almacén del sistema puede haber tardado en abrirse.
-  if (same && !(known.locked && readKey(ctx, id))) return known;
-  const key = readKey(ctx, id);
+  if (same && !(known.locked && readKey(ctx, id, owner))) return known;
+  const key = readKey(ctx, id, owner);
   const box = key ? boxOf(id, key, owner) : PLAIN;
   const computer = box.node(ctx.user.id, ctx.services.hostname ?? os.hostname());
   const node = owner && key ? `${nodeOf(box, identity(ctx).pub)}${computer.slice(0, 8)}` : computer;
@@ -645,14 +647,28 @@ function sharedRuntime(ctx) {
   return rt;
 }
 
+// La ficha de un tablero (share.json) abierta con una invitación. Con permisos va firmada por su primer dueño: cualquiera que lea el tablero
+// tiene la clave, y podría decir que lo que se comparte es otra cosa. El nombre que se firma no es el de un diario: una línea no vale de ficha.
+const aboutOf = (id) => `${id} share`;
+function openShare(ctx, file, code) {
+  try {
+    const info = boxOf(code.id, code.key, code.owner).open('share', readSmall(file));
+    if (!code.owner || checkLine(aboutOf(code.id), info) === code.owner) return info;
+  } catch { /* se dice abajo */ }
+  throw ctx.error('the invitation does not open that board: ask for it again');
+}
+
 // Empieza a compartir en folder, con una clave nueva, y vuelca allí el estado del tablero.
 // roles: con permisos, y este equipo es su primer dueño.
 function startShare(ctx, { folder, epic, epicTitle, private: going, old = '', roles = false }) {
-  const owner = roles ? identity(ctx).print : '';
   const id = crypto.randomUUID();
   const key = newKey();
   saveKey(ctx, id, key);
-  const info = boxOf(id, key, owner).seal('share', { title: ctx.board.title, epic, epicTitle, by: ctx.user.id, name: ctx.user.name });
+  // Después de guardarla: es entonces cuando se sabe con cuál firma este equipo.
+  const own = identity(ctx);
+  const owner = roles ? own.print : '';
+  const about = { title: ctx.board.title, epic, epicTitle, by: ctx.user.id, name: ctx.user.name };
+  const info = boxOf(id, key, owner).seal('share', owner ? signLine(aboutOf(id), about, own) : about);
   ctx.writeJson(path.join(folder, id, 'share.json'), { format: owner ? FORMAT + 1 : FORMAT, id, createdAt: ctx.now().toISOString(), ...info });
   setShare(ctx, { folder, id, epic, encrypted: true, private: going, ...(old && { old }), ...(owner && { owner }) });
   const rt = runtimeOf(ctx);
@@ -791,7 +807,7 @@ module.exports = {
       if (code.id !== rt.id || code.owner !== rt.owner) throw ctx.error('that invitation is for another board', 409);
       const file = path.join(rt.folder, rt.id, 'share.json');
       if (!fileStat(file)) throw ctx.error(`shared board not found: ${rt.id}`, 404);
-      try { boxOf(rt.id, code.key, code.owner).open('share', readSmall(file)); } catch { throw ctx.error('the invitation does not open that board: ask for it again'); }
+      openShare(ctx, file, code);
       saveKey(ctx, rt.id, code.key);
       trust(ctx, code.print);
       syncBoard(ctx);
@@ -859,7 +875,7 @@ module.exports = {
       let info = readSmall(file);
       if (info.box && !code) throw ctx.error('this board is encrypted: join with its invitation');
       if (code) {
-        try { info = boxOf(id, code.key, code.owner).open('share', info); } catch { throw ctx.error('the invitation does not open that board: ask for it again'); }
+        info = openShare(ctx, file, code);
         saveKey(ctx, id, code.key);
         trust(ctx, code.print);
       }

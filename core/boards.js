@@ -750,13 +750,32 @@
       return [status, result];
     };
 
+    // Un tablero que no se podía leer, desde su última copia: encima va lo último que el historial apuntó de cada cosa, así que no se pierde
+    // lo de después. Si con eso quedara algo colgado, la copia sola.
+    /** @param {Board} copy */
+    const recover = (copy) => {
+      const open = (board) => keepOnly(fillDefaults(upgrade(board)));
+      const history = store.history(copy.id);
+      const whole = open(structuredClone(copy));
+      for (const { changes } of history) for (const c of changes) setState(whole, c.kind, c.id, structuredClone(c.after));
+      // Un id que ya se usó no vuelve a salir, aunque su tarjeta se borrara.
+      for (const { kind, id } of history.flatMap((e) => e.changes)) {
+        const prefix = { card: 'T', epic: 'E' }[kind];
+        if (prefix) whole.next[prefix] = Math.max(whole.next[prefix], Number(String(id).split('-')[1]) + 1 || 0);
+      }
+      const board = broken(whole).length ? open(copy) : open(whole);
+      store.save(board);
+      boards.set(board.id, board);
+      return board;
+    };
+
     const boards = new Map(list.map((b) => [b.id, keepOnly(fillDefaults(upgrade(b)))]));
     if (!boards.size) {
       const board = newBoard();
       store.save(board);
       boards.set(board.id, board);
     }
-    return { boards, handle, context, rollback, getBoard, fillDefaults, activeOf, nameInLogs, sweep: sweepBoards, prefs: () => prefs };
+    return { boards, handle, context, rollback, getBoard, fillDefaults, activeOf, nameInLogs, recover, sweep: sweepBoards, prefs: () => prefs };
   }
 
   if (typeof module === 'object') module.exports = { createBoards };

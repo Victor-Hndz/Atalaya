@@ -98,13 +98,14 @@ async function openSafari(wanted, { touch }) {
       if (window.__clicks === undefined) { window.__clicks = 0; addEventListener('click', () => { window.__clicks++; }, true); }
       const box = () => { const r = n.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
       let [x, y] = box();
-      if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) { n.scrollIntoView({ block: 'center', inline: 'center' }); [x, y] = box(); }
+      const free = () => { const top = document.elementFromPoint(x, y); return top && (n.contains(top) || top.contains(n)); };
+      // Fuera de la ventana, o debajo de algo que no se mueve, como el pie.
+      if (!free()) { n.scrollIntoView({ block: 'center', inline: 'center' }); [x, y] = box(); }
       await new Promise((r) => setTimeout(r, 80));
       const [a, b] = box();
-      const top = document.elementFromPoint(x, y);
       const link = n.closest('a[href]');
       const leaves = Boolean(link && !link.target && !link.hasAttribute('download') && link.origin + link.pathname !== location.origin + location.pathname);
-      return a === x && b === y && top && (n.contains(top) || top.contains(n)) ? [Math.round(x), Math.round(y), leaves] : null;
+      return a === x && b === y && free() ? [Math.round(x), Math.round(y), leaves] : null;
     })()`, css));
     // En el campo que tiene el foco. Si las teclas no llegan, se rellena desde la página y el informe lo cuenta.
     const keys = async (/** @type {string} */ text) => {

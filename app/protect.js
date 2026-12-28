@@ -234,7 +234,7 @@ if (require.main === module) {
     const target = path.resolve(args[0]);
     const names = copyKeys(path.resolve(dataDir), target);
     console.log(names.length
-      ? `${target}\n${names.join('\n')}\n\nEsta copia va sin proteger: quien la tenga puede entrar en tus tableros compartidos y firmar como tú. Con Atalaya cerrada, ponla en la carpeta .atalaya del otro equipo y después bórrala de donde la hayas dejado.\nThis copy is not protected: whoever has it can get into your shared boards and sign as you. With Atalaya closed, put it in the .atalaya folder of the other computer and then delete it from wherever you left it.`
+      ? `${target}\n${names.join('\n')}\n\nEsta copia va sin proteger: quien la tenga puede entrar en tus tableros compartidos y firmar como tú. Con Atalaya cerrada, ponla en la carpeta .atalaya del otro equipo y después bórrala de donde la hayas dejado. Es para cambiar de equipo: no firmes con ella en dos a la vez. En el segundo, únete con la invitación.\nThis copy is not protected: whoever has it can get into your shared boards and sign as you. With Atalaya closed, put it in the .atalaya folder of the other computer and then delete it from wherever you left it. It is for moving to another computer: do not sign with it on two at once. On the second one, join with the invitation.`
       : 'No hay ninguna clave protegida. / There is no protected key.');
   } catch (e) {
     console.error(e.message);

@@ -49,13 +49,19 @@ test('a history line cut in half is skipped, and the next change does not get lo
   assert.deepEqual(checks.find((c) => c.id === 'dHistory').args, ['Uno', 1]);
 });
 
-test('a board that cannot be read does not stop the others, and the check-up says how to get it back', async () => {
+test('a board that cannot be read does not stop the others, and the check-up gets it back whole', async () => {
   const dir = path.join(root, 'broken');
   let call = await open(dir);
   const { boards: [{ id }] } = (await call('GET', 'boards')).body;
   const { board } = (await call('POST', 'boards', { title: 'Obra' })).body;
   const { board: list } = (await call('POST', 'boards', { title: 'Lista' })).body;
   await call.server.runTasks();
+  // Lo de después de la copia solo está en el historial.
+  const { card } = (await call('POST', `boards/${board.id}/cards`, { title: 'Una' })).body;
+  const { card: gone } = (await call('POST', `boards/${board.id}/cards`, { title: 'Borrada' })).body;
+  await call('PATCH', `boards/${board.id}/cards/${card.id}`, { title: 'Una, cambiada', version: card.version });
+  await call('DELETE', `boards/${board.id}/cards/${gone.id}`, { version: gone.version });
+  const before = (await call('GET', `boards/${board.id}`)).body.board;
   const good = fs.readFileSync(boardFile(dir, board.id), 'utf8');
   const cut = good.slice(0, 200);
   fs.writeFileSync(boardFile(dir, board.id), cut);
@@ -68,12 +74,42 @@ test('a board that cannot be read does not stop the others, and the check-up say
   assert.deepEqual(new Set(found.unreadable.map((b) => b.title)), new Set(['Obra', list.id]));
   assert.equal(fs.readFileSync(boardFile(dir, board.id), 'utf8'), cut, 'its file stays as it was');
   const { checks } = (await call('GET', 'app/diagnosis')).body;
-  const [, file, copy] = checks.find((c) => c.id === 'dBoard').args;
-  assert.ok(checks.some((c) => c.id === 'dBoardAlone'));
+  assert.equal(checks.find((c) => c.id === 'dBoard').recover, board.id);
+  assert.equal(checks.find((c) => c.id === 'dBoardAlone').recover, undefined);
+  for (const wrong of [list.id, id, 'x', '..%2Fconfig']) assert.equal((await call('POST', `app/recover/${wrong}`, {})).status, 404, wrong);
 
-  fs.copyFileSync(copy, file);
-  call = await open(dir);
-  assert.equal((await call('GET', `boards/${board.id}`)).body.board.title, 'Obra');
+  assert.deepEqual((await call('POST', `app/recover/${board.id}`, {})).body, { id: board.id, title: 'Obra' });
+  for (const from of [call, await open(dir)]) {
+    const { board: back } = (await from('GET', `boards/${board.id}`)).body;
+    assert.deepEqual([back.title, back.cards, back.next], ['Obra', before.cards, before.next], 'with what was done after the copy');
+  }
+  assert.deepEqual((await call('GET', 'boards')).body.unreadable.map((b) => b.id), [list.id]);
+  assert.equal((await call('POST', `app/recover/${board.id}`, {})).status, 404, 'only once');
+  const [kept] = fs.readdirSync(path.join(dir, 'deleted'));
+  assert.equal(fs.readFileSync(path.join(dir, 'deleted', kept), 'utf8'), cut, 'the damaged one is kept');
+});
+
+test('a damaged copy is not used: the one before is, and a history that does not fit is left aside', async () => {
+  const dir = path.join(root, 'broken-copy');
+  let day = 1;
+  const now = () => new Date(2026, 11, day, 12);
+  let call = await open(dir, { now });
+  const { boards: [{ id }] } = (await call('GET', 'boards')).body;
+  await call('POST', `boards/${id}/cards`, { title: 'Una' });
+  await call.server.runTasks();
+  day = 2;
+  await call('PATCH', `boards/${id}`, { title: 'Otro' });
+  await call.server.runTasks();
+  fs.writeFileSync(path.join(dir, 'backups', id, '2026-12-02.json'), '{"id":');
+  fs.writeFileSync(path.join(dir, 'backups', id, '2026-12-03.json'), JSON.stringify({ id }));
+  fs.writeFileSync(path.join(dir, 'backups', id, '2026-12-04.json'), JSON.stringify({ id: 'otro', columns: [], cards: [] }));
+  fs.writeFileSync(boardFile(dir, id), '');
+  const lost = { id: 'x', at: now().toISOString(), by: 'x', changes: [{ kind: 'card', id: 'T-1', before: null, after: { id: 'T-1', title: 'Rota', column: 'no-existe' } }] };
+  fs.appendFileSync(historyOf(dir, id), `${JSON.stringify(lost)}\n`);
+  call = await open(dir, { now });
+  assert.equal((await call('POST', `app/recover/${id}`, {})).status, 200);
+  const { board } = (await call('GET', `boards/${id}`)).body;
+  assert.deepEqual(board.cards.map((c) => c.title), ['Una']);
 });
 
 test('each board that changes gets one copy a day, the last seven are kept, and it can be turned off', async () => {
