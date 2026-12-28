@@ -950,13 +950,21 @@
       }
     }
 
-    // Una tarjeta que no pasa las comprobaciones vuelve a como estaba, y se repasan las que dependían de ella.
+    // Una tarjeta que no pasa las comprobaciones vuelve a como estaba, y se repasan las que dependían de ella. Un enlace a una que no está no
+    // deja fuera a quien lo lleva: entra sin él.
+    /** @type {Map<Card, string[]>} */
+    const unlinked = new Map();
     const byId = new Map(next.cards.map((c) => [c.id, c]));
     const users = Map.groupBy(imported.flatMap(({ card }) => [card.parent, ...card.dependsOn].map((id) => ({ id, card }))), (x) => x.id);
     const queue = imported.map((x) => x.card);
     const out = new Set();
     for (const card of queue) {
       if (out.has(card)) continue;
+      const lost = [card.parent, ...card.dependsOn].filter((id) => id && !byId.has(id));
+      if (lost.length) {
+        unlinked.set(card, [...(unlinked.get(card) ?? []), ...lost]);
+        Object.assign(card, { parent: byId.has(card.parent) ? card.parent : '', dependsOn: card.dependsOn.filter((id) => byId.has(id)) });
+      }
       try {
         checkCard(next, card, byId);
         validate(next, card);
@@ -972,6 +980,7 @@
       }
     }
     imported = imported.filter((x) => !out.has(x.card));
+    for (const [card, ids] of unlinked) if (!out.has(card)) skip('card', card.id, card.title, { message: `without its links to cards that are not here: ${ids.join(', ')}` });
 
     // Sin orden explícito, cuenta la posición en el fichero: se respeta el orden actual mientras coincida y las demás se colocan entre sus vecinas.
     // Las sueltas van en otra sección: su sitio entre las de las épicas no se sabe por el fichero.
