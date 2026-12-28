@@ -19,9 +19,9 @@
     prefs: { welcomed: true, lang },
     // Los tableros ya están en memoria: solo hay que llevar su historial.
     store: {
-      save() {}, saveUser() {}, savePrefs() {},
+      save: ({ id }, entry) => { if (entry) histories.set(id, [...(histories.get(id) ?? []), structuredClone(entry)]); },
+      saveUser() {}, savePrefs() {},
       history: (id) => histories.get(id) ?? [],
-      log: (id, entry) => { histories.set(id, [...(histories.get(id) ?? []), structuredClone(entry)]); },
       remove: (id) => { histories.delete(id); },
     },
     notify: (board) => { for (const page of pages) setTimeout(() => page.onmessage?.({ data: JSON.stringify({ board }) })); },

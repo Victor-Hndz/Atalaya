@@ -57,12 +57,12 @@ const GUIDE_TEXTS = {
     dProgram: 'Falta «{0}», que necesita la extensión «{1}»: instálalo y vuelve a abrir Atalaya.', dPrograms: 'Están los programas que piden tus extensiones: {0}.', dAi: 'Conectada con: {0}.', dAiNone: 'No hay ninguna IA conectada. Es opcional: se hace en «Conectar una IA».', dAiOther: '{0} usa otra copia de Atalaya. Si no ves aquí lo que hace esa IA, es por eso: cámbiala a esta en «Conectar una IA».', dAiUnreadable: 'No se entiende el fichero de configuración de {0}: añade Atalaya a mano, desde «Conectar una IA».',
     dShortcut: 'Un acceso directo abre otra copia de Atalaya: puedes cambiarlo a esta en «En tu equipo».', dLookNews: 'Buscar extensiones nuevas', dNoNews: 'Ninguna tiene cambios.', dHasNews: '{0}: hay cambios (versión {1})', dNoAnswer: '{0}: no se ha podido mirar', gUpToDate: 'Tienes la última versión', gUpdatesGit: 'Esta copia es un clon del repositorio. Se actualiza en su carpeta con:', gUpdatesDocker: 'Se actualiza en la carpeta de compose.yaml con:', gUpdatesEnv: 'Este entorno se actualiza desde tu Atalaya de siempre, en «Entornos».', gUpdatesOther: 'Descárgala y cambia la carpeta de Atalaya por la nueva.', gUpdatesStore: 'Viene de Microsoft Store: Windows la actualiza solo.', gCopied: 'Copiado',
     uninstall: 'Desinstalar Atalaya', uninstallHelp: 'Quita la aplicación, sus accesos directos, el arranque con el equipo y la conexión con tu IA. Tus tableros se quedan guardados, salvo que elijas borrarlos también.',
-    uninstallApp: 'Desinstalar', uninstallAll: 'Desinstalar y borrar mis datos', uninstallLinks: 'Se quitan los accesos directos, el arranque con el equipo y la conexión con tu IA.',
+    uninstallApp: 'Desinstalar', uninstallAll: 'Desinstalar y borrar mis datos', uninstallLinks: 'Se quitan los accesos directos, el arranque con el equipo y la conexión con tu IA.', uninstallCopies: 'También se borra la copia que Atalaya hizo de los ajustes de tu IA antes de cambiarlos, que puede llevar claves: {0}.',
     uninstallPortable: 'Se borra la carpeta {0}; si has guardado en ella algo tuyo, eso se queda.', uninstallStore: 'Después se abren los ajustes de Windows, para que termines allí.', uninstallOther: 'La carpeta {0} no se toca: bórrala tú si ya no la quieres.',
     uninstallKeep: 'Tus tableros se quedan en {0}: si vuelves a instalarla, estarán como ahora.', uninstallData: 'También se borran para siempre todos tus tableros ({0}) con su historial, las extensiones que has instalado y tus preferencias. No se puede deshacer: si quieres guardar algo, expórtalo antes.',
     uninstallShared: 'Lo que has compartido sigue en su carpeta para los demás.', uninstallWord: 'BORRAR', uninstallType: 'Para confirmarlo, escribe {0}, en mayúsculas.',
     uninstalledTitle: 'Atalaya está desinstalada', uninstalledKeep: 'Tus tableros siguen en {0}.', uninstalledData: 'Tus datos se han borrado.', uninstalledPortable: 'Ya puedes cerrar esta pestaña. Si dentro de dos minutos sigue ahí la carpeta {0}, cierra tu IA y bórrala a mano.',
-    uninstalledStore: 'Falta un paso: en los ajustes de Windows que se han abierto, busca «Atalaya Kanban» y desinstálala.', uninstalledOther: 'Su carpeta sigue en {0}: bórrala si ya no la quieres.', uninstalledFailed: 'No se ha podido desconectar {0}: quita a mano «atalaya» de su configuración.',
+    uninstalledStore: 'Falta un paso: en los ajustes de Windows que se han abierto, busca «Atalaya Kanban» y desinstálala.', uninstalledOther: 'Su carpeta sigue en {0}: bórrala si ya no la quieres.', uninstalledFailed: 'No se ha podido desconectar {0}: quita a mano «atalaya» de su configuración.', uninstalledKept: 'Los ajustes de tu IA no están o no se pueden leer, así que se queda su copia: {0}. Puede llevar claves: bórrala cuando no te haga falta.',
     lockedTitle: 'Falta la llave', lockedText: 'Para que nadie más llegue a tus tableros desde este equipo, Atalaya se abre con su acceso directo o con este botón. Solo hace falta una vez en cada navegador.', lockedOpen: 'Abrir Atalaya', lockedDone: 'Atalaya se ha abierto en otra pestaña. Puedes cerrar esta.', lockedDocker: 'Para que nadie más llegue a tus tableros desde este equipo, la primera vez se abre con una dirección especial. Ejecuta esta orden y abre la que escribe:',
     closeApp: 'Cerrar Atalaya', closeAppHelp: 'Atalaya sigue en marcha aunque cierres el navegador. Con esto se apaga del todo.', closeAppText: 'Se apaga en este equipo. Tus datos están guardados. Para volver a abrirla, haz doble clic en su acceso directo.', closedTitle: 'Atalaya está cerrada', closedText: 'Tus datos están guardados. Ya puedes cerrar esta pestaña. Si vuelves a abrir Atalaya, esta página sigue donde estaba.',
     gAiLead: 'Conecta tu IA y podrás pedirle cosas como «¿qué tengo pendiente?» o «crea una tarjeta para revisar el informe». Verá y cambiará tus tableros, y todo lo que haga quedará en el historial.', gAiPrivacy: 'Qué llega a la IA',
@@ -142,12 +142,12 @@ const GUIDE_TEXTS = {
     dProgram: '"{0}" is missing, and the extension "{1}" needs it: install it and open Atalaya again.', dPrograms: 'The programs your extensions ask for are here: {0}.', dAi: 'Connected with: {0}.', dAiNone: 'No AI is connected. It is optional: do it in "Connect an AI".', dAiOther: '{0} uses another copy of Atalaya. If you do not see here what that AI does, that is why: switch it to this one in "Connect an AI".', dAiUnreadable: 'The settings file of {0} cannot be understood: add Atalaya by hand, from "Connect an AI".',
     dShortcut: 'A shortcut opens another copy of Atalaya: you can switch it to this one in "On your computer".', dLookNews: 'Look for newer extensions', dNoNews: 'None has changes.', dHasNews: '{0}: there are changes (version {1})', dNoAnswer: '{0}: it could not be checked', gUpToDate: 'You have the latest version', gUpdatesGit: 'This copy is a clone of the repository. Update it in its folder with:', gUpdatesDocker: 'Update it in the folder of compose.yaml with:', gUpdatesEnv: 'This environment is updated from your usual Atalaya, in "Environments".', gUpdatesOther: 'Download it and replace the Atalaya folder with the new one.', gUpdatesStore: 'It comes from Microsoft Store: Windows updates it on its own.', gCopied: 'Copied',
     uninstall: 'Uninstall Atalaya', uninstallHelp: 'Removes the application, its shortcuts, the start with the computer and the connection with your AI. Your boards stay saved, unless you choose to delete them too.',
-    uninstallApp: 'Uninstall', uninstallAll: 'Uninstall and delete my data', uninstallLinks: 'The shortcuts, the start with the computer and the connection with your AI are removed.',
+    uninstallApp: 'Uninstall', uninstallAll: 'Uninstall and delete my data', uninstallLinks: 'The shortcuts, the start with the computer and the connection with your AI are removed.', uninstallCopies: 'The copy Atalaya made of the settings of your AI before changing them, which may carry keys, is deleted too: {0}.',
     uninstallPortable: 'The folder {0} is deleted; if you saved something of yours in it, that stays.', uninstallStore: 'Then the Windows settings open, for you to finish there.', uninstallOther: 'The folder {0} is not touched: delete it yourself if you no longer want it.',
     uninstallKeep: 'Your boards stay in {0}: if you install it again, they will be as they are now.', uninstallData: 'All your boards ({0}) with their history, the extensions you installed and your preferences are also deleted for ever. It cannot be undone: if you want to keep something, export it first.',
     uninstallShared: 'What you shared is still in its folder for the others.', uninstallWord: 'DELETE', uninstallType: 'To confirm it, type {0}, in capitals.',
     uninstalledTitle: 'Atalaya is uninstalled', uninstalledKeep: 'Your boards are still in {0}.', uninstalledData: 'Your data was deleted.', uninstalledPortable: 'You can close this tab now. If the folder {0} is still there in two minutes, close your AI and delete it by hand.',
-    uninstalledStore: 'One step left: in the Windows settings that opened, look for "Atalaya Kanban" and uninstall it.', uninstalledOther: 'Its folder is still in {0}: delete it if you no longer want it.', uninstalledFailed: '{0} could not be disconnected: remove "atalaya" from its settings by hand.',
+    uninstalledStore: 'One step left: in the Windows settings that opened, look for "Atalaya Kanban" and uninstall it.', uninstalledOther: 'Its folder is still in {0}: delete it if you no longer want it.', uninstalledFailed: '{0} could not be disconnected: remove "atalaya" from its settings by hand.', uninstalledKept: 'The settings of your AI are missing or cannot be read, so their copy stays: {0}. It may carry keys: delete it when you no longer need it.',
     lockedTitle: 'The key is missing', lockedText: 'So that nobody else gets to your boards from this computer, Atalaya is opened with its shortcut or with this button. It is only needed once in each browser.', lockedOpen: 'Open Atalaya', lockedDone: 'Atalaya has opened in another tab. You can close this one.', lockedDocker: 'So that nobody else gets to your boards from this computer, the first time it is opened with a special address. Run this command and open the one it writes:',
     closeApp: 'Close Atalaya', closeAppHelp: 'Atalaya keeps running even if you close the browser. This turns it off completely.', closeAppText: 'It is turned off on this computer. Your data is saved. To open it again, double-click its shortcut.', closedTitle: 'Atalaya is closed', closedText: 'Your data is saved. You can close this tab now. If you open Atalaya again, this page goes on where it was.',
     gAiLead: 'Connect your AI and ask it things like "what do I have pending?" or "create a card to review the report". It will see and change your boards, and everything it does is kept in the history.', gAiPrivacy: 'What reaches the AI',
@@ -312,11 +312,8 @@ async function toggleExtension(x, on) {
   if (!answer) return;
   const lost = !on && (Object.keys(board.extensions[x.name] ?? {}).length || isDirty($('extDialog')));
   if (lost && !(await ask({ title: t('gExtOffTitle', aboutExtension(x).title), text: t('gExtOffText'), ok: t('gExtOff'), danger: true }))) return;
-  const extensions = { ...board.extensions };
-  if (on) extensions[x.name] = answer === 'me' ? { onlyMe: true } : {};
-  else delete extensions[x.name];
   markClean($('extDialog'));
-  await api('PUT', boardUrl('/extensions'), extensions);
+  await (on ? api('PATCH', boardUrl(`/extensions/${x.name}`), { settings: answer === 'me' ? { onlyMe: true } : {} }) : api('DELETE', boardUrl(`/extensions/${x.name}`)));
   await load();
 }
 
@@ -607,7 +604,7 @@ function textNodes(text, { heading = 'h4', tick, open } = {}) {
 // Los ajustes que declara en extension.json, en un formulario; lo que no declara, en el JSON de «Avanzado».
 function settingsForm(x) {
   // El tablero en el que se pintó, por si se borra mientras se escribe.
-  const url = boardUrl('/extensions');
+  const url = boardUrl(`/extensions/${x.name}`);
   let config = {};
   const form = el('form', 'stack');
   const fields = el('div', 'fields');
@@ -641,6 +638,16 @@ function settingsForm(x) {
   const advanced = el('details', 'box');
   advanced.append(el('summary', '', t('xAdvanced')), ...(more.children.length ? [more] : []), jsonLabel);
   const save = Object.assign(el('button', 'primary', t('xSave')), { type: 'submit' });
+  // Si otra persona ha cambiado lo mismo desde que se pintó, se pregunta. Devuelve null si se queda sin guardar, y 'other' si se ve lo suyo.
+  const send = async (settings, from) => {
+    try { return await api('PATCH', url, { settings, from }); } catch (err) {
+      const now = err.data?.settings;
+      if (err.status !== 409 || now === undefined) throw err;
+      if (!now) throw new Error(t('xGone'));
+      const answer = await askClash(t('someone'), L.clashingFields(settings, from, now), (key) => inputs[key]?.spec.label?.[lang] ?? inputs[key]?.spec.label?.en ?? key, now, settings);
+      return answer === true ? send(settings, now) : answer;
+    }
+  };
   // No se apaga el botón mientras se guarda: perdería el foco.
   let sending = false;
   form.addEventListener('submit', (e) => {
@@ -665,17 +672,19 @@ function settingsForm(x) {
         if (next[key] === undefined || next[key] === '' || (Array.isArray(next[key]) && !next[key].length) || next[key] === false) delete next[key];
       }
     }
-    // Solo va lo que ha cambiado esta persona, sobre lo que haya ahora: mientras escribía, otra ha podido cambiar otros ajustes.
-    if (next?.constructor === Object) next = { ...board.extensions[x.name], ...L.changedFields({ ...Object.fromEntries(Object.keys(config).map((key) => [key, undefined])), ...next }, config) };
+    // Solo va lo que ha cambiado esta persona (null es quitarlo): mientras escribía, otra ha podido cambiar otros ajustes.
+    if (next?.constructor === Object) next = L.changedFields({ ...Object.fromEntries(Object.keys(config).map((key) => [key, null])), ...next }, config);
     const unsaved = snapshots.get($('extDialog'));
     sending = true;
-    run(api('PUT', url, { ...board.extensions, [x.name]: next }).catch((err) => {
-      snapshots.set($('extDialog'), unsaved);
-      throw err;
-    }).then(load).then(() => {
+    run(send(next, config).then(async (saved) => {
+      if (!saved) return snapshots.set($('extDialog'), unsaved);
+      await load();
       // Con otra parte de la ficha a medio escribir no se ha repintado: aquí se enseña lo que ha quedado guardado.
       if (form.isConnected) { show(); formSeen(form); }
-      toast(t('xSaved'));
+      if (saved !== 'other') toast(t('xSaved'));
+    }, (err) => {
+      snapshots.set($('extDialog'), unsaved);
+      throw err;
     })).finally(() => { sending = false; });
   });
   const row = el('div', 'row');
@@ -979,19 +988,20 @@ async function uninstall(data) {
   const setup = guideSetup ?? await api('GET', '/api/app/setup');
   const how = { portable: 'Portable', store: 'Store' }[setup.update.kind] ?? 'Other';
   const shared = boards.some((b) => b.mode === 'shared');
-  const text = [t('uninstallLinks'), t(`uninstall${how}`, setup.folder), ...(data ? [t('uninstallData', boards.length), ...(shared ? [t('uninstallShared')] : []), t('uninstallType', t('uninstallWord'))] : [t('uninstallKeep', setup.dataDir)])];
+  const { copies } = setup.ai;
+  const text = [t('uninstallLinks'), ...(copies.length ? [t('uninstallCopies', copies.join(', '))] : []), t(`uninstall${how}`, setup.folder), ...(data ? [t('uninstallData', boards.length), ...(shared ? [t('uninstallShared')] : []), t('uninstallType', t('uninstallWord'))] : [t('uninstallKeep', setup.dataDir)])];
   const answer = await ask({ title: t(data ? 'uninstallAll' : 'uninstall'), text: text.join('\n\n'), input: data, word: data ? t('uninstallWord') : '', ok: t(data ? 'uninstallAll' : 'uninstallApp'), danger: true });
   if (!answer) return;
   await savingPrefs;
-  const { failed } = await api('POST', '/api/app/uninstall', { data });
+  const { failed, kept } = await api('POST', '/api/app/uninstall', { data });
   if ($('guideDialog').open) $('guideDialog').close();
-  showUninstalled({ data, how, failed, ...setup });
+  showUninstalled({ data, how, failed, kept, ...setup });
 }
 
-function showUninstalled({ data, how, failed, folder, dataDir }) {
+function showUninstalled({ data, how, failed, kept, folder, dataDir }) {
   const [title, text] = $('closedNote').querySelectorAll('h2, p');
   title.textContent = t('uninstalledTitle');
-  text.textContent = [data ? t('uninstalledData') : t('uninstalledKeep', dataDir), t(`uninstalled${how}`, folder), ...(failed.length ? [t('uninstalledFailed', failed.join(', '))] : [])].join(' ');
+  text.textContent = [data ? t('uninstalledData') : t('uninstalledKeep', dataDir), t(`uninstalled${how}`, folder), ...(failed.length ? [t('uninstalledFailed', failed.join(', '))] : []), ...(kept.length ? [t('uninstalledKept', kept.join(', '))] : [])].join(' ');
   showClosed(true);
 }
 

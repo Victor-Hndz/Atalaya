@@ -129,6 +129,63 @@ test('a write that cannot be saved for another reason is refused and leaves the 
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+// Un disco lleno: entra un trozo de lo que se escribe y falla.
+const { appendFileSync } = fs;
+const noSpace = (file, text) => {
+  appendFileSync(file, text.slice(0, 20));
+  throw Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' });
+};
+async function ownServer(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-test-'));
+  const own = createServer(dir, { timers: false });
+  await new Promise((ok) => own.listen(0, '127.0.0.1', ok));
+  t.after(() => {
+    own.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const url = `http://127.0.0.1:${own.address().port}/api/boards`;
+  const { boards: [{ id }] } = await (await fetch(url)).json();
+  const [file, history] = ['json', 'history.jsonl'].map((end) => path.join(dir, 'boards', `${id}.${end}`));
+  const send = (method, address, body = {}) => fetch(address, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const patch = (title) => send('PATCH', `${url}/${id}`, { title });
+  const titles = () => fs.readFileSync(history, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line).changes[0].after.title);
+  const removeOther = async () => {
+    const { board } = await (await send('POST', url, { title: 'Otro' })).json();
+    return (await send('DELETE', `${url}/${board.id}`)).status;
+  };
+  return { own, file, history, patch, titles, removeOther, title: async () => (await (await fetch(`${url}/${id}`)).json()).board.title };
+}
+
+test('with the disk full a change is refused whole: the board and its history say the same', async (t) => {
+  const { file, history, patch, title, titles } = await ownServer(t);
+  await patch('Antes');
+  const now = () => [file, history].map((f) => fs.readFileSync(f, 'utf8'));
+  const before = now();
+  const full = t.mock.method(fs, 'appendFileSync', noSpace);
+  const res = await patch('No cabe');
+  assert.deepEqual([res.status, (await res.json()).error], [500, 'ENOSPC: no space left on device, write']);
+  assert.deepEqual([await title(), now()], ['Antes', before]);
+  assert.deepEqual(fs.readdirSync(path.dirname(file)).filter((f) => f.endsWith('.tmp')), []);
+  full.mock.restore();
+  assert.equal((await patch('Ya cabe')).status, 200);
+  assert.deepEqual(titles(), ['Antes', 'Ya cabe']);
+});
+
+test('the lines of the history that waited for a held file are not lost if the disk is full when their turn comes', async (t) => {
+  const { own, patch, titles, removeOther } = await ownServer(t);
+  await patch('Antes');
+  let write = () => { throw Object.assign(new Error('EBUSY: resource busy or locked, open'), { code: 'EBUSY' }); };
+  const calls = t.mock.method(fs, 'appendFileSync', (...args) => write(...args));
+  assert.equal((await patch('Espera')).status, 200);
+  write = noSpace;
+  const tried = calls.mock.callCount();
+  await until(() => calls.mock.callCount() > tried);
+  assert.equal(await removeOther(), 200, 'and they do not stop another board from being deleted');
+  write = appendFileSync;
+  own.close();
+  assert.deepEqual(titles(), ['Antes', 'Espera']);
+});
+
 test('a board is read by id and an unknown id gives 404', async () => {
   const { boards } = await (await fetch(`${base}/api/boards`)).json();
   const res = await fetch(`${base}/api/boards/${boards[0].id}`);

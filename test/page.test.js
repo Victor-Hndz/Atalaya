@@ -136,6 +136,9 @@ test('the page offers to clear the filters only when there is one', () => {
   for (const some of [{ text: 'a' }, { hideDone: true }, { ext: { 'git.branch': 'main' } }]) assert.equal(logic.hasFilters(some), true);
   assert.equal(logic.countFilters(undefined), 0);
   assert.equal(logic.countFilters({ text: 'a', hideDone: true, type: 'bug', blocked: true, ext: { 'git.branch': 'main', 'git.project': '' } }), 3);
+  const off = logic.shownFilters({ type: 'bug', ext: { 'git.branch': 'main', 'github.pull': '#5' } }, [{ id: 'github.pull' }]);
+  assert.deepEqual(off, { type: 'bug', ext: { 'github.pull': '#5' } }, 'an extension that was turned off does not filter, so it does not count');
+  for (const none of [undefined, null, {}]) assert.equal(logic.hasFilters(logic.shownFilters(none, [])), false);
 });
 
 test('an epic view has one lane per group, empty ones included, and a lane for cards without group', () => {

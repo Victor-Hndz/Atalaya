@@ -307,6 +307,21 @@ test('a column or the catalogs changed by someone else are not overwritten: 409 
   assert.equal(back.body.catalogs.version, catalogs.version);
 });
 
+test('the settings of a board changed by someone else are not overwritten: 409 with the current ones', async () => {
+  const url = `/api/boards/${(await api('POST', '/api/boards', { title: 'Ajustes' })).body.board.id}`;
+  const read = async () => (await api('GET', url)).body.board;
+  const { version } = await read();
+  await api('POST', `${url}/cards`, { title: 'x' });
+  assert.equal((await read()).version, version, 'it is only of its settings');
+  const first = (await api('PATCH', url, { title: 'Otro', version })).body.board;
+  const { status, body } = await api('PATCH', url, { title: 'Mío', archiveAfterH: 5, version });
+  assert.equal(status, 409);
+  assert.deepEqual(body.board, { title: 'Otro', mode: 'private', archiveAfterH: 24, version: first.version });
+  assert.equal((await api('PATCH', url, { archiveAfterH: 5, version: first.version })).status, 200);
+  assert.equal((await api('PATCH', url, { mode: 'shared' })).status, 200, 'without a version, as before');
+  assert.deepEqual((({ title, mode, archiveAfterH }) => [title, mode, archiveAfterH])(await read()), ['Otro', 'shared', 5]);
+});
+
 test('undo of a given change undoes that one, not the last, and only once', async () => {
   const [a, b] = [(await api('POST', `/api/boards/${boardId}/cards`, { title: 'a' })).body.card, (await api('POST', `/api/boards/${boardId}/cards`, { title: 'b' })).body.card];
   const { change } = (await api('PATCH', `/api/boards/${boardId}/cards/${a.id}`, { column: 'doing' })).body;

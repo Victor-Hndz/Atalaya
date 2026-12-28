@@ -797,3 +797,37 @@ test('a member deletes everything and another goes back: both end with the same 
   const empty = await api('luis', 'POST', `/api/boards/${theirs}/back`, { to: joined });
   assert.deepEqual([empty.status, empty.body.error], [409, 'that would empty the shared board for everyone']);
 });
+
+// Lo último del fichero: hace fallar las escrituras de los dos.
+test('with the disk full nothing that travels is lost: it goes out, and comes in, when there is room', async (t) => {
+  const board = await newBoard('ana', 'Sin sitio');
+  await api('ana', 'POST', `/api/boards/${board}/ext/share/start`, { folder });
+  const his = await newBoard('luis', 'Vacío');
+  await join('luis', his, 'ana', board);
+  const titles = async () => (await read('luis', his)).board.cards.map((c) => c.title).sort();
+  const add = (title) => api('ana', 'POST', `/api/boards/${board}/cards`, { title });
+  let full = (file) => /journal/.test(file);
+  for (const name of ['appendFileSync', 'writeFileSync']) {
+    const real = fs[name];
+    t.mock.method(fs, name, (file, ...rest) => {
+      if (full(String(file))) throw Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' });
+      return real(file, ...rest);
+    });
+  }
+  await add('Con el disco lleno');
+  full = () => false;
+  await add('La siguiente');
+  for (let i = 0; i < 100 && (await titles()).length < 2; i++) {
+    await new Promise((ok) => setTimeout(ok, 100));
+    await sync('luis');
+  }
+  assert.deepEqual(await titles(), ['Con el disco lleno', 'La siguiente']);
+
+  full = (file) => file.includes(his);
+  await add('Llega sin sitio');
+  await sync('ana', 'luis');
+  assert.equal((await titles()).length, 2);
+  full = () => false;
+  await sync('luis');
+  assert.deepEqual(await titles(), ['Con el disco lleno', 'La siguiente', 'Llega sin sitio']);
+});

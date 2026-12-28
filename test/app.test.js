@@ -336,11 +336,41 @@ function portable(name) {
   }
   return { dir, app, dataDir, node };
 }
-const none = { desktop: { list: async () => null }, connector: { forget: () => [] } };
+const none = { desktop: { list: async () => null }, connector: { forget: () => ({ failed: [], copies: [], kept: [] }) } };
 const erase = (options, data) => {
   const cwd = process.cwd();
   try { return createUninstaller({ ...none, later: () => {}, ...options }).erase(data); } finally { process.chdir(cwd); }
 };
+
+test('uninstalling takes away the copies of the settings of the AIs, which may carry keys, unless they are all the person has left', () => {
+  const dir = path.join(root, 'copias');
+  fs.mkdirSync(dir);
+  const file = path.join(dir, '.claude.json');
+  const copy = `${file}.before-atalaya`;
+  const settings = JSON.stringify({ mcpServers: { other: { command: 'x', env: { TOKEN: 'secret' } } } });
+  const connector = createConnector({ home: dir });
+  const connect = () => {
+    fs.writeFileSync(file, settings);
+    connector.set('claude-code', true, 'http://127.0.0.1:1');
+    assert.deepEqual(connector.list('http://127.0.0.1:1').copies, [copy]);
+  };
+  connect();
+  assert.deepEqual(connector.forget(), { failed: [], copies: [copy], kept: [] });
+  assert.deepEqual([fs.readdirSync(dir), read(file)], [['.claude.json'], JSON.parse(settings)]);
+  assert.deepEqual(connector.list('http://127.0.0.1:1').copies, []);
+
+  // Los ajustes se han estropeado, o ya no están.
+  for (const [spoil, failed] of [[() => fs.writeFileSync(file, '{"mcpServers": {"atalaya": {"args": ["/x/atalaya-mcp.js'), ['Claude Code']], [() => fs.rmSync(file), []]]) {
+    connect();
+    spoil();
+    assert.deepEqual(connector.forget(), { failed, copies: [], kept: [copy] });
+    assert.equal(fs.readFileSync(copy, 'utf8'), settings);
+  }
+  // Los usa otra Atalaya: ya la quitará ella.
+  connect();
+  fs.writeFileSync(file, JSON.stringify({ mcpServers: { atalaya: { command: 'node', args: ['/otra/mcp/atalaya-mcp.js'] } } }));
+  assert.deepEqual([connector.forget(), fs.existsSync(copy)], [{ failed: [], copies: [], kept: [] }, true]);
+});
 
 test('uninstalling deletes the portable folder and, only if asked, the data; what is not of Atalaya stays', () => {
   const one = portable('quitar');
@@ -410,7 +440,8 @@ test('the page uninstalls: first it disconnects this copy, with the server still
     assert.equal((await post({})).status, 400);
     assert.equal(last, undefined);
     const res = await post({ data: true });
-    assert.deepEqual([res.status, (await res.json()).failed], [200, []]);
+    const { failed, copies, kept } = await res.json();
+    assert.deepEqual([res.status, failed, copies, kept], [200, [], [path.join(own, '.claude.json.before-atalaya')], []]);
     assert.deepEqual(read(path.join(own, '.claude.json')), { theme: 'dark', mcpServers: { other: { command: 'x' } } });
     assert.deepEqual(read(path.join(own, '.cursor', 'mcp.json')), theirs);
     assert.equal(fs.existsSync(path.join(dataDir, 'boards')), true, 'nothing is deleted while it runs');

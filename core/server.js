@@ -56,6 +56,8 @@ const UPLOAD_BYTES = 28e6;
 const LOCKED = ['EPERM', 'EBUSY', 'EACCES'];
 const waitingSaves = new Map();
 const waitingLines = new Map();
+// Los ficheros cuyas líneas no caben en el disco, o fallan por otra cosa: se dice una vez y se reintentan más despacio.
+const stuck = new Set();
 let tmpCount = 0;
 /** @type {NodeJS.Timeout | null} */
 let retryTimer = null;
@@ -78,8 +80,8 @@ function whileLocked(write, budget = 300) {
   }
 }
 
-function scheduleRetry() {
-  retryTimer ??= setTimeout(retryWaiting, 200).unref();
+function scheduleRetry(ms = 200) {
+  retryTimer ??= setTimeout(retryWaiting, ms).unref();
 }
 
 function flushSave(file, budget) {
@@ -106,39 +108,58 @@ function endsInNewline(file) {
 
 function flushLines(file, budget) {
   const lines = waitingLines.get(file);
-  try {
+  let size = 0;
+  const write = () => {
+    size = fs.statSync(file, { throwIfNoEntry: false })?.size ?? 0;
     // Tras un corte puede haber quedado una línea a medias: la nueva empieza en otra, para no perderse con ella.
-    if (whileLocked(() => fs.appendFileSync(file, `${endsInNewline(file) ? '' : '\n'}${lines.join('')}`), budget)) return waitingLines.delete(file);
+    fs.appendFileSync(file, `${endsInNewline(file) ? '' : '\n'}${lines.join('')}`);
+  };
+  try {
+    if (whileLocked(write, budget)) {
+      stuck.delete(file);
+      return waitingLines.delete(file);
+    }
   } catch (e) {
-    waitingLines.delete(file);
+    // Con el disco lleno puede haber entrado un trozo, que al reintentarlo saldría dos veces.
+    try { fs.truncateSync(file, size); } catch { /* no llegó a crearse */ }
     throw e;
   }
   scheduleRetry();
   return false;
 }
 
-// Reintenta lo que espera; con budget, sin soltar el hilo (al cerrar el servidor). Devuelve si ha quedado todo escrito.
-function retryWaiting(budget = 0) {
+// Estas líneas ya se han dado por guardadas: esperan a que haya sitio en el disco, o a que se arregle lo que sea.
+function waitLines(file, e) {
+  if (!stuck.has(file)) console.error(`Atalaya: ${file} cannot be written, and it keeps trying: ${e.message}`);
+  stuck.add(file);
+  scheduleRetry(2000);
+  return false;
+}
+
+// Reintenta lo que espera (o solo los ficheros que diga mine); con budget, sin soltar el hilo (al cerrar el servidor). Devuelve si ha quedado
+// todo escrito.
+/** @param {number} [budget] @param {(file: string) => boolean} [mine] */
+function retryWaiting(budget = 0, mine = () => true) {
   retryTimer = null;
-  for (const [file, flush] of [...[...waitingSaves.keys()].map((f) => [f, flushSave]), ...[...waitingLines.keys()].map((f) => [f, flushLines])]) {
-    try {
-      flush(file, budget);
-    } catch (e) {
-      waitingLines.delete(file);
-      console.error(`Atalaya: ${file} could not be written: ${e.message}`);
-    }
+  for (const file of [...waitingSaves.keys()].filter((f) => mine(f))) {
+    try { flushSave(file, budget); } catch (e) { console.error(`Atalaya: ${file} could not be written: ${e.message}`); }
   }
-  return !waitingSaves.size && !waitingLines.size;
+  for (const file of [...waitingLines.keys()].filter((f) => mine(f))) {
+    try { flushLines(file, budget); } catch (e) { waitLines(file, e); }
+  }
+  return ![...waitingSaves.keys(), ...waitingLines.keys()].some((f) => mine(f));
 }
 
 const textOf = (value) => `${JSON.stringify(value, null, 2)}\n`;
 
-function writeJson(file, value) {
+// alongside: lo que se escribe con él. Va cuando el contenido ya está en el disco y aún no ha sustituido al fichero: o quedan los dos, o ninguno.
+function writeJson(file, value, alongside = () => {}) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}-${++tmpCount}.tmp`;
   // flush: el contenido está en el disco antes de sustituir al fichero, para que un corte de luz no lo deje vacío.
   try {
     fs.writeFileSync(tmp, textOf(value), { flush: true });
+    alongside();
   } catch (e) {
     fs.rmSync(tmp, { force: true });
     throw e;
@@ -151,10 +172,25 @@ function writeJson(file, value) {
 
 // Añade una línea (con su \n) detrás de las que esperan, para no desordenarlas.
 function appendLine(file, line) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
   if (waitingLines.has(file)) return waitingLines.get(file).push(line);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
   waitingLines.set(file, [line]);
-  return flushLines(file);
+  try {
+    return flushLines(file);
+  } catch (e) {
+    waitingLines.delete(file);
+    throw e;
+  }
+}
+
+// La de una extensión va cuando el tablero ya está guardado (el diario de un tablero compartido): si no cabe, espera en vez de perderse.
+function keepLine(file, line) {
+  try {
+    return appendLine(file, line);
+  } catch (e) {
+    waitingLines.set(file, [line]);
+    return waitLines(file, e);
+  }
 }
 
 // Lo escrito y lo que espera a que se suelte el fichero.
@@ -193,8 +229,9 @@ function historyFile(dataDir, id) {
   return path.join(boardsDir(dataDir), `${id}.history.jsonl`);
 }
 
-function saveBoard(dataDir, board) {
-  writeJson(path.join(boardsDir(dataDir), `${board.id}.json`), board);
+// Con entry, el tablero y la línea de su historial.
+function saveBoard(dataDir, board, entry) {
+  writeJson(path.join(boardsDir(dataDir), `${board.id}.json`), board, () => { if (entry) appendLine(historyFile(dataDir, board.id), `${JSON.stringify(entry)}\n`); });
 }
 
 const isBoard = (board) => ['columns', 'cards'].every((key) => Array.isArray(board?.[key]));
@@ -281,17 +318,17 @@ function copyBoards(dataDir, boards, now) {
 // Lo que createBoards necesita para guardar, en la carpeta de datos.
 function diskStore(dataDir) {
   return {
-    save: (board) => saveBoard(dataDir, board),
-    log: (id, entry) => { appendLine(historyFile(dataDir, id), `${JSON.stringify(entry)}\n`); },
+    save: (board, entry) => saveBoard(dataDir, board, entry),
     history: (id) => readHistory(dataDir, id),
     // Borrar es mover a <datos>/deleted: se puede recuperar a mano.
     remove(id) {
       const deleted = path.join(dataDir, 'deleted');
       fs.mkdirSync(deleted, { recursive: true });
       const busy = httpError('the board files are busy (another program has them open): try again', 409);
-      if (!retryWaiting(2000)) throw busy;
-      if (!whileLocked(() => fs.renameSync(path.join(boardsDir(dataDir), `${id}.json`), path.join(deleted, `${id}.json`)), 2000)) throw busy;
-      if (fs.existsSync(historyFile(dataDir, id))) whileLocked(() => fs.renameSync(historyFile(dataDir, id), path.join(deleted, `${id}.history.jsonl`)), 2000);
+      const [file, history] = [path.join(boardsDir(dataDir), `${id}.json`), historyFile(dataDir, id)];
+      if (!retryWaiting(2000, (f) => f === file || f === history)) throw busy;
+      if (!whileLocked(() => fs.renameSync(file, path.join(deleted, `${id}.json`)), 2000)) throw busy;
+      if (fs.existsSync(history)) whileLocked(() => fs.renameSync(history, path.join(deleted, `${id}.history.jsonl`)), 2000);
     },
     saveUser(user) {
       const file = path.join(dataDir, 'config.json');
@@ -525,7 +562,7 @@ function createServer(dataDir, options = {}) {
   const unreadable = [];
   const core = createBoards({
     list: loadBoards(dataDir, unreadable), unreadable, user: loadUser(dataDir), prefs: loadPrefs(dataDir), store: diskStore(dataDir), registry, packages, now, services: options.services, notify: broadcast,
-    forExtension: (ext) => ({ dir: path.join(dataDir, 'ext', ext.name), writeJson, appendLine, readSecret: vault.read, writeSecret: vault.write }),
+    forExtension: (ext) => ({ dir: path.join(dataDir, 'ext', ext.name), writeJson, appendLine: keepLine, readSecret: vault.read, writeSecret: vault.write }),
   });
   const { boards, context, rollback, getBoard, fillDefaults, activeOf, nameInLogs } = core;
 

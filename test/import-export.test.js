@@ -62,8 +62,8 @@ after(() => {
 test('JSON export is the exact board', async () => {
   const { content: text, filename } = await exportOf('format=json');
   assert.match(filename, /\.json$/);
-  // La versión de las columnas y los catálogos no se guarda: la calcula quien lee el tablero.
-  const { columns, catalogs: { version, ...catalogs }, ...rest } = await getBoard();
+  // La versión de los ajustes, las columnas y los catálogos no se guarda: la calcula quien lee el tablero.
+  const { version: _, columns, catalogs: { version, ...catalogs }, ...rest } = await getBoard();
   assert.deepEqual(JSON.parse(text), { ...rest, catalogs, columns: columns.map(({ version: _, ...c }) => c) });
 });
 
@@ -239,9 +239,9 @@ test('a file made on purpose to keep Atalaya busy is answered at once: subtasks 
   const cards = (n, line) => `## Columns\n\n### A\n- id: a\n\n${Array.from({ length: n }, (_, i) => `- [ ] T-${i + 1} x${line(i + 1)}`).join('\n')}\n`;
   const parents = ['T-2', 'T-3', 'T-2', ''];
   assert.deepEqual(plan(cards(4, (n) => `\n  - parent: ${parents[n - 1]}`)).ignored, ['T-1', 'T-2', 'T-3']);
-  assert.deepEqual(plan(cards(150, (n) => (n > 1 ? `\n  - parent: T-${n - 1}` : ''))).ignored.length, 49, 'one hundred levels are enough for anyone');
+  assert.deepEqual(plan(cards(150, (n) => (n > 1 ? `\n  - parent: T-${n - 1}` : ''))).ignored, ['T-102', 'T-103'], 'one hundred levels are enough for anyone: the next one starts again');
   assert.equal(plan(cards(5000, () => '')).ignored.length, 0);
-  assert.equal(plan(cards(5000, (n) => `\n  - dependsOn: T-${n + 1}`)).ignored.length, 5000, 'the last one depends on nothing, and it falls one by one');
+  assert.deepEqual(plan(cards(5000, (n) => `\n  - dependsOn: T-${n + 1}`)).ignored, ['T-5000'], 'the last one depends on one that is not there, and only loses that link');
   const { people } = plan(`## People\n- a: Ana${' '.repeat(200000)}B #AABBCC\n- b: Luis Gil#112233\n- c: #445566\n- d: Eva\n`).next;
   assert.deepEqual([people.a.color, people.b, people.c, people.d.name], ['#AABBCC', { name: 'Luis Gil', color: '#112233' }, { name: 'c', color: '#445566' }, 'Eva']);
 });
@@ -308,6 +308,35 @@ test('what comes from another board comes in as new: nothing that was here chang
   assert.deepEqual(same.plan.change.filter((x) => x.kind === 'card').map((x) => [x.id, x.was, x.title]), [['T-1', 'Comprar billetes', 'Formulario'], ['T-2', 'Hacer la maleta', 'Validar']]);
   assert.ok(same.plan.change.find((x) => x.id === 'T-1').fields.includes('description'));
   assert.equal((await api('POST', `${b}/import`, { content: '# x', match: 'no' })).status, 400);
+});
+
+test('a card linked to one that is not there comes in without that link, and the plan says it: in a new board and in its own', async () => {
+  const { id } = (await api('POST', '/api/boards', { title: 'Con enlaces de fuera', lang: 'es' })).body.board;
+  const add = async (fields) => (await api('POST', `/api/boards/${id}/cards`, fields)).body.card;
+  await api('POST', `/api/boards/${id}/epics`, { title: 'Alta' });
+  await add({ title: 'Fuera' });
+  await add({ title: 'Sola', epic: 'E-1' });
+  await add({ title: 'Depende', epic: 'E-1', dependsOn: ['T-1', 'T-2'] });
+  const sub = await add({ title: 'Subtarea', parent: 'T-1' });
+  await api('PATCH', `/api/boards/${id}/cards/${sub.id}`, { epic: 'E-1' });
+  const { content } = (await api('GET', `/api/boards/${id}/export?format=md&epic=E-1`)).body;
+  const links = (board) => board.cards.map((c) => [c.title, c.dependsOn, c.parent]);
+  const without = [['Sola', [], ''], ['Depende', ['T-2'], ''], ['Subtarea', [], '']];
+  const said = (plan) => plan.ignore.filter((x) => x.kind === 'card').map((x) => [x.title, x.reason]);
+  const reasons = [['Depende', 'without its links to cards that are not here: T-1'], ['Subtarea', 'without its links to cards that are not here: T-1']];
+
+  const made = (await api('POST', '/api/boards', { title: 'Nuevo', content, apply: true })).body;
+  assert.deepEqual([links(await getBoard(made.board.id)), said(made.plan)], [without, reasons]);
+
+  for (const card of ['T-4', 'T-3', 'T-2', 'T-1']) assert.equal((await api('DELETE', `/api/boards/${id}/cards/${card}`)).status, 200);
+  const { plan } = (await api('POST', `/api/boards/${id}/import`, { content, apply: true })).body;
+  assert.deepEqual([links(await getBoard(id)), said(plan)], [without, reasons]);
+
+  // Una que no entra por otra cosa no se lleva detrás a las que dependían de ella.
+  const typed = content.replace(/^- \[ \] T-2 Sola$/m, (line) => `${line}\n  - type: nada`);
+  assert.notEqual(typed, content);
+  const last = (await api('POST', '/api/boards', { title: 'Otro', content: typed })).body.plan;
+  assert.deepEqual(said(last), [['Sola', 'type not in the catalog: nada'], ['Depende', 'without its links to cards that are not here: T-1, T-2'], ['Subtarea', reasons[1][1]]]);
 });
 
 test('importing its own Markdown does not move the loose cards that are between those of an epic', async () => {

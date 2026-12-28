@@ -121,6 +121,10 @@ test('an old version comes back as an error with the current version', async () 
   assert.match(stale.text, /"version":2/);
   assert.ok((await call('delete_card', { board: boardId, card: card.id, version: card.version })).isError);
   assert.ok(!(await call('delete_card', { board: boardId, card: card.id, version: 2 })).isError);
+
+  const { columns: [column], catalogs } = (await call('get_board', { board: boardId })).data.board;
+  assert.match((await call('save_column', { board: boardId, column: column.id, version: 'vieja', color: '#112233' })).text, new RegExp(`409[^]*Current column:[^]*"version":"${column.version}"`));
+  assert.match((await call('set_catalogs', { board: boardId, version: 'vieja', types: ['Otro'] })).text, new RegExp(`409[^]*Current catalogs:[^]*"version":"${catalogs.version}"`));
 });
 
 test('an id that would go up the address is refused: deleting the card ".." is not deleting the board', async () => {
@@ -329,6 +333,18 @@ test('started before Atalaya, the client is told to read the tools again once it
     late?.close();
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('the settings of a board are changed with their version, and each extension without touching the others', async () => {
+  const { id } = (await call('save_board', { title: 'Con ajustes' })).data.board;
+  const { version } = (await call('get_board', { board: id })).data.board;
+  assert.match((await call('save_board', { board: id, title: 'Sin versión' })).text, /missing argument: version/);
+  assert.equal((await call('save_board', { board: id, title: 'Primero', version })).data.board.title, 'Primero');
+  const refused = await call('save_board', { board: id, title: 'Segundo', version });
+  assert.match(refused.text, /changed since version/);
+  assert.match(refused.text, /"title":\s*"Primero"/);
+  for (const [extension, settings] of [['git', { base: 'main' }], ['hours', undefined], ['git', { otra: 1 }]]) await call('enable_extension', { board: id, extension, settings });
+  assert.deepEqual((await call('get_board', { board: id })).data.board.extensions, { git: { base: 'main', otra: 1 }, hours: {} });
 });
 
 test('resources: the usage guide and the Markdown format', async () => {

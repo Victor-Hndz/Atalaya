@@ -102,6 +102,9 @@ function createConnector({ home, container = '', store = fromStore() } = {}) {
     return { state: 'other', other: { folder, url: address === url ? '' : address } };
   };
 
+  // La que deja set al lado de los ajustes de una IA, por si algo sale mal. Lleva lo que llevaran ellos: también las claves de otros servidores.
+  const copyOf = (link) => `${fs.existsSync(link) ? fs.realpathSync(link) : link}.before-atalaya`;
+
   return {
     list(url) {
       const clients = container ? [] : CLIENTS.flatMap((client) => {
@@ -110,25 +113,34 @@ function createConnector({ home, container = '', store = fromStore() } = {}) {
         const detected = fs.existsSync(client.detect ? expand(client.detect, home)[0] : path.dirname(file));
         return [{ id: client.id, name: client.name, file, detected, ...stateOf(file, url) }];
       });
-      return { clients, chats, config: { mcpServers: { [NAME]: entryFor(url) } } };
+      return { clients, chats, copies: clients.map((x) => copyOf(x.file)).filter((x) => fs.existsSync(x)), config: { mcpServers: { [NAME]: entryFor(url) } } };
     },
-    // Al desinstalar: quita de cada IA la entrada que abre esta copia, sea cual sea su puerto. Devuelve los nombres de las que no ha podido.
+    // Al desinstalar: quita de cada IA la entrada que abre esta copia, sea cual sea su puerto, y la copia de sus ajustes. Esa se queda si los de
+    // ahora no se pueden leer, porque es lo único que tiene la persona, o si los usa otra Atalaya. Devuelve los nombres de las que no ha
+    // podido, las copias borradas (copies) y las que se quedan (kept).
     forget() {
-      const failed = [];
+      /** @type {Record<'failed' | 'copies' | 'kept', string[]>} */
+      const done = { failed: [], copies: [], kept: [] };
       for (const client of container ? [] : CLIENTS) {
         const file = configFile(client, home);
-        if (!file || !fs.existsSync(file)) continue;
+        if (!file) continue;
+        const copy = copyOf(file);
+        let whole = fs.existsSync(file);
         try {
-          const script = String((isToml(file) ? toml.read(textOf(file)) : readConfig(file).mcpServers?.[NAME])?.args?.at?.(-1) ?? '');
+          const script = whole ? String((isToml(file) ? toml.read(textOf(file)) : readConfig(file).mcpServers?.[NAME])?.args?.at?.(-1) ?? '') : '';
           if (script && isMine(script)) this.set(client.id, false);
         } catch {
+          whole = false;
           // Uno que Atalaya no sabe leer solo importa si habla de ella.
-          if (textOf(file).includes(path.basename(SCRIPT))) failed.push(client.name);
+          if (textOf(file).includes(path.basename(SCRIPT))) done.failed.push(client.name);
         }
+        if (!fs.existsSync(copy) || (whole && stateOf(file).state !== 'none')) continue;
+        if (whole) fs.rmSync(copy, { force: true });
+        done[whole ? 'copies' : 'kept'].push(copy);
       }
-      return failed;
+      return done;
     },
-    // Solo toca la entrada de Atalaya; antes del primer cambio deja una copia al lado (<fichero>.before-atalaya).
+    // Solo toca la entrada de Atalaya; antes del primer cambio deja una copia al lado (copyOf).
     // ponytail: se lee y se escribe seguido, sin bloqueo; si la IA guarda su fichero en ese mismo instante gana el último.
     set(id, on, url) {
       const { client, file: link } = find(id);
@@ -138,7 +150,7 @@ function createConnector({ home, container = '', store = fromStore() } = {}) {
       if (text === undefined) return;
       fs.mkdirSync(path.dirname(file), { recursive: true });
       const existed = fs.existsSync(file);
-      if (existed && !fs.existsSync(`${file}.before-atalaya`)) fs.copyFileSync(file, `${file}.before-atalaya`);
+      if (existed && !fs.existsSync(copyOf(file))) fs.copyFileSync(file, copyOf(file));
       const tmp = `${file}.atalaya-${process.pid}.tmp`;
       try {
         fs.writeFileSync(tmp, text, { mode: existed ? fs.statSync(file).mode : 0o600, flush: true });

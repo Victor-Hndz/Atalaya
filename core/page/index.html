@@ -1183,6 +1183,7 @@ const TEXTS = {
     blocked: 'Depende de tarjetas sin terminar', subtasks: 'subtareas', moveHint: 'Arrastra para mover · Alt+flechas para moverla con el teclado · Intro para abrir',
     // Lo que dice el servidor y se puede ver en la página. Lo que no esté aquí sale como llega.
     server: [
+      [/^(?:ENOSPC|EDQUOT)\b.*$/, 'no queda sitio en el disco y no se ha guardado: libera espacio y prueba otra vez'],
       [/^the board has changed meanwhile: look again at what would change$/, 'el tablero ha cambiado mientras lo mirabas: repasa otra vez qué cambiaría'],
       [/^invalid date \((.*)\), use YYYY-MM-DD$/, 'la fecha $1 no vale'], [/^the period ends before it starts: .+$/, 'el periodo acaba antes de empezar'], [/^that moment is not in the history$/, 'ese momento ya no está en el historial'], [/^the board was not shared yet then$/, 'entonces el tablero aún no estaba compartido'],
       [/^that would empty the shared board for everyone$/, 'eso vaciaría el tablero compartido para todos'],
@@ -1193,7 +1194,7 @@ const TEXTS = {
       [/^(\S+) cannot depend on itself$/, '$1 no puede depender de sí misma'],
       [/^(\S+) cannot be a subtask of itself or of its subtasks$/, '$1 no puede ser subtarea de sí misma ni de sus subtareas'],
       [/^(\S+) has subtasks: (.+)$/, '$1 tiene subtareas: $2'],
-      [/^links to what is not in the file: (.+)$/, 'sin sus enlaces a lo que no está en el fichero: $1'], [/^card not found: (.+)$/, 'no existe la tarjeta $1'], [/^epic not found: (.+)$/, 'no existe la épica $1'], [/^column not found: (.+)$/, 'no existe la columna $1'],
+      [/^links to what is not in the file: (.+)$/, 'sin sus enlaces a lo que no está en el fichero: $1'], [/^without its links to cards that are not here: (.+)$/, 'sin sus enlaces a tarjetas que no están: $1'], [/^card not found: (.+)$/, 'no existe la tarjeta $1'], [/^epic not found: (.+)$/, 'no existe la épica $1'], [/^column not found: (.+)$/, 'no existe la columna $1'],
       [/^epic (\S+) has (\d+) cards: move them first$/, 'la épica $1 tiene $2 tarjetas: muévelas antes'], [/^epic (\S+) has no group (.+)$/, 'la épica $1 no tiene el grupo $2'],
       [/^group (.+) is used by (.+)$/, 'el grupo $1 lo usa $2'], [/^type (.+) is used by (.+)$/, 'el tipo $1 lo usa $2'], [/^size (.+) is used by (.+)$/, 'la talla $1 la usa $2'],
       [/^type not in the catalog: (.+)$/, 'el tipo $1 no está en el catálogo'], [/^size not in the catalog: (.+)$/, 'la talla $1 no está en el catálogo'],
@@ -1354,7 +1355,7 @@ const $ = (id) => document.getElementById(id);
 // copia para pintar el tema sin esperar; las claves sueltas (lang, board, showArchived) son de versiones anteriores.
 const stored = (key) => localStorage.getItem(`atalaya.${key}`) ?? '';
 const prefs = Object.assign({
-  theme: '', lang: stored('lang'), board: stored('board'), showArchived: stored('showArchived') === '1', compact: false, filters: {}, groupBy: {}, view: {}, folded: [], updates: 'off',
+  theme: '', lang: stored('lang'), board: stored('board'), showArchived: stored('showArchived') === '1', compact: false, groupBy: {}, view: {}, folded: [], updates: 'off',
 }, JSON.parse(stored('prefs') || '{}'));
 // Lo que ya tiene el servidor; null hasta leerlo por primera vez.
 let savedPrefs = null;
@@ -1374,6 +1375,7 @@ let editingLists = {};
 let editingRows = {}; // las listas editables del diálogo de catálogos (types, sizes, validations) o de épica (groups)
 let editingDeps = [];
 let editingCatalogs = null;
+let editingBoard = null;
 let editingDetail = [];
 let showArchived = prefs.showArchived;
 // La bienvenida sale sola hasta que se cierra por primera vez (prefs.welcomed), una vez como mucho por carga de la página.
@@ -1568,6 +1570,12 @@ const currentView = () => {
   return view === L.LOOSE || view === L.ARCHIVE || epicOf(view) ? view : '';
 };
 const epicView = () => (epicOf(currentView()) ? currentView() : '');
+// Cada tablero tiene sus filtros, y cada uno en su preferencia: dos pestañas con tableros distintos no se los pisan. Con null se quitan todos.
+const filtersOf = () => prefs[`filters:${board.id}`] ?? {};
+function setFilters(change) {
+  prefs[`filters:${board.id}`] = change && { ...filtersOf(), ...change };
+  savePrefs();
+}
 const inScope = (card) => L.inView(card, currentView(), { epics: board.epics, showArchived });
 const roleName = (role) => TEXTS[lang].roles[role] ?? role;
 const epicLabel = (e) => `${e.id} ${e.title}${e.archived ? ` (${t('archivedTag')})` : ''}`;
@@ -2041,8 +2049,15 @@ async function load() {
   if (board?.id !== selected) {
     lastColumns = null;
     writing.clear();
+    clearTimeout(textTimer);
   }
   ({ board, views, ...steps } = await api('GET', `/api/boards/${encodeURIComponent(selected)}`));
+  // Hasta la 2.3.0 eran los mismos para todos los tableros: se quedan en el que está abierto.
+  if (L.hasFilters(prefs.filters)) {
+    const before = prefs.filters;
+    prefs.filters = {};
+    setFilters(before);
+  }
   await loadScripts();
   // Aviso cuando una épica se completa sola o deja de estarlo.
   const notes = board.epics
@@ -2215,13 +2230,15 @@ function renderHead() {
 }
 
 function fillFilter(select, entries, allLabel, value) {
-  select.replaceChildren(new Option(allLabel, ''), ...entries.map(([v, label]) => new Option(label, v)));
-  select.value = entries.some(([v]) => v === value) ? value : '';
+  // El que está puesto se enseña siempre, aunque ese tipo o esa etiqueta ya no estén en el tablero: sigue filtrando.
+  const list = value && !entries.some(([v]) => v === value) ? [...entries, [value, value]] : entries;
+  select.replaceChildren(new Option(allLabel, ''), ...list.map(([v, label]) => new Option(label, v)));
+  select.value = value ?? '';
   select.classList.toggle('on', Boolean(select.value));
 }
 
 function renderFilters() {
-  const f = prefs.filters;
+  const f = L.shownFilters(filtersOf(), extFilterList());
   if (document.activeElement !== $('fText')) $('fText').value = f.text ?? '';
   fillFilter($('fType'), board.catalogs.types.map((x) => [x, x]), t('anyType'), f.type);
   fillFilter($('fPriority'), ['high', 'medium', 'low'].map((p) => [p, t(p)]), t('anyPriority'), f.priority);
@@ -2235,7 +2252,7 @@ function renderFilters() {
     const select = el('select');
     select.setAttribute('aria-label', x.label);
     fillFilter(select, x.options ?? [], x.label, f.ext?.[x.id]);
-    select.addEventListener('change', () => { f.ext = { ...f.ext, [x.id]: select.value }; savePrefs(); render(); });
+    select.addEventListener('change', () => { setFilters({ ext: { ...filtersOf().ext, [x.id]: select.value } }); render(); });
     return select;
   }));
   const names = { '': t('groupNone'), epic: t('groupEpic'), group: t('groupGroup'), tag: t('groupTag'), owner: t('groupOwner') };
@@ -2262,8 +2279,8 @@ function renderBoard() {
   const grid = $('columns');
   grid.classList.toggle('archive', currentView() === L.ARCHIVE);
   if (currentView() === L.ARCHIVE) return renderArchive();
-  const f = prefs.filters;
   const ctx = { isDone, extFilters: extFilterList(), today: dayNow() };
+  const f = L.shownFilters(filtersOf(), ctx.extFilters);
   const visible = board.cards.filter((c) => inScope(c) && L.cardMatches(c, f, ctx)).sort((a, b) => a.order - b.order);
   const counts = Object.fromEntries(board.columns.map((c) => [c.id, visible.filter((x) => x.column === c.id).length]));
   const { shown, template } = L.columnTracks(board.columns, counts, f.hideEmpty);
@@ -2355,8 +2372,7 @@ function emptyBoard() {
 }
 
 function clearFilters() {
-  prefs.filters = {};
-  savePrefs();
+  setFilters(null);
   render();
 }
 
@@ -3337,7 +3353,7 @@ function readCardForm() {
 // Guarda lo cambiado de una tarjeta, una épica, una columna o los catálogos con la versión que se abrió. Si otro guardó antes, se reintenta sola cuando no tocó
 // los mismos campos; si los tocó, se pregunta. Devuelve null si no se ha guardado: se sigue editando, o se ve lo nuevo (lo enseña showTheirs).
 async function patchVersioned(kind, original, patch, showTheirs) {
-  const [method, url] = kind === 'catalogs' ? ['PUT', boardUrl('/catalogs')] : ['PATCH', boardUrl(`/${kind}s/${encodeURIComponent(original.id)}`)];
+  const [method, url] = kind === 'catalogs' ? ['PUT', boardUrl('/catalogs')] : ['PATCH', boardUrl(kind === 'board' ? '' : `/${kind}s/${encodeURIComponent(original.id)}`)];
   try {
     return await api(method, url, { ...patch, version: original.version });
   } catch (e) {
@@ -3345,11 +3361,11 @@ async function patchVersioned(kind, original, patch, showTheirs) {
     if (e.status !== 409 || !current) throw e;
     const clashes = L.clashingFields(patch, original, current);
     if (clashes.length) {
-      const list = clashes.map((k) => `${fieldLabel(k)}\n· ${t('theirs', L.showValue(k, current[k], historyCtx()))}\n· ${t('mine', L.showValue(k, patch[k], historyCtx()))}`).join('\n\n');
-      const answer = await ask({ title: t('conflictTitle'), text: `${t('conflict', current.updatedBy ? person(current.updatedBy).name : t('someone'))}\n\n${list}`, ok: t('keepMine'), other: t('seeTheirs'), cancel: t('keepEditing') });
+      const answer = await askClash(current.updatedBy ? person(current.updatedBy).name : t('someone'), clashes, fieldLabel, current, patch);
       if (!answer) return null;
       if (answer === true) return patchVersioned(kind, current, patch, showTheirs);
-      if (kind === 'catalogs') board.catalogs = current;
+      if (kind === 'board') Object.assign(board, current);
+      else if (kind === 'catalogs') board.catalogs = current;
       else board[`${kind}s`] = board[`${kind}s`].map((x) => (x.id === current.id ? current : x));
       showTheirs(current);
       return null;
@@ -3357,6 +3373,12 @@ async function patchVersioned(kind, original, patch, showTheirs) {
     // Por si alguien más guarda entre medias.
     return patchVersioned(kind, current, patch, showTheirs);
   }
+}
+
+// Qué ha puesto cada uno en lo que han cambiado los dos. Devuelve true (lo mío), 'other' (ver lo suyo) o null (seguir editando).
+function askClash(who, clashes, label, theirs, mine) {
+  const list = clashes.map((k) => `${label(k)}\n· ${t('theirs', L.showValue(k, theirs[k], historyCtx()))}\n· ${t('mine', L.showValue(k, mine[k], historyCtx()))}`).join('\n\n');
+  return ask({ title: t('conflictTitle'), text: `${t('conflict', who)}\n\n${list}`, ok: t('keepMine'), other: t('seeTheirs'), cancel: t('keepEditing') });
 }
 
 // Devuelve false para dejar el diálogo abierto con la versión nueva.
@@ -3383,6 +3405,7 @@ async function saveCard() {
 // ---------- Tablero, épicas, catálogos, usuario ----------
 function openBoard() {
   const form = $('boardForm');
+  editingBoard = { title: board.title, mode: board.mode, archiveAfterH: board.archiveAfterH, version: board.version };
   form.title.value = board.title;
   form.mode.value = board.mode;
   form.archiveAfterH.value = board.archiveAfterH;
@@ -3394,7 +3417,8 @@ function openBoard() {
 
 async function saveBoard() {
   const form = $('boardForm');
-  await api('PATCH', boardUrl(), { title: form.title.value, mode: form.mode.value, archiveAfterH: Number(form.archiveAfterH.value) });
+  const patch = L.changedFields({ title: form.title.value, mode: form.mode.value, archiveAfterH: Number(form.archiveAfterH.value) }, editingBoard);
+  if (Object.keys(patch).length && !(await patchVersioned('board', editingBoard, patch, openBoard))) return false;
   refresh();
 }
 
@@ -3919,13 +3943,13 @@ $('showArchived').addEventListener('change', () => {
 let textTimer;
 $('fText').addEventListener('input', () => {
   clearTimeout(textTimer);
-  textTimer = setTimeout(() => { prefs.filters.text = $('fText').value; savePrefs(); renderBoard(); }, 150);
+  textTimer = setTimeout(() => { setFilters({ text: $('fText').value }); renderBoard(); }, 150);
 });
 for (const [id, key] of [['fType', 'type'], ['fPriority', 'priority'], ['fTag', 'tag'], ['fOwner', 'owner'], ['fPaused', 'paused'], ['fDue', 'due']]) {
-  $(id).addEventListener('change', () => { prefs.filters[key] = $(id).value; savePrefs(); render(); });
+  $(id).addEventListener('change', () => { setFilters({ [key]: $(id).value }); render(); });
 }
 for (const [id, key] of [['fBlocked', 'blocked'], ['fHideDone', 'hideDone'], ['fHideEmpty', 'hideEmpty']]) {
-  $(id).addEventListener('change', () => { prefs.filters[key] = $(id).checked; savePrefs(); renderBoard(); });
+  $(id).addEventListener('change', () => { setFilters({ [key]: $(id).checked }); renderBoard(); });
 }
 $('fGroup').addEventListener('change', () => { prefs.groupBy[currentView() || '*'] = $('fGroup').value; savePrefs(); renderBoard(); });
 $('fCompact').addEventListener('change', () => { prefs.compact = $('fCompact').checked; savePrefs(); renderBoard(); });

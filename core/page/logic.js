@@ -119,6 +119,12 @@
     return [...Object.values(own), ...Object.values(ext)].some(Boolean);
   }
 
+  // Los filtros de un tablero, sin los de una extensión que ya no los ofrece: no filtran, así que tampoco cuentan.
+  function shownFilters(filters, extFilters) {
+    const { ext = {}, ...own } = filters ?? {};
+    return { ...own, ext: Object.fromEntries(Object.entries(ext).filter(([id]) => extFilters.some((x) => x.id === id))) };
+  }
+
   // Cuántos hay puestos de los que se pliegan en una pantalla estrecha: el texto y los del menú Vista tienen su propio sitio.
   function countFilters(filters) {
     const { type, priority, tag, owner, blocked, paused, due, ext = {} } = filters ?? {};
@@ -220,7 +226,8 @@
   }
 
   // Un salto de línea de Windows es el mismo salto: el campo de la descripción los devuelve todos iguales, y abrir y guardar no la cambia.
-  const written = (/** @type {unknown} */ value) => JSON.stringify(value, (_, x) => (typeof x === 'string' ? x.replaceAll('\r\n', '\n') : x));
+  // Lo que no está y lo que se quita (null) también son lo mismo.
+  const written = (/** @type {unknown} */ value) => JSON.stringify(value ?? null, (_, x) => (typeof x === 'string' ? x.replaceAll('\r\n', '\n') : x));
   const differs = (a, b) => written(a) !== written(b);
 
   // Lo que cambia un formulario respecto a la tarjeta o épica que se abrió: solo eso se envía.
@@ -250,7 +257,7 @@
     if (value === '' || value === null || value === undefined || (Array.isArray(value) && !value.length)) return t('none');
     if (field === 'column') return board.columns.find((c) => c.id === value)?.name ?? value;
     if (field === 'epic') return board.epics.find((e) => e.id === value)?.title ?? value;
-    if (field === 'priority') return t(value);
+    if (field === 'priority' || field === 'mode') return t(value);
     if (field === 'blocked' && blocked) return blocked(value);
     if (field === 'owners' || field === 'creator') return [].concat(value).map((p) => person(p).name).join(', ');
     if (field === 'validations') return `✓ ${value.filter((v) => v.ok).length}/${value.length}`;
@@ -474,7 +481,7 @@
     return { side, ring, bubble: { left: clamp(x, bubble.width, view.width), top: clamp(y, bubble.height, view.height) } };
   }
 
-  const api = { LOOSE, ARCHIVE, dayOf, daysFrom, mondayOf, dueLook, inView, summary, archiveList, SWATCHES, inkFor, hexToHsl, hslToHex, cardMatches, hasFilters, countFilters, columnLoad, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, showValue, describeChange, describeStep, recapGroups, recapText, reverse, undoneIds, reachable, missingFor, textBlocks, tickLine, unfence, placeBubble };
+  const api = { LOOSE, ARCHIVE, dayOf, daysFrom, mondayOf, dueLook, inView, summary, archiveList, SWATCHES, inkFor, hexToHsl, hslToHex, cardMatches, hasFilters, shownFilters, countFilters, columnLoad, columnTracks, lanes, shortText, fullText, newlyDone, changedFields, clashingFields, findCard, showValue, describeChange, describeStep, recapGroups, recapText, reverse, undoneIds, reachable, missingFor, textBlocks, tickLine, unfence, placeBubble };
   if (typeof module === 'object') module.exports = api;
   else globalThis.AtalayaLogic = api;
 })();

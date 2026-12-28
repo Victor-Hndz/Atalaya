@@ -210,7 +210,7 @@ export interface ServerContext {
   readSecret(file: string): string;
   /** It throws if the keys cannot be opened just now. One that this account cannot open is set aside, not deleted. */
   writeSecret(file: string, text: string): void;
-  /** `line` ends in `\n`. */
+  /** `line` ends in `\n`. It is never lost while Atalaya is open: if it cannot be written now, not even for lack of room, it keeps trying, in order. */
   appendLine(file: string, line: string): boolean | number;
   /** Tells the open pages that the board changed, without a write. */
   notify(): void;
