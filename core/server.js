@@ -197,6 +197,8 @@ function saveBoard(dataDir, board) {
   writeJson(path.join(boardsDir(dataDir), `${board.id}.json`), board);
 }
 
+const isBoard = (board) => ['columns', 'cards'].every((key) => Array.isArray(board?.[key]));
+
 // Uno que no se puede leer se aparta en unreadable y se arranca con los demás. Su fichero se queda como está.
 /** @param {string} dataDir @param {{ id: string, title: string, problem: string }[]} [unreadable] */
 function loadBoards(dataDir, unreadable = []) {
@@ -207,7 +209,7 @@ function loadBoards(dataDir, unreadable = []) {
     const file = path.join(dir, `${id}.json`);
     try {
       const board = recoverJson(file);
-      if (board && !['columns', 'cards'].every((key) => Array.isArray(board[key]))) throw new Error('it is not a board');
+      if (board && !isBoard(board)) throw new Error('it is not a board');
       return board ?? [];
     } catch (e) {
       console.error(`Atalaya: ${file} could not be read, starting without that board: ${e.message}`);
@@ -245,6 +247,17 @@ const copiesDir = (dataDir, id) => path.join(dataDir, 'backups', id);
 function copiesOf(dataDir, id) {
   const dir = copiesDir(dataDir, id);
   return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^\d{4}-\d\d-\d\d\.json$/.test(f)).sort() : [];
+}
+
+// La última que se puede leer.
+function lastCopy(dataDir, id) {
+  for (const name of copiesOf(dataDir, id).reverse()) {
+    try {
+      const board = JSON.parse(fs.readFileSync(path.join(copiesDir(dataDir, id), name), 'utf8'));
+      if (board.id === id && isBoard(board)) return board;
+    } catch { /* la anterior */ }
+  }
+  return null;
 }
 
 /** @param {string} dataDir @param {Iterable<Record<string, any>>} boards @param {Date} now */
@@ -725,7 +738,7 @@ function createServer(dataDir, options = {}) {
     const route = `${req.method} ${[what, id && ':'].filter(Boolean).join('/')}`;
     // Sin clave: que está, para el lanzador, el MCP y la página que aún no la tiene, y cómo conseguirla. dataDir: dónde leerla.
     if (!unlocked) {
-      if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, dataDir, canStop: Boolean(options.onStop), locked: true, canOpen: Boolean(options.onStop), container: options.container ?? '', proof: proofOf(key, nonce) });
+      if (route === 'GET ') return reply(res, 200, { name: 'atalaya', version: VERSION, dataDir, canStop: Boolean(options.onStop), locked: true, canOpen: Boolean(options.onStop), container: options.container ?? '', proof: proofOf(key, nonce, [portOf(), options.publicPort]) });
       if (route === 'POST key') {
         if (!tickets.take((await readJson(req)).ticket)) throw httpError('that link has already been used or is too old', 403);
         return reply(res, 200, { key });
@@ -749,7 +762,7 @@ function createServer(dataDir, options = {}) {
       return reply(res, 200, diagnose({
         version: VERSION, lang: core.prefs().lang || SYSTEM_LANG, updates: core.prefs().updates ?? 'off', boards: [...boards.values()], data: dataOf(dataDir), setup: state, disk, keys: vault.status(),
         extensions: ext.extensions, packages: pkg.packages, broken: [...ext.broken, ...pkg.broken],
-        unreadable: unreadable.map(({ id: board, title }) => ({ title, file: path.join(boardsDir(dataDir), `${board}.json`), copy: copiesOf(dataDir, board).slice(-1).map((name) => path.join(copiesDir(dataDir, board), name))[0] ?? '' })),
+        unreadable: unreadable.map(({ id: board, title }) => ({ id: board, title, file: path.join(boardsDir(dataDir), `${board}.json`), copy: Boolean(lastCopy(dataDir, board)) })),
         lost: [...boards.values()].map(({ id: board, title }) => ({ title, lines: readLines(historyFile(dataDir, board)).length - readHistory(dataDir, board).length })).filter((x) => x.lines),
       }));
     }
@@ -761,6 +774,18 @@ function createServer(dataDir, options = {}) {
     if (route === 'PUT ai/:') {
       connector.set(id, body.on === true, url);
       return reply(res, 200, await setup());
+    }
+    if (route === 'POST recover/:') {
+      const copy = unreadable.some((x) => x.id === id) && lastCopy(dataDir, id);
+      if (!copy) throw httpError('there is no copy of that board to get it back from', 404);
+      // El estropeado se aparta, no se borra.
+      const deleted = path.join(dataDir, 'deleted');
+      fs.mkdirSync(deleted, { recursive: true });
+      fs.copyFileSync(path.join(boardsDir(dataDir), `${id}.json`), path.join(deleted, `${id}.damaged-${Date.now()}.json`));
+      const { title } = core.recover(copy);
+      unreadable.splice(unreadable.findIndex((x) => x.id === id), 1);
+      broadcast(id);
+      return reply(res, 200, { id, title });
     }
     if (route === 'POST ticket') return reply(res, 200, { ticket: tickets.give() });
     // Con la clave de antes todavía en el navegador, el enlace del lanzador también vale.
@@ -887,7 +912,7 @@ if (require.main === module) {
     const environment = process.env.ATALAYA_ENV ? { name: process.env.ATALAYA_ENV, test: Boolean(process.env.ATALAYA_TEST) } : null;
     // En Windows, un programa (gh, az, git) se busca antes en la carpeta actual que en el PATH: aquí no.
     process.env.NoDefaultCurrentDirectoryInExePath = '1';
-    const server = createServer(dataDir, { key: ensureKey(dataDir), vault: createVault(dataDir, { store: systemStore({ container }) }), onStop: container ? undefined : stop, container, environment });
+    const server = createServer(dataDir, { key: ensureKey(dataDir), vault: createVault(dataDir, { store: systemStore({ container }) }), onStop: container ? undefined : stop, container, publicPort: container ? Number(process.env.ATALAYA_PORT) : 0, environment });
     server.once('error', (/** @type {NodeJS.ErrnoException} */ e) => {
       console.error(`Atalaya no arranca: ${e.code === 'EADDRINUSE' ? `el puerto ${port} está ocupado; elige otro con --port` : e.message}`);
       process.exit(1);

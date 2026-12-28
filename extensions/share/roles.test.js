@@ -195,6 +195,18 @@ after(async () => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
+test('a signature does not cover a number that would not be written the same', () => {
+  const { write } = people('ana');
+  const line = JSON.stringify(write('ana', { ops: [{ op: 'set', kind: 'card', id: 'T-1', field: 'estimateH', value: null }, { op: 'set', kind: 'card', id: 'T-1', field: 'order', value: 0 }] }));
+  const read = (text) => J.parseLines(Buffer.from(`${text}\n`)).entries.length;
+  assert.equal(read(line), 1);
+  for (const [from, to] of [['"value":null', '"value":1e999'], ['"value":0', '"value":-0'], ['"color":""', '"color":-1e999']]) {
+    const other = line.replace(from, to);
+    assert.notEqual(other, line);
+    assert.equal(read(other), 0, to);
+  }
+});
+
 test('whoever joins reads until an owner gives them a permission, and then does only what it says', async () => {
   const b = await three('Permisos');
   const share = async (who, url) => (await boardOf(who, url)).views.share;
@@ -226,6 +238,27 @@ test('whoever joins reads until an owner gives them a permission, and then does 
   for (const [who, url] of [['ana', b.ana], ['luis', b.luis], ['eva', b.eva]]) {
     assert.deepEqual([await cardsOf(who, url), (await boardOf(who, url)).board.title], [['Dos'], 'Permisos'], who);
   }
+});
+
+test('nobody but the first owner says what is shared', async () => {
+  const b = await three('Ficha');
+  const { key, owner } = readCode(b.code);
+  const box = boxOf(b.id, key, owner);
+  const file = path.join(folder, b.id, 'share.json');
+  const good = fs.readFileSync(file, 'utf8');
+  const info = box.open('share', JSON.parse(good));
+  const eva = identityOf(null);
+  const line = box.open('journal', JSON.parse(fs.readFileSync(path.join(folder, b.id, fs.readdirSync(path.join(folder, b.id)).find((f) => f.startsWith('journal-')) ?? ''), 'utf8').split('\n')[0]));
+  const { sig, pub, n, prev, ...plain } = info;
+  await start('pia', 'Pía');
+  for (const fake of [{ ...info, epic: 'E-1' }, plain, signLine(`${b.id} share`, { ...plain, epic: 'E-1' }, eva), line]) {
+    fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(good), ...box.seal('share', fake) }));
+    const at = await empty('pia', 'Ficha');
+    assert.equal((await api('pia', 'POST', `${at}/ext/share/join`, { folder, invite: b.code })).status, 400);
+  }
+  fs.writeFileSync(file, good);
+  const at = await empty('pia', 'Ficha');
+  assert.equal((await api('pia', 'POST', `${at}/ext/share/join`, { folder, invite: b.code })).status, 200);
 });
 
 test('only an owner gives permissions, and only the first one names owners', async () => {

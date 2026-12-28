@@ -28,6 +28,8 @@ function filesIn(dir, base = '') {
 function fingerprint(dir, files = filesIn(dir), read = (data) => data) {
   const hash = crypto.createHash('sha256');
   for (const name of files) {
+    // Con un salto de línea en el nombre, dos carpetas distintas darían la misma huella.
+    if (name.includes('\n')) throw Object.assign(new Error('a file has a line break in its name'), { status: 400 });
     const data = read(fs.readFileSync(path.join(dir, name)));
     hash.update(`${name}\n${data.length}\n`).update(data);
   }

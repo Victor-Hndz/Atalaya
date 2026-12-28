@@ -320,6 +320,11 @@ test('a signature covers every file, and says when someone else publishes the ne
   assert.equal(signerOf(dir), key);
   fs.writeFileSync(path.join(dir, 'page.js'), '// uno\r\n// dos\r\n');
   assert.equal(signerOf(dir), key, 'git may change the line endings');
+  if (process.platform !== 'win32') {
+    fs.writeFileSync(path.join(dir, 'a\n1\nb'), '');
+    assert.throws(() => sign(dir, ana), /line break/);
+    fs.rmSync(path.join(dir, 'a\n1\nb'));
+  }
 
   assert.deepEqual([(await look()).key, (await look()).changed], [key, false]);
   assert.equal((await install()).status, 200);

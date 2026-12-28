@@ -43,7 +43,7 @@ const GUIDE_TEXTS = {
     gUpdatesCheck: 'Buscar ahora', gUpdatesNow: 'Actualizar ahora', gUpdatesWait: 'Actualizando: la página se recargará sola…', gUpdatesNews: 'Verla en GitHub', gNews: 'Novedades de esta versión', gNewsTitle: 'Novedades de la {0}', gNewsAll: 'Las de todas las versiones',
     dTitle: 'Diagnóstico', dHelp: 'Revisa tus datos, la versión, las extensiones, los programas que necesitan y la conexión con las IA, y te dice qué hacer. No cambia nada.', dRun: 'Revisar ahora', dOk: 'Bien', dWarn: 'Atención', dBad: 'Falla', dNone: 'Todo está bien.', dSome: 'Cosas por mirar: {0}.',
     dReport: 'Informe para avisar de un fallo', dReportHelp: 'Cópialo al avisar de un fallo. No lleva títulos de tarjetas ni de tableros, ni rutas, ni tu nombre, ni las extensiones privadas.', dCopy: 'Copiar el informe',
-    dBoard: 'No se puede leer el tablero «{0}». Para recuperarlo, cierra Atalaya y copia {2}, que es su última copia, en el lugar de {1}. No borres nada antes.', dBoardAlone: 'No se puede leer el tablero «{0}» y no tiene ninguna copia aquí. Si guardaste tú una, cierra Atalaya y ponla en el lugar de {1}. No lo borres: quizá se pueda arreglar.', dHistory: 'En el historial de «{0}» no se pueden leer estas líneas: {1}, seguramente por un corte de luz. Se saltan: el tablero está bien y no tienes que hacer nada.',
+    dBoard: 'El tablero «{0}» no se puede leer: su fichero está estropeado. Atalaya puede recuperarlo con su última copia y su historial.', dRecover: 'Recuperar el tablero', dRecovered: 'Tablero recuperado: {0}. El fichero estropeado queda aparte, en la carpeta «deleted» de tus datos.', dBoardAlone: 'No se puede leer el tablero «{0}» y no tiene ninguna copia aquí. Si guardaste tú una, cierra Atalaya y ponla en el lugar de {1}. No lo borres: quizá se pueda arreglar.', dHistory: 'En el historial de «{0}» no se pueden leer estas líneas: {1}, seguramente por un corte de luz. Se saltan: el tablero está bien y no tienes que hacer nada.',
     dData: 'Tus datos se leen y se escriben bien. Tableros: {0}; tarjetas: {1}.', dDataLocked: 'No se puede escribir en la carpeta de tus datos: mira sus permisos, o si otro programa la tiene bloqueada. Hasta entonces no se guarda nada.', dDataSpace: 'Quedan {0} MB libres en el disco de tus datos: libera espacio.',
     dDisk: 'El disco de tus datos va cifrado.', dDiskUnknown: 'No se puede saber si el disco de tus datos va cifrado. Compruébalo en los ajustes de tu equipo: Atalaya guarda los tableros sin cifrar.',
     dDiskWindows: 'El disco de tus datos no va cifrado o su protección está en pausa: quien se lleve el equipo puede leer tus tableros. Escribe en Inicio «Administrar BitLocker» o «Cifrado de dispositivo» y actívalo. Guarda la clave de recuperación fuera del equipo: sin ella puedes perderlo todo.',
@@ -58,7 +58,7 @@ const GUIDE_TEXTS = {
     uninstallApp: 'Desinstalar', uninstallAll: 'Desinstalar y borrar mis datos', uninstallLinks: 'Se quitan los accesos directos, el arranque con el equipo y la conexión con tu IA.',
     uninstallPortable: 'Se borra la carpeta {0}; si has guardado en ella algo tuyo, eso se queda.', uninstallStore: 'Después se abren los ajustes de Windows, para que termines allí.', uninstallOther: 'La carpeta {0} no se toca: bórrala tú si ya no la quieres.',
     uninstallKeep: 'Tus tableros se quedan en {0}: si vuelves a instalarla, estarán como ahora.', uninstallData: 'También se borran para siempre todos tus tableros ({0}) con su historial, las extensiones que has instalado y tus preferencias. No se puede deshacer: si quieres guardar algo, expórtalo antes.',
-    uninstallShared: 'Lo que has compartido sigue en su carpeta para los demás.', uninstallWord: 'BORRAR', uninstallType: 'Para confirmarlo, escribe {0}.', uninstallNoWord: 'No se ha borrado nada: había que escribir {0}.',
+    uninstallShared: 'Lo que has compartido sigue en su carpeta para los demás.', uninstallWord: 'BORRAR', uninstallType: 'Para confirmarlo, escribe {0}, en mayúsculas.',
     uninstalledTitle: 'Atalaya está desinstalada', uninstalledKeep: 'Tus tableros siguen en {0}.', uninstalledData: 'Tus datos se han borrado.', uninstalledPortable: 'Ya puedes cerrar esta pestaña. Si dentro de dos minutos sigue ahí la carpeta {0}, cierra tu IA y bórrala a mano.',
     uninstalledStore: 'Falta un paso: en los ajustes de Windows que se han abierto, busca «Atalaya Kanban» y desinstálala.', uninstalledOther: 'Su carpeta sigue en {0}: bórrala si ya no la quieres.', uninstalledFailed: 'No se ha podido desconectar {0}: quita a mano «atalaya» de su configuración.',
     lockedTitle: 'Falta la llave', lockedText: 'Para que nadie más llegue a tus tableros desde este equipo, Atalaya se abre con su acceso directo o con este botón. Solo hace falta una vez en cada navegador.', lockedOpen: 'Abrir Atalaya', lockedDone: 'Atalaya se ha abierto en otra pestaña. Puedes cerrar esta.', lockedDocker: 'Para que nadie más llegue a tus tableros desde este equipo, la primera vez se abre con una dirección especial. Ejecuta esta orden y abre la que escribe:',
@@ -126,7 +126,7 @@ const GUIDE_TEXTS = {
     gUpdatesCheck: 'Look now', gUpdatesNow: 'Update now', gUpdatesWait: 'Updating: the page will reload on its own…', gUpdatesNews: 'See it on GitHub', gNews: 'What is new in this version', gNewsTitle: 'What is new in {0}', gNewsAll: 'All the versions',
     dTitle: 'Check-up', dHelp: 'It looks at your data, the version, the extensions, the programs they need and the connection with AI apps, and tells you what to do. It changes nothing.', dRun: 'Check now', dOk: 'Fine', dWarn: 'Attention', dBad: 'Fails', dNone: 'Everything is fine.', dSome: 'Things to look at: {0}.',
     dReport: 'Report for telling us about a problem', dReportHelp: 'Copy it when you report a problem. It has no titles of cards or boards, no paths, no name of yours and no private extensions.', dCopy: 'Copy the report',
-    dBoard: 'The board "{0}" cannot be read. To get it back, close Atalaya and copy {2}, its last copy, in the place of {1}. Do not delete anything before.', dBoardAlone: 'The board "{0}" cannot be read and has no copy here. If you kept one, close Atalaya and put it in the place of {1}. Do not delete that file: perhaps it can be mended.', dHistory: 'In the history of "{0}" these lines cannot be read: {1}, probably because of a power cut. They are skipped: the board is fine and you do not have to do anything.',
+    dBoard: 'The board "{0}" cannot be read: its file is damaged. Atalaya can get it back with its last copy and its history.', dRecover: 'Get the board back', dRecovered: 'The board is back: {0}. The damaged file is kept apart, in the "deleted" folder of your data.', dBoardAlone: 'The board "{0}" cannot be read and has no copy here. If you kept one, close Atalaya and put it in the place of {1}. Do not delete that file: perhaps it can be mended.', dHistory: 'In the history of "{0}" these lines cannot be read: {1}, probably because of a power cut. They are skipped: the board is fine and you do not have to do anything.',
     dData: 'Your data is read and written well. Boards: {0}; cards: {1}.', dDataLocked: 'The folder of your data cannot be written: look at its permissions, or whether another program has it locked. Until then nothing is saved.', dDataSpace: '{0} MB are left on the disk of your data: free some space.',
     dDisk: 'The disk of your data is encrypted.', dDiskUnknown: 'It is not possible to know whether the disk of your data is encrypted. Check it in the settings of your computer: Atalaya keeps the boards unencrypted.',
     dDiskWindows: 'The disk of your data is not encrypted or its protection is paused: whoever takes the computer can read your boards. Type "Manage BitLocker" or "Device encryption" in Start and turn it on. Keep the recovery key somewhere other than this computer: without it you can lose everything.',
@@ -141,7 +141,7 @@ const GUIDE_TEXTS = {
     uninstallApp: 'Uninstall', uninstallAll: 'Uninstall and delete my data', uninstallLinks: 'The shortcuts, the start with the computer and the connection with your AI are removed.',
     uninstallPortable: 'The folder {0} is deleted; if you saved something of yours in it, that stays.', uninstallStore: 'Then the Windows settings open, for you to finish there.', uninstallOther: 'The folder {0} is not touched: delete it yourself if you no longer want it.',
     uninstallKeep: 'Your boards stay in {0}: if you install it again, they will be as they are now.', uninstallData: 'All your boards ({0}) with their history, the extensions you installed and your preferences are also deleted for ever. It cannot be undone: if you want to keep something, export it first.',
-    uninstallShared: 'What you shared is still in its folder for the others.', uninstallWord: 'DELETE', uninstallType: 'To confirm it, type {0}.', uninstallNoWord: 'Nothing was deleted: you had to type {0}.',
+    uninstallShared: 'What you shared is still in its folder for the others.', uninstallWord: 'DELETE', uninstallType: 'To confirm it, type {0}, in capitals.',
     uninstalledTitle: 'Atalaya is uninstalled', uninstalledKeep: 'Your boards are still in {0}.', uninstalledData: 'Your data was deleted.', uninstalledPortable: 'You can close this tab now. If the folder {0} is still there in two minutes, close your AI and delete it by hand.',
     uninstalledStore: 'One step left: in the Windows settings that opened, look for "Atalaya Kanban" and uninstall it.', uninstalledOther: 'Its folder is still in {0}: delete it if you no longer want it.', uninstalledFailed: '{0} could not be disconnected: remove "atalaya" from its settings by hand.',
     lockedTitle: 'The key is missing', lockedText: 'So that nobody else gets to your boards from this computer, Atalaya is opened with its shortcut or with this button. It is only needed once in each browser.', lockedOpen: 'Open Atalaya', lockedDone: 'Atalaya has opened in another tab. You can close this one.', lockedDocker: 'So that nobody else gets to your boards from this computer, the first time it is opened with a special address. Run this command and open the one it writes:',
@@ -736,12 +736,13 @@ async function openDiagnosis() {
   const { checks, report } = await api('GET', '/api/app/diagnosis');
   const tones = { ok: ['ok', '✓', 'dOk'], warn: ['warn', '!', 'dWarn'], bad: ['bad', '✕', 'dBad'] };
   const list = el('ul', 'list');
-  const line = ({ level, id, args }) => {
+  const line = ({ level, id, args, recover }) => {
     const [tone, mark, word] = tones[level];
     const item = el('li');
     // Un dato puede ser el nombre de una extensión, que se dice por su título, o un mensaje del servidor.
     const say = (x) => (catalog[x] ? aboutExtension(catalog[x]).title : fromServer(String(x)));
     item.append(el('span', `chip tone-${tone}`, `${mark} ${t(word)}`), el('span', 'wrap', t(id, ...args.map(say))));
+    if (recover) item.append(button(t('dRecover'), () => run(recoverBoard(recover)), 'primary'));
     return item;
   };
   const order = Object.keys(tones).reverse();
@@ -755,6 +756,15 @@ async function openDiagnosis() {
   const body = el('div', 'stack');
   body.append(paragraph(t(wrong ? 'dSome' : 'dNone', wrong)), list, ...newsOfExtensions(), more);
   openView(t('dTitle'), body);
+}
+
+async function recoverBoard(id) {
+  const { title } = await api('POST', `/api/app/recover/${encodeURIComponent(id)}`, {});
+  prefs.board = id;
+  savePrefs();
+  await load();
+  await openDiagnosis();
+  toast(t('dRecovered', title));
 }
 
 // Las instaladas desde una dirección pueden tener cambios. Mirarlo sale a internet, así que se pide aparte.
@@ -860,9 +870,8 @@ async function uninstall(data) {
   const how = { portable: 'Portable', store: 'Store' }[setup.update.kind] ?? 'Other';
   const shared = boards.some((b) => b.mode === 'shared');
   const text = [t('uninstallLinks'), t(`uninstall${how}`, setup.folder), ...(data ? [t('uninstallData', boards.length), ...(shared ? [t('uninstallShared')] : []), t('uninstallType', t('uninstallWord'))] : [t('uninstallKeep', setup.dataDir)])];
-  const answer = await ask({ title: t(data ? 'uninstallAll' : 'uninstall'), text: text.join('\n\n'), input: data, ok: t(data ? 'uninstallAll' : 'uninstallApp'), danger: true });
+  const answer = await ask({ title: t(data ? 'uninstallAll' : 'uninstall'), text: text.join('\n\n'), input: data, word: data ? t('uninstallWord') : '', ok: t(data ? 'uninstallAll' : 'uninstallApp'), danger: true });
   if (!answer) return;
-  if (data && answer.toUpperCase() !== t('uninstallWord')) return toast(t('uninstallNoWord', t('uninstallWord')));
   await savingPrefs;
   const { failed } = await api('POST', '/api/app/uninstall', { data });
   if ($('guideDialog').open) $('guideDialog').close();

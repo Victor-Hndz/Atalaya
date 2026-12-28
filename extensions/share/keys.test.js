@@ -106,6 +106,27 @@ test('if the system takes a while to open them, nothing is lost: it is tried aga
   assert.deepEqual(fs.readdirSync(path.join(running.ana.dir, 'ext', 'share')).filter((name) => name.includes('-lost-')), []);
 });
 
+test('on a board with permissions, nothing is signed with a key that nobody knows', async () => {
+  const url = await boardOf('ana');
+  const { id: shared } = (await api('ana', 'POST', `${url}/ext/share/start`, { folder, roles: true })).body.share;
+  const invite = (await api('ana', 'GET', `${url}/ext/share/invite`)).body.code;
+  const dir = path.join(root, 'sin-firma');
+  fs.cpSync(running.ana.dir, dir, { recursive: true });
+  const file = path.join(dir, 'ext', 'share', 'identity.json');
+  fs.writeFileSync(file, `${MARK}${Buffer.alloc(60).toString('base64url')}`);
+  const written = () => fs.readdirSync(path.join(folder, shared)).map((name) => fs.readFileSync(path.join(folder, shared, name), 'utf8'));
+  await stop('ana');
+  const before = written();
+  await start('ana', 'Ana', { dir, store: cuenta.ana });
+  assert.equal((await read('ana', url)).views.share.locked, true);
+  await sync('ana');
+  assert.deepEqual(written(), before);
+  assert.equal((await api('ana', 'POST', `${url}/ext/share/unlock`, { invite })).status, 200);
+  assert.deepEqual((({ locked, role }) => [locked, role])((await read('ana', url)).views.share), [false, ''], 'it is a new person, until an owner says otherwise');
+  await stop('ana');
+  await start('ana', 'Ana', { store: cuenta.ana });
+});
+
 test('a copy of the data folder with another account does not open the shared folder; the invitation does', async () => {
   const { print } = (await read('ana', ana)).views.share;
   const dir = path.join(root, 'copia');

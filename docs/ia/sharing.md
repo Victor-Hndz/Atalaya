@@ -8,7 +8,7 @@ In the shared folder, one subfolder per shared board (`<folder>/<shareId>/`):
 
 | File | Written by | What |
 |---|---|---|
-| `share.json` | whoever started it | `{format: 2, id, createdAt, v, box}` (3 with [permissions](#permissions)); in the box, `{title, epic, epicTitle, by, name}` |
+| `share.json` | whoever started it | `{format: 2, id, createdAt, v, box}` (3 with [permissions](#permissions)); in the box, `{title, epic, epicTitle, by, name}`, signed by the first owner with permissions |
 | `journal-<node>.jsonl` | only that node | Its changes, one entry per line, append only; each line is `{v: 2, box}` |
 | `presence-<node>.json` | only that node | Who is connected and what they are editing, `{v: 2, box}` |
 
@@ -50,7 +50,9 @@ On the board, `board.extensions.share` holds the local settings `{folder, id, ep
 
 `broken`: a line of that key is missing or repeated. `print` is the code that is read aloud to confirm: 16 characters, 80 bits of the SHA-256 of the key. `POST …/ext/share/confirm {print, ok?}` writes it in `<data>/ext/share/confirmed.json`, for all the boards. Joining with an invitation confirms who invites, and writes a line with no changes, so that the others see who has joined and can confirm them. Each change of others carries in the history `signs` (codes, `unsigned` or `invalid`), and the page says what is known now. No MCP tool confirms anyone.
 
-What it does not do: stop someone from changing or deleting (that takes permissions), or protect from who uses that person's computer. The presence is not signed. A signature only counts written in one way (`checkLine`): the same bytes with other letters would be another line, with another hash, and would break the chain of its author.
+What it does not do: stop someone from changing or deleting (that takes permissions), or protect from who uses that person's computer. The presence is not signed. A signature only counts written in one way (`checkLine`): the same bytes with other letters would be another line, with another hash, and would break the chain of its author. A line with a number that would not be written the same is refused (`isPlain` in `journal.js`): `1e999` is read as infinity and signed as `null`, so it could take the place of a `null` with the signature of someone else.
+
+**One key, one computer.** The copy of `app/protect.js` is for moving to another one. If two sign with the same key at once, both write the same `n`: it shows as `broken` and, on a board with permissions, when an owner changes the permission of that person, one of the two branches is left out. On the second computer, join with the invitation.
 
 ### Permissions
 
@@ -65,7 +67,7 @@ What it does not do: stop someone from changing or deleting (that takes permissi
 
 **A permission is a line**: an entry with `grant: {print, by, role, seen: {n, link}}`, signed by an owner. `seen` is the last line of that person the owner had seen (its `n` and the hash of its signature). `judge` gives what counts of each line, and that is what `replay` gets:
 
-1. The first owner is the key in the invitation, bound to every box: with another one, or without it, nothing opens. So a version that does not know permissions cannot open the board, and nobody can hand out an invitation that leaves them out.
+1. The first owner is the key in the invitation, bound to every box: with another one, or without it, nothing opens. They also sign `share.json` (`openShare`): anyone who reads the board has its key, and could say that only an epic is shared, or the whole board. So a version that does not know permissions cannot open the board, and nobody can hand out an invitation that leaves them out.
 2. A line counts with the permission its author had at **its number**, not at its time. After `seen.n`, the new one; up to `seen.n`, the one before, and only if following `prev` from `seen.link` reaches it. So whoever loses a permission gains nothing by writing an earlier date or another line with an old number. The price: what they did offline and had not arrived yet is lost on the board (it stays in the history of their computer, and `apply` takes it off their board too).
 3. A permission is for one key and one user id (`by`): with another name, nothing.
 4. **Only the first owner names or removes owners.** The others give and change `editor` and `reader`. If owners could remove each other, one already removed could write an earlier line that removes whoever removed them, and there would be no way to tell which came first.

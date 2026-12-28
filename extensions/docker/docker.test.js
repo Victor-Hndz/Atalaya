@@ -137,11 +137,11 @@ test('the key of an environment is read through Docker, and its page opens with 
   const dir = path.join(root, 'con-llave');
   const { ensureKey, HEADER } = require('../../app/key.js');
   const before = other;
-  other = await serve('con-llave', { container: 'atalaya-cerrado', key: ensureKey(dir) });
   let key = 'x'.repeat(43);
   const locked = createEnvironments({ ...services.docker, run: async (args, env) => (args[0] === 'exec' ? (calls.push(args.join(' ')), `${key}\n`) : run(args, env)) });
   try {
     await locked.create({ name: 'cerrado' });
+    other = await serve('con-llave', { container: 'atalaya-cerrado', key: ensureKey(dir), publicPort: Number(boxes.get('atalaya-cerrado').port) });
     assert.deepEqual((await locked.list())[0].boards, [], 'a key that is not the one of that environment is never sent');
     key = ensureKey(dir);
     assert.equal((await locked.list())[0].boards.length, 1, 'read again');
