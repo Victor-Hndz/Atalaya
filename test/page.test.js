@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const vm = require('node:vm');
 const logic = require('../core/page/logic.js');
 const { createServer } = require('../core/server.js');
 
@@ -224,19 +225,70 @@ test('a form sends only what it changes, and only a field changed by both is a c
   assert.deepEqual(logic.clashingFields(patch, original, { ...original, title: 'Alta nueva' }), [], 'both wrote the same');
 });
 
-test('the page logic is served for the page', async () => {
+test('every script of the page is served', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-test-'));
   const server = createServer(dataDir, { timers: false });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   try {
-    const res = await fetch(`http://127.0.0.1:${server.address().port}/logic.js`);
-    assert.equal(res.status, 200);
-    assert.match(res.headers.get('content-type'), /javascript/);
-    assert.match(await res.text(), /AtalayaLogic/);
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const scripts = [...(await (await fetch(base)).text()).matchAll(/<script src="([^"]+)"/g)].map((found) => found[1]);
+    assert.ok(scripts.includes('/logic.js') && scripts.includes('/events.js'));
+    for (const script of scripts) {
+      const res = await fetch(base + script);
+      assert.equal(res.status, 200, script);
+      assert.match(res.headers.get('content-type'), /javascript/);
+      assert.equal(await res.text(), fs.readFileSync(path.join(__dirname, '..', 'core', 'page', script), 'utf8'));
+    }
   } finally {
     server.close();
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
+});
+
+test('all the tabs of a browser hear the server through one connection, and each one through its own without a SharedWorker', () => {
+  const sources = [];
+  class EventSource {
+    static CLOSED = 2;
+    constructor(url) { sources.push(Object.assign(this, { url, readyState: 1 })); }
+    addEventListener(type, heard) { this[type] = heard; }
+  }
+  const load = (world) => {
+    const context = vm.createContext({ EventSource, setTimeout: (again) => again(), ...world });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'core', 'page', 'events.js'), 'utf8'), context);
+    return context;
+  };
+  let join;
+  load({ SharedWorkerGlobalScope: class {}, location: { search: '?key=k' }, addEventListener: (type, heard) => { join = heard; } });
+  const tab = () => {
+    const heard = [];
+    join({ ports: [{ postMessage: (what) => heard.push(what), addEventListener() {} }] });
+    return heard;
+  };
+  const first = tab();
+  sources[0].onopen();
+  // It comes later: it is told how the connection is.
+  const second = tab();
+  sources[0].onmessage();
+  sources[0].app();
+  sources[0].onerror();
+  assert.deepEqual([first, second, tab()], [['open', 'board', 'app', 'lost'], ['open', 'board', 'app', 'lost'], ['lost']]);
+  assert.deepEqual(sources.map((s) => s.url), ['/api/events?key=k']);
+  // The browser gives up when the answer is not a stream: then it is opened again from here.
+  sources[0].readyState = EventSource.CLOSED;
+  sources[0].onerror();
+  sources[1].onopen();
+  assert.equal(first.at(-1), 'open');
+
+  const alone = [];
+  const events = load({}).openEvents('', (what) => alone.push(what));
+  events.onmessage = () => alone.push('board');
+  sources[2].onopen();
+  sources[2].onmessage();
+  // The checks of dev/ stop hearing the changes of the boards, and only those.
+  events.onmessage = null;
+  sources[2].onmessage();
+  sources[2].onerror();
+  assert.deepEqual(alone, ['open', 'board', 'lost']);
 });
 
 test('a dependency is found by its id or by part of its title, only when there is no doubt', () => {

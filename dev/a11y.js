@@ -183,7 +183,7 @@ function focused() {
 // Los dibujos crecen con la ventana: también las pantallas muy anchas y los dos lados de cada cambio de diseño.
 const WIDTHS = [320, 375, 640, 820, 821, 1000, 1280, 1600, 1920, 2560, 3440, 3840];
 // Lo que se comprueba aparte de las pantallas, cada cosa en su pestaña. Devuelven frases con lo que falla.
-const MORE = { 'tema de contraste y avisos': spokenAndForced, 'al repintar': repainted, 'sin guardar': unsaved };
+const MORE = { 'tema de contraste y avisos': spokenAndForced, 'al repintar': repainted, 'sin guardar': unsaved, 'muchas pestañas': manyTabs };
 const SIZES = [{ width: 1440, height: 900 }, { width: 1100, height: 800 }, { width: 375, height: 812 }, { width: 320, height: 640 }, { width: 320, height: 256 }];
 
 // La web pública, servida desde la memoria: solo se contesta con los ficheros que ha creado, nunca con una ruta que llegue de fuera.
@@ -281,7 +281,7 @@ async function main() {
       note('consola', page.errors.map((x) => `error en la página: ${x}`));
     }));
     if (!web) for (const [name, check] of Object.entries(MORE)) {
-      if (name.includes(only)) for (const x of await check(await openTab(debug), url)) found.set(x, new Set([name]));
+      if (name.includes(only)) for (const x of await check(await openTab(debug), url, debug)) found.set(x, new Set([name]));
     }
     clearTimeout(late);
     for (const [problem, places] of [...found].sort(([a], [b]) => a.localeCompare(b))) console.log(`${problem}\n    ${[...places].slice(0, 3).join(' · ')}${places.size > 3 ? ` · y ${places.size - 3} más` : ''}`);
@@ -512,6 +512,41 @@ async function unsaved(page, url) {
   return problems;
 }
 
+// Siete pestañas del mismo navegador, que solo deja seis conexiones a la vez con la misma dirección: todas cargan, guardan y se enteran de lo
+// que cambian las demás, también al cerrar la primera. Y si no llega respuesta, se dice.
+async function manyTabs(first, url, debug) {
+  const problems = [];
+  const soon = (promise, ms = 8000) => Promise.race([promise.then(() => true), wait(ms).then(() => false)]);
+  const tabs = [first];
+  while (tabs.length < 7) tabs.push(await openTab(debug, first.context));
+  for (const [i, tab] of tabs.entries()) if (!await soon(tab.go(url))) return [`la pestaña ${i + 1} del mismo navegador no llega a cargar`];
+  // A la vista en todas: con el tablero de la demo y lo que haya creado la prueba.
+  const seen = async (list, title) => {
+    const missing = [];
+    await Promise.all(list.map(async (tab) => { if (!await soon((async () => { while (!await tab.run(`board.cards.some((c) => c.title === '${title}')`)) await wait(50); })(), 4000)) missing.push(tabs.indexOf(tab) + 1); }));
+    return missing.sort();
+  };
+  const create = (tab, title) => tab.run(`api('POST', '/api/boards/demo-web/cards', { title: '${title}', column: board.columns[0].id })`);
+  await Promise.all(tabs.map((tab) => tab.run("prefs.board = 'demo-web'; load()")));
+  if (!await soon(create(tabs.at(-1), 'Desde la séptima'))) return ['con siete pestañas, guardar se queda esperando'];
+  let missing = await seen(tabs, 'Desde la séptima');
+  if (missing.length) problems.push(`con siete pestañas, no se enteran de los cambios de las demás: ${missing.join(', ')}`);
+  await first.send('Page.close');
+  await create(tabs[1], 'Sin la primera');
+  missing = await seen(tabs.slice(1), 'Sin la primera');
+  if (missing.length) problems.push(`al cerrar la primera pestaña, dejan de enterarse de los cambios: ${missing.join(', ')}`);
+  // El servidor no contesta a lo que se guarda: se dice, y lo escrito vuelve a su sitio.
+  const last = tabs.at(-1);
+  await last.send('Fetch.enable', { patterns: [{ urlPattern: '*/cards' }] });
+  await last.run("patience = 300; document.querySelector('.quick').click()");
+  await last.send('Input.insertText', { text: 'Sin respuesta' });
+  await last.run("document.querySelector('.quick-form').requestSubmit()");
+  await wait(800);
+  if (!await last.run("[...document.querySelectorAll('.toast')].some((x) => x.textContent.includes(TEXTS[lang].notSaved))")) problems.push('si no llega respuesta al guardar, no se dice');
+  if (await last.run("document.querySelector('.quick-form input')?.value") !== 'Sin respuesta') problems.push('si no llega respuesta, se pierde lo escrito en el alta rápida');
+  return problems;
+}
+
 // Conexión con el navegador por su protocolo de depuración, con el WebSocket de Node.
 async function connect(url, onEvent = () => {}) {
   const socket = new WebSocket(url);
@@ -528,29 +563,31 @@ async function connect(url, onEvent = () => {}) {
   return (method, params = {}) => new Promise((ok, no) => { pending.set(++last, [ok, no]); socket.send(JSON.stringify({ id: last, method, params })); });
 }
 
-// Una pestaña en su propio contexto: en el mismo, a partir de la sexta no quedan conexiones con el servidor, porque cada página
-// deja una abierta para enterarse de los cambios.
-async function openTab(debug) {
+// Una pestaña como si fuera de otro navegador, con lo suyo guardado aparte, o del mismo que otra si se da su context.
+async function openTab(debug, context) {
   const browser = await connect((await (await fetch(`${debug}/json/version`)).json()).webSocketDebuggerUrl);
-  const { browserContextId } = await browser('Target.createBrowserContext');
+  const browserContextId = context ?? (await browser('Target.createBrowserContext')).browserContextId;
   const { targetId } = await browser('Target.createTarget', { url: 'about:blank', browserContextId });
-  const page = { errors: [] };
+  const page = { errors: [], context: browserContextId };
   let loaded = () => {};
   page.send = await connect(`${debug.replace('http', 'ws')}/devtools/page/${targetId}`, (method, params) => {
     if (method === 'Page.loadEventFired') loaded();
+    // La página solo dice que Atalaya no contesta: por qué, lo sabe el navegador. Sin nada aquí, pasaron los 30 segundos.
+    if (method === 'Log.entryAdded' && params.entry.source === 'network') page.lost = `${params.entry.text} ${params.entry.url}`;
     // El aviso de cambios sin guardar al recargar.
     if (method === 'Page.javascriptDialogOpening') page.send('Page.handleJavaScriptDialog', { accept: true });
     if (method === 'Runtime.exceptionThrown') page.errors.push(params.exceptionDetails.exception?.description?.split('\n')[0] ?? params.exceptionDetails.text);
   });
   page.run = async (expression) => {
     const { result, exceptionDetails } = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (exceptionDetails) throw new Error(`${exceptionDetails.exception?.description ?? exceptionDetails.text}\n${expression.slice(0, 300)}`);
+    if (exceptionDetails) throw new Error([exceptionDetails.exception?.description ?? exceptionDetails.text, page.lost, expression.slice(0, 300)].filter(Boolean).join('\n'));
     return result.value;
   };
   page.go = async (url) => {
     // Ir a otro apartado de la misma página no la carga de nuevo: se sale antes de ella.
     if (url.includes('#')) await page.go('about:blank');
     const done = new Promise((ok) => { loaded = ok; });
+    page.lost = '';
     await page.send('Page.navigate', { url });
     await done;
     for (let i = 0; !web && i < 50 && !(await page.run('typeof board === "object" && Boolean(board) && Boolean(document.querySelector("#columns > *"))')); i++) await wait(50);
@@ -558,6 +595,7 @@ async function openTab(debug) {
   page.key = async (key, code) => { for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code }); };
   await page.send('Page.enable');
   await page.send('Runtime.enable');
+  await page.send('Log.enable');
   // Todas las pestañas se comportan como la que está delante: sin esto no enseñan el foco.
   await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
   return page;

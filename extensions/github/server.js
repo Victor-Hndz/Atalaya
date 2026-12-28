@@ -3,8 +3,11 @@
 // `gh repo view`, `gh repo list` y, para las versiones (versions.js), consultas de `gh api graphql`. Lo leído vive en memoria: en el tablero solo se escribe lo que cambia en las tarjetas.
 //
 // Una tarjeta se enlaza con una PR por su campo pulls (#5), o sola si la PR se creó después que la tarjeta y su rama es la de la
-// tarjeta (campo branch de git) o lleva su id en la rama o en el título (T-12). Las PRs de un fork no se enlazan solas: en un
-// repositorio público cualquiera podría mover tarjetas con el título.
+// tarjeta (campo branch de git) o la nombra en la rama o en el título (T-12; con el prefijo ATA en los ajustes, ATA-12). Las PRs de un
+// fork no se enlazan solas: en un repositorio público cualquiera podría mover tarjetas con el título.
+//
+// Los números se repiten de un tablero a otro. Sin prefijo, T-12 no basta si otro tablero de este equipo lee el mismo repositorio, ni en un
+// tablero privado si la PR es de otra persona, que puede tener el suyo: no se enlaza, y la vista lo dice.
 //
 // Mueve por rol, solo hacia delante y una vez por cada cambio de estado, para no pelearse con quien la mueva después a mano:
 // borrador → doing; abierta → in-review; todas fusionadas → merged, o done si no hay esa columna.
@@ -48,14 +51,35 @@ function checksOf(rollup) {
 const summary = (pr) => ({
   key: `#${pr.number}`, number: pr.number, title: pr.title ?? '', state: pr.state, draft: pr.isDraft === true, fork: pr.isCrossRepository === true,
   url: pr.url, branch: pr.headRefName ?? '', base: pr.baseRefName ?? '', conflicts: pr.mergeable === 'CONFLICTING', review: pr.reviewDecision ?? '',
-  checks: checksOf(pr.statusCheckRollup), author: pr.author?.login ?? '', created: pr.createdAt ?? '', merged: pr.mergedAt ?? '', updated: pr.updatedAt ?? '',
+  checks: checksOf(pr.statusCheckRollup), author: pr.author?.login ?? '', bot: pr.author?.is_bot === true, created: pr.createdAt ?? '', merged: pr.mergedAt ?? '', updated: pr.updatedAt ?? '',
 });
 
-const mentions = (text, id) => new RegExp(`(^|[^a-z0-9])${id}(?!\\d)`, 'i').test(text);
+// Los ajustes pueden venir de un tablero importado o compartido: solo un repositorio, nunca una opción de gh, y un prefijo de letras y cifras.
+const repoOf = (config) => REPO.exec(String(config?.repo ?? ''))?.[1] ?? '';
+const prefixOf = (config) => String(config?.prefix ?? '').replace(/[^a-z0-9]/gi, '').toUpperCase();
+const configured = (ctx) => repoOf(ctx.board.extensions.github);
 
-function belongs(card, pr) {
-  if (pr.fork || !(pr.created > card.createdAt)) return false;
-  return (Boolean(card.branch) && card.branch === pr.branch && pr.branch !== pr.base) || mentions(pr.title, card.id) || mentions(pr.branch, card.id);
+// Las tarjetas que nombra una pull request en su título o en su rama.
+const named = (pr, prefix) => [...`${pr.title} ${pr.branch}`.matchAll(new RegExp(`(?<![a-z0-9])${prefix}-(\\d+)(?!\\d)`, 'gi'))].map((found) => `T-${found[1]}`);
+
+// links: las que se enlazan solas con cada tarjeta. unlinked: las que nombran una y no se enlazan, porque el número puede ser de otro tablero:
+// de twin, que lee el mismo repositorio, o del de quien la ha creado. me: quién es esta persona en GitHub.
+function linksOf(ctx, { prs, me }) {
+  const prefix = prefixOf(ctx.board.extensions.github);
+  const twin = prefix ? undefined : ctx.others().find(({ config }) => repoOf(config).toLowerCase() === configured(ctx).toLowerCase() && ['', 'T'].includes(prefixOf(config)));
+  /** @type {Record<string, string[]>} */
+  const links = {};
+  const unlinked = [];
+  for (const pr of prs.filter((p) => !p.fork)) {
+    const sure = prefix || (!twin && (ctx.board.mode === 'shared' || pr.bot || (me && pr.author === me)));
+    const names = new Set(named(pr, prefix || 'T'));
+    for (const card of ctx.board.cards) {
+      if (card.pulls.includes(pr.key) || !(pr.created > card.createdAt)) continue;
+      if ((card.branch && card.branch === pr.branch && pr.branch !== pr.base) || (sure && names.has(card.id))) (links[card.id] ??= []).push(pr.key);
+      else if (names.has(card.id)) unlinked.push([pr.key, card.id]);
+    }
+  }
+  return { links, unlinked, twin: (unlinked.length && twin?.title) || '' };
 }
 
 function problemOf(prs) {
@@ -69,17 +93,11 @@ function problemOf(prs) {
 // En un tablero compartido, quien ha elegido «Solo para mí» ve lo que lee, pero su equipo no escribe nada por su cuenta.
 const onlyMe = (ctx) => ctx.board.mode === 'shared' && ctx.board.extensions.github?.onlyMe === true;
 
-// Las pull requests que se enlazarían solas, para enseñarlas a quien no las escribe en el tablero.
-function linksOf(ctx, prs) {
-  const links = ctx.board.cards.map((card) => [card.id, prs.filter((pr) => !card.pulls.includes(pr.key) && belongs(card, pr)).map((pr) => pr.key)]);
-  return Object.fromEntries(links.filter(([, keys]) => keys.length));
-}
-
 // Lo que ha hecho en el tablero, o null si aquí no escribe: porque la persona lo ha elegido, o porque en este tablero solo puede leer.
-function write(ctx, prs) {
+function write(ctx, prs, links) {
   if (onlyMe(ctx)) return null;
   try {
-    return apply(ctx, prs);
+    return apply(ctx, prs, links);
   } catch (e) {
     if (e.status === 403) return null;
     throw e;
@@ -87,11 +105,11 @@ function write(ctx, prs) {
 }
 
 // Enlaza, mueve y bloquea las tarjetas según sus PRs. Devuelve lo que ha hecho.
-function apply(ctx, prs) {
+function apply(ctx, prs, links) {
   const done = [];
   const applied = { ...ctx.data().applied };
   for (const card of ctx.board.cards) {
-    const found = prs.filter((pr) => !card.pulls.includes(pr.key) && belongs(card, pr)).map((pr) => pr.key);
+    const found = links[card.id] ?? [];
     if (found.length) {
       ctx.touch('card', card.id);
       card.pulls = [...card.pulls, ...found];
@@ -131,8 +149,6 @@ function apply(ctx, prs) {
 // Lo último leído de cada tablero, y la lectura en curso: dos a la vez son la misma.
 const memory = new Map();
 const running = new Map();
-// Puede venir de un tablero importado o compartido: solo un repositorio, nunca una opción de gh.
-const configured = (ctx) => REPO.exec(String(ctx.board.extensions.github?.repo ?? ''))?.[1] ?? '';
 
 function sync(ctx) {
   const id = ctx.board.id;
@@ -141,20 +157,24 @@ function sync(ctx) {
   if (running.has(id)) return running.get(id);
   const gh = ctx.services.gh ?? runGh;
   const job = (async () => {
-    const old = memory.get(id)?.repo === repo ? memory.get(id) : { repo, base: '', url: '', release: null, prs: [], runs: [], versions: null };
+    const old = memory.get(id)?.repo === repo ? memory.get(id) : { repo, me: '', base: '', url: '', release: null, prs: [], runs: [], versions: null };
     try {
-      const [prs, info] = await Promise.all([
+      const [prs, info, me] = await Promise.all([
         gh(['pr', 'list', '--repo', repo, '--state', 'all', '--limit', String(PRS), '--json', PR_FIELDS]),
         gh(['repo', 'view', repo, '--json', 'defaultBranchRef,latestRelease,url']),
+        // Se pregunta una vez, y solo si hace falta: en un tablero privado, el número no basta en las de otra persona.
+        old.me || ctx.board.mode === 'shared' || prefixOf(ctx.config) ? old.me : gh(['api', 'graphql', '-f', 'query={viewer{login}}']).then((r) => r.data.viewer.login).catch(() => ''),
       ]);
       const base = info.defaultBranchRef?.name ?? '';
       const runs = base ? await gh(['run', 'list', '--repo', repo, '--branch', base, '--limit', '20', '--json', RUN_FIELDS]) : [];
       // Mientras se leía, el tablero ha podido cambiar de repositorio.
       if (configured(ctx) !== repo) return [];
-      const next = { repo, base, url: info.url ?? '', release: info.latestRelease ?? null, prs: prs.map(summary), runs: lastRuns(runs), links: {}, versions: old.versions, at: ctx.now().toISOString(), error: '' };
+      const next = { repo, me, base, url: info.url ?? '', release: info.latestRelease ?? null, prs: prs.map(summary), runs: lastRuns(runs), links: {}, versions: old.versions, at: ctx.now().toISOString(), error: '' };
       memory.set(id, next);
-      const done = write(ctx, next.prs);
-      if (!done) next.links = linksOf(ctx, next.prs);
+      const { links } = linksOf(ctx, next);
+      const done = write(ctx, next.prs, links);
+      // Lo que se enlazaría solo se le enseña a quien no lo escribe en el tablero.
+      if (!done) next.links = links;
       // Si fallan, lo demás sigue valiendo.
       const versions = await readVersions(gh, repo, old.versions, next.prs).then((v) => ({ ...v, error: '' }), (e) => ({ ...old.versions, error: e.message }));
       if (configured(ctx) === repo) next.versions = versions;
@@ -182,8 +202,9 @@ function lastRuns(runs) {
 
 const read = (ctx) => (memory.get(ctx.board.id)?.repo === configured(ctx) ? memory.get(ctx.board.id) : null);
 const status = (ctx) => {
-  const { versions = null, ...rest } = read(ctx) ?? { prs: [], runs: [], error: '' };
-  return { repo: configured(ctx), syncing: running.has(ctx.board.id), ...rest, version: versions?.latest ?? '', unreleased: versions?.ahead ?? 0 };
+  const { versions = null, me = '', ...rest } = read(ctx) ?? { prs: [], runs: [], error: '' };
+  const { unlinked, twin } = linksOf(ctx, { prs: rest.prs, me });
+  return { repo: configured(ctx), prefix: prefixOf(ctx.config), syncing: running.has(ctx.board.id), ...rest, unlinked, twin, version: versions?.latest ?? '', unreleased: versions?.ahead ?? 0 };
 };
 
 // La etiqueta de la versión en que salió cada tarjeta, o '' si tiene algo sin publicar. Sin ninguna versión, nada.
@@ -213,11 +234,15 @@ function versionsView(ctx) {
 
 /** @type {import('../atalaya').ExtensionServer} */
 module.exports = {
-  // Un número, #5 o la dirección de la PR: se guarda siempre #5.
+  // Un número, #5 o la dirección de la PR: se guarda siempre #5. De otro repositorio no vale: sería la del mismo número de este.
   validateCard(card, input, ctx) {
     card.pulls = [...new Set(card.pulls.map((value) => {
-      const number = /^(?:#?|https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/)(\d+)(?:[/?#].*)?$/.exec(String(value).trim())?.[1];
+      const [, repo, number] = /^(?:#?|https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/)(\d+)(?:[/?#].*)?$/.exec(String(value).trim()) ?? [];
       if (!number) throw ctx.error(`not a pull request: ${value}`);
+      const own = configured(ctx);
+      if (repo && !own) throw ctx.error('to link an address, first choose the repository of this board');
+      // Si le han cambiado el nombre, la dirección lleva el de ahora.
+      if (repo && ![own, read(ctx)?.url.slice('https://github.com/'.length)].some((x) => x?.toLowerCase() === repo.toLowerCase())) throw ctx.error(`that pull request is from another repository (${repo}): this board reads ${own}`);
       return `#${Number(number)}`;
     }))];
   },
@@ -251,7 +276,7 @@ module.exports = {
     },
   },
   tools: [
-    { name: 'github_status', description: 'Pull requests of the GitHub repository of the board (state, checks, failed ones, conflicts) and the last CI run of each workflow on its main branch, as last read (every 2 minutes). Read only.', route: 'GET status', inputSchema: { type: 'object', properties: {} } },
+    { name: 'github_status', description: 'Pull requests of the GitHub repository of the board (state, checks, failed ones, conflicts) and the last CI run of each workflow on its main branch, as last read (every 2 minutes). With a prefix (ATA), name the card T-12 as ATA-12 in branches and titles. unlinked: [pull request, card] pairs that name a card whose number may be of another board. Read only.', route: 'GET status', inputSchema: { type: 'object', properties: {} } },
     { name: 'github_sync', description: 'Read GitHub now and update the linked cards: they move when their pull request opens or is merged, and are blocked while its CI fails (on a shared board, not if this person chose "Only for me"). Nothing is written to GitHub.', route: 'POST sync', inputSchema: { type: 'object', properties: {} } },
     {
       name: 'github_versions',
@@ -261,5 +286,5 @@ module.exports = {
     },
   ],
   tasks: [{ minutes: EVERY_MINUTES, atStart: true, run: (ctx) => sync(ctx) }],
-  api: { checksOf, summary, mentions, belongs, lastRuns },
+  api: { checksOf, summary, named, lastRuns },
 };

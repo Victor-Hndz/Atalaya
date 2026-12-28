@@ -223,6 +223,41 @@ test('linked cards only move forward, by role, as the PR advances', async () => 
   assert.equal(entries[0].via, 'azure-prs');
 });
 
+test('a card goes forward once for each change of its PR: moving it back by hand is respected', async () => {
+  const b = await newBoard();
+  const active = recorded({ status: 'active' });
+  const completed = recorded();
+  az = active;
+  for (const number of [1, 2]) await call('POST', b.url('/ext/azure-prs/prs'), { number });
+  await call('POST', b.url('/ext/azure-prs/sync'));
+  const { id } = (await call('POST', b.url('/cards'), { title: 'a', prs: ['PR-1', 'PR-2'] })).body.card;
+  const sync = async () => (await call('POST', b.url('/ext/azure-prs/sync'))).body.changes;
+  const edit = async (fields) => assert.equal((await call('PATCH', b.url(`/cards/${id}`), { ...fields, version: (await b.card(id)).version })).status, 200);
+  const { columns } = (await b.board()).board;
+  const back = (role) => edit({ column: columns.find((c) => c.role === role).id });
+  await sync();
+  assert.equal(await b.columnOf(id), 'in-review');
+  await back('todo');
+  assert.deepEqual(await sync(), []);
+  assert.equal(await b.columnOf(id), 'todo');
+  // Solo cambia una de las dos: la otra, que sigue activa, no vuelve a contar.
+  az = (args) => (args[args.indexOf('--id') + 1] === '2' ? active : completed)(args);
+  await sync();
+  assert.equal(await b.columnOf(id), 'merged');
+  await back('doing');
+  for (let i = 0; i < 2; i++) assert.deepEqual(await sync(), []);
+  assert.equal(await b.columnOf(id), 'doing');
+  // Quitada y vuelta a enlazar, cuenta de nuevo.
+  await edit({ prs: ['PR-2'] });
+  await sync();
+  await edit({ prs: ['PR-1', 'PR-2'] });
+  await sync();
+  assert.equal(await b.columnOf(id), 'merged');
+  // En el tablero no queda nada de una pull request que ya no está enlazada.
+  await call('DELETE', b.url('/ext/azure-prs/prs/PR-1'));
+  assert.deepEqual((await b.board()).board.ext['azure-prs'].applied, [`PR-2 ${id} in-review`]);
+});
+
 test('the PR blocks its cards for conflicts, policies or a failed deployment, and unblocks only its own blocks', async () => {
   const b = await newBoard();
   az = recorded({ status: 'active', merge: 'conflicts' });
@@ -305,6 +340,32 @@ test('a PR linked while another is being read is read too', async () => {
   await call('POST', b.url('/ext/azure-prs/prs'), { number: 2 });
   await call('POST', b.url('/ext/azure-prs/sync'));
   assert.deepEqual((await b.view()).prs.map((p) => p.title), ['Feat: corrección 1', 'Feat: corrección 2']);
+});
+
+test('a read that waits behind another does not fail with it', async () => {
+  const b = await newBoard();
+  az = recorded({ status: 'active' });
+  await call('POST', b.url('/ext/azure-prs/prs'), { number: 1 });
+  await call('POST', b.url('/ext/azure-prs/sync'));
+  // La primera no puede guardar lo que lee, porque su carpeta es un fichero; la segunda, sí.
+  const folder = path.join(dataDir, 'ext', 'azure-prs');
+  const aside = `${folder}-aside`;
+  const back = () => {
+    if (!fs.existsSync(aside)) return;
+    fs.rmSync(folder);
+    fs.renameSync(aside, folder);
+  };
+  fs.renameSync(folder, aside);
+  fs.writeFileSync(folder, '');
+  const good = recorded({ status: 'active', delay: 20 });
+  let reads = 0;
+  az = async (args) => {
+    if (args[2] === 'show' && ++reads === 2) back();
+    return good(args);
+  };
+  const both = await Promise.all([1, 2].map(() => call('POST', b.url('/ext/azure-prs/sync'))));
+  back();
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 500]);
 });
 
 // Búsqueda: mis PRs activas (creador o revisor) y mis work items abiertos por proyecto; lo demás lo contesta base.
@@ -534,6 +595,27 @@ test('on Windows, az receives each argument as it was written: a backslash at th
     process.env = before;
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('an az that does not answer is left at the deadline, and what it had open is closed', { timeout: 30000 }, async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atalaya-az-'));
+  const file = path.join(dir, 'pid');
+  // Como el de verdad: un guion que arranca otro programa dentro, y es ese el que se queda esperando.
+  fs.writeFileSync(path.join(dir, 'wait.js'), `require('node:fs').writeFileSync(${JSON.stringify(file)}, String(process.pid)); setInterval(() => {}, 1000);`);
+  fs.writeFileSync(path.join(dir, 'az.cmd'), '@"%ATALAYA_TEST_NODE%" "%~dp0wait.js"\r\n');
+  fs.writeFileSync(path.join(dir, 'az'), '#!/bin/sh\n"$ATALAYA_TEST_NODE" "$(dirname "$0")/wait.js"\n', { mode: 0o755 });
+  const before = { ...process.env };
+  const signal = (code) => { try { return process.kill(Number(fs.readFileSync(file, 'utf8')), code); } catch { return false; } };
+  t.after(() => {
+    process.env = before;
+    signal('SIGKILL');
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  });
+  Object.assign(process.env, { PATH: `${dir}${path.delimiter}${process.env.PATH}`, ATALAYA_TEST_NODE: process.execPath });
+  await assert.rejects(prs.runAz(['version'], 3000), /^Error: az did not answer in 3 seconds$/);
+  assert.ok(fs.existsSync(file), 'it had started');
+  for (let i = 0; signal(0) && i < 50; i++) await new Promise((ok) => setTimeout(ok, 100));
+  assert.equal(signal(0), false);
 });
 
 test('az sends the credential of the user only to Azure DevOps', () => {

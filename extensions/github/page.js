@@ -19,6 +19,9 @@
       missed: 'No salieron: {0}', missedHint: 'Tienen la etiqueta de esta versión, pero no salieron en ella:', unknown: 'Pull requests fusionadas sin versión conocida, por ser antiguas o de otra rama: {0}', blockedCard: 'bloqueada', pausedCard: 'en pausa', archivedCard: 'archivada',
       cameOut: 'Salió en {0}', unreleased: 'Sin publicar', byVersion: 'Versión: todas',
       failing: 'falla la CI', clash: 'tiene conflictos', shut: 'cerrada sin fusionar',
+      unlinked: 'No se han enlazado solas ({0})', twin: 'Nombran una tarjeta por su número, pero el tablero «{0}» lee el mismo repositorio y puede ser una de las suyas.',
+      stranger: 'Nombran una tarjeta por su número, pero son de otra persona, que puede tener su propio tablero.',
+      linkThem: 'Si es la tuya, escribe en la tarjeta el número de la pull request, como {0}. Para que se enlacen solas, pon un prefijo en los ajustes: con ATA, la T-12 se nombra ATA-12.', settings: 'Ajustes',
     },
     en: {
       title: 'GitHub', hint: 'Pull requests and CI, read from GitHub read only', sync: 'Read now', reading: 'reading…', read: 'Read {0}', open: 'Open in GitHub', newTab: 'Opens in a new tab',
@@ -37,6 +40,9 @@
       missed: 'Left out: {0}', missedHint: 'They have the tag of this version, but did not come out in it:', unknown: 'Merged pull requests with no known version, old ones or from another branch: {0}', blockedCard: 'blocked', pausedCard: 'paused', archivedCard: 'archived',
       cameOut: 'Came out in {0}', unreleased: 'Unreleased', byVersion: 'Version: all',
       failing: 'CI fails', clash: 'has conflicts', shut: 'closed without merging',
+      unlinked: 'Not linked on their own ({0})', twin: 'They name a card by its number, but the board "{0}" reads the same repository and it may be one of its cards.',
+      stranger: 'They name a card by its number, but they are from another person, who may have a board of their own.',
+      linkThem: 'If it is yours, write the number of the pull request on the card, such as {0}. For them to be linked on their own, set a prefix in the settings: with ATA, T-12 is named ATA-12.', settings: 'Settings',
     },
   };
   const ERRORS = {
@@ -44,6 +50,8 @@
       [/^gh is not installed$/, 'falta «gh», la herramienta de GitHub: se descarga de cli.github.com'], [/^gh has no session$/, '«gh» no tiene la sesión iniciada: usa «gh auth login»'],
       [/^gh did not return JSON$/, '«gh» ha contestado algo que no se entiende: prueba a actualizarlo'], [/^repo must be owner\/name$/, 'el repositorio se escribe como dueño/nombre'],
       [/^choose the repository first$/, 'elige antes el repositorio'], [/^not a pull request: (.+)$/, '«$1» no es una pull request: escribe #5'],
+      [/^that pull request is from another repository \((.+)\): this board reads (.+)$/, 'esa pull request es de otro repositorio ($1); este tablero lee $2'],
+      [/^to link an address, first choose the repository of this board$/, 'para enlazar una dirección, elige antes el repositorio de este tablero en la extensión GitHub'],
       [/^GraphQL: Could not resolve to a Repository with the name '(.+?)'.*$/, 'no existe el repositorio $1, o tu usuario no puede verlo'],
     ],
   };
@@ -215,6 +223,7 @@
       if (v.release) list.append(ctx.el('span', 'spacer'), link(ctx, v.release.url, tx(ctx, 'release', v.release.tagName)));
       nodes.push(list);
     }
+    if (v.unlinked?.length) nodes.push(unlinkedBox(ctx, v));
     const list = (prs) => { const ul = ctx.el('ul', 'list'); ul.append(...prs.map((pr) => prNode(ctx, pr))); return ul; };
     const active = v.prs.filter((pr) => pr.state === 'OPEN');
     const rest = v.prs.filter((pr) => pr.state !== 'OPEN');
@@ -229,6 +238,26 @@
     }
     if (!v.prs.length && v.at) nodes.push(ctx.el('p', 'muted', tx(ctx, 'noPrs')));
     open.body.replaceChildren(...nodes);
+  }
+
+  // Las que nombran una tarjeta y no se enlazan solas: sin decirlo parecería que ha dejado de funcionar.
+  function unlinkedBox(ctx, v) {
+    const box = ctx.el('details', 'box');
+    box.open = open.unlinked ?? false;
+    box.addEventListener('toggle', () => { open.unlinked = box.open; });
+    const list = ctx.el('ul', 'list');
+    list.append(...v.unlinked.map(([key, id]) => {
+      const pr = v.prs.find((p) => p.key === key);
+      const item = ctx.el('li');
+      item.append(ctx.el('b', '', key), link(ctx, pr.url, pr.title), ctx.button(id, () => ctx.openCard(id), 'chip'));
+      return item;
+    }));
+    const inside = ctx.el('div', 'stack');
+    const row = ctx.el('div', 'row');
+    row.append(ctx.button(tx(ctx, 'settings'), () => ctx.openGuide()));
+    inside.append(ctx.el('div', '', v.twin ? tx(ctx, 'twin', v.twin) : tx(ctx, 'stranger')), list, ctx.el('div', 'muted', tx(ctx, 'linkThem', v.unlinked[0][0])), row);
+    box.append(ctx.el('summary', '', tx(ctx, 'unlinked', v.unlinked.length)), inside);
+    return box;
   }
 
   function openStatus(ctx) {

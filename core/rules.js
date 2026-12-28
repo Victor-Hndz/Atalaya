@@ -621,8 +621,8 @@
     const end = lines[0].trim() === '---' ? lines.findIndex((line, i) => i > 0 && line.trim() === '---') : -1;
     if (end > 0) {
       for (const line of lines.slice(1, end)) {
-        const m = /^mode:\s*(\S+)/.exec(line);
-        if (m) model.mode = m[1];
+        const m = /^(mode|board):\s*(\S+)/.exec(line);
+        if (m) model[m[1]] = m[2];
       }
       start = end + 1;
     }
@@ -730,7 +730,7 @@
     const b = data.board ?? data;
     // JSON es la copia exacta: trae también el paquete, las extensiones activas, sus datos y los campos readOnly.
     const model = {
-      exact: true, title: b.title, mode: b.mode, archiveAfterH: b.archiveAfterH, catalogs: b.catalogs, people: b.people, columns: b.columns ?? [], epics: b.epics ?? [], cards: b.cards ?? [],
+      exact: true, board: typeof b.id === 'string' ? b.id : '', title: b.title, mode: b.mode, archiveAfterH: b.archiveAfterH, catalogs: b.catalogs, people: b.people, columns: b.columns ?? [], epics: b.epics ?? [], cards: b.cards ?? [],
       package: typeof b.package === 'string' ? b.package : '', extensions: b.extensions ?? {}, ext: b.ext ?? {},
     };
     if (![model.columns, model.epics, model.cards].every(Array.isArray)) throw httpError('columns, epics and cards must be lists');
@@ -742,20 +742,80 @@
   // Con más cifras, el siguiente número libre dejaría de ser exacto y las tarjetas nuevas saldrían todas con el mismo.
   const IDS = { card: /^T-\d{1,8}$/, epic: /^E-\d{1,8}$/ };
 
-  // Fusiona lo importado con una copia del tablero y dice qué se crea, cambia o ignora. Lo que falta en el fichero no se toca.
-  // specs son los campos de las extensiones activas, validate sus comprobaciones de tarjeta y active sus nombres: de una exportación
-  // JSON entran también sus campos readOnly y sus datos de tablero (ext).
   /**
-   * @typedef {{ kind: string, id: string | null, title: string, fields?: string[], reason?: string, settings?: Record<string, any> }} PlanItem
+   * from: el número que tenía en el fichero lo que entra como nuevo. was: el título de antes, si cambia.
+   * @typedef {{ kind: string, id: string | null, title: string, from?: string, was?: string, fields?: string[], reason?: string, settings?: Record<string, any> }} PlanItem
    * @typedef {{ create: PlanItem[], change: PlanItem[], ignore: PlanItem[] }} Plan
+   */
+
+  // Prepara lo que viene de otro tablero: sus números son los de allí, y aquí serían los de otras tarjetas. Cada tarjeta y cada épica recibe uno
+  // libre, y los enlaces entre ellas pasan a los nuevos; los que salen del fichero se quitan. Las columnas son las de aquí con su rol o su nombre,
+  // y se quedan como están, igual que las tallas: solo se añade lo que falta. Cambia el modelo; devuelve los números de antes y lo que se quita.
+  /** @param {Board} board @param {Record<string, any>} model @returns {{ from: Map<string, string>, left: PlanItem[] }} */
+  function asNew(board, model) {
+    const from = new Map();
+    /** @param {'card' | 'epic'} kind @param {any[]} list @param {string} letter @param {number} next @returns {Map<string, string>} */
+    const free = (kind, list, letter, next) => {
+      const ids = new Map();
+      for (const id of list.map((x) => String(x.id ?? '')).filter((x) => IDS[kind].test(x)).sort((a, b) => idNumber(a) - idNumber(b))) {
+        if (ids.has(id)) continue;
+        ids.set(id, `${letter}-${next++}`);
+        from.set(`${kind} ${ids.get(id)}`, id);
+      }
+      for (const x of list) x.id = x.id ? ids.get(String(x.id)) ?? x.id : `${letter}-${next++}`;
+      return ids;
+    };
+    const cards = free('card', model.cards, 'T', board.next.T);
+    const epics = free('epic', model.epics, 'E', board.next.E);
+    const titles = new Map(model.epics.map((/** @type {any} */ e) => [String(e.title ?? '').trim().toLowerCase(), e.id]));
+
+    const columns = new Map();
+    const used = new Set(model.cards.map((/** @type {any} */ c) => c.columnOf ?? c.column));
+    model.columns = model.columns.filter((/** @type {any} */ col) => {
+      const name = String(col.name ?? '').trim().toLowerCase();
+      const mine = board.columns.find((c) => c.role && c.role === col.role) ?? board.columns.find((c) => c.name.toLowerCase() === name) ?? board.columns.find((c) => c.id === col.id);
+      if (!mine) return used.has(col) || used.has(col.id);
+      columns.set(col.id, mine.id);
+      Object.assign(col, mine);
+      return true;
+    });
+    if (Array.isArray(model.catalogs?.sizes)) model.catalogs.sizes = model.catalogs.sizes.filter((/** @type {any} */ s) => !board.catalogs.sizes.some((x) => x.id === String(s?.id ?? '').trim()));
+    model.ext = {};
+
+    /** @type {PlanItem[]} */
+    const left = [];
+    // El orden de allí no vale entre las de aquí: van detrás, en el mismo orden.
+    model.cards.sort((/** @type {any} */ a, /** @type {any} */ b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+    for (const card of model.cards) {
+      delete card.order;
+      if (columns.has(card.column)) card.column = columns.get(card.column);
+      const [parent, epic] = [card.parent, card.epic].map((x) => String(x ?? '').trim());
+      const dependsOn = toList(card.dependsOn);
+      const lost = new Set([parent, ...dependsOn].filter((id) => id && !cards.has(id)));
+      if (parent) card.parent = cards.get(parent) ?? '';
+      if (dependsOn.length) card.dependsOn = dependsOn.flatMap((id) => cards.get(id) ?? []);
+      const moved = epic && (epics.get(epic) ?? titles.get(epic.toLowerCase()));
+      if (moved) card.epic = moved;
+      else if (IDS.epic.test(epic)) {
+        lost.add(epic);
+        Object.assign(card, { epic: '', group: '' });
+      }
+      if (lost.size) left.push({ kind: 'card', id: card.id, title: String(card.title ?? ''), reason: `links to what is not in the file: ${[...lost].join(', ')}` });
+    }
+    return { from, left };
+  }
+
+  // Fusiona lo importado con una copia del tablero y dice qué se crea, cambia o ignora. Lo que falta en el fichero no se toca.
+  // specs son los campos de las extensiones activas y validate sus comprobaciones de tarjeta: de una exportación JSON entran también sus campos
+  // readOnly y sus datos de tablero (ext). Con fresh, todo entra como nuevo y no cambia nada de lo que hay.
+  /**
    * @param {Board} board @param {Record<string, any>} model @param {string} userId @param {{ card: FieldSpecs, epic: FieldSpecs }} [specs]
-   * @param {(board: Board, card: Card) => void} [validate] @param {string[]} [active]
+   * @param {(board: Board, card: Card) => void} [validate] @param {boolean} [fresh]
    * @returns {{ next: Board, plan: Plan }}
    */
-  function mergeImport(board, model, userId, specs = { card: {}, epic: {} }, validate = () => {}, active = Object.keys(board.extensions ?? {})) {
+  function mergeImport(board, model, userId, specs = { card: {}, epic: {} }, validate = () => {}, fresh = false) {
+    const { from, left: ignore } = fresh ? asNew(board, model) : { from: new Map(), left: /** @type {PlanItem[]} */ ([]) };
     const next = structuredClone(board);
-    /** @type {PlanItem[]} */
-    const ignore = [];
     const seen = new Set();
     /** @param {string} kind @param {string | null | undefined} id @param {string | undefined} title @param {any} e */
     const skip = (kind, id, title, e) => ignore.push({ kind, id: id ?? null, title: title ?? '', reason: e.message });
@@ -908,16 +968,18 @@
     /** @type {Plan} */
     const plan = { create: [], change: [], ignore };
     next.ext ??= {};
-    for (const name of model.exact ? active : []) {
+    for (const name of model.exact ? Object.keys(board.extensions ?? {}) : []) {
       if (model.ext[name] === undefined || JSON.stringify(model.ext[name]) === JSON.stringify(board.ext?.[name])) continue;
       next.ext[name] = structuredClone(model.ext[name]);
       plan[board.ext?.[name] === undefined ? 'create' : 'change'].push({ kind: 'ext', id: name, title: name });
     }
     /** @param {string} kind @param {string | null} id @param {string} title @param {any} before @param {any} after */
     const report = (kind, id, title, before, after) => {
-      if (!before) return plan.create.push({ kind, id, title });
+      const was = from.get(`${kind} ${id}`);
+      if (!before) return plan.create.push({ kind, id, title, ...(was && { from: was }) });
       const fields = Object.keys({ ...before, ...after }).filter((k) => !META.includes(k) && JSON.stringify(before[k]) !== JSON.stringify(after[k]));
-      if (fields.length) plan.change.push({ kind, id, title, fields });
+      const old = before.title ?? before.name ?? '';
+      if (fields.length) plan.change.push({ kind, id, title, fields, ...(old !== title && { was: old }) });
       else if (seen.has(id ? `${kind} ${id}` : kind)) plan.ignore.push({ kind, id, title, reason: 'unchanged' });
     };
     if (seen.has('catalogs')) report('catalogs', null, '', board.catalogs, next.catalogs);

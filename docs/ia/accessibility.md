@@ -22,6 +22,7 @@ It starts its own demo and an Edge or Chrome without a window, goes through the 
 | Saving a new card is said aloud, outside the dialog that closes | 4.1.3 |
 | When the board is redrawn, the focus and the view stay where they were, and no card is left as it was before (`--only repintar`) | 2.4.3, 3.2.2 |
 | A dialog with something written asks before it closes or shows something else, one just opened does not, and a change that comes from outside does not erase what is being written (`--only "sin guardar"`; the screens that leave something written are in `UNSAVED`, in `dev/screens.js`) | — |
+| Seven tabs of the same browser load, save and hear of the changes of the others, and a save without an answer is said (`--only "muchas pestañas"`) | — |
 | Only with `--web`: no text over a drawing or an image, at 12 widths from 320 to 3840 px, also with more space in the text | 1.4.3 |
 
 A new dialog or view goes in `dev/screens.js`, which `dev/review.js` (every screen by hand, with next and back) uses too. When a check is wrong, fix the check: do not add exceptions by name.

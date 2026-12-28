@@ -50,7 +50,8 @@
     }
   };
 
-  // Los avisos de cambios, que en Atalaya llegan por /api/events.
+  // Los avisos de cambios, que en Atalaya llegan por /api/events. Cada pestaña tiene sus propios tableros: no los comparten.
+  globalThis.SharedWorker = /** @type {any} */ (undefined);
   class Events {
     constructor() {
       /** @type {((event: { data: string }) => void) | null} */

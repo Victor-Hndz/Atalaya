@@ -20,6 +20,7 @@
   },
   "programs": ["az"],
   "touches": {
+    "programs": ["taskkill", "pkill"],
     "sites": ["dev.azure.com", "visualstudio.com"],
     "folders": { "es": "la suya, en tus datos de Atalaya, donde guarda lo que lee de Azure", "en": "its own, in your Atalaya data, where it keeps what it reads from Azure" }
   },

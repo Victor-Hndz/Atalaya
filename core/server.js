@@ -35,7 +35,7 @@ const DEFAULT_PORT = 6431;
 const DEFAULT_DATA = path.join(os.homedir(), '.atalaya');
 const PAGE = path.join(__dirname, 'page', 'index.html');
 // Lo único que se sirve de core/page además de la página.
-const SCRIPTS = ['/logic.js', '/icons.js', '/guide.js'];
+const SCRIPTS = ['/logic.js', '/icons.js', '/guide.js', '/events.js'];
 const EXTENSIONS = path.join(__dirname, '..', 'extensions');
 // Cada cuánto se miran las sueltas que ya han cumplido el plazo.
 const SWEEP_MINUTES = 10;

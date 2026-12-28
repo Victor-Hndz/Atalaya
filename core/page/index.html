@@ -954,7 +954,7 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
     <p class="lead"><span data-t="importLead"></span> <a class="docs" data-docs="guide#import" target="_blank" rel="noopener" data-tt="newTab" data-t="moreOnWeb"></a></p>
     <div class="file-pick"><input type="file" name="file" id="importFile" accept=".md,.markdown,.json,.txt"><label for="importFile" data-t="chooseFile"></label><span class="muted" id="importFileName"></span></div>
     <label class="wide"><span data-t="importText"></span><textarea name="content" rows="7" spellcheck="false"></textarea></label>
-    <div class="fields"><label><span data-t="importTarget"></span><select name="target"><option value="merge" data-t="importMerge"></option><option value="new" data-t="importNew"></option></select></label></div>
+    <div class="fields"><label><span data-t="importTarget"></span><select name="target"><option value="merge" data-t="importMerge"></option><option value="match" data-t="importMatch"></option><option value="new" data-t="importNew"></option></select></label></div>
     <div id="importPlan" class="plan stack"></div>
     <div class="foot">
       <button type="button" data-close data-t="close"></button>
@@ -1121,6 +1121,7 @@ body:has(.to-top.on) .toasts { bottom: 116px; }
 <script src="/logic.js"></script>
 <script src="/icons.js"></script>
 <script src="/guide.js"></script>
+<script src="/events.js"></script>
 <script>
 'use strict';
 const TEXTS = {
@@ -1162,7 +1163,7 @@ const TEXTS = {
       [/^(\S+) cannot depend on itself$/, '$1 no puede depender de sí misma'],
       [/^(\S+) cannot be a subtask of itself or of its subtasks$/, '$1 no puede ser subtarea de sí misma ni de sus subtareas'],
       [/^(\S+) has subtasks: (.+)$/, '$1 tiene subtareas: $2'],
-      [/^card not found: (.+)$/, 'no existe la tarjeta $1'], [/^epic not found: (.+)$/, 'no existe la épica $1'], [/^column not found: (.+)$/, 'no existe la columna $1'],
+      [/^links to what is not in the file: (.+)$/, 'sin sus enlaces a lo que no está en el fichero: $1'], [/^card not found: (.+)$/, 'no existe la tarjeta $1'], [/^epic not found: (.+)$/, 'no existe la épica $1'], [/^column not found: (.+)$/, 'no existe la columna $1'],
       [/^epic (\S+) has (\d+) cards: move them first$/, 'la épica $1 tiene $2 tarjetas: muévelas antes'], [/^epic (\S+) has no group (.+)$/, 'la épica $1 no tiene el grupo $2'],
       [/^group (.+) is used by (.+)$/, 'el grupo $1 lo usa $2'], [/^type (.+) is used by (.+)$/, 'el tipo $1 lo usa $2'], [/^size (.+) is used by (.+)$/, 'la talla $1 la usa $2'],
       [/^type not in the catalog: (.+)$/, 'el tipo $1 no está en el catálogo'], [/^size not in the catalog: (.+)$/, 'la talla $1 no está en el catálogo'],
@@ -1204,7 +1205,8 @@ const TEXTS = {
     epicCompleted: '{0}: todas sus tareas están hechas; completada y archivada', epicReopened: '{0} vuelve a estar abierta: tiene tareas pendientes',
     exportMd: 'Exportar Markdown', exportJson: 'Exportar JSON', import: 'Importar…', importTitle: 'Importar', importLead: 'Un Markdown o un JSON exportado de Atalaya. Primero se enseña qué cambia; nada se borra.',
     chooseFile: 'Elegir fichero…', importText: 'O pega el contenido',
-    importTarget: 'Destino', importMerge: 'Fusionar en este tablero', importNew: 'Tablero nuevo', preview: 'Ver cambios', apply: 'Aplicar',
+    importTarget: 'Destino', importMerge: 'Fusionar en este tablero', importMatch: 'Fusionar, y cambiar las del mismo número', importNew: 'Tablero nuevo',
+    importFresh: 'Es de otro tablero: sus tarjetas y épicas entran como nuevas, con números libres, y las que ya tienes no cambian. Si es una copia de este, elige en Destino «Fusionar, y cambiar las del mismo número».', importFrom: '({0} en el fichero)', preview: 'Ver cambios', apply: 'Aplicar',
     plan_create: 'Crea', plan_change: 'Cambia', plan_ignore: 'Ignora', unchanged: 'sin cambios', imported: 'Importado: {0} nuevos, {1} cambiados',
     card_: 'tarjeta', column_: 'columna', epic_: 'épica', ext_: 'extensión', extension_: 'extensión', 'stays only on the original board': 'se queda solo en el tablero original', 'extension not installed': 'extensión no instalada aquí', accept: 'Aceptar', yes: 'sí', no: 'no', answer: 'Respuesta',
     conflictTitle: 'Conflicto de edición', keepMine: 'Guardar lo mío', seeTheirs: 'Ver lo nuevo', keepEditing: 'Seguir editando',
@@ -1224,6 +1226,7 @@ const TEXTS = {
     themeDark: 'Pasar a modo oscuro', themeLight: 'Pasar a modo claro', menu: 'Mostrar el menú (M)', hideSide: 'Ocultar el menú (M)', language: 'Idioma', fold: 'Plegar', unfold: 'Desplegar', foldAll: 'Plegar todo', unfoldAll: 'Desplegar todo',
     newInLane: 'Nueva tarjeta en este carril', quickAdd: '＋ Añadir', quickAddLabel: 'Título de la nueva tarjeta en {0}',
     hCreated: 'creó {0} «{1}»', hDeleted: 'borró {0} «{1}»', hMoved: 'de «{0}» a «{1}»', hReordered: 'reordenó {0}', hExt: 'cambió los datos de {0}', hChanged: 'cambió {0}', sCreated: 'crear {0} «{1}»', sDeleted: 'borrar {0} «{1}»', sReordered: 'reordenar {0}', sExt: 'cambiar los datos de {0}', sChanged: 'cambiar {0}',
+    noAnswer: 'Atalaya no contesta.', notSaved: 'Atalaya no contesta y puede que no se haya guardado.',
     online: 'En marcha en este equipo', onlineDemo: 'En marcha en esta pestaña', offline: 'Sin conexión con Atalaya. Reintentando…', sourceCode: 'Código fuente',
     keys: 'Atajos de teclado', keyNew: 'Nueva tarjeta', keySearch: 'Buscar', keyCompact: 'Una línea por tarjeta', keySide: 'Mostrar u ocultar el menú', keyKeys: 'Ver estos atajos', keyUndo: 'Deshacer tu último cambio', keyRedo: 'Rehacer lo deshecho', keyMove: 'Subir o bajar la tarjeta que tiene el foco', keyColumn: 'Llevarla a otra columna', keySave: 'Guardar lo que estás editando', keyClose: 'Cerrar lo que está abierto',
     today: 'Hoy', yesterday: 'Ayer', recapHint: 'Lo que se movió el último día con cambios, listo para copiar (R)', recap: 'Resumen', recapPeriod: 'Periodo', recapWeek: 'Esta semana', recapLastWeek: 'Semana pasada', recapFrom: 'Desde', recapTo: 'Hasta', recapBefore: 'El periodo anterior', recapAfter: 'El periodo siguiente',
@@ -1277,7 +1280,8 @@ const TEXTS = {
     epicCompleted: '{0}: all its tasks are done; completed and archived', epicReopened: '{0} is open again: it has pending tasks',
     exportMd: 'Export Markdown', exportJson: 'Export JSON', import: 'Import…', importTitle: 'Import', importLead: 'A Markdown or JSON file exported from Atalaya. You see what changes first; nothing is deleted.',
     chooseFile: 'Choose a file…', importText: 'Or paste the content',
-    importTarget: 'Target', importMerge: 'Merge into this board', importNew: 'New board', preview: 'Show changes', apply: 'Apply',
+    importTarget: 'Target', importMerge: 'Merge into this board', importMatch: 'Merge, and change the ones with the same number', importNew: 'New board',
+    importFresh: 'It comes from another board: its cards and epics come in as new, with free numbers, and the ones you already have do not change. If it is a copy of this one, choose "Merge, and change the ones with the same number" as the target.', importFrom: '({0} in the file)', preview: 'Show changes', apply: 'Apply',
     plan_create: 'Creates', plan_change: 'Changes', plan_ignore: 'Ignores', unchanged: 'unchanged', imported: 'Imported: {0} new, {1} changed',
     card_: 'card', column_: 'column', epic_: 'epic', ext_: 'extension', extension_: 'extension', accept: 'OK', yes: 'yes', no: 'no', answer: 'Answer',
     conflictTitle: 'Edit conflict', keepMine: 'Save mine', seeTheirs: 'See theirs', keepEditing: 'Keep editing',
@@ -1297,6 +1301,7 @@ const TEXTS = {
     themeDark: 'Switch to dark mode', themeLight: 'Switch to light mode', menu: 'Show the menu (M)', hideSide: 'Hide the menu (M)', language: 'Language', fold: 'Fold', unfold: 'Unfold', foldAll: 'Fold all', unfoldAll: 'Unfold all',
     newInLane: 'New card in this lane', quickAdd: '＋ Add', quickAddLabel: 'Title of the new card in {0}',
     hCreated: 'created {0} "{1}"', hDeleted: 'deleted {0} "{1}"', hMoved: 'from "{0}" to "{1}"', hReordered: 'reordered {0}', hExt: 'changed the data of {0}', hChanged: 'changed {0}', sCreated: 'create {0} "{1}"', sDeleted: 'delete {0} "{1}"', sReordered: 'reorder {0}', sExt: 'change the data of {0}', sChanged: 'change {0}',
+    noAnswer: 'Atalaya is not answering.', notSaved: 'Atalaya is not answering, and this may not have been saved.',
     online: 'Running on this computer', onlineDemo: 'Running in this tab', offline: 'No connection with Atalaya. Retrying…', sourceCode: 'Source code',
     keys: 'Keyboard shortcuts', keyNew: 'New card', keySearch: 'Search', keyCompact: 'One line per card', keySide: 'Show or hide the menu', keyKeys: 'Show these shortcuts', keyUndo: 'Undo your last change', keyRedo: 'Redo what was undone', keyMove: 'Move the focused card up or down', keyColumn: 'Take it to another column', keySave: 'Save what you are editing', keyClose: 'Close what is open',
     today: 'Today', yesterday: 'Yesterday', recapHint: 'What moved on the last day with changes, ready to copy (R)', recap: 'Summary', recapPeriod: 'Period', recapWeek: 'This week', recapLastWeek: 'Last week', recapFrom: 'From', recapTo: 'To', recapBefore: 'The period before', recapAfter: 'The period after',
@@ -1455,10 +1460,21 @@ async function takeKey() {
 // Un script y los avisos del servidor no llevan cabeceras: la clave va en la dirección.
 const withKey = (url) => (apiKey ? `${url}?key=${apiKey}` : url);
 
+// Leer y guardar en el propio equipo es cosa de un momento: si no llega respuesta, se dice en vez de esperar sin más. Lo de la app y lo de las
+// extensiones puede esperar a gh, a az o a una descarga, y va sin límite.
+let patience = 30000;
+const SLOW = /^\/api\/(app|boards\/[^/]+\/ext)\//;
+
 async function api(method, url, body) {
   const headers = { 'content-type': 'application/json', ...(apiKey && { 'x-atalaya-key': apiKey }) };
-  const res = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-  const data = await res.json();
+  let res;
+  let data;
+  try {
+    res = await fetch(url, { method, headers, signal: SLOW.test(url) ? undefined : AbortSignal.timeout(patience), body: body === undefined ? undefined : JSON.stringify(body) });
+    data = await res.json();
+  } catch {
+    throw new Error(t(method === 'GET' ? 'noAnswer' : 'notSaved'));
+  }
   if (res.status === 401) showLocked();
   if (!res.ok) throw Object.assign(new Error(data.error), { status: res.status, data });
   return data;
@@ -2723,10 +2739,13 @@ function quickAdd(cell) {
   form.append(input);
   const plus = cell.querySelector('.quick');
   plus.replaceWith(form);
-  writing.set(input, () => {
+  const reopen = () => {
     const now = document.querySelector(`.cell[data-key="${CSS.escape(cell.dataset.key)}"]`);
+    const field = now?.querySelector('.quick-form input');
+    if (field && !field.value) return field;
     return now?.querySelector('.quick') && quickAdd(now);
-  });
+  };
+  writing.set(input, reopen);
   const cancel = () => { if (writing.delete(input)) form.replaceWith(plus); };
   input.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); cancel(); plus.focus(); } });
   input.addEventListener('blur', () => setTimeout(() => { if (!input.value.trim() && document.activeElement !== input) cancel(); }, 150));
@@ -2735,7 +2754,13 @@ function quickAdd(cell) {
     const title = input.value.trim();
     if (!title) return;
     input.value = '';
-    run(api('POST', boardUrl('/cards'), { title, column: cell.dataset.column, ...laneFields(cell.dataset.lane) }).then(sayCreated).catch((err) => { input.value = title; throw err; }));
+    run(api('POST', boardUrl('/cards'), { title, column: cell.dataset.column, ...laneFields(cell.dataset.lane) }).then(sayCreated).catch((err) => {
+      // Sin crear, lo escrito vuelve a su sitio, aunque mientras tanto se haya repintado o cerrado.
+      input.value = title;
+      writing.set(input, reopen);
+      renderBoard();
+      throw err;
+    }));
   });
   return input;
 }
@@ -3589,17 +3614,19 @@ async function undo(change, kind = 'undo') {
 function importRequest(apply) {
   const form = $('importForm');
   const body = { content: L.unfence(form.content.value), apply };
-  return form.target.value === 'new' ? api('POST', '/api/boards', { ...body, lang }) : api('POST', boardUrl('/import'), body);
+  if (form.target.value === 'new') return api('POST', '/api/boards', { ...body, lang });
+  return api('POST', boardUrl('/import'), form.target.value === 'match' ? { ...body, match: true } : body);
 }
 
-function renderPlan(plan) {
+function renderPlan({ plan, match }) {
   const line = (x) => {
-    const what = [t(`${x.kind}_`), x.id, x.title === x.id ? '' : x.title].filter(Boolean).join(' ');
+    const title = x.was === undefined ? x.title : t('hMoved', x.was, x.title);
+    const what = [t(`${x.kind}_`), x.id, x.title === x.id ? '' : title, x.from && t('importFrom', x.from)].filter(Boolean).join(' ');
     if (x.fields) return `${what}: ${x.fields.map(fieldLabel).join(', ')}`;
     if (Object.keys(x.settings ?? {}).length) return `${what} · ${Object.entries(x.settings).map(([key, value]) => `${key}: ${typeof value === 'string' ? value : JSON.stringify(value)}`).join(' · ')}`;
     return x.reason ? `${what} — ${fromServer(t(x.reason))}` : what;
   };
-  $('importPlan').replaceChildren(...['create', 'change', 'ignore'].map((key) => {
+  $('importPlan').replaceChildren(...(match === false ? [el('p', '', t('importFresh'))] : []), ...['create', 'change', 'ignore'].map((key) => {
     const box = el('details');
     box.open = plan[key].some((x) => x.reason !== 'unchanged');
     const list = el('ul');
@@ -3854,9 +3881,9 @@ $('importForm').content.addEventListener('input', resetImport);
 $('importForm').target.addEventListener('change', resetImport);
 $('importForm').addEventListener('submit', (e) => {
   e.preventDefault();
-  run(importRequest(false).then(({ plan }) => {
-    renderPlan(plan);
-    $('importApplyBtn').disabled = !plan.create.length && !plan.change.length;
+  run(importRequest(false).then((found) => {
+    renderPlan(found);
+    $('importApplyBtn').disabled = !found.plan.create.length && !found.plan.change.length;
   }));
 });
 $('importApplyBtn').addEventListener('click', () => run(applyImport()));
@@ -3959,18 +3986,17 @@ document.addEventListener('keydown', (e) => {
 let connected = false;
 let events;
 function connect() {
-  events = new EventSource(withKey('/api/events'));
-  events.onmessage = refresh;
-  events.onopen = () => {
+  events = openEvents(withKey(''), (what) => {
+    if (what === 'app') return loadApp();
+    setOnline(what === 'open');
+    if (what !== 'open') return;
     showClosed(false);
-    setOnline(true);
     // Solo se puede cerrar desde aquí la que se arranca como programa, no la demo.
     loadApp();
     if (connected) refresh();
     connected = true;
-  };
-  events.addEventListener('app', loadApp);
-  events.onerror = () => setOnline(false);
+  });
+  events.onmessage = refresh;
 }
 // Otra pestaña ha recibido la clave: esta también la tiene ya.
 window.addEventListener('storage', (e) => { if (e.key === 'atalaya.key' && e.newValue && !$('lockedNote').hidden) location.reload(); });

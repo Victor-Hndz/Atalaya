@@ -88,7 +88,8 @@ const GROUPS = {
     catálogos: 'openCatalogs();',
     'catálogos, quitar uno en uso': "openCatalogs(); const used = [...document.querySelectorAll('#catalogTypes li')].find((li) => board.cards.some((c) => c.type === li.querySelector('input').value)); used.querySelector('button:last-child').click(); if (!document.querySelector('.rows .gone')) throw new Error('la demo no tiene tipos en uso');",
     importar: 'openImport();',
-    'importar, lo que va a cambiar': "openImport(); $('importForm').content.value = (await api('GET', boardUrl('/export?format=json'))).content; $('importForm').requestSubmit(); while (!$('importPlan').firstChild) await w(50);",
+    'importar, lo que va a cambiar': "openImport(); const { title } = board.cards[0]; $('importForm').content.value = (await api('GET', boardUrl('/export?format=json'))).content.replace(JSON.stringify(title), JSON.stringify(title + ' (2)')); $('importForm').requestSubmit(); while (!$('importPlan').firstChild) await w(50);",
+    'importar, de otro tablero': "openImport(); $('importForm').content.value = (await api('GET', boardUrl('/export?format=md&epic=E-1'))).content.replace(/^board: .*/m, 'board: otro'); $('importForm').requestSubmit(); while (!$('importPlan').firstChild) await w(50);",
     usuario: 'openMe();',
     'usuario, otro color': "openMe(); document.querySelector('#meSwatches .other-color').click();",
   },
@@ -158,6 +159,7 @@ const GROUPS = {
     'extensiones, festivos de tu municipio': `${EXTENSIONS} const real = api; api = async (method, url, body) => (url.endsWith('/hours/towns') ? { provinces: [{ name: 'Madrid', towns: [['28005', 'Alcalá de Henares'], ['28079', 'Madrid']] }, { name: 'Melilla', towns: [['52001', 'Melilla']] }] } : url.includes('/hours/holidays') ? { holidays: [['2027-01-01', 'Año Nuevo', 'national'], ['2027-01-06', 'Epifanía del Señor', 'national'], ['2027-05-15', 'San Isidro Labrador', 'local'], ['2027-11-09', 'Nuestra Señora de la Almudena', 'local']].map(([date, reason, level]) => ({ date, reason, level })), noLocal: [2026], missing: [] } : real(method, url, body)); hooks.hours.header(extContext('hours'))[0].click(); while (!document.querySelector('#viewBody .fill > button')) await w(20); document.querySelector('#viewBody .fill > button').click(); while (!document.querySelector('#viewBody .fill select')) await w(20); const [province, town] = document.querySelectorAll('#viewBody .fill select'); province.value = '0'; province.dispatchEvent(new Event('change')); town.value = '28079'; town.dispatchEvent(new Event('change')); document.querySelector('#viewBody .fill .fields button').click(); while (!document.querySelector('#viewBody .fill ~ .rows li')) await w(20); document.querySelector('#viewBody .fill').scrollIntoView();`,
     'extensiones, resumen de horas': `${EXTENSIONS} const real = api; api = async (method, url, body) => { const found = await real(method, url, body); return url.includes('/recap') ? { ...found, extensions: { hours: { hours: 6.5, cards: [{ id: 'T-5', hours: 2 }, { id: 'T-3', hours: 4.5 }] } } } : found; }; board.cards.find((c) => c.id === 'T-2').blocked = 'Falta el diseño'; await openRecap();`,
     'extensiones, GitHub': `${EXTENSIONS} board.cards[0].pulls = ['#7']; views.github = { repo: 'acme/web', url: 'https://github.com/acme/web', base: 'main', at: '2026-12-21T10:00:00Z', error: '', runs: [{ name: 'CI', state: 'ok', url: '#' }, { name: 'Lint', state: 'bad', url: '#' }], prs: [{ key: '#7', title: 'Alta de clientes', state: 'OPEN', conflicts: true, review: 'APPROVED', url: '#', branch: 'alta', base: 'main', checks: { ok: 1, pending: 0, failed: [{ name: 'test', url: '#' }] } }, { key: '#6', title: 'Pie', state: 'MERGED', url: '#', branch: 'pie', base: 'main', checks: { ok: 1, pending: 0, failed: [] } }] }; render(); document.querySelector('#extHeader button').click();`,
+    'extensiones, GitHub con pull requests sin enlazar': `${EXTENSIONS} views.github = { repo: 'acme/web', url: 'https://github.com/acme/web', base: 'main', at: '2026-12-21T10:00:00Z', error: '', runs: [], prs: [{ key: '#8', title: 'T-2: el formulario', state: 'MERGED', url: 'https://github.com/acme/web/pull/8', branch: 'formulario', base: 'main', checks: { ok: 1, pending: 0, failed: [] } }], unlinked: [['#8', 'T-2']], twin: 'Tienda' }; render(); document.querySelector('#extHeader button').click(); document.querySelector('#viewBody details summary').click();`,
     'extensiones, versiones de GitHub': `${VERSIONS} withVersions(FOUND); render(); await openVersions(); for (const x of document.querySelectorAll('#viewBody .stack > details summary')) x.click();`,
     'extensiones, GitHub sin versiones': `${VERSIONS} withVersions({ ...FOUND, latest: '', unreleased: 0, unknown: 0, planned: [], versions: [], next: { pulls: [], cards: [], partial: false } }); render(); await openVersions();`,
     'extensiones, en qué versión salió cada tarjeta': `${VERSIONS} prefs.groupBy['*'] = ''; render();`,
@@ -261,7 +263,8 @@ const BRIEFS = {
   catálogos: 'Tipos, tallas y validaciones. Añade con Intro, cambia el orden y renombra uno que esté en uso.',
   'catálogos, quitar uno en uso': 'Se ha quitado un tipo que usan varias tarjetas: pregunta a cuál cambiarlas antes de dejar guardar.',
   importar: 'Elige un fichero o pega el texto. No se aplica nada hasta ver los cambios.',
-  'importar, lo que va a cambiar': 'El resumen antes de aplicar: qué crea, qué cambia y qué deja igual.',
+  'importar, lo que va a cambiar': 'El resumen antes de aplicar: qué crea, qué cambia y qué deja igual. De una que cambia se ve también el título de antes.',
+  'importar, de otro tablero': 'Entra todo como nuevo, y cada tarjeta dice qué número tenía. Elige en Destino cambiar las del mismo número y vuelve a ver los cambios: ahora cambia las tuyas.',
   usuario: 'Tu nombre y tu color, con la vista previa del círculo que sale en las tarjetas.',
   'usuario, otro color': 'Los tres mandos y el código para un color propio. Muévelos y mira la vista previa.',
   'resumen de ayer': 'Lo que se movió el último día con cambios (botón «Ayer» o tecla R): lo terminado, delante. Cambia de periodo, ve al día de antes y al de después, abre una tarjeta y copia el resumen.',
@@ -325,6 +328,7 @@ const BRIEFS = {
   'extensiones, versiones de GitHub': 'Qué falta para las versiones previstas, lo que está sin publicar y qué salió en cada una, con una tarjeta que se quedó fuera. Pliega y despliega, y vuelve a «Pull requests».',
   'extensiones, GitHub sin versiones': 'Un repositorio sin etiquetas de versión: mira que diga cómo tienen que ser.',
   'extensiones, en qué versión salió cada tarjeta': 'Las tarjetas dicen en qué versión salieron o que están sin publicar. Prueba el filtro «Versión».',
+  'extensiones, GitHub con pull requests sin enlazar': 'El número de una tarjeta no basta para saber de qué tablero es: dice cuáles no se han enlazado, por qué y qué hacer. «Ajustes» lleva al prefijo.',
   'extensiones, GitHub sin sesión': 'GitHub no contesta porque no se ha iniciado sesión: mira que diga qué escribir.',
   'extensiones, ajustes de Azure': 'Organización, proyectos y lo avanzado, desplegado. Mira que cada campo se entienda.',
   'extensiones, pull requests de Azure': 'Un pull request con conflicto y otro que no se ha podido leer.',
@@ -363,6 +367,6 @@ const BRIEFS = {
 };
 
 // Las que dejan algo escrito sin guardar. Las demás se tienen que poder cerrar sin que pregunte nada: lo mira a11y.js.
-const UNSAVED = ['tarjeta, cerrar sin guardar', 'tarjeta, otra persona la cambió antes', 'catálogos, quitar uno en uso', 'importar, lo que va a cambiar', 'extensiones, festivos de tu municipio', 'extensiones, ajustes que cambian mientras escribes'];
+const UNSAVED = ['tarjeta, cerrar sin guardar', 'tarjeta, otra persona la cambió antes', 'catálogos, quitar uno en uso', 'importar, lo que va a cambiar', 'importar, de otro tablero', 'extensiones, festivos de tu municipio', 'extensiones, ajustes que cambian mientras escribes'];
 
 module.exports = { GROUPS, SCREENS, BRIEFS, UNSAVED };

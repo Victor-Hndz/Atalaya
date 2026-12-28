@@ -686,13 +686,17 @@
           return [200, { deleted: ids[1] }];
         }
 
+        // match: las del mismo número son la misma tarjeta, y cambian. Lo normal, menos si el fichero es de otro tablero, que cuenta los suyos
+        // aparte: entonces todo entra como nuevo.
         case 'POST boards/:/import': {
+          if (body.match !== undefined && typeof body.match !== 'boolean') throw httpError('match must be true or false');
           const specs = { card: specsOf(board, 'card'), epic: specsOf(board, 'epic') };
           const model = parseImport(body.content, specs.card);
-          const { next, plan } = mergeImport(board, model, user.id, specs, (b, card) => validateCard(b, card, card, board.cards.find((c) => c.id === card.id) ?? null));
-          if (body.apply !== true) return [200, { plan }];
+          const match = body.match ?? (!model.board || model.board === board.id);
+          const { next, plan } = mergeImport(board, model, user.id, specs, (b, card) => validateCard(b, card, card, board.cards.find((c) => c.id === card.id) ?? null), !match);
+          if (body.apply !== true) return [200, { plan, match }];
           applyImport(board, next, plan, changes);
-          return [200, { plan, entry: commit(board, changes, {}, !model.exact) }];
+          return [200, { plan, match, entry: commit(board, changes, {}, !model.exact) }];
         }
 
         // Deshace el último cambio propio que siga sin deshacer, o el que se pida (change), solo si nadie ha tocado después lo que

@@ -259,6 +259,56 @@ test('names with commas, spaces or a backslash, and a card without checks, come 
   assert.deepEqual(parseImport('## Catalogs\n- types: a, b\n- sizes: S 2, M\n').catalogs, { types: ['a', 'b'], validations: undefined, sizes: [{ id: 'S', hours: 2 }, { id: 'M', hours: 0 }] });
 });
 
+test('what comes from another board comes in as new: nothing that was here changes, in Markdown and in JSON, and the plan says it', async () => {
+  const { id } = (await api('POST', '/api/boards', { title: 'Con sus tarjetas', lang: 'es' })).body.board;
+  const b = `/api/boards/${id}`;
+  // Otros nombres para los mismos roles, y otras horas para la misma talla.
+  await api('PATCH', `${b}/columns/doing`, { name: 'Haciendo' });
+  await api('POST', `${b}/columns`, { name: 'Por mirar', role: 'review' });
+  await api('PUT', `${b}/catalogs`, { types: ['viaje'], sizes: [{ id: 'XL', hours: 3 }], validations: [] });
+  await api('POST', `${b}/epics`, { title: 'Alta', groups: [{ code: 'API', title: 'Otra cosa' }] });
+  await api('POST', `${b}/cards`, { title: 'Comprar billetes', description: 'Los de enero', epic: 'E-1', group: 'API', type: 'viaje', size: 'XL' });
+  await api('POST', `${b}/cards`, { title: 'Hacer la maleta', dependsOn: ['T-1'], column: 'doing' });
+  const before = await getBoard(id);
+  const bring = async (query, more = {}) => (await api('POST', `${b}/import`, { content: (await exportOf(query)).content, ...more })).body;
+  const kinds = (list) => list.map((x) => [x.id ?? x.kind, x.title, x.from]);
+
+  const { plan, match } = await bring('format=md&epic=E-1');
+  assert.equal(match, false);
+  assert.deepEqual(kinds(plan.create), [['E-2', 'Alta', 'E-1'], ['T-3', 'Formulario', 'T-1'], ['T-4', 'Validar', 'T-2']]);
+  assert.deepEqual(kinds(plan.change), [['catalogs', '', undefined]], 'only what was missing in them');
+  assert.deepEqual(await getBoard(id), before);
+
+  for (const [query, first, epic] of [['format=md&epic=E-1', 3, 'E-2'], ['format=json', 5, 'E-3']]) {
+    const now = await getBoard(id);
+    assert.ok((await bring(query, { apply: true })).entry);
+    const after = await getBoard(id);
+    assert.deepEqual(after.cards.slice(0, now.cards.length), now.cards, query);
+    assert.deepEqual(after.epics.slice(0, now.epics.length), now.epics, query);
+    assert.deepEqual(after.columns.map((c) => c.name), now.columns.map((c) => c.name), query);
+    assert.deepEqual(after.catalogs.sizes.find((s) => s.id === 'XL'), { id: 'XL', hours: 3 });
+    const [form, valid] = [first, first + 1].map((n) => after.cards.find((c) => c.id === `T-${n}`));
+    assert.deepEqual([form.title, form.epic, form.group, form.type], ['Formulario', epic, 'API', 'feature']);
+    assert.deepEqual([valid.title, valid.parent, valid.dependsOn, valid.column], ['Validar', form.id, [form.id], 'doing']);
+    assert.ok(valid.order > now.cards.find((c) => c.id === 'T-2').order, 'after the ones here');
+  }
+  const order = (board, title) => board.cards.filter((c) => c.column === 'todo').sort((x, y) => x.order - y.order).map((c) => c.title).filter((x) => x !== title);
+  assert.deepEqual(order(await getBoard(id)).slice(-2), order(await getBoard()), 'the exact copy keeps the order between them');
+
+  // Lo que apunta a algo que no está en el fichero se queda sin ese enlace, y se dice: aquí ese número es de otra tarjeta.
+  const alone = (await bring('format=md&card=T-2')).plan;
+  assert.deepEqual(alone.ignore.filter((x) => x.kind === 'card').map((x) => [x.title, x.reason]), [['Validar', 'links to what is not in the file: T-1']]);
+  assert.equal(alone.create.at(-1).title, 'Validar');
+
+  // Es una copia de este, trabajada aparte: se pide, y el plan enseña el título de antes.
+  const same = await bring('format=md&epic=E-1', { match: true });
+  assert.equal(same.match, true);
+  assert.deepEqual(same.plan.create, []);
+  assert.deepEqual(same.plan.change.filter((x) => x.kind === 'card').map((x) => [x.id, x.was, x.title]), [['T-1', 'Comprar billetes', 'Formulario'], ['T-2', 'Hacer la maleta', 'Validar']]);
+  assert.ok(same.plan.change.find((x) => x.id === 'T-1').fields.includes('description'));
+  assert.equal((await api('POST', `${b}/import`, { content: '# x', match: 'no' })).status, 400);
+});
+
 test('importing its own Markdown does not move the loose cards that are between those of an epic', async () => {
   const { board } = (await api('POST', '/api/boards', { title: 'Mezcladas' })).body;
   await api('POST', `/api/boards/${board.id}/epics`, { title: 'E' });

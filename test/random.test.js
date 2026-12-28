@@ -343,7 +343,12 @@ function randomBoard({ random, pick, many }) {
   Rules.syncEpics(board, []);
   return board;
 }
-const bring = (board, text) => Rules.mergeImport(board, Rules.parseImport(text, SPECS.card), 'ana', SPECS);
+const bring = (board, text, fresh = false) => Rules.mergeImport(board, Rules.parseImport(text, SPECS.card), 'ana', SPECS, undefined, fresh);
+// Lo que viene de otro tablero no cambia nada de lo que había: solo añade.
+const untouched = (next, board) => {
+  for (const list of ['cards', 'epics', 'columns']) assert.deepEqual(next[list].slice(0, board[list].length), board[list], list);
+  for (const list of ['types', 'sizes', 'validations']) assert.deepEqual(next.catalogs[list].slice(0, board.catalogs[list].length), board.catalogs[list], list);
+};
 
 test('a board at random, exported and imported, is the same one, in Markdown and in JSON', () => {
   seeds(150, 6000, (seed, d) => {
@@ -357,6 +362,16 @@ test('a board at random, exported and imported, is the same one, in Markdown and
       assert.equal(Rules.parseImport(text, SPECS.card).title, board.title);
       const again = bring(board, text).plan;
       assert.deepEqual([again.create, again.change], [[], []], 'and on the same board it changes nothing');
+
+      // En otro tablero entra todo como nuevo, con los mismos enlaces entre sí.
+      const other = randomBoard(d);
+      const { next: both, plan: added } = bring(other, text, true);
+      untouched(both, other);
+      assert.deepEqual(added.ignore.filter((x) => x.reason !== 'unchanged'), []);
+      const from = new Map(added.create.map((x) => [x.id, x.from]));
+      const back = (id) => (id ? from.get(id) ?? 'not from the file' : id);
+      const links = (list, id) => list.map((c) => [id(c.id), id(c.epic), c.group, id(c.parent), c.dependsOn.map(id), c.title, c.description, c.tags, c.type, c.size]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+      assert.deepEqual(links(both.cards.slice(other.cards.length), back), links(board.cards, (id) => id));
     }
   });
 });
@@ -401,6 +416,9 @@ test('a damaged file is refused or what is wrong is said, never half read into a
     assert.deepEqual(target, before, 'nothing is touched until it is applied');
     if (!next) return;
     sound(next);
+    const fresh = bring(target, text, true).next;
+    sound(fresh);
+    untouched(fresh, target);
     for (const person of Object.values(next.people)) assert.ok(typeof person.name === 'string' && /^#[0-9a-f]{6}$/i.test(person.color));
     assert.ok(next.cards.every((c) => Number(c.id.slice(2)) < next.next.T), 'the next card will not repeat a number');
   });
