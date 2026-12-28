@@ -437,12 +437,54 @@ async function unsaved(page, url) {
   check(!await asks() && await page.run("editingEpic.id === 'E-2'"), 'elegir otra épica sin haber escrito nada pregunta, o no la enseña');
   await page.run("$('epicsDialog').close()");
 
+  // En el propio tablero: el nombre de una columna y el alta rápida, a medio escribir cuando otra persona cambia una tarjeta.
+  const type = (text) => page.send('Input.insertText', { text });
+  const outside = () => page.run("(async () => { const c = board.cards[0]; await api('PATCH', boardUrl('/cards/' + c.id), { title: c.title + '!', version: c.version }); await load(); })()");
+  const nameNow = () => page.run("api('GET', boardUrl()).then((x) => x.board.columns[0].name)");
+  const rename = "document.querySelector('.col-head .name').dispatchEvent(new MouseEvent('dblclick'))";
+  const [before, card] = [await nameNow(), await page.run('board.cards[0].title')];
+  await page.run(rename);
+  await type('Pendi');
+  await outside();
+  await wait(150);
+  check(await nameNow() === before, 'un cambio de fuera guarda a medias el nombre de una columna');
+  await type('entes');
+  check(await page.run("document.activeElement.value") === 'Pendientes', 'un cambio de fuera borra el nombre a medio escribir de una columna, o le quita el foco');
+  await page.key('Enter', 13);
+  await wait(300);
+  check(await nameNow() === 'Pendientes', 'Intro no guarda el nombre de una columna');
+  await page.run('load()');
+  await page.run(rename);
+  await type('Otro');
+  await page.key('Escape', 27);
+  await wait(150);
+  check(await nameNow() === 'Pendientes' && !await page.run("document.querySelector('.col-head input')"), 'Escape guarda el nombre de una columna, o deja el campo abierto');
+  await page.run(rename);
+  await type(before);
+  await page.run("$('newCardBtn').focus()");
+  await wait(300);
+  check(await nameNow() === before, 'salir del campo no guarda el nombre de una columna');
+  await page.run('load()');
+  await page.run("document.querySelector('.quick').click()");
+  await type('Comprar tornillos');
+  await page.run('document.activeElement.setSelectionRange(8, 8)');
+  await outside();
+  await type('diez ');
+  check(await page.run("document.querySelector('.quick-form input')?.value") === 'Comprar diez tornillos', 'un cambio de fuera mueve el cursor del alta rápida, o la cierra');
+  await page.run("$('newCardBtn').focus()");
+  await outside();
+  check(await page.run("document.querySelector('.quick-form input')?.value === 'Comprar diez tornillos' && document.activeElement === $('newCardBtn')"), 'un cambio de fuera borra el alta rápida que no tiene el foco, o se lo da');
+  await page.run("document.querySelector('.quick-form input')?.focus()");
+  await page.key('Escape', 27);
+  check(await page.run("!document.querySelector('.quick-form') && document.activeElement.matches('.quick')"), 'Escape no cierra el alta rápida, o se pierde el foco');
+  check(await page.run('board.cards[0].title') === `${card}!!!`, 'los cambios de fuera de esta prueba no han llegado');
+
   // Un ajuste a medio escribir, y llega un cambio de una tarjeta.
   await page.run("openExtensions('git'); field('base').focus()");
-  await page.send('Input.insertText', { text: 'develop' });
-  await page.run("(async () => { const c = board.cards[0]; await api('PATCH', boardUrl('/cards/' + c.id), { title: 'La cambia otro', version: c.version }); await load(); })()");
+  await type('develop');
+  await outside();
   check(await page.run("field('base').value === 'develop' && document.activeElement === field('base')"), 'un cambio de una tarjeta borra el ajuste a medio escribir, o le quita el foco');
-  await page.send('Input.insertText', { text: '-2' });
+  await type('-2');
   check(await page.run("field('base').value") === 'develop-2', 'tras un cambio de fuera, el cursor no sigue donde estaba');
   // Otra persona cambia otro ajuste de la misma: se dice y, al guardar, quedan los dos.
   await page.run("(async () => { await api('PUT', boardUrl('/extensions'), { ...board.extensions, git: { corto: true } }); await load(); })()");
