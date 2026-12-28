@@ -161,6 +161,7 @@ const GROUPS = {
     'extensiones, GitHub sin versiones': `${VERSIONS} withVersions({ ...FOUND, latest: '', unreleased: 0, unknown: 0, planned: [], versions: [], next: { pulls: [], cards: [], partial: false } }); render(); await openVersions();`,
     'extensiones, en qué versión salió cada tarjeta': `${VERSIONS} prefs.groupBy['*'] = ''; render();`,
     'extensiones, ficha de GitHub': `${EXTENSIONS} openExtensions('github'); $('extBody').scrollTop = 9999;`,
+    'extensiones, ajustes que cambian mientras escribes': `${EXTENSIONS} openExtensions('github'); document.querySelector('#extBody > form input[type=checkbox]').click(); board.extensions.github = { repo: 'acme/web' }; renderExtensions(); $('extBody').scrollTop = 9999;`,
     'extensiones, activar GitHub en un tablero compartido': `${EXTENSIONS} delete board.extensions.github; board.mode = 'shared'; openExtensions('github'); $('extBody').querySelector('[data-main]').click();`,
     'extensiones, GitHub sin sesión': `${EXTENSIONS} views.github = { repo: 'acme/web', url: 'https://github.com/acme/web', base: 'main', at: '', error: 'gh has no session', runs: [], prs: [] }; render(); document.querySelector('#extHeader button').click();`,
     // Solo en la página: las demás pantallas, que en a11y.js van a la vez, cambian el mismo tablero.
@@ -318,6 +319,7 @@ const BRIEFS = {
   'extensiones, GitHub': 'Las pruebas de la rama principal y los pull requests, con uno en conflicto y una prueba que falla.',
   'extensiones, activar GitHub en un tablero compartido': 'Pregunta si lo que haga llega a todos. En un tablero que no se comparte, no pregunta nada.',
   'extensiones, ficha de GitHub': 'Su ficha, con los ajustes y cómo empezar.',
+  'extensiones, ajustes que cambian mientras escribes': 'Otra persona ha cambiado los ajustes que tenías a medias: lo dice sin borrar lo tuyo y deja ver lo de ahora. Al guardar solo va lo que has tocado.',
   'extensiones, versiones de GitHub': 'Qué falta para las versiones previstas, lo que está sin publicar y qué salió en cada una, con una tarjeta que se quedó fuera. Pliega y despliega, y vuelve a «Pull requests».',
   'extensiones, GitHub sin versiones': 'Un repositorio sin etiquetas de versión: mira que diga cómo tienen que ser.',
   'extensiones, en qué versión salió cada tarjeta': 'Las tarjetas dicen en qué versión salieron o que están sin publicar. Prueba el filtro «Versión».',
@@ -358,4 +360,7 @@ const BRIEFS = {
   'entornos, desde dentro de uno': 'Desde dentro de un contenedor no se gestionan los demás, y lo explica.',
 };
 
-module.exports = { GROUPS, SCREENS, BRIEFS };
+// Las que dejan algo escrito sin guardar. Las demás se tienen que poder cerrar sin que pregunte nada: lo mira a11y.js.
+const UNSAVED = ['tarjeta, cerrar sin guardar', 'tarjeta, otra persona la cambió antes', 'catálogos, quitar uno en uso', 'importar, lo que va a cambiar', 'extensiones, festivos de tu municipio', 'extensiones, ajustes que cambian mientras escribes'];
+
+module.exports = { GROUPS, SCREENS, BRIEFS, UNSAVED };

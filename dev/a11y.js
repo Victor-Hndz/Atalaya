@@ -3,7 +3,7 @@
 // Repaso de accesibilidad (WCAG 2.2 AA) de la página: abre la demo en un Edge o Chrome sin ventana, recorre sus pantallas y diálogos
 // en claro y oscuro y a varios tamaños, y mide lo que se puede medir. Termina con error si algo falla.
 //
-//   node dev/a11y.js [--port 6471] [--lang es|en] [--only <parte del nombre de una pantalla> | --only repintar] [--web: la web pública de web/]
+//   node dev/a11y.js [--port 6471] [--lang es|en] [--only <parte del nombre de una pantalla, o de MORE>] [--web: la web pública de web/]
 //
 // Mide: contraste del texto (1.4.3) y de los campos (1.4.11), tamaño de lo que se pulsa (2.5.8), nombres (4.1.2, 2.5.3), títulos y
 // estructura (1.3.1), que nada se salga a 320 px (1.4.10) o con más espacio en el texto (1.4.12), y con el tabulador, que el foco
@@ -15,7 +15,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { findBrowser } = require('../app/browser.js');
-const { SCREENS } = require('./screens.js');
+const { SCREENS, UNSAVED } = require('./screens.js');
 
 const args = process.argv.slice(2);
 const option = (name, value) => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : value);
@@ -182,6 +182,8 @@ function focused() {
 
 // Los dibujos crecen con la ventana: también las pantallas muy anchas y los dos lados de cada cambio de diseño.
 const WIDTHS = [320, 375, 640, 820, 821, 1000, 1280, 1600, 1920, 2560, 3440, 3840];
+// Lo que se comprueba aparte de las pantallas, cada cosa en su pestaña. Devuelven frases con lo que falla.
+const MORE = { 'tema de contraste y avisos': spokenAndForced, 'al repintar': repainted, 'sin guardar': unsaved };
 const SIZES = [{ width: 1440, height: 900 }, { width: 1100, height: 800 }, { width: 375, height: 812 }, { width: 320, height: 640 }, { width: 320, height: 256 }];
 
 // La web pública, servida desde la memoria: solo se contesta con los ficheros que ha creado, nunca con una ruta que llegue de fuera.
@@ -245,6 +247,7 @@ async function main() {
         // Tampoco escucha lo que cambian las demás pestañas, que comparten el tablero: repintar a medias mueve el foco.
         if (!web) await page.run(`(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); savePrefs = () => {}; events.onmessage = null; Object.assign(prefs, { board: 'demo-web', theme: '${theme}', view: {}, groupBy: {}, filters: {}, compact: false, sideHidden: false, folded: [] }); await load(); ${steps} await w(120); })()`);
         note(screen, await page.run(`(${audit})(${JSON.stringify({ reflow: size.width <= 375, web })})`));
+        if (!web && await page.run('stack.some(isDirty)') !== UNSAVED.includes(screen)) note(screen, [UNSAVED.includes(screen) ? 'se cierra sin preguntar y pierde lo escrito' : 'pregunta por cambios sin guardar y no se ha escrito nada']);
         const names = await page.send('Accessibility.getFullAXTree');
         note(screen, names.nodes.filter((n) => !n.ignored && ['button', 'link', 'textbox', 'searchbox', 'combobox', 'checkbox', 'spinbutton', 'dialog', 'img', 'heading', 'ColorWell', 'Date'].includes(n.role?.value) && !n.name?.value?.trim()).map((n) => `4.1.2 sin nombre: ${n.role.value}`));
         if (size.width === 1440 && theme === 'light') note(screen, await page.run(`(${spacing})(${JSON.stringify(SPACED)})`));
@@ -277,10 +280,8 @@ async function main() {
       }
       note('consola', page.errors.map((x) => `error en la página: ${x}`));
     }));
-    if (!web && (!only || only === "repintar")) {
-      const page = await openTab(debug);
-      for (const x of await spokenAndForced(page, url)) found.set(x, new Set(['tema de contraste y avisos']));
-      for (const x of await repainted(page, url)) found.set(x, new Set(['al repintar']));
+    if (!web) for (const [name, check] of Object.entries(MORE)) {
+      if (name.includes(only)) for (const x of await check(await openTab(debug), url)) found.set(x, new Set([name]));
     }
     clearTimeout(late);
     for (const [problem, places] of [...found].sort(([a], [b]) => a.localeCompare(b))) console.log(`${problem}\n    ${[...places].slice(0, 3).join(' · ')}${places.size > 3 ? ` · y ${places.size - 3} más` : ''}`);
@@ -380,6 +381,93 @@ async function repainted(page, url) {
     if (!board.cards.includes(used)) problems.push('una tarjeta que se queda actúa con la versión vieja');
     return problems;
   })()`);
+}
+
+// Lo escrito no se pierde sin preguntar: ni al cerrar, ni al elegir otra cosa en el mismo diálogo, ni con un cambio que llega de fuera.
+async function unsaved(page, url) {
+  const problems = [];
+  const check = (ok, text) => { if (!ok) problems.push(text); };
+  const asks = async () => { await wait(150); return page.run("$('askDialog').open"); };
+  const answer = async (button) => { await page.run(`$('${button}').click()`); await wait(150); };
+  await page.go(url);
+  await page.run(`(async () => {
+    savePrefs = () => {};
+    Object.assign(prefs, { board: 'demo-web', view: {}, filters: {} });
+    await load();
+    // Los cambios de fuera se piden aquí, y no cuando avise el servidor: así se sabe cuándo han llegado.
+    events.onmessage = null;
+    await api('PUT', boardUrl('/extensions'), { git: {}, hours: {}, github: { repo: 'acme/web' } });
+    // Una con ajustes de varios tipos, sin depender de las columnas que pide la de Azure.
+    window.realApi = api;
+    api = async (method, address, body) => {
+      const found = await realApi(method, address, body);
+      if (address === '/api/extensions') found.extensions.find((x) => x.name === 'git').settings = { base: { type: 'text' }, ramas: { type: 'list' }, corto: { type: 'boolean' } };
+      return found;
+    };
+    await load();
+    window.field = (name) => [...document.querySelectorAll('#extBody label')].find((x) => x.textContent.startsWith(name))?.querySelector('input, textarea');
+    window.pick = (name) => [...document.querySelectorAll('#extList button')].find((b) => b.textContent.startsWith(aboutExtension(catalog[name]).title)).click();
+  })()`);
+
+  await page.run("openCard('T-2').then(() => { $('cardForm').title.value = 'A medias'; })");
+  for (let i = 0; i < 4; i++) { await page.key('Escape', 27); await wait(300); }
+  check(await page.run("$('cardDialog').open && $('cardForm').title.value === 'A medias'"), 'varios Escape seguidos cierran una tarjeta con cambios sin guardar');
+  await page.run("for (const dialog of [...stack].reverse()) { snapshots.delete(dialog); dialog.close(); }");
+
+  await page.run("document.querySelector('#extHeader button.chip, #extHeader .chip').click()");
+  await wait(300);
+  await page.key('Escape', 27);
+  check(!await page.run("$('viewDialog').open || $('askDialog').open"), 'la jornada pregunta al cerrarla sin haber cambiado nada');
+  await page.run("document.querySelector('#extHeader button.chip, #extHeader .chip').click()");
+  await wait(300);
+  await page.run("{ const i = document.querySelector('#viewBody input[type=time]'); i.value = '06:15'; i.focus(); }");
+  await page.key('Escape', 27);
+  check(await asks(), 'la jornada se cierra sin preguntar y se pierde lo cambiado');
+  await answer('askCancel');
+  check(await page.run("$('viewDialog').open && document.querySelector('#viewBody input[type=time]').value === '06:15'"), 'al quedarse en la jornada se pierde lo cambiado');
+  await page.key('Escape', 27);
+  await asks();
+  await answer('askOk');
+
+  await page.run("openEpics('E-1'); $('epicForm').title.value = 'A medias'; $('epicForm').id.value = 'E-2'; $('epicForm').id.dispatchEvent(new Event('change'))");
+  check(await asks(), 'elegir otra épica pierde lo escrito sin preguntar');
+  await answer('askCancel');
+  check(await page.run("$('epicForm').id.value === 'E-1' && $('epicForm').title.value === 'A medias'"), 'al quedarse en la épica se pierde lo escrito, o el desplegable enseña otra');
+  await page.run("$('epicForm').title.value = editingEpic.title; $('epicForm').id.value = 'E-2'; $('epicForm').id.dispatchEvent(new Event('change'))");
+  check(!await asks() && await page.run("editingEpic.id === 'E-2'"), 'elegir otra épica sin haber escrito nada pregunta, o no la enseña');
+  await page.run("$('epicsDialog').close()");
+
+  // Un ajuste a medio escribir, y llega un cambio de una tarjeta.
+  await page.run("openExtensions('git'); field('base').focus()");
+  await page.send('Input.insertText', { text: 'develop' });
+  await page.run("(async () => { const c = board.cards[0]; await api('PATCH', boardUrl('/cards/' + c.id), { title: 'La cambia otro', version: c.version }); await load(); })()");
+  check(await page.run("field('base').value === 'develop' && document.activeElement === field('base')"), 'un cambio de una tarjeta borra el ajuste a medio escribir, o le quita el foco');
+  await page.send('Input.insertText', { text: '-2' });
+  check(await page.run("field('base').value") === 'develop-2', 'tras un cambio de fuera, el cursor no sigue donde estaba');
+  // Otra persona cambia otro ajuste de la misma: se dice y, al guardar, quedan los dos.
+  await page.run("(async () => { await api('PUT', boardUrl('/extensions'), { ...board.extensions, git: { corto: true } }); await load(); })()");
+  check(await page.run("Boolean($('extNote'))"), 'no se avisa de que otra persona ha cambiado los mismos ajustes');
+  await page.run("{ const save = field('base').form.querySelector('[type=submit]'); save.focus(); save.click(); }");
+  await wait(600);
+  check(await page.run("JSON.stringify(board.extensions.git)") === '{"corto":true,"base":"develop-2"}', `guardar unos ajustes pisa lo que ha cambiado otra persona: ${await page.run('JSON.stringify(board.extensions.git)')}`);
+  check(await page.run("!isDirty($('extDialog')) && !$('extNote') && field('corto').checked"), 'después de guardar, la ficha no enseña lo guardado');
+  check(await page.run("document.activeElement === field('base').form.querySelector('[type=submit]')"), 'al guardar los ajustes se pierde el foco');
+  // Lo que no se puede guardar sigue a medio escribir.
+  await page.run("field(TEXTS[lang].xJson).value = '{'; field('base').form.requestSubmit()");
+  check(await page.run("isDirty($('extDialog'))"), 'un JSON que no vale se da por guardado');
+  await page.run("pick('hours')");
+  check(await asks(), 'elegir otra extensión pierde lo escrito sin preguntar');
+  await answer('askOk');
+  check(await page.run("extSelected === 'hours' && !isDirty($('extDialog'))"), 'al descartar lo escrito no se enseña la otra extensión');
+  // En la de GitHub hay dos formularios: mandar uno no se lleva lo escrito en el otro.
+  await page.run("(async () => { pick('github'); await new Promise((ok) => setTimeout(ok, 100)); field(TEXTS[lang].xJson).form.querySelector('input[type=checkbox]').click(); $('extBody').querySelector('form').requestSubmit(); await new Promise((ok) => setTimeout(ok, 600)); await load(); })()");
+  check(await page.run("field(TEXTS[lang].xJson)?.form.querySelector('input[type=checkbox]').checked && !$('extNote')"), 'elegir el repositorio de GitHub pierde el ajuste a medio poner, o avisa de un cambio que ha hecho la misma persona');
+  // Otra persona la quita del tablero: ya no hay nada que guardar.
+  await page.run("(async () => { await api('PUT', boardUrl('/extensions'), { git: {}, hours: {} }); await load(); })()");
+  check(await page.run("Boolean($('extNote')) && field(TEXTS[lang].xJson)?.form.querySelector('[type=submit]').disabled"), 'se puede guardar en una extensión que otra persona ha quitado, y volver a ponerla sin querer');
+  await page.run("{ const see = $('extNote')?.querySelector('button'); see?.focus(); see?.click(); }");
+  check(await page.run("!isDirty($('extDialog')) && !$('extBody').querySelector('form') && $('extBody').contains(document.activeElement)"), 'al ver lo de ahora, la ficha no se repinta o se pierde el foco');
+  return problems;
 }
 
 // Conexión con el navegador por su protocolo de depuración, con el WebSocket de Node.

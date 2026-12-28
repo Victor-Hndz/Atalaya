@@ -1546,15 +1546,19 @@ function ownerBadge(owners, withName = true) {
 }
 
 // ---------- Diálogos ----------
+// Lo escrito en cada formulario de un diálogo, tengan nombre sus campos o no: así vale también para los de las extensiones. No cuentan los que
+// solo buscan o eligen qué ver (data-read), ni los que van fuera de un formulario.
 function snapshot(dialog) {
-  if (dialog.id === 'cardDialog') return JSON.stringify(readCardForm());
-  const form = dialog.querySelector('form');
-  if (!form || dialog.id === 'askDialog') return '';
-  return JSON.stringify([...form.elements].filter((c) => c.name && c.type !== 'file').map((c) => (c.type === 'checkbox' ? c.checked : c.value)));
+  if (dialog.id === 'askDialog') return '';
+  const read = (form) => [...form.querySelectorAll('input:not([type=file]), select, textarea')].filter((c) => !c.closest('[data-read]')).map((c) => (['checkbox', 'radio'].includes(c.type) ? c.checked : c.value));
+  const forms = [...dialog.querySelectorAll('form')].map(read);
+  return JSON.stringify(dialog.id === 'cardDialog' ? [forms, readCardForm()] : forms);
 }
 
 const markClean = (dialog) => snapshots.set(dialog, snapshot(dialog));
 const isDirty = (dialog) => dialog.open && snapshots.has(dialog) && snapshots.get(dialog) !== snapshot(dialog);
+// Antes de cerrar un diálogo, o de enseñar otra cosa en él: con cambios sin guardar, se pregunta.
+const mayLeave = async (dialog) => !isDirty(dialog) || Boolean(await ask({ title: t('unsavedTitle'), text: t('unsavedText'), ok: t('discard'), danger: true }));
 
 // Abre un diálogo modal, recuerda quién lo abrió (para devolverle el foco) y enfoca lo pedido.
 function openDialog(dialog, focus) {
@@ -1608,9 +1612,9 @@ async function closeDialog(dialog, value) {
   await moving.updateCallbackDone;
 }
 
-// Cerrar con Cancelar, Escape o un clic fuera: si hay cambios sin guardar, se pregunta antes.
+// Cerrar con Cancelar, Escape o un clic fuera.
 async function requestClose(dialog) {
-  if (isDirty(dialog) && !(await ask({ title: t('unsavedTitle'), text: t('unsavedText'), ok: t('discard'), danger: true }))) return false;
+  if (!(await mayLeave(dialog))) return false;
   await closeDialog(dialog, 'cancel');
   return true;
 }
@@ -1625,6 +1629,7 @@ function raiseDialog(dialog) {
 
 function setupDialog(dialog) {
   let downOutside = false;
+  let forced = null;
   dialog.addEventListener('mousedown', (e) => { downOutside = e.target === dialog; });
   // El clic fuera solo cuenta si también empezó fuera: seleccionar texto y soltar fuera no cierra.
   dialog.addEventListener('click', (e) => {
@@ -1633,11 +1638,19 @@ function setupDialog(dialog) {
   });
   dialog.addEventListener('cancel', (e) => {
     e.preventDefault();
-    requestClose(dialog);
+    // Tras varios Escape seguidos, el navegador lo cierra sin dejar evitarlo: con cambios sin guardar se vuelve a abrir, ya en close, para preguntar.
+    forced = !e.cancelable && isDirty(dialog) ? document.activeElement : null;
+    if (!forced) requestClose(dialog);
   });
   dialog.addEventListener('close', () => {
     // raiseDialog lo ha vuelto a abrir.
     if (dialog.open) return;
+    if (forced) {
+      dialog.showModal();
+      forced.focus({ preventScroll: true });
+      forced = null;
+      return requestClose(dialog);
+    }
     if (stack.includes(dialog)) stack.splice(stack.indexOf(dialog), 1);
     snapshots.delete(dialog);
     // Lo que se acaba de decir estaba dentro de este diálogo, que ya no se lee: se dice otra vez fuera.
@@ -1842,7 +1855,7 @@ function lock(node, why, title = node.title) {
 }
 
 // Un diálogo de lo que no se puede cambiar se abre para leerlo: el motivo arriba, los textos sin poder escribir (se copian) y apagado lo
-// que cambia algo. data-read: lo que solo mira, o es de este equipo.
+// que cambia algo. data-read: lo que solo mira, o es de este equipo; tampoco cuenta como cambio sin guardar (snapshot).
 const LOCKED = { cardDialog: () => ['card', editing], epicsDialog: () => ['epic', editingEpic], columnDialog: () => ['columns'], catalogsDialog: () => ['catalogs'], boardDialog: () => ['board'] };
 function lockDialog(dialog) {
   if (!LOCKED[dialog.id]) return;
@@ -1998,7 +2011,7 @@ async function load() {
   if (/^https:\/\/github\.com\//.test(wanted ?? '')) {
     history.replaceState(null, '', location.pathname);
     installSource = wanted;
-    openExtensions(INSTALL);
+    await openExtensions(INSTALL);
     $('extBody').querySelector('form .primary').focus();
   }
 }
@@ -3852,7 +3865,11 @@ $('deleteBoardBtn').addEventListener('click', async () => {
     run(api('DELETE', boardUrl()).then(() => { prefs.board = ''; savePrefs(); snapshots.delete($('boardDialog')); $('boardDialog').close(); refresh(); }));
   }
 });
-$('epicForm').id.addEventListener('change', () => openEpics($('epicForm').id.value));
+$('epicForm').id.addEventListener('change', async () => {
+  const { id } = $('epicForm');
+  if (await mayLeave($('epicsDialog'))) openEpics(id.value);
+  else id.value = editingEpic?.id ?? '';
+});
 $('deleteEpicBtn').addEventListener('click', async () => {
   const id = $('epicForm').id.value;
   if (!(await ask({ title: t('delete'), text: `${epicLabel(epicOf(id))}?`, ok: t('delete'), danger: true }))) return;
@@ -3865,6 +3882,7 @@ $('deleteEpicBtn').addEventListener('click', async () => {
   }));
 });
 $('viewDialog').addEventListener('close', refresh);
+$('extDialog').addEventListener('submit', (e) => { extPainted = ''; formSeen(e.target); });
 
 onSave('cardForm', saveCard);
 onSave('columnForm', saveColumn);
