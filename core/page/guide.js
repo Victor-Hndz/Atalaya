@@ -27,7 +27,7 @@ const GUIDE_TEXTS = {
     xProgramsHid: 'ejecuta programas que no declara: {0}.', xSitesHid: 'se conecta a sitios que no declara: {0}.', xProgramsMute: 'ejecuta programas y no dice cuáles.', xSitesMute: 'se conecta a internet y no dice a dónde.', xFoldersMute: 'lee o escribe ficheros y no dice cuáles.', xHidden: 'tiene código que no se puede seguir sin ejecutarlo: {0}.',
     xHow: 'Cómo se usa', xNoHow: 'Quien la hizo no ha escrito cómo se usa.', xDeprecated: 'Obsoleta: {0}', xIncompatible: 'No funciona con esta versión de Atalaya ({1}): necesita {0}.', xProblem: 'No se ha podido cargar: {0}',
     xSettings: 'Ajustes en este tablero', xAdvanced: 'Avanzado', xJson: 'Todos sus ajustes, en JSON', xSave: 'Guardar los ajustes', xSaved: 'Ajustes guardados', xListHelp: 'Separados por comas.',
-    xChanged: 'Los ajustes de esta extensión han cambiado mientras escribías. Si guardas, solo se cambia lo que has escrito tú.', xGone: 'Han quitado esta extensión del tablero mientras escribías: ya no hay ajustes que guardar.', xSeeNow: 'Descartar lo escrito y ver lo de ahora',
+    xChanged: 'Los ajustes de esta extensión han cambiado mientras escribías. Si guardas, solo se cambia lo que has escrito tú.', xGone: 'Han quitado esta extensión del tablero mientras escribías: ya no hay ajustes que guardar.', xDiscard: 'Descartar lo escrito',
     xBadJson: 'El JSON no es válido: {0}',
     xBoardLine: 'Activas en este tablero: {0}.', xNone: 'Ninguna extensión activa en este tablero.', gExtNeeds: 'Antes hace falta: {0}', gNeedExt: 'activar «{0}»', gNeedRole: 'una columna con el rol «{0}»',
     gOnlyMe: 'Solo para mí: lo veo yo y no cambia las tarjetas', gForAll: 'Para todos: enlaza, mueve y bloquea tarjetas', gOnTitle: 'Activar «{0}» en un tablero compartido', gOnText: 'Elige si lo que haga en las tarjetas llega a todos. Puedes cambiarlo después en sus ajustes.',
@@ -112,7 +112,7 @@ const GUIDE_TEXTS = {
     xProgramsHid: 'it runs programs it does not declare: {0}.', xSitesHid: 'it connects to sites it does not declare: {0}.', xProgramsMute: 'it runs programs and does not say which.', xSitesMute: 'it connects to the internet and does not say where.', xFoldersMute: 'it reads or writes files and does not say which.', xHidden: 'it has code that cannot be followed without running it: {0}.',
     xHow: 'How to use it', xNoHow: 'Whoever made it has not written how to use it.', xDeprecated: 'Obsolete: {0}', xIncompatible: 'It does not work with this version of Atalaya ({1}): it needs {0}.', xProblem: 'It could not be loaded: {0}',
     xSettings: 'Settings in this board', xAdvanced: 'Advanced', xJson: 'All its settings, in JSON', xSave: 'Save the settings', xSaved: 'Settings saved', xListHelp: 'Separated by commas.',
-    xChanged: 'The settings of this extension have changed while you were writing. If you save, only what you wrote changes.', xGone: 'This extension was taken off the board while you were writing: there are no settings left to save.', xSeeNow: 'Discard what I wrote and see it as it is now',
+    xChanged: 'The settings of this extension have changed while you were writing. If you save, only what you wrote changes.', xGone: 'This extension was taken off the board while you were writing: there are no settings left to save.', xDiscard: 'Discard what I wrote',
     xBadJson: 'The JSON is not valid: {0}',
     xBoardLine: 'On in this board: {0}.', xNone: 'No extension is on in this board.', gExtNeeds: 'First you need: {0}', gNeedExt: 'to enable "{0}"', gNeedRole: 'a column with the role "{0}"',
     gOnlyMe: 'Only for me: I see it and it does not change the cards', gForAll: 'For everyone: it links, moves and blocks cards', gOnTitle: 'Turn on "{0}" on a shared board', gOnText: 'Choose whether what it does on the cards reaches everyone. You can change it later in its settings.',
@@ -363,7 +363,7 @@ function warnPane() {
   const gone = !(extSelected in board.extensions);
   const text = t(gone ? 'xGone' : 'xChanged');
   const note = Object.assign(el('div', 'note tone-warn row'), { id: 'extNote' });
-  note.append(el('span', '', text), button(t('xSeeNow'), () => { markClean($('extDialog')); renderExtensions(); }));
+  note.append(el('span', '', text), button(t('xDiscard'), () => { markClean($('extDialog')); renderExtensions(); }));
   $('extNote')?.remove();
   $('extBody').append(note);
   for (const b of $('extBody').querySelectorAll('form [type=submit]')) b.disabled = gone;
